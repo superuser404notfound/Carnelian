@@ -6,6 +6,8 @@ import Testing
 @testable import Carnelian
 
 private nonisolated let service = "de.superuser404.Carnelian.servers"
+private nonisolated let markService = "de.superuser404.Carnelian.removed-servers"
+private nonisolated let pinService = "de.superuser404.Carnelian.certificate-pins"
 private nonisolated let login = StoredLogin(secret: "nbp_secret", tokenID: nil, expiresAt: nil)
 
 /// One device: its keychain, its settings, and what iCloud Keychain does to it.
@@ -38,6 +40,27 @@ private final class Device {
         keychain.insert(item)
     }
 
+    /// Another device chose "remove from all devices".
+    func markArrives(_ id: UUID) {
+        keychain.insert([kSecClass as String: kSecClassGenericPassword, kSecAttrService as String: markService,
+                         kSecAttrAccount as String: id.uuidString, kSecAttrSynchronizable as String: true,
+                         kSecValueData as String: Data()])
+    }
+
+    var marks: Set<String> {
+        Set(keychain.items.filter { $0[kSecAttrService as String] as? String == markService }
+            .compactMap { $0[kSecAttrAccount as String] as? String })
+    }
+
+    func pin(_ address: ServerAddress) throws {
+        try CertificatePins(keychain: keychain).confirm(String(repeating: "ab", count: 32), for: address)
+    }
+
+    func hasPin(_ address: ServerAddress) throws -> Bool {
+        try CertificatePins(keychain: keychain).fingerprint(for: address) != nil
+    }
+
+    /// Gone without a mark: signed out of iCloud, iCloud data deleted, sync trouble.
     func remotelyRemoved(_ id: UUID) { _ = keychain.delete(query(id, synced: true)) }
 
     func records(synced: Bool) -> [ServerRecord] {
@@ -159,20 +182,45 @@ private func record(_ name: String, _ address: String, id: UUID = UUID()) throws
     #expect(device.records(synced: false).isEmpty)
 }
 
-/// Moved here while sync was off. Both addresses are real servers to somebody, so neither is dropped.
-@Test func movedServerSurvivesTurningSyncOn() async throws {
+@Test func changesMadeWhileSyncWasOffWin() async throws {
     let device = try Device()
-    var home = try record("Home", "old.example.com")
-    try device.store.add(home)
+    var (renamed, moved) = (try record("Home", "nb.example.com"), try record("Moved", "old.example.com"))
+    let untouched = try record("Other", "other.example.com")
+    for server in [renamed, moved, untouched] { try device.store.add(server) }
     device.store.isSyncOn = false
-    home.address = try ServerAddress(parsing: "new.example.com")
-    try device.store.update(home)
-    try device.credentials.save(login, for: home.address)
+
+    renamed.name = "Renamed here"
+    try device.store.update(renamed)
+    moved.address = try ServerAddress(parsing: "new.example.com")
+    try device.store.update(moved)
+    try device.credentials.save(login, for: moved.address)
+    device.relaunch()
+    try device.store.reload()
+    // Meanwhile elsewhere. The first one was changed on both sides.
+    try device.arrives(record("Renamed there", "nb.example.com", id: renamed.id))
+    let there = try record("Other, renamed there", "other.example.com", id: untouched.id)
+    try device.arrives(there)
+    try device.store.reload()
     device.store.isSyncOn = true
 
-    #expect(Set(device.store.servers.map(\.address.host)) == ["old.example.com", "new.example.com"])
-    #expect(Set(device.store.servers.map(\.id)).count == 2)
-    #expect(try await device.hasLogin(home.address))
+    #expect(device.store.isSyncOn)
+    #expect(Set(device.store.servers) == [renamed, moved, there])
+    #expect(Set(device.records(synced: true)) == [renamed, moved, there])
+    #expect(device.records(synced: false).isEmpty)
+    #expect(try await device.hasLogin(moved.address))
+}
+
+/// The synced item changed after the last reload, before the copy was made. That is no change made here.
+@Test func copyOfANewerItemIsNoLocalChange() throws {
+    let device = try Device()
+    let home = try record("Home", "nb.example.com")
+    try device.store.add(home)
+    try device.arrives(record("Second", "nb.example.com", id: home.id))
+    device.store.isSyncOn = false
+    #expect(device.store.servers.map(\.name) == ["Second"])
+    try device.arrives(record("Third", "nb.example.com", id: home.id))
+    device.store.isSyncOn = true
+    #expect(device.store.servers.map(\.name) == ["Third"])
 }
 
 @Test func failedSwitchChangesNothing() throws {
@@ -255,25 +303,254 @@ private func record(_ name: String, _ address: String, id: UUID = UUID()) throws
     let home = try record("Home", "nb.example.com")
     try device.signIn(home)
     device.keychain.fail { call, _ in call == .delete ? errSecIO : nil }
-    #expect(throws: ServerListError.login(.failed(errSecIO))) { try device.store.remove(home, everywhere: true) }
+    #expect(throws: ServerListError.login(.failed(errSecIO))) { try device.store.remove(home, everywhere: false) }
     device.keychain.work()
     #expect(device.store.servers == [home])
     #expect(device.records(synced: true) == [home])
 }
 
-@Test func serverRemovedElsewhereTakesItsLoginAlong() async throws {
+@Test func removeEverywhereLeavesAMarkWithoutAnyDetail() throws {
+    let device = try Device()
+    let (home, twin) = (try record("Home", "nb.example.com"), try record("Twin", "nb.example.com"))
+    try device.store.add(home)
+    try device.arrives(twin)
+    try device.store.remove(home, everywhere: true)
+
+    #expect(device.marks == [home.id.uuidString, twin.id.uuidString])
+    let marks = device.keychain.items.filter { $0[kSecAttrService as String] as? String == markService }
+    let allowed = [kSecClass, kSecAttrService, kSecAttrAccount, kSecAttrSynchronizable, kSecAttrAccessible, kSecValueData]
+    for mark in marks {
+        #expect(mark[kSecAttrSynchronizable as String] as? Bool == true)
+        #expect(mark[kSecAttrAccessible as String] as? String == kSecAttrAccessibleWhenUnlocked as String)
+        #expect(Set(mark.keys).isSubset(of: Set(allowed.map { $0 as String })))
+        let data = mark[kSecValueData as String] as? Data ?? Data()
+        #expect(data.isEmpty)
+    }
+}
+
+/// `goodMarks`: how many are written before one fails.
+@Test(arguments: [0, 1]) func withoutAMarkNothingIsDeleted(goodMarks: Int) async throws {
+    let device = try Device()
+    let (home, twin) = (try record("Home", "nb.example.com"), try record("Twin", "nb.example.com"))
+    try device.signIn(home)
+    try device.arrives(twin)
+    try device.store.reload()
+    let shown = device.store.servers
+    nonisolated(unsafe) var seen = 0
+    device.keychain.fail { call, query in
+        guard call == .add, query[kSecAttrService as String] as? String == markService else { return nil }
+        defer { seen += 1 }
+        return seen == goodMarks ? errSecIO : nil
+    }
+    #expect(throws: ServerListError.keychain(errSecIO)) { try device.store.remove(shown[0], everywhere: true) }
+    device.keychain.work()
+    try device.store.reload()
+
+    #expect(device.marks.isEmpty)
+    #expect(device.store.servers == shown)
+    #expect(Set(device.records(synced: true)) == [home, twin])
+    #expect(try await device.hasLogin(home.address))
+}
+
+@Test func reloadFinishesAnInterruptedRemoval() async throws {
+    let device = try Device()
+    let home = try record("Home", "nb.example.com")
+    try device.signIn(home)
+    try device.pin(home.address)
+    device.keychain.fail { call, _ in call == .delete ? errSecIO : nil }
+    #expect(throws: ServerListError.self) { try device.store.remove(home, everywhere: true) }
+    #expect(device.store.servers.isEmpty)
+    #expect(device.records(synced: true) == [home])
+
+    device.keychain.work()
+    device.relaunch()
+    try device.store.reload()
+    #expect(device.records(synced: true).isEmpty)
+    #expect(device.store.servers.isEmpty)
+    #expect(try await !device.hasLogin(home.address))
+    #expect(try !device.hasPin(home.address))
+}
+
+/// The mark and the deletion arrive separately and in any order.
+@Test(arguments: [true, false]) func markTakesServerLoginAndPinAlong(recordIsGone: Bool) async throws {
     let device = try Device()
     let (home, other) = (try record("Home", "nb.example.com"), try record("Other", "other.example.com"))
-    try device.signIn(home)
-    try device.signIn(other)
-    device.remotelyRemoved(home.id)
+    for server in [home, other] {
+        try device.signIn(server)
+        try device.pin(server.address)
+    }
+    if recordIsGone { device.remotelyRemoved(home.id) }
+    device.markArrives(home.id)
     // Usually noticed on the next launch.
     device.relaunch()
     try device.store.reload()
 
     #expect(device.store.servers == [other])
+    #expect(device.records(synced: true) == [other])
+    #expect(device.records(synced: false).isEmpty)
     #expect(try await !device.hasLogin(home.address))
+    #expect(try !device.hasPin(home.address))
     #expect(try await device.hasLogin(other.address))
+    #expect(try device.hasPin(other.address))
+}
+
+@Test func goneWithoutAMarkStaysWithItsLogin() async throws {
+    let device = try Device()
+    let (home, other) = (try record("Home", "nb.example.com"), try record("Other", "other.example.com"))
+    try device.signIn(home)
+    try device.signIn(other)
+    try device.pin(home.address)
+    try device.store.remove(other, everywhere: false)
+    device.remotelyRemoved(home.id)
+    device.remotelyRemoved(other.id)
+    device.relaunch()
+    try device.store.reload()
+
+    #expect(device.store.servers == [home])
+    #expect(device.records(synced: false) == [home])
+    #expect(device.records(synced: true).isEmpty)
+    #expect(try await device.hasLogin(home.address))
+    #expect(try device.hasPin(home.address))
+
+    // iCloud is back, with a newer name.
+    let newer = try record("Newer", "nb.example.com", id: home.id)
+    try device.arrives(newer)
+    try device.store.reload()
+    #expect(device.store.servers == [newer])
+    #expect(device.records(synced: false).isEmpty)
+
+    // The mark can also come after the deletion was noticed.
+    device.remotelyRemoved(home.id)
+    try device.store.reload()
+    #expect(device.store.servers == [newer])
+    device.markArrives(home.id)
+    try device.store.reload()
+    #expect(device.store.servers.isEmpty)
+    #expect(device.records(synced: false).isEmpty)
+    #expect(try await !device.hasLogin(home.address))
+}
+
+@Test func failedRescueIsTriedAgain() throws {
+    let device = try Device()
+    let home = try record("Home", "nb.example.com")
+    try device.store.add(home)
+    device.remotelyRemoved(home.id)
+    device.keychain.fail { call, _ in call == .add ? errSecIO : nil }
+    try device.store.reload()
+    #expect(device.store.servers == [home])
+    device.keychain.work()
+    try device.store.reload()
+    #expect(device.records(synced: false) == [home])
+}
+
+@Test func markWinsOverARecordThatComesBack() throws {
+    let device = try Device()
+    let home = try record("Home", "nb.example.com")
+    try device.store.add(home)
+    try device.store.remove(home, everywhere: true)
+    try device.arrives(home)
+    try device.store.reload()
+    #expect(device.store.servers.isEmpty)
+    #expect(device.records(synced: true).isEmpty)
+}
+
+@Test func markCountsOnceSyncIsOnAgain() async throws {
+    let device = try Device()
+    var home = try record("Home", "nb.example.com")
+    try device.signIn(home)
+    device.store.isSyncOn = false
+    device.remotelyRemoved(home.id)
+    device.markArrives(home.id)
+    home.name = "Changed here"
+    try device.store.update(home)
+    #expect(device.store.servers == [home])
+    #expect(try await device.hasLogin(home.address))
+
+    device.store.isSyncOn = true
+    #expect(device.store.isSyncOn)
+    #expect(device.store.servers.isEmpty)
+    #expect(device.records(synced: true).isEmpty)
+    #expect(device.records(synced: false).isEmpty)
+    #expect(try await !device.hasLogin(home.address))
+}
+
+@Test func removedServerCanBeAddedAgain() async throws {
+    let device = try Device()
+    let home = try record("Home", "nb.example.com")
+    try device.signIn(home)
+    try device.store.remove(home, everywhere: true)
+
+    // Even if the caller hands in the old record.
+    let again = try device.store.add(home)
+    try device.credentials.save(login, for: home.address)
+    #expect(again.id != home.id)
+    device.relaunch()
+    try device.store.reload()
+    #expect(device.store.servers == [again])
+    #expect(device.records(synced: true) == [again])
+    #expect(try await device.hasLogin(home.address))
+}
+
+/// Removed elsewhere and added here again, both while sync was off here.
+@Test func addedAgainWhileSyncWasOffStays() async throws {
+    let device = try Device()
+    let home = try record("Home", "nb.example.com")
+    try device.signIn(home)
+    device.store.isSyncOn = false
+    device.markArrives(home.id)
+    device.remotelyRemoved(home.id)
+    let again = try device.store.add(record("Again", "nb.example.com"))
+    #expect(again.name == "Again")
+    #expect(device.store.servers == [again])
+    device.store.isSyncOn = true
+    #expect(device.store.servers == [again])
+    #expect(try await device.hasLogin(home.address))
+}
+
+@Test func removeEverywhereWithSyncOffStaysHere() async throws {
+    let device = try Device()
+    let home = try record("Home", "nb.example.com")
+    try device.signIn(home)
+    try device.pin(home.address)
+    device.store.isSyncOn = false
+    try device.store.remove(home, everywhere: true)
+    #expect(device.store.servers.isEmpty)
+    #expect(device.marks.isEmpty)
+    #expect(device.records(synced: true) == [home])
+    #expect(device.records(synced: false).isEmpty)
+    #expect(try await !device.hasLogin(home.address))
+    #expect(try !device.hasPin(home.address))
+    try device.store.reload()
+    #expect(device.store.servers.isEmpty)
+
+    device.store.isSyncOn = true
+    #expect(device.store.servers == [home])
+}
+
+@Test(arguments: [true, false]) func failedPinRemovalIsReportedButStopsNothing(everywhere: Bool) async throws {
+    let device = try Device()
+    let home = try record("Home", "nb.example.com")
+    try device.signIn(home)
+    try device.pin(home.address)
+    device.keychain.fail { call, query in
+        call == .delete && query[kSecAttrService as String] as? String == pinService ? errSecIO : nil
+    }
+    #expect(throws: ServerListError.pin(.keychain(errSecIO))) { try device.store.remove(home, everywhere: everywhere) }
+    #expect(device.store.servers.isEmpty)
+    #expect(device.records(synced: true) == (everywhere ? [] : [home]))
+    #expect(try await !device.hasLogin(home.address))
+}
+
+@Test func removeHereTakesThePinAlong() throws {
+    let device = try Device()
+    let (home, other) = (try record("Home", "nb.example.com"), try record("Other", "other.example.com"))
+    for server in [home, other] {
+        try device.store.add(server)
+        try device.pin(server.address)
+    }
+    try device.store.remove(home, everywhere: false)
+    #expect(try !device.hasPin(home.address))
+    #expect(try device.hasPin(other.address))
 }
 
 @Test func leftoverLoginIsDeletedOnTheNextTry() async throws {
@@ -281,25 +558,31 @@ private func record(_ name: String, _ address: String, id: UUID = UUID()) throws
     let home = try record("Home", "nb.example.com")
     try device.signIn(home)
     device.remotelyRemoved(home.id)
+    device.markArrives(home.id)
     device.keychain.fail { call, _ in call == .delete ? errSecIO : nil }
     try device.store.reload()
     #expect(device.store.servers.isEmpty)
     device.keychain.work()
     #expect(try await device.hasLogin(home.address))
-    try device.store.reload()
+    // Turning sync off in between must not bring the server back.
+    device.store.isSyncOn = false
+    #expect(device.store.servers.isEmpty)
     #expect(try await !device.hasLogin(home.address))
 }
 
-@Test func reAddedElsewhereKeepsTheLogin() async throws {
+@Test func anotherServerAtTheAddressKeepsLoginAndPin() async throws {
     let device = try Device()
     let home = try record("Home", "nb.example.com")
     try device.signIn(home)
+    try device.pin(home.address)
     device.remotelyRemoved(home.id)
+    device.markArrives(home.id)
     let again = try record("Again", "nb.example.com")
     try device.arrives(again)
     try device.store.reload()
     #expect(device.store.servers == [again])
     #expect(try await device.hasLogin(home.address))
+    #expect(try device.hasPin(home.address))
 }
 
 /// `emptyList`: the list reads as empty while single items report the lock.
@@ -368,7 +651,7 @@ private func record(_ name: String, _ address: String, id: UUID = UUID()) throws
     #expect(try await device.hasLogin(home.address))
 
     // Bound to the old address, but it goes with the server.
-    device.remotelyRemoved(home.id)
+    device.markArrives(home.id)
     try device.store.reload()
     #expect(try await !device.hasLogin(home.address))
 }
@@ -399,7 +682,7 @@ private func record(_ name: String, _ address: String, id: UUID = UUID()) throws
     #expect(device.keychain.items.contains { $0[kSecAttrAccount as String] as? String == home.id.uuidString })
 
     // Still known, so the login goes when the server does.
-    device.remotelyRemoved(home.id)
+    device.markArrives(home.id)
     try device.store.reload()
     #expect(try await !device.hasLogin(home.address))
     #expect(try await device.hasLogin(other.address))
@@ -436,7 +719,14 @@ private func record(_ name: String, _ address: String, id: UUID = UUID()) throws
         let make = { ServerListStore(credentials: CredentialStore(), keychain: SystemKeychain(), defaults: defaults) }
         let home = try record("Home", "server-test.invalid")
         let store = make()
-        defer { try? store.remove(home, everywhere: true) }
+        let mark: [String: Any] = [
+            kSecClass as String: kSecClassGenericPassword, kSecAttrService as String: markService,
+            kSecAttrAccount as String: home.id.uuidString, kSecAttrSynchronizable as String: true,
+        ]
+        defer {
+            try? store.remove(home, everywhere: true)
+            _ = SystemKeychain().delete(mark)
+        }
 
         try store.add(home)
         #expect(stored(home, synced: true) == errSecSuccess)
@@ -453,15 +743,29 @@ private func record(_ name: String, _ address: String, id: UUID = UUID()) throws
         try store.update(renamed)
         #expect(store.servers == [renamed])
         store.isSyncOn = true
-        #expect(store.servers == [home])
+        #expect(store.servers == [renamed])
         #expect(stored(home, synced: false) == errSecItemNotFound)
 
         try store.remove(home, everywhere: false)
         #expect(store.servers.isEmpty)
         #expect(stored(home, synced: true) == errSecSuccess)
         try store.add(home)
+        try CertificatePins().confirm(String(repeating: "ab", count: 32), for: home.address)
+
+        // Gone without a mark, as after signing out of iCloud.
+        #expect(SystemKeychain().delete([
+            kSecClass as String: kSecClassGenericPassword, kSecAttrService as String: service,
+            kSecAttrAccount as String: home.id.uuidString, kSecAttrSynchronizable as String: true,
+        ]) == errSecSuccess)
+        try store.reload()
+        #expect(store.servers == [home])
+        #expect(stored(home, synced: false) == errSecSuccess)
+
         try store.remove(home, everywhere: true)
-        #expect(stored(home, synced: true) == errSecItemNotFound)
+        #expect(SystemKeychain().read(mark).status == errSecSuccess)
+        #expect(stored(home, synced: false) == errSecItemNotFound)
+        #expect(try CertificatePins().fingerprint(for: home.address) == nil)
+        #expect(store.servers.isEmpty)
     }
 
     private func stored(_ record: ServerRecord, synced: Bool) -> OSStatus {
