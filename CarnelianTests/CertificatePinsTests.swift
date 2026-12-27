@@ -113,6 +113,39 @@ private let other = String(repeating: "cd", count: 32)
     #expect(throws: CertificatePinError.keychain(errSecInteractionNotAllowed)) { try pins.remove(for: address) }
 }
 
+/// Another call adds the item between our update and our add.
+private nonisolated final class OvertakenKeychain: KeychainAccess {
+    private let stored = Mutex<Data?>(nil)
+
+    func add(_ item: [String: Any]) -> OSStatus {
+        stored.withLock { $0 = Data("theirs".utf8) }
+        return errSecDuplicateItem
+    }
+
+    func update(_ query: [String: Any], with changes: [String: Any]) -> OSStatus {
+        let data = changes[kSecValueData as String] as? Data
+        return stored.withLock {
+            guard $0 != nil else { return errSecItemNotFound }
+            $0 = data
+            return errSecSuccess
+        }
+    }
+
+    func read(_ query: [String: Any]) -> (status: OSStatus, data: Data?) {
+        stored.withLock { ($0 == nil ? errSecItemNotFound : errSecSuccess, $0) }
+    }
+
+    func delete(_ query: [String: Any]) -> OSStatus { errSecSuccess }
+}
+
+@Test func overlappingConfirmStillStores() throws {
+    let pins = CertificatePins(keychain: OvertakenKeychain())
+    let address = try ServerAddress(parsing: "192.168.1.10")
+
+    try pins.confirm(plain, for: address)
+    #expect(try pins.fingerprint(for: address) == plain)
+}
+
 @Test(arguments: ["", "AB:CD", "not a fingerprint"])
 func onlyFingerprintsAreStored(_ text: String) throws {
     let keychain = FakeKeychain()

@@ -42,6 +42,10 @@ nonisolated struct CertificatePins {
         if status == errSecItemNotFound {
             status = keychain.add(query(for: address).merging(values) { $1 })
         }
+        // Another call added it in between.
+        if status == errSecDuplicateItem {
+            status = keychain.update(query(for: address), with: values)
+        }
         guard status == errSecSuccess else { throw .keychain(status) }
     }
 

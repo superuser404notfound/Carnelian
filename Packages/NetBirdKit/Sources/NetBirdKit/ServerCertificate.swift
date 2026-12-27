@@ -1,4 +1,5 @@
 import CryptoKit
+import dnssd
 import Foundation
 import Network
 import Security
@@ -105,6 +106,19 @@ private struct DERReader {
     }
 }
 
+/// Whether a waiting connection is hopeless. Everything else may be the open prompt for the local network, which the
+/// system reports as waiting too.
+func isFinal(_ error: NWError, host: String) -> Bool {
+    switch error {
+    case .posix(let code): code == .ECONNREFUSED
+    // The server answered already, so there is no prompt.
+    case .tls: true
+    // The prompt covers names from the local network only.
+    case .dns(let code): code != kDNSServiceErr_PolicyDenied && host.contains(".") && !host.hasSuffix(".local")
+    default: false
+    }
+}
+
 /// Reads the certificate a server shows, trusted or not. It stops during the TLS handshake, so no request is ever sent.
 public func presentedCertificate(at address: ServerAddress) async throws -> CertificateSummary {
     let queue = DispatchQueue(label: "presentedCertificate")
@@ -127,8 +141,8 @@ public func presentedCertificate(at address: ServerAddress) async throws -> Cert
     )
     connection.stateUpdateHandler = { state in
         switch state {
-        // Waiting means "refused, trying again later". The user can do that better.
-        case .waiting, .failed: answer.finish(throwing: APIError.unreachable)
+        case .waiting(let error) where isFinal(error, host: address.host): answer.finish(throwing: APIError.unreachable)
+        case .failed: answer.finish(throwing: APIError.unreachable)
         default: break
         }
     }

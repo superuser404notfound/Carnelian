@@ -123,11 +123,13 @@ final class TLSTestServer: Sendable {
         _ certificate: TestCertificate,
         port: UInt16 = 0,
         asksForClientCertificate: Bool = false,
+        newestTLS: tls_protocol_version_t = .TLSv13,
         answer: @escaping @Sendable (Request) -> Answer = { _ in .http(200) }
     ) async throws {
         self.answer = answer
         let tls = NWProtocolTLS.Options()
         sec_protocol_options_set_local_identity(tls.securityProtocolOptions, sec_identity_create(certificate.identity)!)
+        sec_protocol_options_set_max_tls_protocol_version(tls.securityProtocolOptions, newestTLS)
         sec_protocol_options_add_tls_application_protocol(tls.securityProtocolOptions, "http/1.1")
 
         let parameters = NWParameters(tls: tls)
@@ -223,6 +225,60 @@ final class TLSTestServer: Sendable {
             body: String(decoding: body.prefix(length), as: UTF8.self)
         )
         return (request, Data(body.dropFirst(length)))
+    }
+}
+
+/// Sits between client and server without any key. From the client's second message on, which is when the client has
+/// accepted the certificate, it replaces everything the server says with junk.
+final class JunkRelay: Sendable {
+    private let listener: NWListener
+    private let queue = DispatchQueue(label: "JunkRelay")
+
+    var port: UInt16 { listener.port?.rawValue ?? 0 }
+
+    init(to target: UInt16) async throws {
+        let parameters = NWParameters.tcp
+        parameters.requiredLocalEndpoint = .hostPort(host: "127.0.0.1", port: .any)
+        listener = try NWListener(using: parameters)
+        listener.newConnectionHandler = { [queue] client in
+            let server = NWConnection(host: "127.0.0.1", port: .init(rawValue: target)!, using: .tcp)
+            let counter = Counter()
+            client.start(queue: queue)
+            server.start(queue: queue)
+            Self.pass(from: client, to: server) { data in
+                counter.messages.withLock { $0 += 1 }
+                return data
+            }
+            Self.pass(from: server, to: client) { data in
+                counter.messages.withLock { $0 } < 2 ? data : Data(repeating: 0x41, count: 200)
+            }
+        }
+        let (states, continuation) = AsyncStream.makeStream(of: NWListener.State.self)
+        listener.stateUpdateHandler = { continuation.yield($0) }
+        listener.start(queue: queue)
+        for await state in states {
+            if case .ready = state { break }
+            if case .failed(let error) = state { throw error }
+        }
+    }
+
+    deinit { listener.cancel() }
+
+    private final class Counter: Sendable {
+        let messages = Mutex(0)
+    }
+
+    private static func pass(
+        from source: NWConnection, to target: NWConnection, change: @escaping @Sendable (Data) -> Data
+    ) {
+        source.receive(minimumIncompleteLength: 1, maximumLength: 65_536) { data, _, isComplete, error in
+            if let data { target.send(content: change(data), completion: .contentProcessed { _ in }) }
+            if isComplete || error != nil {
+                source.cancel()
+                return target.cancel()
+            }
+            pass(from: source, to: target, change: change)
+        }
     }
 }
 #endif

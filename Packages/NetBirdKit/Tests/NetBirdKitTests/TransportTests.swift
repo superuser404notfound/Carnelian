@@ -1,4 +1,5 @@
 #if os(macOS)
+import dnssd
 import Foundation
 @testable import NetBirdKit
 import Network
@@ -18,6 +19,13 @@ private func address(_ server: TLSTestServer, host: String = "127.0.0.1") throws
 
 private func transport(_ server: TLSTestServer, pin: TestCertificate?) throws -> URLSessionTransport {
     URLSessionTransport(address: try address(server), pinnedFingerprint: pin?.fingerprint)
+}
+
+private func client(_ server: TLSTestServer, pin: TestCertificate) throws -> APIClient {
+    APIClient(
+        address: try address(server), credential: Credential.token("s3cret"),
+        isReadOnly: false, transport: try transport(server, pin: pin)
+    )
 }
 
 private func request(_ server: TLSTestServer, _ path: String = "/api/peers", method: String = "GET", body: String? = nil) throws -> URLRequest {
@@ -74,6 +82,8 @@ struct TransportTests {
     @Test(arguments: [
         "https://localhost:PORT/api/users", "http://127.0.0.1:PORT/api/users", "https://a:b@127.0.0.1:PORT/api/users",
         "//localhost:PORT/api/users", "https://127.0.0.1/api/users", "https://127.0.0.1.example.com:PORT/api/users",
+        // The final dot switches the search domains off, so this name can lead to another machine.
+        "https://127.0.0.1.:PORT/api/users",
     ])
     func redirectAwayFromTheAddressIsRefused(_ location: String) async throws {
         let certificate = try Certificates.first.get()
@@ -275,9 +285,10 @@ struct TransportTests {
     @Test func clientCertificateIsNeverShown() async throws {
         let certificate = try Certificates.first.get()
         let server = try await TLSTestServer(certificate, asksForClientCertificate: true)
-        let transport = try transport(server, pin: certificate)
+        let api = try client(server, pin: certificate)
 
-        #expect(await failure { try await transport.send(try request(server)) } is URLError)
+        #expect(await refusal { try await api.get("/api/peers") } == .unauthorized)
+        #expect(await refusal { try await api.write(.post, "/api/groups", body: .object([:])) } == .outcomeUnknown)
         #expect(server.clientCertificates == 0)
         #expect(server.requests.isEmpty)
     }
@@ -294,6 +305,27 @@ struct TransportTests {
         task.cancel()
 
         #expect((await task.value as? URLError)?.code == .cancelled)
+    }
+
+    // Whoever sits in between can break the connection without any key. That must not look like a new certificate.
+    // With TLS 1.2 this ends the handshake before anything is sent, with 1.3 the request is already on its way.
+    @Test(arguments: [
+        (tls_protocol_version_t.TLSv12, APIError.unreachable),
+        (.TLSv13, .outcomeUnknown),
+    ])
+    func junkSaysNothingAboutTheCertificate(_ version: tls_protocol_version_t, _ write: APIError) async throws {
+        let certificate = try Certificates.first.get()
+        let server = try await TLSTestServer(certificate, newestTLS: version)
+        let relay = try await JunkRelay(to: server.port)
+        let address = try ServerAddress(parsing: "127.0.0.1:\(relay.port)")
+        let api = APIClient(
+            address: address, credential: Credential.token("s3cret"), isReadOnly: false,
+            transport: URLSessionTransport(address: address, pinnedFingerprint: certificate.fingerprint)
+        )
+
+        #expect(await refusal { try await api.get("/api/peers") } == .unreachable)
+        #expect(await refusal { try await api.write(.post, "/api/groups", body: .object([:])) } == write)
+        #expect(server.requests.filter { $0.method == "POST" }.count <= 1)
     }
 
     // A kept connection the server just closed is where URLSession likes to try again on its own.
@@ -370,6 +402,20 @@ struct TransportTests {
         task.cancel()
         #expect(await task.value is CancellationError)
     }
+}
+
+// While the prompt for the local network is open, the system reports the connection as waiting.
+@Test func onlyAClearNoEndsTheWait() {
+    #expect(isFinal(.posix(.ECONNREFUSED), host: "192.168.1.10"))
+    #expect(isFinal(.tls(errSSLProtocol), host: "192.168.1.10"))
+    #expect(isFinal(.dns(DNSServiceErrorType(kDNSServiceErr_NoSuchRecord)), host: "nb.example.com"))
+    for code in [POSIXErrorCode.ENETDOWN, .EHOSTUNREACH, .ENETUNREACH, .EPERM, .ETIMEDOUT] {
+        #expect(!isFinal(.posix(code), host: "192.168.1.10"))
+    }
+    for host in ["nas.local", "nas"] {
+        #expect(!isFinal(.dns(DNSServiceErrorType(kDNSServiceErr_NoSuchRecord)), host: host))
+    }
+    #expect(!isFinal(.dns(DNSServiceErrorType(kDNSServiceErr_PolicyDenied)), host: "nb.example.com"))
 }
 
 // MARK: - Fingerprints

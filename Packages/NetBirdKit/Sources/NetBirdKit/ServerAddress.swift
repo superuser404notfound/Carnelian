@@ -95,6 +95,9 @@ public struct ServerAddress: Hashable, Codable, Sendable {
     /// addresses, taken to behave like their IPv4 side, and link-local, which counts as no.
     public var allowsFingerprintConfirmation: Bool {
         var v4 = in_addr()
+        // Other spellings like "0x08080808", "127.1" or "010.0.0.1", which not everybody reads as the same address.
+        let isOctets = host.split(separator: ".", omittingEmptySubsequences: false).allSatisfy { UInt8($0).map(String.init) == String($0) }
+        if !isOctets, inet_aton(host, &v4) == 1 || host.wholeMatch(of: /0x[0-9a-f]+/) != nil { return false }
         if inet_pton(AF_INET, host, &v4) == 1 {
             return Self.isPrivate(v4: withUnsafeBytes(of: v4) { Array($0) })
         }
@@ -107,7 +110,7 @@ public struct ServerAddress: Hashable, Codable, Sendable {
             let isLoopback = bytes.dropLast().allSatisfy { $0 == 0 } && bytes.last == 1
             return isLoopback || bytes[0] & 0xFE == 0xFC
         }
-        // Digits alone are another spelling of an IPv4 address.
+        // Digits alone are a number, not a name.
         return host.hasSuffix(".local") || (!host.contains(".") && host.contains { $0.isLetter })
     }
 

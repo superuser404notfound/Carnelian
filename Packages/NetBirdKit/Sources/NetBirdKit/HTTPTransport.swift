@@ -44,34 +44,42 @@ public final class URLSessionTransport: HTTPTransport {
             (data, response) = try await session.data(for: request, delegate: rules)
         } catch {
             // A refusal cancels the task, so URLSession reports it like a cancellation by the caller.
-            throw rules.refusal ?? certificateProblem(error, pinMatched: rules.pinMatched) ?? error
+            throw rules.refusal ?? meaning(of: error, for: request, under: rules) ?? error
         }
         if let refusal = rules.refusal { throw refusal }
         guard let response = response as? HTTPURLResponse else { throw APIError.unexpectedResponse }
         return (data, response)
     }
 
-    private func certificateProblem(_ error: any Error, pinMatched: Bool) -> APIError? {
+    private func meaning(of error: any Error, for request: URLRequest, under rules: RequestRules) -> APIError? {
+        let isRead = request.httpMethod == "GET"
         switch (error as? URLError)?.code {
+        case .cancelled, .timedOut:
+            return nil
         case .serverCertificateUntrusted, .serverCertificateHasBadDate,
              .serverCertificateHasUnknownRoot, .serverCertificateNotYetValid:
-            .certificateRejected
-        // iOS refuses an untrusted certificate for a public name even after we accepted it.
-        case .secureConnectionFailed where pinMatched:
-            .certificateRejected
+            return .certificateRejected
+        // iOS refuses an untrusted certificate for a public name even after we accepted it. Elsewhere the same code
+        // means a broken connection, and whoever breaks it must not send the user to a first confirmation.
+        case .secureConnectionFailed where rules.pinMatched && !address.allowsFingerprintConfirmation:
+            return .certificateRejected
+        case .clientCertificateRequired, .clientCertificateRejected:
+            return isRead ? .unauthorized : nil
+        // A server that insists on a client certificate just hangs up. For a write that stays an open question.
         default:
-            nil
+            return isRead && rules.askedForClientCertificate ? .unauthorized : nil
         }
     }
 }
 
 extension ServerAddress {
-    /// A link with a login in it does not count, URLSession would use that login.
+    /// A link with a login in it does not count, URLSession would use that login. Neither does a name with a final
+    /// dot: it skips the search domains, so it can lead to another machine than the name the user typed.
     func isOrigin(of url: URL) -> Bool {
         guard let parts = URLComponents(url: url, resolvingAgainstBaseURL: true),
               parts.scheme?.lowercased() == "https",
               parts.user == nil, parts.password == nil,
-              let host = parts.encodedHost,
+              let host = parts.encodedHost, !host.hasSuffix("."),
               let other = try? ServerAddress(parsing: "https://\(host):\(parts.port ?? 443)")
         else { return false }
         return other == self
@@ -98,6 +106,7 @@ private final class RequestRules: NSObject, URLSessionTaskDelegate {
     private struct State {
         var refusal: APIError?
         var pinMatched = false
+        var askedForClientCertificate = false
     }
 
     private let address: ServerAddress
@@ -106,6 +115,7 @@ private final class RequestRules: NSObject, URLSessionTaskDelegate {
 
     var refusal: APIError? { state.withLock { $0.refusal } }
     var pinMatched: Bool { state.withLock { $0.pinMatched } }
+    var askedForClientCertificate: Bool { state.withLock { $0.askedForClientCertificate } }
 
     init(address: ServerAddress, pinnedFingerprint: String?) {
         self.address = address
@@ -147,6 +157,7 @@ private final class RequestRules: NSObject, URLSessionTaskDelegate {
     ) {
         if challenge.protectionSpace.authenticationMethod == NSURLAuthenticationMethodClientCertificate {
             // Many servers only ask and also work without one.
+            state.withLock { $0.askedForClientCertificate = true }
             return completionHandler(.useCredential, nil)
         }
         // Every other answer than cancelling makes URLSession send the request again, also a write.

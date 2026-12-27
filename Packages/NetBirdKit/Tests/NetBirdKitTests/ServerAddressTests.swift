@@ -117,6 +117,9 @@ func httpsWithoutSlashesIsNotAHost(_ input: String) {
     ("[::]", false), ("[::2]", false), ("[1::1]", false), ("[2001:db8::1]", false),
     ("[::ffff:10.0.0.1]", true), ("[::ffff:127.0.0.1]", true), ("[::ffff:100.64.0.1]", false), ("[::ffff:8.8.8.8]", false),
     ("[::fffe:10.0.0.1]", false), ("[::10.0.0.1]", false),
+    ("0x08080808", false), ("0X7F000001", false), ("0x123456789abcdef01", false), ("017700000001", false),
+    ("127.1", false), ("0x7f.1", false), ("0x7f.0.0.1", false), ("0177.0.0.1", false), ("010.0.0.1", false), ("10.1", false),
+    ("0xnas", true), ("cafe", true),
 ])
 func fingerprintConfirmationWorksOnlyWhereTheSystemAllowsIt(_ input: String, _ allowed: Bool) throws {
     #expect(try ServerAddress(parsing: input).allowsFingerprintConfirmation == allowed)
