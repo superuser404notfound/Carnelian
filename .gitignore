@@ -1,0 +1,26 @@
+.DS_Store
+build/
+DerivedData/
+.build/
+.swiftpm/
+*.xcuserstate
+xcuserdata/
+
+# Generated from project.yml, Xcode rewrites them on every use.
+*.xcodeproj/xcshareddata/xcschemes/
+
+# Signing material and tokens never belong here.
+*.p8
+*.p12
+*.mobileprovision
+.env*
+
+# Local working files
+.claude/
+.superpowers/
+.worktrees/
+CLAUDE.md
+AGENTS.md
+docs/superpowers/
+Marketing/
+Screenshots/
