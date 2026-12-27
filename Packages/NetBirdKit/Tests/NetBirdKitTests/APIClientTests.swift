@@ -260,6 +260,8 @@ func unreadableRejectionHasNoMessage(_ body: String) async throws {
     (502, .serverFailure(status: 502)),
     (503, .serverFailure(status: 503)),
     (504, .serverFailure(status: 504)),
+    (520, .serverFailure(status: 520)),
+    (524, .serverFailure(status: 524)),
 ])
 func statusMapping(_ status: Int, _ expected: APIError) async throws {
     let api = try client(RecordingTransport(.status(status, "")))
@@ -278,6 +280,12 @@ func statusMapping(_ status: Int, _ expected: APIError) async throws {
     (502, .outcomeUnknown),
     (503, .outcomeUnknown),
     (504, .outcomeUnknown),
+    (520, .outcomeUnknown),
+    (521, .outcomeUnknown),
+    (522, .outcomeUnknown),
+    (523, .outcomeUnknown),
+    (524, .outcomeUnknown),
+    (525, .serverFailure(status: 525)),
 ])
 func statusMappingOnWrite(_ status: Int, _ expected: APIError) async throws {
     let transport = RecordingTransport(.status(status, ""))
@@ -366,4 +374,37 @@ private struct Careless: CredentialProviding {
 
     #expect(!everyPrint(of: api).contains("s3cret"))
     #expect(!everyPrint(of: [api]).contains("s3cret"))
+}
+
+@Test func clientNeverPrintsItsServer() throws {
+    let api = try client(RecordingTransport(.status(200, "[]")), isReadOnly: true)
+
+    #expect(!everyPrint(of: api).contains("example"))
+    #expect(!everyPrint(of: api).contains("8443"))
+}
+
+// MARK: - Main thread
+
+@MainActor @Test func largeAnswerDoesNotBlockTheMainActor() async throws {
+    let peer = #"{"id":"d0qk1abc","name":"lab","ip":"100.64.0.1","connected":true,"groups":[{"id":"g1","peers_count":2}]}"#
+    let body = "[" + Array(repeating: peer, count: 20_000).joined(separator: ",") + "]"
+    let clock = ContinuousClock()
+    let decoding = try clock.measure { _ = try JSONDecoder().decode(JSONValue.self, from: Data(body.utf8)) }
+
+    let api = try client(RecordingTransport(.status(200, body)))
+    var isDone = false
+    let load = Task {
+        defer { isDone = true }
+        return try await api.get("/api/peers")
+    }
+    var longestGap = Duration.zero
+    var last = clock.now
+    while !isDone {
+        await Task.yield()
+        longestGap = max(longestGap, last.duration(to: clock.now))
+        last = clock.now
+    }
+    guard case .array(let peers) = try await load.value else { Issue.record("No list"); return }
+    #expect(peers.count == 20_000)
+    #expect(longestGap < decoding / 2)
 }

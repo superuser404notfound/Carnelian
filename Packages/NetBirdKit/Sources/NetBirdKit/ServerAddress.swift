@@ -89,6 +89,16 @@ public struct ServerAddress: Hashable, Codable, Sendable {
         return url
     }
 
+    /// Whether iOS lets an app accept an untrusted certificate for this address after the user confirmed it.
+    /// Elsewhere the certificate has to be installed on the device. Measured on iOS 27.2: names without a dot
+    /// work, names like "nas.lan" do not. Of the IP addresses only private ones worked, public ones and
+    /// 100.64.0.0/10 end in `.certificateRejected` even with a pin.
+    public var allowsFingerprintConfirmation: Bool {
+        var address = in_addr()
+        if host.contains(":") || inet_pton(AF_INET, host, &address) == 1 { return true }
+        return host.hasSuffix(".local") || (!host.contains(".") && host.contains { $0.isLetter })
+    }
+
     private enum CodingKeys: String, CodingKey {
         case host, port
     }

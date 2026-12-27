@@ -101,3 +101,14 @@ func httpsWithoutSlashesIsNotAHost(_ input: String) {
     #expect(long == short)
     #expect(long.host == "fd00::1")
 }
+
+@Test(arguments: [
+    ("192.168.1.10:8443", true), ("127.0.0.1", true), ("[fd00::1]", true), ("[::1]:8443", true),
+    ("localhost", true), ("LOCALHOST.", true), ("nas.local", true), ("nas.home.local.", true),
+    ("nb.example.com", false), ("nas", true), ("2130706433", false), ("nas.lan", false), ("nas.notlocal", false),
+    ("nas.local.example.com", false), ("127.0.0.1.example.com", false), ("localhost.example.com", false),
+    ("1.2.3", false), ("256.1.1.1", false),
+])
+func fingerprintConfirmationWorksOnlyWhereTheSystemAllowsIt(_ input: String, _ allowed: Bool) throws {
+    #expect(try ServerAddress(parsing: input).allowsFingerprintConfirmation == allowed)
+}

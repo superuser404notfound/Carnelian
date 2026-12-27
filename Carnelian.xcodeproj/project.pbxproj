@@ -9,7 +9,11 @@
 /* Begin PBXBuildFile section */
 		0055262EA6F685690AD104D4 /* SmokeTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3F32FF09235779C5A870EDD7 /* SmokeTests.swift */; };
 		17B9A09575A0731F6A124C00 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 19F9F0E668C4231F4B8B7E0E /* Assets.xcassets */; };
+		220B6D445CFBC05E0353839C /* CertificatePins.swift in Sources */ = {isa = PBXBuildFile; fileRef = 197B646C35B257762CF6885E /* CertificatePins.swift */; };
 		356AC656E1290EC44EEA489C /* CarnelianApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 86E040A25940478A9424EF61 /* CarnelianApp.swift */; };
+		4362557C76F5B40007FA43F2 /* TestServerTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 34E16A1E5F9202C6D22D1700 /* TestServerTests.swift */; };
+		5BF70272378052CABA36FB43 /* CertificatePinsTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7B23B50A4ECC1532C50733B2 /* CertificatePinsTests.swift */; };
+		8D5CCD97FCA3AEFFC3F38DEA /* Keychain.swift in Sources */ = {isa = PBXBuildFile; fileRef = 05A469EDD965C78DBA720701 /* Keychain.swift */; };
 		DCDDA1A89DD9C7B0CFDE861B /* Localizable.xcstrings in Resources */ = {isa = PBXBuildFile; fileRef = D7C6AB48C953CC372F4E12BC /* Localizable.xcstrings */; };
 		E7DDCD8EAE64B6CBB92457A0 /* NetBirdKit in Frameworks */ = {isa = PBXBuildFile; productRef = 324D84BF600A0704C1C832F2 /* NetBirdKit */; };
 /* End PBXBuildFile section */
@@ -25,9 +29,13 @@
 /* End PBXContainerItemProxy section */
 
 /* Begin PBXFileReference section */
+		05A469EDD965C78DBA720701 /* Keychain.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Keychain.swift; sourceTree = "<group>"; };
+		197B646C35B257762CF6885E /* CertificatePins.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CertificatePins.swift; sourceTree = "<group>"; };
 		19F9F0E668C4231F4B8B7E0E /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
+		34E16A1E5F9202C6D22D1700 /* TestServerTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TestServerTests.swift; sourceTree = "<group>"; };
 		3F32FF09235779C5A870EDD7 /* SmokeTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SmokeTests.swift; sourceTree = "<group>"; };
 		4870B9AD2B11AF0344A1C6DC /* NetBirdKit */ = {isa = PBXFileReference; lastKnownFileType = folder; name = NetBirdKit; path = Packages/NetBirdKit; sourceTree = SOURCE_ROOT; };
+		7B23B50A4ECC1532C50733B2 /* CertificatePinsTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CertificatePinsTests.swift; sourceTree = "<group>"; };
 		86E040A25940478A9424EF61 /* CarnelianApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CarnelianApp.swift; sourceTree = "<group>"; };
 		B13459438AA54707B8AB1231 /* CarnelianTests.xctest */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.cfbundle; path = CarnelianTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		D7C6AB48C953CC372F4E12BC /* Localizable.xcstrings */ = {isa = PBXFileReference; lastKnownFileType = text.json.xcstrings; path = Localizable.xcstrings; sourceTree = "<group>"; };
@@ -57,6 +65,7 @@
 		190AA03C18201A41D5E6A213 /* Carnelian */ = {
 			isa = PBXGroup;
 			children = (
+				BCF7504BCC833C90CC99A602 /* Security */,
 				19F9F0E668C4231F4B8B7E0E /* Assets.xcassets */,
 				86E040A25940478A9424EF61 /* CarnelianApp.swift */,
 				D7C6AB48C953CC372F4E12BC /* Localizable.xcstrings */,
@@ -73,10 +82,21 @@
 			name = Products;
 			sourceTree = "<group>";
 		};
+		BCF7504BCC833C90CC99A602 /* Security */ = {
+			isa = PBXGroup;
+			children = (
+				197B646C35B257762CF6885E /* CertificatePins.swift */,
+				05A469EDD965C78DBA720701 /* Keychain.swift */,
+			);
+			path = Security;
+			sourceTree = "<group>";
+		};
 		D0EA4BC9FD4BDC323B4CC19E /* CarnelianTests */ = {
 			isa = PBXGroup;
 			children = (
+				7B23B50A4ECC1532C50733B2 /* CertificatePinsTests.swift */,
 				3F32FF09235779C5A870EDD7 /* SmokeTests.swift */,
+				34E16A1E5F9202C6D22D1700 /* TestServerTests.swift */,
 			);
 			path = CarnelianTests;
 			sourceTree = "<group>";
@@ -191,7 +211,9 @@
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				5BF70272378052CABA36FB43 /* CertificatePinsTests.swift in Sources */,
 				0055262EA6F685690AD104D4 /* SmokeTests.swift in Sources */,
+				4362557C76F5B40007FA43F2 /* TestServerTests.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -200,6 +222,8 @@
 			buildActionMask = 2147483647;
 			files = (
 				356AC656E1290EC44EEA489C /* CarnelianApp.swift in Sources */,
+				220B6D445CFBC05E0353839C /* CertificatePins.swift in Sources */,
+				8D5CCD97FCA3AEFFC3F38DEA /* Keychain.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

@@ -61,7 +61,7 @@ public struct APIClient: Sendable {
         } catch {
             throw isWrite && !Self.neverArrived(error) ? .outcomeUnknown : .unreachable
         }
-        return try Self.read(data, status: response.statusCode, isWrite: isWrite)
+        return try await Self.read(data, status: response.statusCode, isWrite: isWrite)
     }
 
     private func request(_ method: String, _ path: String, body: JSONValue?) throws(APIError) -> URLRequest {
@@ -110,7 +110,8 @@ public struct APIClient: Sendable {
         }
     }
 
-    private static func read(_ data: Data, status: Int, isWrite: Bool) throws(APIError) -> JSONValue {
+    /// Concurrent, or a large list would be decoded on the main thread of the screen that asked for it.
+    @concurrent private static func read(_ data: Data, status: Int, isWrite: Bool) async throws(APIError) -> JSONValue {
         switch status {
         case 200..<300:
             if data.isEmpty, isWrite { return .null }
@@ -125,7 +126,8 @@ public struct APIClient: Sendable {
         case 405, 501: throw .unsupportedByServer
         case 400..<500: throw .rejected(message: message(in: data))
         // A proxy answers these, and the server behind it may have done the work.
-        case 502, 503, 504: throw isWrite ? .outcomeUnknown : .serverFailure(status: status)
+        // 520 to 524 are Cloudflare's own.
+        case 502, 503, 504, 520...524: throw isWrite ? .outcomeUnknown : .serverFailure(status: status)
         case 500..<600: throw .serverFailure(status: status)
         default: throw .unexpectedResponse
         }
@@ -137,9 +139,9 @@ public struct APIClient: Sendable {
     }
 }
 
-// The default mirror would show the credential provider, and with it whatever the provider holds.
+// The default mirror would show the server and the credential provider, and with it whatever the provider holds.
 extension APIClient: CustomStringConvertible, CustomDebugStringConvertible, CustomReflectable {
-    public var description: String { "APIClient(\(address.origin)\(isReadOnly ? ", read only" : ""))" }
+    public var description: String { isReadOnly ? "APIClient(read only)" : "APIClient" }
     public var debugDescription: String { description }
     public var customMirror: Mirror { Mirror(self, children: [:]) }
 }
