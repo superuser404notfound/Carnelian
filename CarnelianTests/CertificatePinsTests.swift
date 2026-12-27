@@ -5,55 +5,6 @@ import Synchronization
 import Testing
 @testable import Carnelian
 
-/// Keeps items by account and remembers every query as text.
-private nonisolated final class FakeKeychain: KeychainAccess {
-    private let items = Mutex<[String: Data]>([:])
-    private let log = Mutex<[[String: String]]>([])
-    let failure: OSStatus?
-
-    init(failure: OSStatus? = nil) { self.failure = failure }
-
-    var queries: [[String: String]] { log.withLock { $0 } }
-
-    private func note(_ query: [String: Any]) -> String {
-        let text = query.mapValues { "\($0)" }
-        log.withLock { $0.append(text) }
-        return text[kSecAttrAccount as String] ?? ""
-    }
-
-    func add(_ item: [String: Any]) -> OSStatus {
-        let account = note(item)
-        if let failure { return failure }
-        let data = item[kSecValueData as String] as? Data
-        items.withLock { $0[account] = data }
-        return errSecSuccess
-    }
-
-    func update(_ query: [String: Any], with changes: [String: Any]) -> OSStatus {
-        let account = note(query.merging(changes) { $1 })
-        if let failure { return failure }
-        let data = changes[kSecValueData as String] as? Data
-        return items.withLock {
-            guard $0[account] != nil else { return errSecItemNotFound }
-            $0[account] = data
-            return errSecSuccess
-        }
-    }
-
-    func read(_ query: [String: Any]) -> (status: OSStatus, data: Data?) {
-        let account = note(query)
-        if let failure { return (failure, nil) }
-        let data = items.withLock { $0[account] }
-        return (data == nil ? errSecItemNotFound : errSecSuccess, data)
-    }
-
-    func delete(_ query: [String: Any]) -> OSStatus {
-        let account = note(query)
-        if let failure { return failure }
-        return items.withLock { $0.removeValue(forKey: account) } == nil ? errSecItemNotFound : errSecSuccess
-    }
-}
-
 private let plain = String(repeating: "ab", count: 32)
 private let shown = Array(repeating: "AB", count: 32).joined(separator: ":")
 private let other = String(repeating: "cd", count: 32)
@@ -134,6 +85,8 @@ private nonisolated final class OvertakenKeychain: KeychainAccess {
     func read(_ query: [String: Any]) -> (status: OSStatus, data: Data?) {
         stored.withLock { ($0 == nil ? errSecItemNotFound : errSecSuccess, $0) }
     }
+
+    func readAll(_ query: [String: Any]) -> (status: OSStatus, items: [[String: Any]]) { (errSecItemNotFound, []) }
 
     func delete(_ query: [String: Any]) -> OSStatus { errSecSuccess }
 }
