@@ -57,6 +57,12 @@ public enum JSONValue: Codable, Hashable, Sendable {
 
 // Lenient reading: a value of the wrong type is nil, the same as a missing one.
 extension JSONValue {
+    /// For lists the server leaves out when they are empty.
+    static func optionalList<T>(_ value: JSONValue?, _ read: (JSONValue) -> T?) -> [T]? {
+        guard let value else { return [] }
+        return value.list(read)
+    }
+
     var string: String? {
         if case .string(let value) = self { value } else { nil }
     }
@@ -82,8 +88,15 @@ extension JSONValue {
         }
     }
 
+    /// All or nothing: a list with entries left out would pass for the whole one.
+    func list<T>(_ read: (JSONValue) -> T?) -> [T]? {
+        guard let entries = array else { return nil }
+        let values = entries.compactMap(read)
+        return values.count == entries.count ? values : nil
+    }
+
     var strings: [String]? {
-        array?.compactMap(\.string)
+        list(\.string)
     }
 
     var date: Date? {

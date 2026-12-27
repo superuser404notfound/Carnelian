@@ -79,3 +79,25 @@ func refusesOdd(_ input: String) {
         #expect(throws: (any Error).self) { try JSONDecoder().decode(ServerAddress.self, from: Data(stored.utf8)) }
     }
 }
+
+@Test(arguments: ["nb.example.com:18446744073709551616", "https://[fd00::1]:18446744073709551616", "nb.example.com:65536", "nb.example.com:0"])
+func refusesPortOutOfRange(_ input: String) {
+    #expect(throws: AddressError.invalid) { try ServerAddress(parsing: input) }
+}
+
+@Test(arguments: ["http:", "http:/api", "HTTP:nb.example.com"])
+func schemeWithoutSlashesIsStillHTTP(_ input: String) {
+    #expect(throws: AddressError.notHTTPS) { try ServerAddress(parsing: input) }
+}
+
+@Test(arguments: ["https:", "https:/api", "https:nb.example.com"])
+func httpsWithoutSlashesIsNotAHost(_ input: String) {
+    #expect(throws: AddressError.invalid) { try ServerAddress(parsing: input) }
+}
+
+@Test func spellingsOfOneIPv6AddressAreOneServer() throws {
+    let long = try ServerAddress(parsing: "[FD00:0:0::1]")
+    let short = try ServerAddress(parsing: "[fd00::1]")
+    #expect(long == short)
+    #expect(long.host == "fd00::1")
+}

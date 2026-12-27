@@ -16,28 +16,28 @@ public struct Policy: RawModel {
         public var action: String? { raw["action"]?.string }
         public var isBidirectional: Bool? { raw["bidirectional"]?.bool }
         public var protocolName: String? { raw["protocol"]?.string }
-        public var ports: [String] { raw["ports"]?.strings ?? [] }
-        public var sourceGroupIDs: [String] { raw["sources"]?.array?.compactMap(\.id) ?? [] }
-        public var destinationGroupIDs: [String] { raw["destinations"]?.array?.compactMap(\.id) ?? [] }
+        // Nil means unreadable, never empty: a rule without ports allows all of them.
+        public var ports: [String]? { JSONValue.optionalList(raw["ports"], \.string) }
+        public var sourceGroupIDs: [String]? { JSONValue.optionalList(raw["sources"], \.id) }
+        public var destinationGroupIDs: [String]? { JSONValue.optionalList(raw["destinations"], \.id) }
         public var sourceResource: Resource? { raw["sourceResource"].flatMap(Resource.init) }
         public var destinationResource: Resource? { raw["destinationResource"].flatMap(Resource.init) }
 
-        public var portRanges: [PortRange] {
-            raw["port_ranges"]?.array?.compactMap { range in
+        public var portRanges: [PortRange]? {
+            JSONValue.optionalList(raw["port_ranges"]) { range in
                 guard let start = range["start"]?.int, let end = range["end"]?.int else { return nil }
                 return PortRange(start: start, end: end)
-            } ?? []
+            }
         }
 
-        /// NetBird SSH system users per source group ID. An empty list means any user, so a map
-        /// that cannot be read completely is nil rather than partly filled.
+        /// NetBird SSH system users per source group ID. An empty map means full access and an
+        /// empty user list means any user, so nil stands for a map that cannot be read.
         public var authorizedGroups: [String: [String]]? {
-            guard let groups = raw["authorized_groups"]?.object else { return nil }
+            guard let value = raw["authorized_groups"], value != .null else { return [:] }
+            guard let groups = value.object else { return nil }
             var result: [String: [String]] = [:]
-            for (groupID, value) in groups {
-                guard let entries = value.array else { return nil }
-                let users = entries.compactMap(\.string)
-                guard users.count == entries.count else { return nil }
+            for (groupID, entry) in groups {
+                guard let users = entry.strings else { return nil }
                 result[groupID] = users
             }
             return result
@@ -56,9 +56,11 @@ public struct Policy: RawModel {
     public var name: String? { raw["name"]?.string }
     public var description: String? { raw["description"]?.string }
     public var isEnabled: Bool? { raw["enabled"]?.bool }
-    public var postureCheckIDs: [String] { raw["source_posture_checks"]?.strings ?? [] }
+    public var postureCheckIDs: [String]? { JSONValue.optionalList(raw["source_posture_checks"], \.string) }
 
-    public var rules: [Rule] {
-        raw["rules"]?.array?.compactMap { $0.object == nil ? nil : Rule(raw: $0) } ?? []
+    public var rules: [Rule]? {
+        // Every policy has rules, so null is as unknown as a missing field.
+        guard let value = raw["rules"], value != .null else { return nil }
+        return value.list { $0.object == nil ? nil : Rule(raw: $0) }
     }
 }

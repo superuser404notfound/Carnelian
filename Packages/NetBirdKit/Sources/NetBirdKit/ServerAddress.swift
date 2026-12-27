@@ -17,19 +17,23 @@ public struct ServerAddress: Hashable, Codable, Sendable {
         let text = input.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !text.isEmpty else { throw .empty }
 
-        guard let components = URLComponents(string: text.contains("://") ? text : "https://" + text),
-              let scheme = components.scheme?.lowercased()
-        else { throw .invalid }
-        guard scheme != "http" else { throw .notHTTPS }
+        // Also without "//", or "http:" would read as a host named http.
+        let lowercased = text.lowercased()
+        guard !lowercased.hasPrefix("http:") else { throw .notHTTPS }
+        guard !lowercased.hasPrefix("https:") || lowercased.hasPrefix("https://") else { throw .invalid }
 
+        let spelled = text.contains("://") ? text : "https://" + text
         // "/api" is what people copy from the API docs.
-        guard scheme == "https",
+        guard let components = URLComponents(string: spelled),
+              components.scheme?.lowercased() == "https",
               components.user == nil, components.password == nil,
               components.query == nil, components.fragment == nil,
               ["", "/", "/api", "/api/"].contains(components.path),
               let host = Self.normalized(components.encodedHost ?? "")
         else { throw .invalid }
 
+        // A number too large for Int leaves `port` nil, which must not turn into 443.
+        if components.port == nil, let range = components.rangeOfPort, !range.isEmpty { throw .invalid }
         let port = components.port ?? 443
         guard (1...65535).contains(port) else { throw .invalid }
 
@@ -41,11 +45,9 @@ public struct ServerAddress: Hashable, Codable, Sendable {
         var host = encodedHost.lowercased()
 
         if host.hasPrefix("["), host.hasSuffix("]") {
-            host = String(host.dropFirst().dropLast())
-            var address = in6_addr()
             // inet_pton accepts a zone like "%en0", which means nothing on another device.
-            guard !host.contains("%"), inet_pton(AF_INET6, host, &address) == 1 else { return nil }
-            return host
+            host = String(host.dropFirst().dropLast())
+            return host.contains("%") ? nil : canonicalIPv6(host)
         }
 
         // The fully qualified spelling of the same name.
@@ -55,6 +57,16 @@ public struct ServerAddress: Hashable, Codable, Sendable {
             !label.isEmpty && label.allSatisfy { $0.isASCII && ($0.isLetter || $0.isNumber || $0 == "-" || $0 == "_") }
         }
         return isName ? host : nil
+    }
+
+    /// One spelling per address, so the keychain does not see two servers.
+    private static func canonicalIPv6(_ text: String) -> String? {
+        var address = in6_addr()
+        var buffer = [CChar](repeating: 0, count: Int(INET6_ADDRSTRLEN))
+        guard inet_pton(AF_INET6, text, &address) == 1,
+              inet_ntop(AF_INET6, &address, &buffer, socklen_t(buffer.count)) != nil
+        else { return nil }
+        return String(decoding: buffer.prefix { $0 != 0 }.map { UInt8(bitPattern: $0) }, as: UTF8.self)
     }
 
     private var bracketedHost: String {

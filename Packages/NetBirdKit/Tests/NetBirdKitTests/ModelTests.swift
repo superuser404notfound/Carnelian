@@ -96,13 +96,13 @@ func listThatIsNotAnArrayThrows(_ text: String) throws {
     #expect(list.skipped == 0)
     #expect(list.items.map(\.name) == ["All", "servers", "clients", "empty"])
     #expect(list.items.map(\.isAll) == [true, false, false, false])
-    #expect(list.items.map(\.peerIDs.count) == [2, 1, 1, 0])
-    #expect(list.items.allSatisfy { $0.issued == "api" && $0.resources.isEmpty })
+    #expect(list.items.map { $0.peerIDs?.count } == [2, 1, 1, 0])
+    #expect(list.items.allSatisfy { $0.issued == "api" && $0.resources == [] })
 }
 
 @Test func groupReadsResourcesAndKeepsUnknownValues() throws {
     let group = try #require(NetBirdGroup(raw: json(
-        #"{"id":"g","issued":"new","peers":[{"id":"p"},3,{}],"resources":[{"id":"r","type":"future"},{"type":"host"}]}"#
+        #"{"id":"g","issued":"new","peers":[{"id":"p"}],"resources":[{"id":"r","type":"future"}]}"#
     )))
     #expect(group.name == nil)
     #expect(!group.isAll)
@@ -120,7 +120,7 @@ func listThatIsNotAnArrayThrows(_ text: String) throws {
     #expect(web.isEnabled == true)
     #expect(web.description == "HTTP and HTTPS")
     #expect(web.postureCheckIDs == [])
-    let rule = try #require(web.rules.first)
+    let rule = try #require(web.rules?.first)
     #expect(rule.isEnabled == true)
     #expect(rule.action == "accept")
     #expect(rule.isBidirectional == false)
@@ -131,23 +131,29 @@ func listThatIsNotAnArrayThrows(_ text: String) throws {
     #expect(rule.destinationGroupIDs == ["dcon24a1hlvs73c3vk70"])
     #expect(rule.sourceResource == nil)
     #expect(rule.destinationResource == nil)
-    #expect(rule.authorizedGroups == nil)
+    #expect(rule.authorizedGroups == [:])
+    for policy in list.items {
+        for rule in try #require(policy.rules) {
+            #expect(rule.ports != nil && rule.portRanges != nil)
+            #expect(rule.sourceGroupIDs != nil && rule.destinationGroupIDs != nil)
+        }
+        #expect(policy.postureCheckIDs != nil)
+    }
 }
 
 @Test func policyReadsResourcesRangesAndSSHUsers() throws {
     let policy = try #require(Policy(raw: json("""
         {"id":"p","source_posture_checks":["c"],"rules":[
           {"protocol":"netbird-ssh","sourceResource":{"id":"r","type":"peer"},"destinationResource":{"id":"s"},
-           "port_ranges":[{"start":1,"end":9},{"start":"1","end":2},7],
-           "authorized_groups":{"a":["root"],"b":[],"c":null}},
-          "not a rule"
+           "port_ranges":[{"start":1,"end":9}],
+           "authorized_groups":{"a":["root"],"b":[],"c":null}}
         ]}
         """)))
     #expect(policy.name == nil)
     #expect(policy.isEnabled == nil)
     #expect(policy.postureCheckIDs == ["c"])
-    #expect(policy.rules.count == 1)
-    let rule = try #require(policy.rules.first)
+    #expect(policy.rules?.count == 1)
+    let rule = try #require(policy.rules?.first)
     #expect(rule.protocolName == "netbird-ssh")
     #expect(rule.sourceResource == Resource(id: "r", type: "peer"))
     #expect(rule.destinationResource == Resource(id: "s", type: nil))
@@ -156,10 +162,79 @@ func listThatIsNotAnArrayThrows(_ text: String) throws {
 }
 
 // An empty user list means "any system user", so a half-read map must not look like one.
-@Test(arguments: [#"{"a":"root"}"#, #"{"a":[1]}"#, #"["a"]"#])
+@Test(arguments: [#"{"a":"root"}"#, #"{"a":[1]}"#, #"{"a":["root"],"b":5}"#, #"["a"]"#, #""a""#])
 func unreadableSSHUsersAreUnknown(_ users: String) throws {
     let policy = try #require(Policy(raw: json(#"{"id":"p","rules":[{"authorized_groups":\#(users)}]}"#)))
-    #expect(policy.rules.first?.authorizedGroups == nil)
+    let rule = try #require(policy.rules?.first)
+    #expect(rule.authorizedGroups == nil)
+}
+
+private func rule(_ fields: String) throws -> Policy.Rule {
+    let policy = try #require(Policy(raw: json(#"{"id":"p","rules":[{\#(fields)}]}"#)))
+    return try #require(policy.rules?.first)
+}
+
+@Test(arguments: ["", #""authorized_groups":null"#])
+func absentSSHUsersAreAnEmptyMap(_ fields: String) throws {
+    #expect(try rule(fields).authorizedGroups == [:])
+}
+
+@Test(arguments: ["", #""ports":null,"port_ranges":null,"sources":null,"destinations":null"#])
+func listsLeftOutOfARuleAreEmpty(_ fields: String) throws {
+    let rule = try rule(fields)
+    #expect(rule.ports == [])
+    #expect(rule.portRanges == [])
+    #expect(rule.sourceGroupIDs == [])
+    #expect(rule.destinationGroupIDs == [])
+}
+
+// No ports means all ports in NetBird, so a list that cannot be read must not look empty.
+@Test(arguments: [#"[80]"#, #""80""#, #"["80",443]"#, "{}"])
+func unreadablePortsAreUnknown(_ ports: String) throws {
+    #expect(try rule(#""ports":\#(ports)"#).ports == nil)
+}
+
+@Test(arguments: [#"[{"start":1,"end":9},{"start":"1","end":2}]"#, #"[{"start":1}]"#, "[7]", "7"])
+func unreadablePortRangesAreUnknown(_ ranges: String) throws {
+    #expect(try rule(#""port_ranges":\#(ranges)"#).portRanges == nil)
+}
+
+@Test(arguments: [#"[{"id":"g"},{"name":"no id"}]"#, #"[{"id":"g"},"h"]"#, #""g""#])
+func unreadableSourcesAndDestinationsAreUnknown(_ groups: String) throws {
+    #expect(try rule(#""sources":\#(groups)"#).sourceGroupIDs == nil)
+    #expect(try rule(#""destinations":\#(groups)"#).destinationGroupIDs == nil)
+}
+
+@Test(arguments: [
+    #"{"id":"p"}"#, #"{"id":"p","rules":null}"#, #"{"id":"p","rules":"all"}"#,
+    #"{"id":"p","rules":[{},"not a rule"]}"#,
+])
+func unreadableRulesAreUnknown(_ text: String) throws {
+    #expect(try #require(Policy(raw: json(text))).rules == nil)
+}
+
+@Test func readsAbsentAndUnreadablePostureChecksApart() throws {
+    func checks(_ fields: String) throws -> [String]? {
+        try #require(Policy(raw: json(#"{"id":"p"\#(fields)}"#))).postureCheckIDs
+    }
+    #expect(try checks("") == [])
+    #expect(try checks(#","source_posture_checks":null"#) == [])
+    #expect(try checks(#","source_posture_checks":["c",1]"#) == nil)
+    #expect(try checks(#","source_posture_checks":"c""#) == nil)
+}
+
+@Test func readsGroupListsAllOrNothing() throws {
+    func group(_ fields: String) throws -> NetBirdGroup {
+        try #require(NetBirdGroup(raw: json(#"{"id":"g"\#(fields)}"#)))
+    }
+    #expect(try group("").peerIDs == nil)
+    #expect(try group("").resources == [])
+    #expect(try group(#","peers":null,"resources":null"#).peerIDs == [])
+    #expect(try group(#","peers":null,"resources":null"#).resources == [])
+    #expect(try group(#","peers":"p","resources":"r""#).peerIDs == nil)
+    #expect(try group(#","peers":"p","resources":"r""#).resources == nil)
+    #expect(try group(#","peers":[{"id":"p"},3]"#).peerIDs == nil)
+    #expect(try group(#","resources":[{"id":"r"},{"type":"host"}]"#).resources == nil)
 }
 
 @Test func recordedCurrentUserMayDoEverything() throws {

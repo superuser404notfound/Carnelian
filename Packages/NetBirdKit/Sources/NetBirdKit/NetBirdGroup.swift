@@ -27,6 +27,7 @@ public struct NetBirdGroup: RawModel {
     public var name: String? { raw["name"]?.string }
     public var issued: String? { raw["issued"]?.string }
     public var isAll: Bool { name == "All" }
-    public var peerIDs: [String] { raw["peers"]?.array?.compactMap(\.id) ?? [] }
-    public var resources: [Resource] { raw["resources"]?.array?.compactMap(Resource.init) ?? [] }
+    /// Nil when unknown.
+    public var peerIDs: [String]? { raw["peers"]?.list(\.id) }
+    public var resources: [Resource]? { JSONValue.optionalList(raw["resources"], Resource.init) }
 }
