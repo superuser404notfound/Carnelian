@@ -1,0 +1,86 @@
+name: Carnelian
+options:
+  bundleIdPrefix: de.superuser404
+  deploymentTarget:
+    iOS: "26.0"
+  createIntermediateGroups: true
+  groupSortPosition: top
+  # Writes LastUpgradeCheck, so Xcode stops offering its "recommended settings" upgrade, which
+  # would only edit the generated project.
+  xcodeVersion: "27.0"
+settings:
+  base:
+    MARKETING_VERSION: "0.1.0"
+    CURRENT_PROJECT_VERSION: "1"
+    SWIFT_VERSION: "6.0"
+    # XcodeGen does not set this the way Xcode's template does, so Xcode would offer to "fix" it.
+    DEAD_CODE_STRIPPING: YES
+    DEVELOPMENT_TEAM: 4NY63S72W9
+    CODE_SIGN_STYLE: Automatic
+    SWIFT_APPROACHABLE_CONCURRENCY: YES
+    SWIFT_UPCOMING_FEATURE_MEMBER_IMPORT_VISIBILITY: YES
+    SWIFT_DEFAULT_ACTOR_ISOLATION: MainActor
+    SWIFT_EMIT_LOC_STRINGS: YES
+    LOCALIZATION_PREFERS_STRING_CATALOGS: YES
+    STRING_CATALOG_GENERATE_SYMBOLS: YES
+    ASSETCATALOG_COMPILER_GENERATE_SWIFT_ASSET_SYMBOL_EXTENSIONS: YES
+  configs:
+    Release:
+      VALIDATE_PRODUCT: YES
+packages:
+  NetBirdKit:
+    path: Packages/NetBirdKit
+targets:
+  Carnelian:
+    type: application
+    platform: iOS
+    sources:
+      - path: Carnelian
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: de.superuser404.Carnelian
+        TARGETED_DEVICE_FAMILY: "1,2"
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
+        GENERATE_INFOPLIST_FILE: YES
+        # Without App Intents the metadata step only prints a warning. Remove this with the first intent.
+        LM_SKIP_METADATA_EXTRACTION: YES
+        INFOPLIST_KEY_NSFaceIDUsageDescription: Carnelian uses Face ID to unlock your saved server logins.
+        INFOPLIST_KEY_ITSAppUsesNonExemptEncryption: NO
+        INFOPLIST_KEY_UILaunchScreen_Generation: YES
+        INFOPLIST_KEY_UISupportedInterfaceOrientations_iPad: UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight
+        INFOPLIST_KEY_UISupportedInterfaceOrientations_iPhone: UIInterfaceOrientationPortrait UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight
+    dependencies:
+      - package: NetBirdKit
+  CarnelianTests:
+    type: bundle.unit-test
+    platform: iOS
+    sources:
+      - path: CarnelianTests
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: de.superuser404.CarnelianTests
+        TARGETED_DEVICE_FAMILY: "1,2"
+        GENERATE_INFOPLIST_FILE: YES
+        SWIFT_EMIT_LOC_STRINGS: NO
+        LM_SKIP_METADATA_EXTRACTION: YES
+        TEST_HOST: $(BUILT_PRODUCTS_DIR)/Carnelian.app/Carnelian
+        BUNDLE_LOADER: $(TEST_HOST)
+    dependencies:
+      - target: Carnelian
+schemes:
+  Carnelian:
+    build:
+      targets:
+        Carnelian: all
+    test:
+      targets:
+        - CarnelianTests
+  CarnelianTests:
+    build:
+      targets:
+        Carnelian: all
+        CarnelianTests: [test]
+    test:
+      targets:
+        - CarnelianTests
