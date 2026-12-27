@@ -108,6 +108,15 @@ func httpsWithoutSlashesIsNotAHost(_ input: String) {
     ("nb.example.com", false), ("nas", true), ("2130706433", false), ("nas.lan", false), ("nas.notlocal", false),
     ("nas.local.example.com", false), ("127.0.0.1.example.com", false), ("localhost.example.com", false),
     ("1.2.3", false), ("256.1.1.1", false),
+    ("126.255.255.255", false), ("127.255.255.255", true), ("128.0.0.0", false),
+    ("9.255.255.255", false), ("10.0.0.0", true), ("10.255.255.255", true), ("11.0.0.0", false),
+    ("172.15.255.255", false), ("172.16.0.1", true), ("172.31.255.255", true), ("172.32.0.0", false),
+    ("192.167.255.255", false), ("192.168.0.0", true), ("192.168.255.255", true), ("192.169.0.0", false),
+    ("100.64.0.1", false), ("100.127.255.255", false), ("169.254.1.1", false), ("8.8.8.8", false), ("0.0.0.0", false),
+    ("[fbff::1]", false), ("[fc00::1]", true), ("[fdff::1]", true), ("[fe00::1]", false), ("[fe80::1]", false),
+    ("[::]", false), ("[::2]", false), ("[1::1]", false), ("[2001:db8::1]", false),
+    ("[::ffff:10.0.0.1]", true), ("[::ffff:127.0.0.1]", true), ("[::ffff:100.64.0.1]", false), ("[::ffff:8.8.8.8]", false),
+    ("[::fffe:10.0.0.1]", false), ("[::10.0.0.1]", false),
 ])
 func fingerprintConfirmationWorksOnlyWhereTheSystemAllowsIt(_ input: String, _ allowed: Bool) throws {
     #expect(try ServerAddress(parsing: input).allowsFingerprintConfirmation == allowed)

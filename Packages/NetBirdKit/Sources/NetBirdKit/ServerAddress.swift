@@ -90,13 +90,32 @@ public struct ServerAddress: Hashable, Codable, Sendable {
     }
 
     /// Whether iOS lets an app accept an untrusted certificate for this address after the user confirmed it.
-    /// Elsewhere the certificate has to be installed on the device. Measured on iOS 27.2: names without a dot
-    /// work, names like "nas.lan" do not. Of the IP addresses only private ones worked, public ones and
-    /// 100.64.0.0/10 end in `.certificateRejected` even with a pin.
+    /// Elsewhere the certificate has to be installed on the device. The private ranges are measured on iOS 27.2.
+    /// 100.64.0.0/10, where NetBird puts its peers, does not work there. Not measured: ::1 and IPv4-mapped
+    /// addresses, taken to behave like their IPv4 side, and link-local, which counts as no.
     public var allowsFingerprintConfirmation: Bool {
-        var address = in_addr()
-        if host.contains(":") || inet_pton(AF_INET, host, &address) == 1 { return true }
+        var v4 = in_addr()
+        if inet_pton(AF_INET, host, &v4) == 1 {
+            return Self.isPrivate(v4: withUnsafeBytes(of: v4) { Array($0) })
+        }
+        var v6 = in6_addr()
+        if inet_pton(AF_INET6, host, &v6) == 1 {
+            let bytes = withUnsafeBytes(of: v6) { Array($0) }
+            if bytes.starts(with: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0xFF, 0xFF]) {
+                return Self.isPrivate(v4: Array(bytes.suffix(4)))
+            }
+            let isLoopback = bytes.dropLast().allSatisfy { $0 == 0 } && bytes.last == 1
+            return isLoopback || bytes[0] & 0xFE == 0xFC
+        }
+        // Digits alone are another spelling of an IPv4 address.
         return host.hasSuffix(".local") || (!host.contains(".") && host.contains { $0.isLetter })
+    }
+
+    private static func isPrivate(v4 bytes: [UInt8]) -> Bool {
+        switch (bytes[0], bytes[1]) {
+        case (127, _), (10, _), (172, 16...31), (192, 168): true
+        default: false
+        }
     }
 
     private enum CodingKeys: String, CodingKey {
