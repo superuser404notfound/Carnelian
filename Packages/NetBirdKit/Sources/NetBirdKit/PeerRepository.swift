@@ -1,0 +1,148 @@
+public enum SaveOutcome<M: Sendable>: Sendable {
+    case saved(M)
+    /// Nothing was sent. Ask the user, then save again with `overwrite` or drop the edit.
+    case conflict([FieldConflict])
+    /// `current` is what the server had right after, nil when it could not be asked.
+    case outcomeUnknown(current: M?)
+}
+
+/// Group IDs. A group that already was as wanted is in neither list.
+public struct GroupChangeResult: Equatable, Sendable {
+    public let changed: [String]
+    /// Not confirmed as changed. After a lost connection the server may still have done it.
+    public let failed: [String]
+
+    public init(changed: [String], failed: [String]) {
+        self.changed = changed
+        self.failed = failed
+    }
+}
+
+public struct PeerRepository: Sendable {
+    private let client: APIClient
+
+    public init(client: APIClient) {
+        self.client = client
+    }
+
+    public func peers() async throws(APIError) -> ModelList<Peer> {
+        try ModelList(raw: await client.get("/api/peers"))
+    }
+
+    public func peer(id: String) async throws(APIError) -> Peer {
+        guard let peer = Peer(raw: try await client.get(Self.path(id))), peer.id == id else { throw .unexpectedResponse }
+        return peer
+    }
+
+    /// These carry fewer fields than the peers from `peers()`.
+    public func accessiblePeers(id: String) async throws(APIError) -> ModelList<Peer> {
+        try ModelList(raw: await client.get(Self.path(id) + "/accessible-peers"))
+    }
+
+    public func delete(id: String) async throws(APIError) {
+        _ = try await client.write(.delete, Self.path(id), body: nil)
+    }
+
+    /// `original` is the peer the user started from. The edits go on top of what the server has now.
+    /// `overwrite` skips the question about fields that somebody else changed too, everything else of theirs stays.
+    /// Throws `.unexpectedResponse` without writing when an edit is not for a writable field or the peer is incomplete.
+    public func save(
+        _ original: Peer,
+        edits: [String: JSONValue],
+        overwrite: Bool
+    ) async throws(APIError) -> SaveOutcome<Peer> {
+        guard !client.isReadOnly else { throw .readOnly }
+        guard RequestShape.peer.accepts(edits) else { throw .unexpectedResponse }
+
+        let fresh = try await peer(id: original.id)
+        guard RequestShape.peer.isComplete(fresh.raw) else { throw .unexpectedResponse }
+
+        let changes = ObjectMerge.changes(in: edits, from: original.raw)
+        let merged: JSONValue
+        switch ObjectMerge.apply(edits: changes, original: overwrite ? fresh.raw : original.raw, current: fresh.raw) {
+        case .conflict(let conflicts): return .conflict(conflicts)
+        case .ready(let value): merged = value
+        }
+        guard merged != fresh.raw else { return .saved(fresh) }
+
+        guard var body = RequestShape.peer.request(from: merged).object else { throw .unexpectedResponse }
+        // The server keeps an address that is left out. Sending an unedited one could undo a change made just now.
+        for field in ["ip", "ipv6"] where changes[field] == nil { body[field] = nil }
+
+        do {
+            let answer = try await client.write(.put, Self.path(original.id), body: .object(body))
+            if let saved = Peer(raw: answer), saved.id == original.id { return .saved(saved) }
+        } catch {
+            guard error == .outcomeUnknown else { throw error }
+        }
+        return .outcomeUnknown(current: try? await peer(id: original.id))
+    }
+
+    /// Changes only the groups that differ between `from` and `to`, one after another. The server has no request
+    /// for all of them at once, so some can fail while others are changed.
+    /// The group All cannot be changed and counts as failed when it would have to be.
+    public func setGroups(
+        peerID: String,
+        from: Set<String>,
+        to: Set<String>
+    ) async throws(APIError) -> GroupChangeResult {
+        guard !client.isReadOnly else { throw .readOnly }
+        guard !peerID.isEmpty else { throw .unexpectedResponse }
+
+        // Joining first: leaving may cut the connection to the server that the rest still needs.
+        let steps = to.subtracting(from).sorted().map { (id: $0, joins: true) }
+            + from.subtracting(to).sorted().map { (id: $0, joins: false) }
+        var changed: [String] = []
+        var failed: [String] = []
+        for (index, step) in steps.enumerated() {
+            do {
+                switch try await setMembership(of: peerID, in: step.id, to: step.joins) {
+                case .changed: changed.append(step.id)
+                case .alreadyDone: break
+                case .failed: failed.append(step.id)
+                }
+            } catch {
+                guard error == .unauthorized || error == .unreachable else {
+                    failed.append(step.id)
+                    continue
+                }
+                failed += steps[index...].map(\.id)
+                break
+            }
+        }
+        return GroupChangeResult(changed: changed, failed: failed)
+    }
+
+    private enum Step {
+        case changed, alreadyDone, failed
+    }
+
+    private func setMembership(of peerID: String, in groupID: String, to joins: Bool) async throws(APIError) -> Step {
+        let path = "/api/groups/" + APIClient.pathComponent(groupID)
+        // Loaded right before the PUT, which replaces the whole member list.
+        let group = try await client.get(path)
+        guard group.id == groupID, RequestShape.group.isComplete(group),
+              let members = group["peers"]?.list(\.id)
+        else { return .failed }
+        if members.contains(peerID) == joins { return .alreadyDone }
+        guard group["name"]?.string != "All", var body = RequestShape.group.request(from: group).object
+        else { return .failed }
+
+        let wanted = joins ? members + [peerID] : members.filter { $0 != peerID }
+        body["peers"] = .array(wanted.map(JSONValue.string))
+
+        var answer: JSONValue?
+        do {
+            answer = try await client.write(.put, path, body: .object(body))
+        } catch {
+            guard error == .outcomeUnknown else { throw error }
+        }
+        if answer?.id != groupID || answer?["peers"]?.list(\.id) == nil { answer = try await client.get(path) }
+        guard let answer, answer.id == groupID, let after = answer["peers"]?.list(\.id) else { return .failed }
+        return after.contains(peerID) == joins ? .changed : .failed
+    }
+
+    private static func path(_ id: String) -> String {
+        "/api/peers/" + APIClient.pathComponent(id)
+    }
+}

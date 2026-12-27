@@ -10,7 +10,7 @@ public enum WriteMethod: String, Sendable {
 public struct APIClient: Sendable {
     private let address: ServerAddress
     private let credential: any CredentialProviding
-    private let isReadOnly: Bool
+    let isReadOnly: Bool
     private let transport: any HTTPTransport
 
     public init(
