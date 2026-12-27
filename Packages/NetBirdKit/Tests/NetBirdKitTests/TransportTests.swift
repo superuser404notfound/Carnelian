@@ -21,10 +21,11 @@ private func transport(_ server: TLSTestServer, pin: TestCertificate?) throws ->
     URLSessionTransport(address: try address(server), pinnedFingerprint: pin?.fingerprint)
 }
 
-private func client(_ server: TLSTestServer, pin: TestCertificate) throws -> APIClient {
-    APIClient(
-        address: try address(server), credential: Credential.token("s3cret"),
-        isReadOnly: false, transport: try transport(server, pin: pin)
+private func client(port: UInt16, pin: TestCertificate?) throws -> APIClient {
+    let address = try ServerAddress(parsing: "127.0.0.1:\(port)")
+    return APIClient(
+        address: address, credential: Credential.token("s3cret"), isReadOnly: false,
+        transport: URLSessionTransport(address: address, pinnedFingerprint: pin?.fingerprint)
     )
 }
 
@@ -202,8 +203,9 @@ struct TransportTests {
         #expect(certificateVerdict(isSystemTrusted: false, presented: "aa", pinned: nil) == .refused(.certificateRejected))
         #expect(certificateVerdict(isSystemTrusted: false, presented: "aa", pinned: "bb")
             == .refused(.certificateChanged(old: "BB", new: "AA")))
-        #expect(certificateVerdict(isSystemTrusted: false, presented: nil, pinned: "bb") == .refused(.certificateRejected))
-        #expect(certificateVerdict(isSystemTrusted: false, presented: nil, pinned: "") == .refused(.certificateRejected))
+        // Refused as well, but without a certificate there is nothing to say about one.
+        #expect(certificateVerdict(isSystemTrusted: false, presented: nil, pinned: "bb") == .refused(.unreachable))
+        #expect(certificateVerdict(isSystemTrusted: false, presented: nil, pinned: nil) == .refused(.unreachable))
     }
 
     @Test func requestsAtTheSameTimeAllLearnTheReason() async throws {
@@ -282,13 +284,15 @@ struct TransportTests {
         }
     }
 
-    @Test func clientCertificateIsNeverShown() async throws {
+    // With TLS 1.2 the server ends the handshake, so the write was certainly not sent.
+    @Test(arguments: [(tls_protocol_version_t.TLSv12, APIError.unreachable), (.TLSv13, .outcomeUnknown)])
+    func clientCertificateIsNeverShown(_ version: tls_protocol_version_t, _ write: APIError) async throws {
         let certificate = try Certificates.first.get()
-        let server = try await TLSTestServer(certificate, asksForClientCertificate: true)
-        let api = try client(server, pin: certificate)
+        let server = try await TLSTestServer(certificate, asksForClientCertificate: true, newestTLS: version)
+        let api = try client(port: server.port, pin: certificate)
 
         #expect(await refusal { try await api.get("/api/peers") } == .unauthorized)
-        #expect(await refusal { try await api.write(.post, "/api/groups", body: .object([:])) } == .outcomeUnknown)
+        #expect(await refusal { try await api.write(.post, "/api/groups", body: .object([:])) } == write)
         #expect(server.clientCertificates == 0)
         #expect(server.requests.isEmpty)
     }
@@ -307,26 +311,61 @@ struct TransportTests {
         #expect((await task.value as? URLError)?.code == .cancelled)
     }
 
-    // Whoever sits in between can break the connection without any key. That must not look like a new certificate.
-    // With TLS 1.2 this ends the handshake before anything is sent, with 1.3 the request is already on its way.
-    @Test(arguments: [
-        (tls_protocol_version_t.TLSv12, APIError.unreachable),
-        (.TLSv13, .outcomeUnknown),
-    ])
-    func junkSaysNothingAboutTheCertificate(_ version: tls_protocol_version_t, _ write: APIError) async throws {
-        let certificate = try Certificates.first.get()
-        let server = try await TLSTestServer(certificate, newestTLS: version)
-        let relay = try await JunkRelay(to: server.port)
-        let address = try ServerAddress(parsing: "127.0.0.1:\(relay.port)")
-        let api = APIClient(
-            address: address, credential: Credential.token("s3cret"), isReadOnly: false,
-            transport: URLSessionTransport(address: address, pinnedFingerprint: certificate.fingerprint)
-        )
+    // MARK: - Somebody without a key
+
+    // Whoever sits in between can end a connection with bytes of his choice, and URLSession turns them into errors
+    // about certificates. None of that may read like a word about the server's certificate or the login.
+
+    @Test(arguments: [40, 42, 43, 44, 45, 46, 48, 49, 51, 116], [false, true])
+    func alertInsteadOfACertificateSaysNothing(_ code: UInt8, _ isPinned: Bool) async throws {
+        let pin = isPinned ? try Certificates.first.get() : nil
+        let meddler = try await Meddler(inFrontOf: nil, fromMessage: 1, says: Meddler.alert(code))
+        let api = try client(port: meddler.port, pin: pin)
 
         #expect(await refusal { try await api.get("/api/peers") } == .unreachable)
-        #expect(await refusal { try await api.write(.post, "/api/groups", body: .object([:])) } == write)
-        #expect(server.requests.filter { $0.method == "POST" }.count <= 1)
+        #expect(await refusal { try await api.write(.post, "/api/groups", body: .object([:])) } == .unreachable)
     }
+
+    enum Moment: CaseIterable {
+        /// The certificate is accepted, the handshake is not over, nothing was sent.
+        case oldHandshake
+        case oldAfterRequest
+        /// TLS 1.3 sends the request together with the end of the handshake.
+        case newAfterRequest
+
+        var version: tls_protocol_version_t { self == .newAfterRequest ? .TLSv13 : .TLSv12 }
+        var message: Int { self == .oldAfterRequest ? 3 : 2 }
+        /// What was sent may have been done.
+        var write: APIError { self == .oldHandshake ? .unreachable : .outcomeUnknown }
+    }
+
+    @Test(arguments: Moment.allCases, [Meddler.junk, Meddler.alert(42), Meddler.alert(48), Meddler.alert(116)])
+    func bytesAfterTheCertificateSayNothing(_ moment: Moment, _ bytes: Data) async throws {
+        let certificate = try Certificates.first.get()
+        let server = try await TLSTestServer(certificate, newestTLS: moment.version) { _ in .silence }
+
+        let reading = try await Meddler(inFrontOf: server.port, fromMessage: moment.message, says: bytes)
+        let read = try client(port: reading.port, pin: certificate)
+        #expect(await refusal { try await read.get("/api/peers") } == .unreachable)
+
+        let writing = try await Meddler(inFrontOf: server.port, fromMessage: moment.message, says: bytes)
+        let write = try client(port: writing.port, pin: certificate)
+        #expect(await refusal { try await write.write(.post, "/api/groups", body: .object([:])) } == moment.write)
+        #expect(server.requests.filter { $0.method == "POST" }.count <= (moment == .oldHandshake ? 0 : 1))
+    }
+
+    // The first connection reaches the server and is asked for a client certificate. The next one never does.
+    @Test(arguments: [(tls_protocol_version_t.TLSv12, 3), (.TLSv13, 2)], [UInt8(42), 48, 116])
+    func questionFromAnEarlierConnectionDoesNotCount(_ setup: (tls_protocol_version_t, Int), _ code: UInt8) async throws {
+        let certificate = try Certificates.first.get()
+        let server = try await TLSTestServer(certificate, asksForClientCertificate: true, newestTLS: setup.0)
+        let meddler = try await Meddler(inFrontOf: server.port, fromMessage: setup.1, says: Meddler.alert(code))
+        let api = try client(port: meddler.port, pin: certificate)
+
+        #expect(await refusal { try await api.get("/api/peers") } == .unreachable)
+    }
+
+    // MARK: - Lost writes
 
     // A kept connection the server just closed is where URLSession likes to try again on its own.
     @Test(arguments: ["POST", "PUT", "DELETE"], [false, true])
@@ -380,6 +419,16 @@ struct TransportTests {
         await server.stop()
 
         #expect(await refusal { try await presentedCertificate(at: address) } == .unreachable)
+    }
+
+    @Test(arguments: [Meddler.alert(42), Meddler.alert(48), Meddler.alert(116), Meddler.junk])
+    func presentedCertificateWithoutOneIsUnreachable(_ bytes: Data) async throws {
+        let meddler = try await Meddler(inFrontOf: nil, fromMessage: 1, says: bytes)
+        let address = try ServerAddress(parsing: "127.0.0.1:\(meddler.port)")
+        let started = ContinuousClock.now
+
+        #expect(await refusal { try await presentedCertificate(at: address) } == .unreachable)
+        #expect(started.duration(to: .now) < .seconds(10))
     }
 
     @Test func presentedCertificateCanBeCancelled() async throws {

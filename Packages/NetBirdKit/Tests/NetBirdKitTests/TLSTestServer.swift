@@ -228,29 +228,42 @@ final class TLSTestServer: Sendable {
     }
 }
 
-/// Sits between client and server without any key. From the client's second message on, which is when the client has
-/// accepted the certificate, it replaces everything the server says with junk.
-final class JunkRelay: Sendable {
+/// Sits in front of a server, or in place of one, without any key. From the given message of the client on it answers
+/// everything with its own bytes. It keeps doing so on new connections, because URLSession tries a GET again.
+final class Meddler: Sendable {
+    static let junk = Data(repeating: 0x41, count: 200)
+    /// A fatal TLS alert that anybody can send while the connection is not encrypted yet.
+    static func alert(_ code: UInt8) -> Data { Data([0x15, 0x03, 0x03, 0x00, 0x02, 0x02, code]) }
+
+    private final class Counter: Sendable {
+        let messages = Mutex(0)
+    }
+
     private let listener: NWListener
-    private let queue = DispatchQueue(label: "JunkRelay")
+    private let queue = DispatchQueue(label: "Meddler")
 
     var port: UInt16 { listener.port?.rawValue ?? 0 }
 
-    init(to target: UInt16) async throws {
+    init(inFrontOf target: UInt16?, fromMessage first: Int, says bytes: Data) async throws {
         let parameters = NWParameters.tcp
         parameters.requiredLocalEndpoint = .hostPort(host: "127.0.0.1", port: .any)
         listener = try NWListener(using: parameters)
+        let counter = Counter()
         listener.newConnectionHandler = { [queue] client in
-            let server = NWConnection(host: "127.0.0.1", port: .init(rawValue: target)!, using: .tcp)
-            let counter = Counter()
+            let server = target.map { NWConnection(host: "127.0.0.1", port: .init(rawValue: $0)!, using: .tcp) }
             client.start(queue: queue)
-            server.start(queue: queue)
-            Self.pass(from: client, to: server) { data in
-                counter.messages.withLock { $0 += 1 }
-                return data
+            server?.start(queue: queue)
+            Self.read(client) { data in
+                guard let data else { return server?.cancel() ?? () }
+                server?.send(content: data, completion: .contentProcessed { _ in })
+                let count = counter.messages.withLock { $0 += 1; return $0 }
+                if count >= first { client.send(content: bytes, completion: .contentProcessed { _ in }) }
             }
-            Self.pass(from: server, to: client) { data in
-                counter.messages.withLock { $0 } < 2 ? data : Data(repeating: 0x41, count: 200)
+            guard let server else { return }
+            Self.read(server) { data in
+                guard let data else { return client.cancel() }
+                guard counter.messages.withLock({ $0 }) < first else { return }
+                client.send(content: data, completion: .contentProcessed { _ in })
             }
         }
         let (states, continuation) = AsyncStream.makeStream(of: NWListener.State.self)
@@ -264,20 +277,15 @@ final class JunkRelay: Sendable {
 
     deinit { listener.cancel() }
 
-    private final class Counter: Sendable {
-        let messages = Mutex(0)
-    }
-
-    private static func pass(
-        from source: NWConnection, to target: NWConnection, change: @escaping @Sendable (Data) -> Data
-    ) {
-        source.receive(minimumIncompleteLength: 1, maximumLength: 65_536) { data, _, isComplete, error in
-            if let data { target.send(content: change(data), completion: .contentProcessed { _ in }) }
+    /// Hands over nil once the connection is closed.
+    private static func read(_ connection: NWConnection, _ handle: @escaping @Sendable (Data?) -> Void) {
+        connection.receive(minimumIncompleteLength: 1, maximumLength: 65_536) { data, _, isComplete, error in
+            if let data { handle(data) }
             if isComplete || error != nil {
-                source.cancel()
-                return target.cancel()
+                connection.cancel()
+                return handle(nil)
             }
-            pass(from: source, to: target, change: change)
+            read(connection, handle)
         }
     }
 }

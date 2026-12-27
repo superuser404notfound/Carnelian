@@ -51,24 +51,23 @@ public final class URLSessionTransport: HTTPTransport {
         return (data, response)
     }
 
+    /// Anybody on the way can end a connection with a TLS alert of his choice, and URLSession turns that into errors about
+    /// certificates. So the code alone never says anything about the server or the login, it only counts together
+    /// with what our delegate saw.
     private func meaning(of error: any Error, for request: URLRequest, under rules: RequestRules) -> APIError? {
-        let isRead = request.httpMethod == "GET"
-        switch (error as? URLError)?.code {
-        case .cancelled, .timedOut:
-            return nil
-        case .serverCertificateUntrusted, .serverCertificateHasBadDate,
-             .serverCertificateHasUnknownRoot, .serverCertificateNotYetValid:
+        let code = (error as? URLError)?.code
+        // iOS refuses an untrusted certificate for a public name even after we accepted it.
+        if code == .secureConnectionFailed, rules.acceptedPin, !address.allowsFingerprintConfirmation {
             return .certificateRejected
-        // iOS refuses an untrusted certificate for a public name even after we accepted it. Elsewhere the same code
-        // means a broken connection, and whoever breaks it must not send the user to a first confirmation.
-        case .secureConnectionFailed where rules.pinMatched && !address.allowsFingerprintConfirmation:
-            return .certificateRejected
-        case .clientCertificateRequired, .clientCertificateRejected:
-            return isRead ? .unauthorized : nil
-        // A server that insists on a client certificate just hangs up. For a write that stays an open question.
-        default:
-            return isRead && rules.askedForClientCertificate ? .unauthorized : nil
         }
+        // A server that insists on a client certificate just hangs up. For a write that stays an open question.
+        let hungUp: [URLError.Code] = [
+            .networkConnectionLost, .secureConnectionFailed, .clientCertificateRequired, .clientCertificateRejected,
+        ]
+        if request.httpMethod == "GET", let code, hungUp.contains(code), rules.serverAskedForClientCertificate {
+            return .unauthorized
+        }
+        return nil
     }
 }
 
@@ -96,7 +95,8 @@ enum CertificateVerdict: Equatable {
 /// A trusted one passes despite another pin, so a server can move from a self-signed to a real certificate.
 func certificateVerdict(isSystemTrusted: Bool, presented: String?, pinned: String?) -> CertificateVerdict {
     if isSystemTrusted { return .systemTrusted }
-    guard let presented, let pinned else { return .refused(.certificateRejected) }
+    guard let presented else { return .refused(.unreachable) }
+    guard let pinned else { return .refused(.certificateRejected) }
     if Fingerprint.normal(presented) == Fingerprint.normal(pinned) { return .pinned }
     return .refused(.certificateChanged(old: Fingerprint.display(pinned), new: Fingerprint.display(presented)))
 }
@@ -105,8 +105,11 @@ func certificateVerdict(isSystemTrusted: Bool, presented: String?, pinned: Strin
 private final class RequestRules: NSObject, URLSessionTaskDelegate {
     private struct State {
         var refusal: APIError?
-        var pinMatched = false
+        // About the latest connection only. URLSession may open several for one GET.
+        var accepted: CertificateVerdict?
         var askedForClientCertificate = false
+        var certificatesSeen = 0
+        var lastConnectionShowedOne = false
     }
 
     private let address: ServerAddress
@@ -114,8 +117,11 @@ private final class RequestRules: NSObject, URLSessionTaskDelegate {
     private let state = Mutex(State())
 
     var refusal: APIError? { state.withLock { $0.refusal } }
-    var pinMatched: Bool { state.withLock { $0.pinMatched } }
-    var askedForClientCertificate: Bool { state.withLock { $0.askedForClientCertificate } }
+    var acceptedPin: Bool { state.withLock { $0.accepted == .pinned } }
+    /// Only if it was the server we accepted, on the connection that failed.
+    var serverAskedForClientCertificate: Bool {
+        state.withLock { $0.accepted != nil && $0.askedForClientCertificate && $0.lastConnectionShowedOne }
+    }
 
     init(address: ServerAddress, pinnedFingerprint: String?) {
         self.address = address
@@ -138,14 +144,22 @@ private final class RequestRules: NSObject, URLSessionTaskDelegate {
             presented: leaf.map { Fingerprint.sha256(of: SecCertificateCopyData($0) as Data) },
             pinned: pinnedFingerprint
         )
+        state.withLock {
+            $0.certificatesSeen += 1
+            $0.askedForClientCertificate = false
+            if case .refused(let reason) = verdict {
+                $0.accepted = nil
+                $0.refusal = reason
+            } else {
+                $0.accepted = verdict
+            }
+        }
         switch verdict {
         case .systemTrusted:
             completionHandler(.performDefaultHandling, nil)
         case .pinned:
-            state.withLock { $0.pinMatched = true }
             completionHandler(.useCredential, URLCredential(trust: trust))
-        case .refused(let reason):
-            state.withLock { $0.refusal = reason }
+        case .refused:
             completionHandler(.cancelAuthenticationChallenge, nil)
         }
     }
@@ -164,6 +178,16 @@ private final class RequestRules: NSObject, URLSessionTaskDelegate {
         let status = (challenge.failureResponse as? HTTPURLResponse)?.statusCode
         state.withLock { $0.refusal = status == 401 ? .unauthorized : .unreachable }
         completionHandler(.cancelAuthenticationChallenge, nil)
+    }
+
+    /// Comes before the task ends. A connection that broke before the server showed anything calls no other method, and
+    /// what we know from the one before says nothing about it.
+    func urlSession(_ session: URLSession, task: URLSessionTask, didFinishCollecting metrics: URLSessionTaskMetrics) {
+        let connections = metrics.transactionMetrics
+        state.withLock {
+            $0.lastConnectionShowedOne = connections.last?.negotiatedTLSProtocolVersion != nil
+                && $0.certificatesSeen >= connections.count
+        }
     }
 
     func urlSession(
