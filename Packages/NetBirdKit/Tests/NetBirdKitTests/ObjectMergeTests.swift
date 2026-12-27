@@ -64,7 +64,7 @@ private func fixture(_ name: String) throws -> [JSONValue] {
     #expect(ObjectMerge.apply(edits: ["ipv6": .null], original: current, current: current) == .ready(current))
 }
 
-@Test(arguments: ["peers", "auto_groups"])
+@Test(arguments: ["peers", "auto_groups", "source_posture_checks"])
 func orderOfIDsIsNoChange(_ field: String) throws {
     let result = ObjectMerge.apply(
         edits: [field: try json(#"["a","b","c"]"#)],
@@ -123,6 +123,18 @@ func orderOfIDsIsNoChange(_ field: String) throws {
         current: .object(["peers": theirs])
     )
     #expect(result == .conflict([FieldConflict(field: "peers", mine: .array([]), theirs: theirs)]))
+}
+
+@Test(arguments: [JSONValue.null, .array([]), .string("x")])
+func editsAreNotLostWithoutAnObject(_ current: JSONValue) throws {
+    let original = try json(#"{"name":"A","ssh_enabled":false}"#)
+    let result = ObjectMerge.apply(
+        edits: ["ssh_enabled": .bool(true), "name": .string("B")], original: original, current: current
+    )
+    #expect(result == .conflict([
+        FieldConflict(field: "name", mine: .string("B"), theirs: nil),
+        FieldConflict(field: "ssh_enabled", mine: .bool(true), theirs: nil),
+    ]))
 }
 
 // MARK: - Request shapes

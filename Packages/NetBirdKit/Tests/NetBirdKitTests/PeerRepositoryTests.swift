@@ -8,6 +8,7 @@ private actor ScriptedTransport: HTTPTransport {
         case ok(String)
         case status(Int)
         case failure(URLError.Code)
+        case refused(APIError)
     }
 
     private(set) var requests: [URLRequest] = []
@@ -27,6 +28,7 @@ private actor ScriptedTransport: HTTPTransport {
         case .ok(let body): return (Data(body.utf8), response(request, 200))
         case .status(let status): return (Data(), response(request, status))
         case .failure(let code): throw URLError(code)
+        case .refused(let error): throw error
         }
     }
 
@@ -78,7 +80,8 @@ private func original() throws -> Peer {
 
 private func groupText(_ id: String, _ peers: [String], name: String = "lab", resources: String = "null") -> String {
     let members = peers.map { #"{"id":"\#($0)","name":"n"}"# }.joined(separator: ",")
-    return #"{"id":"\#(id)","name":"\#(name)","issued":"api","peers_count":\#(peers.count),"peers":[\#(members)],"resources":\#(resources),"x_future":7}"#
+    let count = resources == "null" ? #","resources_count":0"# : ""
+    return #"{"id":"\#(id)","name":"\#(name)","issued":"api","peers_count":\#(peers.count),"peers":[\#(members)],"resources":\#(resources)\#(count),"x_future":7}"#
 }
 
 private let rename: [String: JSONValue] = ["name": .string("B")]
@@ -357,13 +360,77 @@ func oneFailedGroupDoesNotStopTheRest(_ status: Int) async throws {
 @Test func lostLoginOrServerStopsTheRest() async throws {
     let atGet = ScriptedTransport([.ok(groupText("g1", [])), .ok(groupText("g1", ["p1"])), .status(401)])
     #expect(try await repository(atGet).setGroups(peerID: "p1", from: ["g0"], to: ["g1", "g2", "g3"])
-        == GroupChangeResult(changed: ["g1"], failed: ["g2", "g3", "g0"]))
+        == GroupChangeResult(changed: ["g1"], failed: ["g2", "g3", "g0"], stoppedBy: .unauthorized))
     #expect(await atGet.requests.count == 3)
 
     let atPut = ScriptedTransport([.ok(groupText("g1", [])), .failure(.cannotConnectToHost)])
     #expect(try await repository(atPut).setGroups(peerID: "p1", from: [], to: ["g1", "g2"])
-        == GroupChangeResult(changed: [], failed: ["g1", "g2"]))
+        == GroupChangeResult(changed: [], failed: ["g1", "g2"], stoppedBy: .unreachable))
     #expect(await atPut.requests.count == 2)
+}
+
+@Test(arguments: [APIError.certificateChanged(old: "AA", new: "BB"), .certificateRejected])
+func untrustedServerStopsTheRest(_ error: APIError) async throws {
+    let transport = ScriptedTransport([.refused(error)])
+    #expect(try await repository(transport).setGroups(peerID: "p1", from: ["g0"], to: ["g1", "g2"])
+        == GroupChangeResult(changed: [], failed: ["g1", "g2", "g0"], stoppedBy: error))
+    #expect(await transport.requests.count == 1)
+}
+
+@Test func failedJoinKeepsTheOldGroups() async throws {
+    // Leaving anyway could put the peer in neither group. The other join still runs.
+    let rejected = ScriptedTransport([
+        .ok(groupText("g1", [])), .status(422), .ok(groupText("g2", [])), .ok(groupText("g2", ["p1"])),
+    ])
+    #expect(try await repository(rejected).setGroups(peerID: "p1", from: ["a1", "a2"], to: ["g1", "g2"])
+        == GroupChangeResult(changed: ["g2"], failed: ["g1", "a1", "a2"]))
+    #expect(await rejected.log == [
+        "GET /api/groups/g1", "PUT /api/groups/g1", "GET /api/groups/g2", "PUT /api/groups/g2",
+    ])
+
+    let unreadable = ScriptedTransport([.ok(#"{"id":"g1","name":"lab","peers":7,"resources":[]}"#)])
+    #expect(try await repository(unreadable).setGroups(peerID: "p1", from: ["a1"], to: ["g1"])
+        == GroupChangeResult(changed: [], failed: ["g1", "a1"]))
+    #expect(await unreadable.log == ["GET /api/groups/g1"])
+}
+
+@Test func joinFoundDoneAllowsTheLeave() async throws {
+    let transport = ScriptedTransport([
+        .ok(groupText("g1", [])), .failure(.timedOut), .ok(groupText("g1", ["p1"])),
+        .ok(groupText("a1", ["p1"])), .ok(groupText("a1", [])),
+    ])
+    #expect(try await repository(transport).setGroups(peerID: "p1", from: ["a1"], to: ["g1"])
+        == GroupChangeResult(changed: ["g1", "a1"], failed: []))
+}
+
+@Test func failedLeaveDoesNotStopOtherLeaves() async throws {
+    let transport = ScriptedTransport([.status(403), .ok(groupText("a2", ["p1"])), .ok(groupText("a2", []))])
+    #expect(try await repository(transport).setGroups(peerID: "p1", from: ["a1", "a2"], to: [])
+        == GroupChangeResult(changed: ["a2"], failed: ["a1"]))
+}
+
+@Test func recordedGroupsStayWritable() async throws {
+    // The server writes null for an empty list, with a count of 0.
+    let url = try #require(Bundle.module.url(forResource: "groups", withExtension: "json", subdirectory: "Fixtures"))
+    let groups = try JSONDecoder().decode([JSONValue].self, from: Data(contentsOf: url))
+        .compactMap(NetBirdGroup.init).filter { !$0.isAll }
+    #expect(groups.contains { $0.raw["resources"] == .null })
+    for group in groups {
+        let text = String(decoding: try JSONEncoder().encode(group.raw), as: UTF8.self)
+        let transport = ScriptedTransport([.ok(text), .ok(groupText(group.id, ["new"]))])
+        #expect(try await repository(transport).setGroups(peerID: "new", from: [], to: [group.id])
+            == GroupChangeResult(changed: [group.id], failed: []))
+    }
+}
+
+@Test func nullMembersWithCountZeroAreEmpty() async throws {
+    let transport = ScriptedTransport([
+        .ok(#"{"id":"g1","name":"lab","peers":null,"peers_count":0,"resources":null,"resources_count":0}"#),
+        .ok(groupText("g1", ["p1"])),
+    ])
+    #expect(try await repository(transport).setGroups(peerID: "p1", from: [], to: ["g1"])
+        == GroupChangeResult(changed: ["g1"], failed: []))
+    #expect(await transport.bodies == [try json(#"{"name":"lab","peers":["p1"],"resources":[]}"#)])
 }
 
 @Test func unknownGroupOutcomeIsLookedUp() async throws {
@@ -378,7 +445,7 @@ func oneFailedGroupDoesNotStopTheRest(_ status: Int) async throws {
 
     let gone = ScriptedTransport([.ok(groupText("g1", [])), .failure(.timedOut), .failure(.timedOut)])
     #expect(try await repository(gone).setGroups(peerID: "p1", from: [], to: ["g1", "g2"])
-        == GroupChangeResult(changed: [], failed: ["g1", "g2"]))
+        == GroupChangeResult(changed: [], failed: ["g1", "g2"], stoppedBy: .unreachable))
     #expect(await gone.requests.count == 3)
 }
 
@@ -394,6 +461,10 @@ func oneFailedGroupDoesNotStopTheRest(_ status: Int) async throws {
     // Counts more than it shows, so somebody would be thrown out.
     #"{"id":"g1","name":"lab","peers":[{"id":"p2"}],"peers_count":2,"resources":[]}"#,
     #"{"id":"g1","name":"lab","peers":[],"resources":null,"resources_count":1}"#,
+    // Null may also stand for a list the server could not load. Only a count of 0 says it is empty.
+    #"{"id":"g1","name":"lab","peers":[],"resources":null}"#,
+    #"{"id":"g1","name":"lab","peers":null,"resources":[]}"#,
+    #"{"id":"g1","name":"lab","peers":null,"peers_count":"0","resources":[]}"#,
 ])
 func groupThatCannotBeReadIsNotWritten(_ text: String) async throws {
     let transport = ScriptedTransport([.ok(text)])

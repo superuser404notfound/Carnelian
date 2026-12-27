@@ -33,7 +33,7 @@ private func impactOnP1(_ policies: [Policy]) throws -> PeerImpact {
     let rule = #"[{"enabled":true,"sources":[{"id":"g1"}],"destinations":[{"id":"g2"}]}]"#
     let result = try impactOnP1(policies(rule) + policies(rule, enabled: "false"))
 
-    #expect(result == PeerImpact(groupNames: ["servers", "All"], policyNames: ["policy 0"], unreadablePolicies: 0))
+    #expect(result == PeerImpact(groupNames: ["servers", "All"], policyNames: ["policy 0"], unreadablePolicies: 0, unreadableGroups: 1))
 }
 
 @Test func impactNeedsAnEnabledRule() throws {
@@ -96,5 +96,26 @@ func unreadablePolicyIsCounted(_ rules: String) throws {
         groups: [try group(#"{"id":"g1","peers":[{"id":"p1"}]}"#)],
         policies: [try #require(Policy(raw: json(#"{"id":"x","enabled":true,"rules":[{"enabled":true,"sources":[{"id":"g1"}]}]}"#)))]
     )
-    #expect(result == PeerImpact(groupNames: ["g1"], policyNames: ["x"], unreadablePolicies: 0))
+    #expect(result == PeerImpact(groupNames: ["g1"], policyNames: ["x"], unreadablePolicies: 0, unreadableGroups: 0))
+}
+
+@Test(arguments: [
+    #"{"id":"g1","peers":"all"}"#,
+    #"{"id":"g1"}"#,
+    #"{"id":"g1","peers":null}"#,
+    #"{"id":"g1","peers":[{"id":"p2"}],"peers_count":2}"#,
+])
+func groupThatMayHoldThePeerIsUnreadable(_ text: String) throws {
+    let policy = try policies(#"[{"enabled":true,"sources":[{"id":"g1"}]}]"#)
+    let result = impact(ofRemoving: try #require(Peer(raw: json(#"{"id":"p1"}"#))), groups: [try group(text)], policies: policy)
+    #expect(result == PeerImpact(groupNames: [], policyNames: [], unreadablePolicies: 1, unreadableGroups: 1))
+}
+
+@Test func peerInAShortenedListIsStillAttached() throws {
+    let result = impact(
+        ofRemoving: try #require(Peer(raw: json(#"{"id":"p1"}"#))),
+        groups: [try group(#"{"id":"g1","name":"servers","peers":[{"id":"p1"}],"peers_count":2}"#)],
+        policies: try policies(#"[{"enabled":true,"sources":[{"id":"g1"}]}]"#)
+    )
+    #expect(result == PeerImpact(groupNames: ["servers"], policyNames: ["policy 0"], unreadablePolicies: 0, unreadableGroups: 1))
 }

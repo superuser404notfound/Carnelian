@@ -12,9 +12,14 @@ public struct GroupChangeResult: Equatable, Sendable {
     /// Not confirmed as changed. After a lost connection the server may still have done it.
     public let failed: [String]
 
-    public init(changed: [String], failed: [String]) {
+    /// Why the rest was not tried: the login, the connection or the certificate. Nil when it ran through,
+    /// also when a failed join kept the peer in its old groups.
+    public let stoppedBy: APIError?
+
+    public init(changed: [String], failed: [String], stoppedBy: APIError? = nil) {
         self.changed = changed
         self.failed = failed
+        self.stoppedBy = stoppedBy
     }
 }
 
@@ -81,6 +86,7 @@ public struct PeerRepository: Sendable {
     /// Changes only the groups that differ between `from` and `to`, one after another. The server has no request
     /// for all of them at once, so some can fail while others are changed.
     /// The group All cannot be changed and counts as failed when it would have to be.
+    /// The peer leaves a group only after every join worked, or it could end up in neither.
     public func setGroups(
         peerID: String,
         from: Set<String>,
@@ -94,20 +100,30 @@ public struct PeerRepository: Sendable {
             + from.subtracting(to).sorted().map { (id: $0, joins: false) }
         var changed: [String] = []
         var failed: [String] = []
+        var allJoined = true
         for (index, step) in steps.enumerated() {
+            if !step.joins, !allJoined {
+                failed.append(step.id)
+                continue
+            }
             do {
                 switch try await setMembership(of: peerID, in: step.id, to: step.joins) {
                 case .changed: changed.append(step.id)
                 case .alreadyDone: break
-                case .failed: failed.append(step.id)
+                case .failed:
+                    failed.append(step.id)
+                    if step.joins { allJoined = false }
                 }
             } catch {
-                guard error == .unauthorized || error == .unreachable else {
+                switch error {
+                case .unauthorized, .unreachable, .certificateChanged, .certificateRejected:
+                    // The next group would fail the same way.
+                    let rest = steps[index...].map(\.id)
+                    return GroupChangeResult(changed: changed, failed: failed + rest, stoppedBy: error)
+                default:
                     failed.append(step.id)
-                    continue
+                    if step.joins { allJoined = false }
                 }
-                failed += steps[index...].map(\.id)
-                break
             }
         }
         return GroupChangeResult(changed: changed, failed: failed)
@@ -122,7 +138,7 @@ public struct PeerRepository: Sendable {
         // Loaded right before the PUT, which replaces the whole member list.
         let group = try await client.get(path)
         guard group.id == groupID, RequestShape.group.isComplete(group),
-              let members = group["peers"]?.list(\.id)
+              let members = RequestShape.peerIDs(ofGroup: group)
         else { return .failed }
         if members.contains(peerID) == joins { return .alreadyDone }
         guard group["name"]?.string != "All", var body = RequestShape.group.request(from: group).object
@@ -137,8 +153,8 @@ public struct PeerRepository: Sendable {
         } catch {
             guard error == .outcomeUnknown else { throw error }
         }
-        if answer?.id != groupID || answer?["peers"]?.list(\.id) == nil { answer = try await client.get(path) }
-        guard let answer, answer.id == groupID, let after = answer["peers"]?.list(\.id) else { return .failed }
+        if answer?.id != groupID || answer.flatMap(RequestShape.peerIDs) == nil { answer = try await client.get(path) }
+        guard let answer, answer.id == groupID, let after = RequestShape.peerIDs(ofGroup: answer) else { return .failed }
         return after.contains(peerID) == joins ? .changed : .failed
     }
 

@@ -4,18 +4,28 @@ public struct PeerImpact: Equatable, Sendable {
     public let policyNames: [String]
     /// Policies that may be attached too. The app could not read enough of them to tell.
     public let unreadablePolicies: Int
+    /// Groups that show no readable member list or fewer members than they count.
+    public let unreadableGroups: Int
 
-    public init(groupNames: [String], policyNames: [String], unreadablePolicies: Int) {
+    public init(groupNames: [String], policyNames: [String], unreadablePolicies: Int, unreadableGroups: Int) {
         self.groupNames = groupNames
         self.policyNames = policyNames
         self.unreadablePolicies = unreadablePolicies
+        self.unreadableGroups = unreadableGroups
     }
 }
 
 /// `groups` has to be the full list. A policy on a group that is missing there counts as unreadable.
 public func impact(ofRemoving peer: Peer, groups: [NetBirdGroup], policies: [Policy]) -> PeerImpact {
     var memberships: [String: Bool] = [:]
-    for group in groups { memberships[group.id] = group.peerIDs?.contains(peer.id) }
+    var unreadableGroups = 0
+    for group in groups {
+        let isWhole = RequestShape.peerIDs(ofGroup: group.raw) != nil
+        if !isWhole { unreadableGroups += 1 }
+        // A shortened list still proves who is in it, but not who is missing.
+        let isMember = group.peerIDs?.contains(peer.id) == true
+        memberships[group.id] = isMember ? true : isWhole ? false : nil
+    }
 
     var policyNames: [String] = []
     var unreadablePolicies = 0
@@ -29,7 +39,8 @@ public func impact(ofRemoving peer: Peer, groups: [NetBirdGroup], policies: [Pol
     return PeerImpact(
         groupNames: groups.filter { memberships[$0.id] == true }.map { $0.name ?? $0.id },
         policyNames: policyNames,
-        unreadablePolicies: unreadablePolicies
+        unreadablePolicies: unreadablePolicies,
+        unreadableGroups: unreadableGroups
     )
 }
 

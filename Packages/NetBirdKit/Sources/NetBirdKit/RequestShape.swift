@@ -47,13 +47,21 @@ public enum RequestShape: Sendable {
             return ["ssh_enabled", "login_expiration_enabled", "inactivity_expiration_enabled"]
                 .allSatisfy { response[$0]?.bool != nil }
         case .group:
-            guard let peers = response["peers"]?.list(\.id),
-                  let resources = response["resources"]?.list(Self.resource)
-            else { return false }
-            // A higher count means the server holds members it did not show.
-            return peers.count >= response["peers_count"]?.int ?? 0
-                && resources.count >= response["resources_count"]?.int ?? 0
+            return Self.peerIDs(ofGroup: response) != nil
+                && Self.whole(response["resources"], count: response["resources_count"], Self.resource) != nil
         }
+    }
+
+    /// Nil when the group may have members that the answer does not show.
+    static func peerIDs(ofGroup group: JSONValue) -> [String]? {
+        whole(group["peers"], count: group["peers_count"], \.id)
+    }
+
+    /// The server writes null for an empty list. Only a count of 0 next to it says that nothing is missing.
+    private static func whole<T>(_ list: JSONValue?, count: JSONValue?, _ read: (JSONValue) -> T?) -> [T]? {
+        guard let list, let entries = list.list(read) else { return nil }
+        guard let count = count?.int else { return list == .null ? nil : entries }
+        return entries.count >= count ? entries : nil
     }
 
     private static func resource(_ raw: JSONValue) -> Resource? {
