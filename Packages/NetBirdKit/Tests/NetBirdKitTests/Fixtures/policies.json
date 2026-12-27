@@ -1,0 +1,74 @@
+[
+  {
+    "description": "This is a default rule that allows connections between all the resources",
+    "enabled": true,
+    "id": "dcon23i1hlvs73c3vjjg",
+    "name": "Default",
+    "rules": [
+      {
+        "action": "accept",
+        "bidirectional": true,
+        "description": "This is a default rule that allows connections between all the resources",
+        "destinations": [
+          {
+            "id": "dcon23i1hlvs73c3vjj0",
+            "name": "All",
+            "peers_count": 2,
+            "resources_count": 0
+          }
+        ],
+        "enabled": true,
+        "id": "dcon23i1hlvs73c3vjjg",
+        "name": "Default",
+        "protocol": "all",
+        "sources": [
+          {
+            "id": "dcon23i1hlvs73c3vjj0",
+            "name": "All",
+            "peers_count": 2,
+            "resources_count": 0
+          }
+        ]
+      }
+    ],
+    "source_posture_checks": null
+  },
+  {
+    "description": "HTTP and HTTPS",
+    "enabled": true,
+    "id": "dcon24a1hlvs73c3vkbg",
+    "name": "web",
+    "rules": [
+      {
+        "action": "accept",
+        "bidirectional": false,
+        "description": "",
+        "destinations": [
+          {
+            "id": "dcon24a1hlvs73c3vk70",
+            "name": "servers",
+            "peers_count": 1,
+            "resources_count": 0
+          }
+        ],
+        "enabled": true,
+        "id": "dcon24a1hlvs73c3vkbg",
+        "name": "web",
+        "ports": [
+          "80",
+          "443"
+        ],
+        "protocol": "tcp",
+        "sources": [
+          {
+            "id": "dcon24a1hlvs73c3vk8g",
+            "name": "clients",
+            "peers_count": 1,
+            "resources_count": 0
+          }
+        ]
+      }
+    ],
+    "source_posture_checks": null
+  }
+]

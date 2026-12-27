@@ -1,0 +1,57 @@
+[
+  {
+    "id": "dcon23i1hlvs73c3vjj0",
+    "issued": "api",
+    "name": "All",
+    "peers": [
+      {
+        "id": "dcon2421hlvs73c3vjog",
+        "name": "peer-one"
+      },
+      {
+        "id": "dcon2421hlvs73c3vjv0",
+        "name": "peer-two"
+      }
+    ],
+    "peers_count": 2,
+    "resources": null,
+    "resources_count": 0
+  },
+  {
+    "id": "dcon24a1hlvs73c3vk70",
+    "issued": "api",
+    "name": "servers",
+    "peers": [
+      {
+        "id": "dcon2421hlvs73c3vjog",
+        "name": "peer-one"
+      }
+    ],
+    "peers_count": 1,
+    "resources": null,
+    "resources_count": 0
+  },
+  {
+    "id": "dcon24a1hlvs73c3vk8g",
+    "issued": "api",
+    "name": "clients",
+    "peers": [
+      {
+        "id": "dcon2421hlvs73c3vjv0",
+        "name": "peer-two"
+      }
+    ],
+    "peers_count": 1,
+    "resources": null,
+    "resources_count": 0
+  },
+  {
+    "id": "dcon24a1hlvs73c3vka0",
+    "issued": "api",
+    "name": "empty",
+    "peers": null,
+    "peers_count": 0,
+    "resources": null,
+    "resources_count": 0
+  }
+]

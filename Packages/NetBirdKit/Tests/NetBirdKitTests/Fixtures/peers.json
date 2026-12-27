@@ -1,0 +1,134 @@
+[
+  {
+    "accessible_peers_count": 0,
+    "approval_required": false,
+    "city_name": "",
+    "connected": true,
+    "connection_ip": "192.0.2.1",
+    "country_code": "",
+    "created_at": "2026-12-27T20:12:00.198113429Z",
+    "dns_label": "peer-one.netbird.selfhosted",
+    "ephemeral": false,
+    "extra_dns_labels": [],
+    "geoname_id": 0,
+    "groups": [
+      {
+        "id": "dcon23i1hlvs73c3vjj0",
+        "name": "All",
+        "peers_count": 2,
+        "resources_count": 0
+      },
+      {
+        "id": "dcon24a1hlvs73c3vk70",
+        "name": "servers",
+        "peers_count": 1,
+        "resources_count": 0
+      }
+    ],
+    "hostname": "peer-one",
+    "id": "dcon2421hlvs73c3vjog",
+    "inactivity_expiration_enabled": false,
+    "ip": "100.64.0.1",
+    "ipv6": "2001:db8::1",
+    "kernel_version": "7.0.14-linuxkit",
+    "last_login": "2026-12-27T20:12:00.198113429Z",
+    "last_seen": "2026-12-27T20:12:00Z",
+    "local_flags": {
+      "block_inbound": false,
+      "block_lan_access": false,
+      "disable_client_routes": false,
+      "disable_dns": false,
+      "disable_firewall": false,
+      "disable_server_routes": false,
+      "lazy_connection_enabled": false,
+      "pq_mlkem_enabled": false,
+      "pq_mlkem_strict": false,
+      "remote_jobs_allowed": false,
+      "rosenpass_enabled": false,
+      "rosenpass_permissive": false,
+      "server_ssh_allowed": false,
+      "server_vnc_allowed": false
+    },
+    "login_expiration_enabled": false,
+    "login_expired": false,
+    "name": "peer-one",
+    "network_addresses": [
+      {
+        "mac": "00:00:5e:00:53:01",
+        "net_ip": "192.0.2.1/24"
+      }
+    ],
+    "os": "Alpine Linux 3.24.4",
+    "serial_number": "",
+    "ssh_enabled": false,
+    "ui_version": "",
+    "user_id": "",
+    "version": "0.86.0"
+  },
+  {
+    "accessible_peers_count": 0,
+    "approval_required": false,
+    "city_name": "",
+    "connected": true,
+    "connection_ip": "192.0.2.2",
+    "country_code": "",
+    "created_at": "2026-12-27T20:12:00.425404887Z",
+    "dns_label": "peer-two.netbird.selfhosted",
+    "ephemeral": false,
+    "extra_dns_labels": [],
+    "geoname_id": 0,
+    "groups": [
+      {
+        "id": "dcon23i1hlvs73c3vjj0",
+        "name": "All",
+        "peers_count": 2,
+        "resources_count": 0
+      },
+      {
+        "id": "dcon24a1hlvs73c3vk8g",
+        "name": "clients",
+        "peers_count": 1,
+        "resources_count": 0
+      }
+    ],
+    "hostname": "peer-two",
+    "id": "dcon2421hlvs73c3vjv0",
+    "inactivity_expiration_enabled": false,
+    "ip": "100.64.0.2",
+    "ipv6": "2001:db8::2",
+    "kernel_version": "7.0.14-linuxkit",
+    "last_login": "2026-12-27T20:12:00.425404887Z",
+    "last_seen": "2026-12-27T20:12:00Z",
+    "local_flags": {
+      "block_inbound": false,
+      "block_lan_access": false,
+      "disable_client_routes": false,
+      "disable_dns": false,
+      "disable_firewall": false,
+      "disable_server_routes": false,
+      "lazy_connection_enabled": false,
+      "pq_mlkem_enabled": false,
+      "pq_mlkem_strict": false,
+      "remote_jobs_allowed": false,
+      "rosenpass_enabled": false,
+      "rosenpass_permissive": false,
+      "server_ssh_allowed": false,
+      "server_vnc_allowed": false
+    },
+    "login_expiration_enabled": false,
+    "login_expired": false,
+    "name": "peer-two",
+    "network_addresses": [
+      {
+        "mac": "00:00:5e:00:53:02",
+        "net_ip": "192.0.2.2/24"
+      }
+    ],
+    "os": "Alpine Linux 3.24.4",
+    "serial_number": "",
+    "ssh_enabled": false,
+    "ui_version": "",
+    "user_id": "",
+    "version": "0.86.0"
+  }
+]

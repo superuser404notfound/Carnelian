@@ -1,0 +1,164 @@
+{
+  "auto_groups": [],
+  "email": "admin@example.com",
+  "id": "CiQ3NTUxMzM1ZS1iZjExLTRmNjQtYjVmYi0xNDY3NjM4NDNhYzMSBWxvY2Fs",
+  "idp_id": "local",
+  "is_blocked": false,
+  "is_current": true,
+  "is_service_user": false,
+  "issued": "api",
+  "last_login": "0001-01-01T00:00:00Z",
+  "name": "Test Admin",
+  "pending_approval": false,
+  "permissions": {
+    "is_restricted": false,
+    "modules": {
+      "accounts": {
+        "create": true,
+        "delete": true,
+        "read": true,
+        "update": true
+      },
+      "agent_network": {
+        "create": true,
+        "delete": true,
+        "read": true,
+        "update": true
+      },
+      "agent_network.budgets": {
+        "create": true,
+        "delete": true,
+        "read": true,
+        "update": true
+      },
+      "agent_network.guardrails": {
+        "create": true,
+        "delete": true,
+        "read": true,
+        "update": true
+      },
+      "agent_network.logs": {
+        "create": true,
+        "delete": true,
+        "read": true,
+        "update": true
+      },
+      "agent_network.policies": {
+        "create": true,
+        "delete": true,
+        "read": true,
+        "update": true
+      },
+      "agent_network.providers": {
+        "create": true,
+        "delete": true,
+        "read": true,
+        "update": true
+      },
+      "agent_network.settings": {
+        "create": true,
+        "delete": true,
+        "read": true,
+        "update": true
+      },
+      "agent_network.usage": {
+        "create": true,
+        "delete": true,
+        "read": true,
+        "update": true
+      },
+      "dns": {
+        "create": true,
+        "delete": true,
+        "read": true,
+        "update": true
+      },
+      "events": {
+        "create": true,
+        "delete": true,
+        "read": true,
+        "update": true
+      },
+      "groups": {
+        "create": true,
+        "delete": true,
+        "read": true,
+        "update": true
+      },
+      "identity_providers": {
+        "create": true,
+        "delete": true,
+        "read": true,
+        "update": true
+      },
+      "nameservers": {
+        "create": true,
+        "delete": true,
+        "read": true,
+        "update": true
+      },
+      "networks": {
+        "create": true,
+        "delete": true,
+        "read": true,
+        "update": true
+      },
+      "pats": {
+        "create": true,
+        "delete": true,
+        "read": true,
+        "update": true
+      },
+      "peers": {
+        "create": true,
+        "delete": true,
+        "read": true,
+        "update": true
+      },
+      "policies": {
+        "create": true,
+        "delete": true,
+        "read": true,
+        "update": true
+      },
+      "remote_jobs": {
+        "create": true,
+        "delete": true,
+        "read": true,
+        "update": true
+      },
+      "routes": {
+        "create": true,
+        "delete": true,
+        "read": true,
+        "update": true
+      },
+      "services": {
+        "create": true,
+        "delete": true,
+        "read": true,
+        "update": true
+      },
+      "settings": {
+        "create": true,
+        "delete": true,
+        "read": true,
+        "update": true
+      },
+      "setup_keys": {
+        "create": true,
+        "delete": true,
+        "read": true,
+        "update": true
+      },
+      "users": {
+        "create": true,
+        "delete": true,
+        "read": true,
+        "update": true
+      }
+    }
+  },
+  "role": "owner",
+  "status": "active"
+}
