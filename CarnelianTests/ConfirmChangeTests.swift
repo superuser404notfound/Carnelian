@@ -141,7 +141,8 @@ struct ConfirmChangeTests {
         #expect(!sheet.isLeaving)
 
         root.dismiss(animated: true)
-        for _ in 0..<50 where !sheet.isLeaving { await Task.yield() }
+        // UIKit starts the transition a moment later. The limit is below the time the animation takes.
+        for _ in 0..<60 where !sheet.isLeaving { try await Task.sleep(for: .milliseconds(5)) }
 
         #expect(root.presentedViewController != nil, "checked too late, the sheet is already gone")
         #expect(sheet.confirm() == nil)
