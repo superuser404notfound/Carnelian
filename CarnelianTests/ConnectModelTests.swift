@@ -157,6 +157,13 @@ struct ConnectCertificateTests {
         await model.confirmCertificate()
         #expect(model.step == .method(browserAvailable: false))
         #expect(scene.server.sent.allSatisfy { $0.authorization == nil && $0.pin != nil })
+        // Only together with the login.
+        #expect(try scene.pins.fingerprint(for: scene.address) == nil)
+
+        model.chooseToken()
+        model.tokenText = "nbp_pasted"
+        await model.signInWithToken()
+        #expect(model.step == .done)
         #expect(try scene.pins.fingerprint(for: scene.address).map(Fingerprint.display) == testCertificate.sha256)
     }
 
@@ -173,75 +180,182 @@ struct ConnectCertificateTests {
         #expect(scene.server.sent.isEmpty)
     }
 
+    private func listed() async throws -> (ConnectScene, ServerRecord) {
+        let home = try server("home", at: "nas.local")
+        let scene = try ConnectScene(signedOut: [home])
+        await scene.app.model.unlock()
+        scene.server.show(testCertificate.sha256)
+        return (scene, home)
+    }
+
+    private func pin(_ scene: ConnectScene) throws -> String? { try scene.pins.fingerprint(for: scene.address).map(Fingerprint.display) }
+
     @Test func anotherCertificateThanThePinnedOneIsAWarning() async throws {
-        let scene = try ConnectScene()
+        let (scene, home) = try await listed()
         try scene.pins.confirm(otherFingerprint, for: scene.address)
-        scene.server.show(testCertificate.sha256)
-        let model = scene.connect()
-        await model.checkAddress()
-        #expect(model.step == .certificateChanged(confirmed: otherFingerprint, shown: testCertificate.sha256))
-        await model.confirmCertificate()
-        #expect(try scene.pins.fingerprint(for: scene.address).map(Fingerprint.display) == otherFingerprint)
+        for model in [scene.connect(to: home), scene.connect()] {
+            await model.checkAddress()
+            #expect(model.step == .certificateChanged(confirmed: otherFingerprint, shown: testCertificate.sha256))
+            await model.confirmCertificate()
+            #expect(model.step == .certificateChanged(confirmed: otherFingerprint, shown: testCertificate.sha256))
+            model.leave()
+        }
         #expect(scene.server.sent.isEmpty)
-        model.leave()
-        #expect(try scene.pins.fingerprint(for: scene.address) != nil)
+        #expect(try pin(scene) == otherFingerprint)
     }
 
-    /// Another window may have confirmed one while this screen was open.
-    @Test func confirmingNeverReplacesAPin() async throws {
+    /// For an address with a login the pin counts too, the list may be behind.
+    @Test func aPinWithALoginCounts() async throws {
         let scene = try ConnectScene()
         scene.server.show(testCertificate.sha256)
+        scene.app.credentials.put(secret, for: scene.address)
+        try scene.pins.confirm(otherFingerprint, for: scene.address)
         let model = scene.connect()
         await model.checkAddress()
+        #expect(model.step == .certificateChanged(confirmed: otherFingerprint, shown: testCertificate.sha256))
+    }
+
+    /// iOS ended the app in the middle, or the keychain outlived the app. Nobody uses that pin.
+    @Test func aPinWithoutServerAndLoginMeansNothing() async throws {
+        let scene = try ConnectScene()
+        scene.server.show(testCertificate.sha256)
+        try scene.pins.confirm(otherFingerprint, for: scene.address)
+        let model = scene.connect()
+        await model.checkAddress()
+        #expect(model.step == .certificate(testCertificate))
+        #expect(scene.server.sent.isEmpty)
+        await model.confirmCertificate()
+        #expect(model.step == .method(browserAvailable: false))
+        #expect(model.isPinned)
+        model.chooseToken()
+        model.tokenText = "nbp_pasted"
+        await model.signInWithToken()
+        #expect(model.step == .done)
+        #expect(try pin(scene) == testCertificate.sha256)
+    }
+
+    @Test func aPinThatMeansNothingGoesWhenTheSystemTrustsTheServer() async throws {
+        let scene = try ConnectScene()
+        try scene.pins.confirm(otherFingerprint, for: scene.address)
+        let model = await scene.connectToTokenStep()
+        #expect(!model.isPinned)
+        model.tokenText = "nbp_pasted"
+        await model.signInWithToken()
+        #expect(model.step == .done)
+        #expect(try pin(scene) == nil)
+    }
+
+    /// Another window may have saved the server while this screen was open.
+    @Test func confirmingNeverReplacesAPinThatCounts() async throws {
+        let (scene, home) = try await listed()
+        let model = scene.connect(to: home)
+        await model.checkAddress()
+        #expect(model.step == .certificate(testCertificate))
         try scene.pins.confirm(otherFingerprint, for: scene.address)
         await model.confirmCertificate()
         #expect(model.step == .certificateChanged(confirmed: otherFingerprint, shown: testCertificate.sha256))
-        #expect(try scene.pins.fingerprint(for: scene.address).map(Fingerprint.display) == otherFingerprint)
+        #expect(try pin(scene) == otherFingerprint)
     }
 
-    @Test func anUnreadablePinIsNotAFirstVisit() async throws {
+    @Test func savingNeverReplacesAPinThatCounts() async throws {
+        let (scene, home) = try await listed()
+        let model = scene.connect(to: home)
+        await model.checkAddress()
+        await model.confirmCertificate()
+        model.chooseToken()
+        model.tokenText = "nbp_pasted"
+        let gate = Gate()
+        gate.close()
+        scene.server.hold("GET /api/users/user-one/tokens", at: gate)
+        let login = Task { await model.signInWithToken() }
+        await gate.waitForArrival()
+        try scene.pins.confirm(otherFingerprint, for: scene.address)
+        gate.open()
+        await login.value
+        #expect(model.problem == .notSaved(leftover: nil))
+        #expect(try pin(scene) == otherFingerprint)
+        #expect(scene.saved == nil)
+    }
+
+    @Test(arguments: ["certificate-pins", "servers"]) func whatCannotBeReadIsNotAFirstVisit(_ service: String) async throws {
         let scene = try ConnectScene()
         scene.server.show(testCertificate.sha256)
-        scene.app.breakKeychain()
+        let unreadable = { (scene: ConnectScene) in
+            scene.app.keychain.fail { call, query in
+                let isRead = call == .read || call == .readAll
+                return isRead && query[kSecAttrService as String] as? String == "de.superuser404.Carnelian.\(service)" ? errSecInteractionNotAllowed : nil
+            }
+        }
+        unreadable(scene)
         let model = scene.connect()
         await model.checkAddress()
         #expect(model.problem == .storage)
         #expect(model.step == .address)
-    }
 
-    @Test func leavingRemovesThePin() async throws {
-        let scene = try ConnectScene()
-        scene.server.show(testCertificate.sha256)
-        let model = scene.connect()
+        scene.app.keychain.work()
         await model.checkAddress()
+        #expect(model.step == .certificate(testCertificate))
+        unreadable(scene)
         await model.confirmCertificate()
-        model.leave()
-        #expect(try scene.pins.fingerprint(for: scene.address) == nil)
+        #expect(model.problem == .storage)
+        #expect(model.step == .certificate(testCertificate))
+        #expect(!model.isPinned)
     }
 
-    @Test func anotherAddressRemovesThePinOfTheFirst() async throws {
+    @Test func leavingTheFlowWritesNothing() async throws {
+        for (scene, home) in [(try ConnectScene(), nil), try await listed()] as [(ConnectScene, ServerRecord?)] {
+            scene.server.show(testCertificate.sha256)
+            let model = scene.connect(to: home)
+            await model.checkAddress()
+            await model.confirmCertificate()
+            #expect(model.step == .method(browserAvailable: false))
+            // Not even for a moment, iOS may end the app at any time.
+            #expect(try pin(scene) == nil)
+            model.leave()
+            #expect(try pin(scene) == nil)
+            #expect(scene.app.credentials.saveCount == 0)
+        }
+    }
+
+    @Test func aConfirmationBelongsToOneAddress() async throws {
         let scene = try ConnectScene()
         scene.server.show(testCertificate.sha256)
         let model = scene.connect()
         await model.checkAddress()
         await model.confirmCertificate()
         model.back()
-        #expect(model.step == .address)
         model.addressText = "other.local"
         await model.checkAddress()
-        #expect(try scene.pins.fingerprint(for: scene.address) == nil)
+        #expect(model.step == .certificate(testCertificate))
     }
 
-    @Test func leavingKeepsThePinOfAListedServer() async throws {
-        let home = try server("home", at: "nas.local")
-        let scene = try ConnectScene(signedOut: [home])
-        await scene.app.model.unlock()
+    @Test func aLoginThatCannotBeSavedLeavesNoPin() async throws {
+        let scene = try ConnectScene()
         scene.server.show(testCertificate.sha256)
-        let model = scene.connect(to: home)
+        scene.app.credentials.failSaves(.failed(errSecIO))
+        let model = scene.connect()
         await model.checkAddress()
         await model.confirmCertificate()
+        model.chooseToken()
+        model.tokenText = "nbp_pasted"
+        await model.signInWithToken()
+        #expect(model.problem == .notSaved(leftover: nil))
+        #expect(try pin(scene) == nil)
+    }
+
+    /// The tap and the lock or the swipe can come in the same moment.
+    @Test func aConfirmationStoppedBeforeItStartedDoesNothing() async throws {
+        let scene = try ConnectScene()
+        scene.server.show(testCertificate.sha256)
+        let model = scene.connect()
+        await model.checkAddress()
+        let looks = scene.certificateLooks
+        let tap = Task { await model.confirmCertificate() }
+        while !model.isWorking { await Task.yield() }
         model.leave()
-        #expect(try scene.pins.fingerprint(for: scene.address) != nil)
+        await tap.value
+        #expect(!model.isPinned)
+        #expect(scene.certificateLooks == looks)
     }
 }
 
@@ -417,8 +531,114 @@ struct ConnectTokenTests {
         model.tokenText = "nbp_pasted"
         scene.breakServerList()
         await model.signInWithToken()
-        #expect(model.problem == .notSaved(leftover: nil))
+        #expect(model.problem == .notListed)
         #expect(scene.saved?.secret == "nbp_pasted")
+
+        scene.app.keychain.work()
+        let before = scene.server.sent.count
+        await model.signInWithToken()
+        #expect(model.step == .done)
+        #expect(scene.app.list.servers.map(\.address) == [scene.address])
+        #expect(!scene.server.lines.dropFirst(before).contains("GET /api/users/user-one/tokens"))
+    }
+
+    @Test func aChoiceStoppedBeforeItStartedSavesNothing() async throws {
+        let scene = try ConnectScene()
+        scene.server.answer("GET /api/users/user-one/tokens", 200, Self.tokens)
+        let model = await scene.connectToTokenStep()
+        model.tokenText = "nbp_pasted"
+        await model.signInWithToken()
+        let tap = Task { await model.finish(choosing: nil) }
+        while !model.isWorking { await Task.yield() }
+        model.leave()
+        await tap.value
+        #expect(scene.app.credentials.saveCount == 0)
+        #expect(scene.app.list.servers.isEmpty)
+    }
+
+    // MARK: The server the user came from
+
+    @Test func aRemovedServerIsNotBroughtBack() async throws {
+        let home = try server("home", at: "nas.local")
+        for known in [home, nil] {
+            let scene = try ConnectScene(signedOut: [home])
+            await scene.app.model.unlock()
+            let model = await scene.connectToTokenStep(to: known)
+            try scene.app.list.remove(home, everywhere: true)
+            model.tokenText = "nbp_pasted"
+            await model.signInWithToken()
+            #expect(model.problem == .serverGone(leftover: nil))
+            #expect(model.step == .address)
+            #expect(scene.app.credentials.saveCount == 0)
+            #expect(scene.app.list.servers.isEmpty)
+        }
+    }
+
+    @Test func aMovedServerGetsNoLoginForItsOldAddress() async throws {
+        let home = try server("home", at: "nas.local")
+        let scene = try ConnectScene(signedOut: [home])
+        await scene.app.model.unlock()
+        let model = await scene.connectToTokenStep(to: home)
+        let moved = ServerRecord(id: home.id, name: "home", address: try ServerAddress(parsing: "new.local"))
+        try scene.app.list.update(moved)
+        model.tokenText = "nbp_pasted"
+        await model.signInWithToken()
+        #expect(model.problem == .serverGone(leftover: nil))
+        #expect(scene.app.credentials.saveCount == 0)
+        #expect(scene.app.list.servers == [moved])
+        // And nothing more is sent to the address it had.
+        let before = scene.certificateLooks
+        await model.checkAddress()
+        #expect(model.problem == .serverGone(leftover: nil))
+        #expect(scene.certificateLooks == before)
+    }
+
+    @Test func aServerMergedWithItsTwinIsStillTheSame() async throws {
+        let home = try server("home", at: "nas.local")
+        let scene = try ConnectScene(signedOut: [home])
+        await scene.app.model.unlock()
+        let model = await scene.connectToTokenStep(to: home)
+        let twin = try scene.app.twinArrives(of: home)
+        model.tokenText = "nbp_pasted"
+        await model.signInWithToken()
+        #expect(model.step == .done)
+        #expect(scene.app.list.servers == [twin])
+    }
+
+    @Test func aServerHiddenHereComesBackWithItsName() async throws {
+        let home = try server("home", at: "nas.local")
+        let scene = try ConnectScene(signedOut: [home])
+        try scene.app.list.remove(home, everywhere: false)
+        #expect(scene.app.list.servers.isEmpty)
+        let model = await scene.connectToTokenStep()
+        model.tokenText = "nbp_pasted"
+        await model.signInWithToken()
+        #expect(model.step == .done)
+        #expect(scene.app.list.servers == [home])
+    }
+
+    // MARK: Sheet
+
+    /// The report about the first sheet can come after the second one was opened.
+    @Test func aLateDismissalLeavesTheNextFlowAlone() async throws {
+        let scene = try ConnectScene()
+        let sheet = ConnectSheet()
+        let (first, second) = (scene.connect(), scene.connect())
+        sheet.open(first)
+        sheet.current = nil
+        sheet.open(second)
+        sheet.dismissed()
+        await first.checkAddress()
+        #expect(first.step == .address)
+        await second.checkAddress()
+        #expect(second.step == .method(browserAvailable: false))
+
+        sheet.current = nil
+        sheet.dismissed()
+        second.chooseToken()
+        second.tokenText = "nbp_pasted"
+        await second.signInWithToken()
+        #expect(scene.saved == nil)
     }
 
     @Test func anEarlierLoginIsReplacedOnlyByAnAcceptedOne() async throws {

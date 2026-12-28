@@ -13,6 +13,7 @@ struct ConnectView: View {
             content
                 .background(Theme.background)
                 .navigationBarTitleDisplayMode(.inline)
+                .solidTopBar()
                 .toolbar {
                     ToolbarItem(placement: .cancellationAction) { leadingButton }
                 }
@@ -242,11 +243,15 @@ struct ConnectView: View {
             }
         }
         problem
-        WorkButton(LocalizedStringResource("Open the login page", comment: "Button that opens the server's login page in a browser sheet."), isWorking: model.isWorking) {
-            await model.signInWithBrowser()
+        if model.isListingLeft {
+            listAgain
+        } else {
+            WorkButton(LocalizedStringResource("Open the login page", comment: "Button that opens the server's login page in a browser sheet."), isWorking: model.isWorking) {
+                await model.signInWithBrowser()
+            }
+            PlainButton(LocalizedStringResource("Use an access token instead", comment: "Button to the other way to sign in."), action: model.chooseToken)
+                .disabled(model.isWorking)
         }
-        PlainButton(LocalizedStringResource("Use an access token instead", comment: "Button to the other way to sign in."), action: model.chooseToken)
-            .disabled(model.isWorking)
     }
 
     // MARK: Token
@@ -264,10 +269,20 @@ struct ConnectView: View {
             .onSubmit { Task { await model.signInWithToken() } }
         }
         problem
-        WorkButton(LocalizedStringResource("Sign in", comment: "Button that signs in to a server."), isWorking: model.isWorking) {
-            await model.signInWithToken()
+        if model.isListingLeft {
+            listAgain
+        } else {
+            WorkButton(LocalizedStringResource("Sign in", comment: "Button that signs in to a server."), isWorking: model.isWorking) {
+                await model.signInWithToken()
+            }
         }
         PlainButton(LocalizedStringResource("How do I create a token?", comment: "Button that opens the help about access tokens.")) { isHelpShown = true }
+    }
+
+    private var listAgain: some View {
+        WorkButton(LocalizedStringResource("Try again", comment: "Button under an error. Repeats the request that failed."), isWorking: model.isWorking) {
+            await model.listServer()
+        }
     }
 
     // MARK: Done
@@ -278,6 +293,11 @@ struct ConnectView: View {
             Text(plain: LocalizedStringResource("This login expires on \(expiresAt.formatted(.dateTime.day().month(.wide).year())).", comment: "The placeholder is a date."))
         } else {
             Text("Carnelian does not know when this login expires, so it cannot remind you.", comment: "Text of the last step without an expiry date.")
+        }
+        if model.oldTokenMayRemain {
+            Notice {
+                Text("An older Carnelian token may still exist on the server. You can delete it in the NetBird dashboard.", comment: "Notice on the last step after signing in again. The app could not delete the access token it used before.")
+            }
         }
         switch model.reminder {
         case .offered:
@@ -392,6 +412,7 @@ struct TokenHelpView: View {
             .scrollBounceBehavior(.basedOnSize)
             .background(Theme.background)
             .navigationBarTitleDisplayMode(.inline)
+            .solidTopBar()
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) {
                     Button(action: dismiss.callAsFunction) {
@@ -404,6 +425,14 @@ struct TokenHelpView: View {
 }
 
 // MARK: Parts
+
+private extension View {
+    /// Without it, large text scrolls through behind the button in the bar.
+    func solidTopBar() -> some View {
+        toolbarBackground(Theme.background, for: .navigationBar)
+            .toolbarBackgroundVisibility(.visible, for: .navigationBar)
+    }
+}
 
 private struct Heading: View {
     let text: LocalizedStringResource
@@ -420,6 +449,7 @@ private struct Heading: View {
 private struct Field<Content: View>: View {
     let label: LocalizedStringResource
     let content: Content
+    @FocusState private var isFocused: Bool
 
     init(_ label: LocalizedStringResource, @ViewBuilder content: () -> Content) {
         self.label = label
@@ -436,8 +466,12 @@ private struct Field<Content: View>: View {
             content
                 // A field with a prompt of its own does not tell VoiceOver its label.
                 .accessibilityLabel(Text(plain: label))
+                .focused($isFocused)
                 .padding(14)
                 .frame(minHeight: 44)
+                // The field alone takes taps only on its line of text.
+                .contentShape(.rect)
+                .onTapGesture { isFocused = true }
                 .background(Theme.card, in: .rect(cornerRadius: Theme.cardRadius))
                 .overlay { RoundedRectangle(cornerRadius: Theme.cardRadius).strokeBorder(Theme.separator) }
         }
@@ -550,27 +584,5 @@ private struct WorkButton: View {
         .buttonStyle(FilledButtonStyle())
         .disabled(isWorking)
         .padding(.top, 8)
-    }
-}
-
-private struct PlainButton: View {
-    let title: LocalizedStringResource
-    let action: () -> Void
-    @Environment(\.isEnabled) private var isEnabled
-
-    init(_ title: LocalizedStringResource, action: @escaping () -> Void) {
-        self.title = title
-        self.action = action
-    }
-
-    var body: some View {
-        Button(action: action) {
-            Text(plain: title)
-                .foregroundStyle(isEnabled ? Theme.accent : Theme.secondaryInk)
-                .multilineTextAlignment(.center)
-                .frame(maxWidth: .infinity, minHeight: 44)
-                .contentShape(.rect)
-        }
-        .buttonStyle(.plain)
     }
 }

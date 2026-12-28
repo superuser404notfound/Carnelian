@@ -2,6 +2,7 @@ import Foundation
 import LocalAuthentication
 import NetBirdKit
 import Observation
+import Security
 
 /// What the way to a server needs from outside.
 struct ConnectTools {
@@ -48,6 +49,10 @@ struct ConnectTools {
         case token(TokenIssueError)
         /// The login was accepted but not saved. The name is that of a new token that is still on the server.
         case notSaved(leftover: String?)
+        /// The server the user came from is no longer in the list, or has another address. Nothing was saved.
+        case serverGone(leftover: String?)
+        /// The login is saved, the server is not in the list yet.
+        case notListed
     }
 
     enum Reminder {
@@ -61,6 +66,8 @@ struct ConnectTools {
     private(set) var isCommitting = false
     private(set) var reminder = Reminder.none
     private(set) var expiresAt: Date?
+    /// The token of the login before was made by the app and could not be deleted.
+    private(set) var oldTokenMayRemain = false
 
     var addressText = ""
     /// Dropped when the step is left and when the app locks.
@@ -71,6 +78,8 @@ struct ConnectTools {
     let server: ServerRecord?
     /// The address that was checked last.
     private(set) var address: ServerAddress?
+    /// The login is saved and only the entry in the list is missing.
+    private(set) var isListingLeft = false
     /// Whether the user confirmed the certificate, so the browser will warn about it.
     private(set) var isPinned = false
 
@@ -78,8 +87,10 @@ struct ConnectTools {
     @ObservationIgnored private let tools: ConnectTools
     /// Accepted by the server, waiting for the answer about its expiry.
     @ObservationIgnored private var accepted: StoredLogin?
-    /// Confirmed in this presentation, for a server that is not saved yet.
-    @ObservationIgnored private var newPin: ServerAddress?
+    /// Confirmed in this presentation. Written together with the login, so nothing is left if the user stops before.
+    @ObservationIgnored private var confirmed: (address: ServerAddress, fingerprint: String)?
+    /// The server in the list this login is for. If it is gone in the end, it stays gone.
+    @ObservationIgnored private var target: ServerRecord?
     @ObservationIgnored private var browserAvailable = false
     @ObservationIgnored private var hasLeft = false
     /// Goes up when the work is stopped. Whoever waited and finds another number is too late.
@@ -116,12 +127,21 @@ struct ConnectTools {
             } catch {
                 return problem = .address(error)
             }
-            if server == nil, let listed = app.servers.servers.first(where: { $0.address == address }) {
+            do {
+                try readList()
+            } catch {
+                return problem = .storage
+            }
+            let listed = listed(at: address)
+            target = server ?? listed
+            guard !isTargetGone(from: address) else { return problem = .serverGone(leftover: nil) }
+            if server == nil, let listed {
                 let hasLogin = await hasLogin(for: address)
                 guard mine == attempt else { return }
                 if hasLogin { return problem = .alreadyListed(listed) }
             }
-            if address != newPin { discardPin() }
+            if confirmed?.address != address { confirmed = nil }
+            if self.address != address { isListingLeft = false }
             self.address = address
             await inspect(address, mine)
         }
@@ -131,11 +151,13 @@ struct ConnectTools {
     private func inspect(_ address: ServerAddress, _ mine: Int) async {
         let pin: String?
         do {
-            pin = try tools.pins.fingerprint(for: address)
+            pin = try await fingerprint(for: address)
         } catch {
+            guard mine == attempt else { return }
             // Taking this for "no pin yet" would offer a changed certificate as if it were the first one.
             return problem = .storage
         }
+        guard mine == attempt else { return }
         isPinned = pin != nil
 
         var summary: CertificateSummary?
@@ -173,27 +195,51 @@ struct ConnectTools {
         guard case .certificate(let summary) = step, let address, address.allowsFingerprintConfirmation else { return }
         await run { [self] mine in
             do {
-                // Never over another pin, one may have come from another window.
-                if try tools.pins.fingerprint(for: address) == nil {
-                    try tools.pins.confirm(summary.sha256, for: address)
-                    newPin = address
-                }
+                // Never against a pin that counts, one may have come from another window.
+                let pin = try await countingPin(for: address)
+                guard mine == attempt else { return }
+                if pin == nil { confirmed = (address, Fingerprint.normal(summary.sha256)) }
             } catch {
+                guard mine == attempt else { return }
                 return problem = .storage
             }
             await inspect(address, mine)
         }
     }
 
-    private func discardPin() {
-        guard let address = newPin else { return }
-        newPin = nil
-        guard !app.servers.servers.contains(where: { $0.address == address }) else { return }
-        do {
-            try tools.pins.remove(for: address)
-        } catch {
-            SafeLog.event("certificate pin not removed")
-        }
+    /// What a connection has to be checked against. A pin that counts comes before what was confirmed here.
+    private func fingerprint(for address: ServerAddress) async throws -> String? {
+        if let pin = try await countingPin(for: address) { return pin }
+        return confirmed?.address == address ? confirmed?.fingerprint : nil
+    }
+
+    /// A stored pin counts only for a server in the list or an address with a login here. Any other one is left over
+    /// and would lock the address for good. Throws if that cannot be found out.
+    private func countingPin(for address: ServerAddress) async throws -> String? {
+        try readList()
+        guard let pin = try tools.pins.fingerprint(for: address) else { return nil }
+        if listed(at: address) != nil { return pin }
+        if await hasLogin(for: address) { return pin }
+        // Then servers can be missing from the list.
+        if app.servers.isSyncSwitchDamaged { throw ServerListError.keychain(errSecDecode) }
+        return nil
+    }
+
+    // MARK: List
+
+    private func readList() throws(ServerListError) {
+        let before = app.servers.servers
+        try app.servers.reload()
+        if app.servers.servers != before { app.serversChanged() }
+    }
+
+    private func listed(at address: ServerAddress) -> ServerRecord? { app.servers.servers.first { $0.address == address } }
+
+    /// After a merge with a server from another device it has another ID at the same address.
+    private func isTargetGone(from address: ServerAddress) -> Bool {
+        guard let target else { return false }
+        if let same = app.servers.servers.first(where: { $0.id == target.id }) { return same.address != address }
+        return listed(at: address) == nil
     }
 
     // MARK: Access token
@@ -207,13 +253,14 @@ struct ConnectTools {
 
     func signInWithToken() async {
         guard step == .token, let address else { return }
+        if isListingLeft { return await listServer() }
         await run { [self] mine in
             let secret = tokenText.trimmingCharacters(in: .whitespacesAndNewlines)
             guard !secret.isEmpty, secret.utf8.allSatisfy({ (0x21...0x7E).contains($0) }) else { return problem = .notAToken }
             let tokens: [TokenSummary]
             do {
                 let client = APIClient(
-                    address: address, credential: Credential.token(secret), isReadOnly: true, transport: try transport(for: address)
+                    address: address, credential: Credential.token(secret), isReadOnly: true, transport: try await transport(for: address)
                 )
                 guard let user = CurrentUser(raw: try await client.get("/api/users/current")) else { throw APIError.unexpectedResponse }
                 guard mine == attempt else { return }
@@ -255,13 +302,14 @@ struct ConnectTools {
 
     func signInWithBrowser() async {
         guard step == .browser, let address else { return }
+        if isListingLeft { return await listServer() }
         await run { [self] mine in
             // Before the user types a password for nothing.
             guard let days, TokenIssuer.allowedDays.contains(days) else { return problem = .token(.daysOutOfRange) }
             let transport: any HTTPTransport
             let browser: Credential
             do {
-                transport = try self.transport(for: address)
+                transport = try await self.transport(for: address)
                 browser = try await browserLogin(transport).signIn(address: address)
             } catch {
                 guard mine == attempt, error as? BrowserLoginError != .cancelled else { return }
@@ -304,41 +352,109 @@ struct ConnectTools {
         }
     }
 
+    /// The order matters if iOS ends the app in between: a pin without login and server means nothing, and a login
+    /// without a server is replaced by the next one.
     private func save(_ login: StoredLogin, for address: ServerAddress, from issuer: TokenIssuer? = nil) async {
         isCommitting = true
         defer { isCommitting = false }
-        let hadLogin = await hasLogin(for: address)
+        let old = await app.openLogin(for: address)
+        var hadLogin = old != nil
+        if !hadLogin { hadLogin = await hasLogin(for: address) }
+
+        let pin: String?
         do {
-            try tools.credentials.save(login, for: address)
+            pin = try await countingPin(for: address)
         } catch {
             return await giveUp(login, address, issuer)
         }
-        let record: ServerRecord
+        guard !isTargetGone(from: address) else { return await giveUp(login, address, issuer, isServerGone: true) }
+        let mine = confirmed?.address == address ? confirmed?.fingerprint : nil
+        // The server that accepted the login showed another certificate than the one that counts by now.
+        if let pin, let mine, pin != mine { return await giveUp(login, address, issuer) }
         do {
-            // By the address, the list may have changed since this screen opened.
-            record = try app.servers.servers.first { $0.address == address }
-                ?? app.servers.add(ServerRecord(id: UUID(), name: address.host, address: address))
+            if pin == nil {
+                if let mine { try tools.pins.confirm(mine, for: address) } else { try tools.pins.remove(for: address) }
+            }
+            try tools.credentials.save(login, for: address)
         } catch {
-            // The login from before is gone already, and the new one works.
-            if hadLogin { return problem = .notSaved(leftover: nil) }
+            if pin == nil { removePin(address) }
+            return await giveUp(login, address, issuer)
+        }
+
+        expiresAt = login.expiresAt
+        guard let record = listed(at: address) ?? newRecord(for: address) else {
+            if hadLogin {
+                // The login from before is gone already, and the new one works.
+                await deleteToken(of: old, replacedBy: login, at: address, pin ?? mine)
+                isListingLeft = true
+                return problem = .notListed
+            }
             do {
                 try tools.credentials.delete(for: address)
             } catch {
                 SafeLog.event("login not removed")
             }
+            if pin == nil { removePin(address) }
             return await giveUp(login, address, issuer)
         }
+        await deleteToken(of: old, replacedBy: login, at: address, pin ?? mine)
+        await open(record)
+    }
 
-        newPin = nil
-        expiresAt = login.expiresAt
-        reminder = login.expiresAt.map { tools.expiry.reminders(before: $0).isEmpty } == false ? .offered : .none
+    /// Once more, without another login.
+    func listServer() async {
+        guard isListingLeft, let address else { return }
+        await run { [self] _ in
+            isCommitting = true
+            defer { isCommitting = false }
+            guard let record = listed(at: address) ?? newRecord(for: address) else { return problem = .notListed }
+            await open(record)
+        }
+    }
+
+    /// Nil if the list does not take it. A server that was only hidden here comes back with its name.
+    private func newRecord(for address: ServerAddress) -> ServerRecord? {
+        try? app.servers.add(ServerRecord(id: UUID(), name: address.host, address: address), keepingName: true)
+    }
+
+    private func open(_ record: ServerRecord) async {
+        isListingLeft = false
+        reminder = expiresAt.map { tools.expiry.reminders(before: $0).isEmpty } == false ? .offered : .none
         problem = nil
         step = .done
         app.serversChanged()
         await app.select(record)
     }
 
-    private func giveUp(_ login: StoredLogin, _ address: ServerAddress, _ issuer: TokenIssuer?) async {
+    /// Only a token the app made itself. A pasted one may be in use elsewhere, also when it is the same one again.
+    private func deleteToken(of old: StoredLogin?, replacedBy new: StoredLogin, at address: ServerAddress, _ pin: String?) async {
+        guard let old, let id = old.tokenID, old.secret != new.secret else { return }
+        let transport = tools.transport(address, pin)
+        do throws(APIError) {
+            try await TokenIssuer(transport: transport).deleteToken(id, with: .token(new.secret), address: address)
+        } catch .notFound {
+            // Revoked already, or it belongs to another user. Only then does it still work.
+            let client = APIClient(address: address, credential: Credential.token(old.secret), isReadOnly: true, transport: transport)
+            do throws(APIError) {
+                _ = try await client.get("/api/users/current")
+                oldTokenMayRemain = true
+            } catch {
+                oldTokenMayRemain = error != .unauthorized
+            }
+        } catch {
+            oldTokenMayRemain = true
+        }
+    }
+
+    private func removePin(_ address: ServerAddress) {
+        do {
+            try tools.pins.remove(for: address)
+        } catch {
+            SafeLog.event("certificate pin not removed")
+        }
+    }
+
+    private func giveUp(_ login: StoredLogin, _ address: ServerAddress, _ issuer: TokenIssuer?, isServerGone: Bool = false) async {
         var leftover: String?
         if let issuer {
             do {
@@ -347,9 +463,14 @@ struct ConnectTools {
                 leftover = issuer.name
             }
         }
-        if case .expiry = step { step = .token }
-        problem = .notSaved(leftover: leftover)
-        if hasLeft { discardPin() }
+        expiresAt = nil
+        if isServerGone {
+            step = .address
+            problem = .serverGone(leftover: leftover)
+        } else {
+            if case .expiry = step { step = .token }
+            problem = .notSaved(leftover: leftover)
+        }
     }
 
     // MARK: Reminder
@@ -382,10 +503,10 @@ struct ConnectTools {
         hasLeft = true
         tokenText = ""
         accepted = nil
-        // It finishes by itself, and takes the pin along if nothing was saved.
+        // It finishes by itself.
         guard !isCommitting else { return }
         stop()
-        discardPin()
+        confirmed = nil
     }
 
     func appDidLock() {
@@ -410,7 +531,10 @@ struct ConnectTools {
         let mine = attempt
         isWorking = true
         problem = nil
-        let work = Task { await body(mine) }
+        let work = Task {
+            // It may have been stopped before it began.
+            if mine == attempt { await body(mine) }
+        }
         self.work = work
         await work.value
         guard mine == attempt else { return }
@@ -425,8 +549,8 @@ struct ConnectTools {
         isWorking = false
     }
 
-    private func transport(for address: ServerAddress) throws -> any HTTPTransport {
-        tools.transport(address, try tools.pins.fingerprint(for: address))
+    private func transport(for address: ServerAddress) async throws -> any HTTPTransport {
+        tools.transport(address, try await fingerprint(for: address))
     }
 
     private func problem(for error: any Error) -> Problem {

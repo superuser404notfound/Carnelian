@@ -5,9 +5,7 @@ import SwiftUI
 struct RootView: View {
     let model: AppModel
     let connectTools: ConnectTools
-    @State private var connecting: ConnectModel?
-    /// `sheet(item:)` has let go of the item by the time it reports the dismissal.
-    @State private var opened: ConnectModel?
+    @State private var connecting = ConnectSheet()
 
     var body: some View {
         content
@@ -15,13 +13,11 @@ struct RootView: View {
             .background(Theme.background)
             // Out here, because the content changes while the sheet is open: a lock takes it away, and the first
             // server ends the screen the sheet came from.
-            .sheet(item: $connecting, onDismiss: { opened?.leave() }) { ConnectView(model: $0) }
+            .sheet(item: $connecting.current, onDismiss: connecting.dismissed) { ConnectView(model: $0) }
     }
 
     private func connect(to server: ServerRecord? = nil) {
-        let way = ConnectModel(app: model, tools: connectTools, server: server)
-        opened = way
-        connecting = way
+        connecting.open(ConnectModel(app: model, tools: connectTools, server: server))
     }
 
     @ViewBuilder private var content: some View {
@@ -83,18 +79,9 @@ struct RootView: View {
             }
             .padding(24)
         case .failed(let server, let error):
-            ErrorView(error: error) {
+            // Trying again does not help with an expired login.
+            ErrorView(error: error, signIn: error == .unauthorized ? { connect(to: server) } : nil) {
                 Task { await model.select(server) }
-            }
-            .safeAreaInset(edge: .bottom) {
-                // Trying again does not help with an expired login.
-                if error == .unauthorized {
-                    signInButton(server)
-                        .padding(24)
-                        .frame(maxWidth: 520)
-                        .frame(maxWidth: .infinity)
-                        .background(Theme.background)
-                }
             }
         case .ready(let session):
             MessageView(
@@ -109,6 +96,25 @@ struct RootView: View {
             Text("Sign in", comment: "Button that signs in to a server.")
         }
         .buttonStyle(FilledButtonStyle())
+    }
+}
+
+/// Which way to a server is on screen. A new one can open while the sheet of the one before is still on its way out.
+@Observable final class ConnectSheet {
+    /// Nil as soon as the sheet begins to go.
+    var current: ConnectModel?
+    @ObservationIgnored private var opened: [ConnectModel] = []
+
+    func open(_ way: ConnectModel) {
+        opened.forEach { $0.leave() }
+        opened = [way]
+        current = way
+    }
+
+    /// SwiftUI does not say which sheet is gone. The one on screen is not.
+    func dismissed() {
+        opened.filter { $0 !== current }.forEach { $0.leave() }
+        opened.removeAll { $0 !== current }
     }
 }
 

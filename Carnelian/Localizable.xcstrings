@@ -25,6 +25,9 @@
     "After you sign in, Carnelian creates an access token for itself. Only this token is saved, and only on this device. The browser login is thrown away." : {
       "comment" : "Text of the step before the login page opens."
     },
+    "An older Carnelian token may still exist on the server. You can delete it in the NetBird dashboard." : {
+      "comment" : "Notice on the last step after signing in again. The app could not delete the access token it used before."
+    },
     "Another app uses the ports 53000 and 54000 on this device. Close other apps and try again, or use an access token." : {
       "comment" : "Error advice when both ports are in use."
     },
@@ -141,6 +144,12 @@
     },
     "It does not check the fingerprint you confirmed. Go on only in a network you trust. Tap Show Details, then “visit this website”." : {
       "comment" : "Text of a notice before the login page opens. 'Show Details' and 'visit this website' are the texts in Safari's warning, use Apple's translation."
+    },
+    "It was removed or has another address now, so nothing was saved." : {
+      "comment" : "Error advice below 'This server is no longer in your list'."
+    },
+    "It was removed or has another address now, so nothing was saved. The token named “%@” is still on the server. Delete it in the NetBird dashboard." : {
+      "comment" : "Error advice below 'This server is no longer in your list'. The placeholder is the name of an access token."
     },
     "Last used on %@" : {
       "comment" : "Below the name of an access token. The placeholder is a date with the time."
@@ -304,6 +313,9 @@
     "The server has no such entry. It may have been deleted. Go back and load the list again." : {
       "comment" : "Error advice for a missing entry."
     },
+    "The server is not in your list yet" : {
+      "comment" : "Error title. The login was stored, but not the entry in the list of servers."
+    },
     "The server pointed to another address, and the app does not follow that. Enter the address the server really uses." : {
       "comment" : "Error advice for a refused redirect."
     },
@@ -334,8 +346,8 @@
     "This device did not hand out the login or the confirmed certificate for %@. Nothing was deleted. Try again." : {
       "comment" : "Error advice when the device's keychain refuses one login. The placeholder is the name of a server."
     },
-    "This device did not hand out what it knows about this server’s certificate. Nothing was deleted. Try again." : {
-      "comment" : "Error advice when the device's keychain refuses to read or store a confirmed certificate."
+    "This device did not hand out your saved servers or the confirmed certificate. Nothing was deleted. Try again." : {
+      "comment" : "Error advice when the device's keychain refuses to read the list of servers or a confirmed certificate."
     },
     "This device did not hand out your saved servers. Nothing was deleted. If trying again does not help, restart the device." : {
       "comment" : "Error advice when the device's keychain does not hand out the list of servers."
@@ -372,6 +384,9 @@
     },
     "This server is already in your list" : {
       "comment" : "Notice when the user adds a server a second time. A button to open it follows."
+    },
+    "This server is no longer in your list" : {
+      "comment" : "Error title. The user signs in to a saved server, but it was removed or got another address in the meantime."
     },
     "This server is not set up yet" : {
       "comment" : "Error title. The NetBird server has no first user yet."
@@ -426,6 +441,9 @@
     },
     "You will get a reminder in time." : {
       "comment" : "Text after the reminders were set."
+    },
+    "Your login is saved. Only the entry in the list is missing. Try again, you do not have to sign in once more." : {
+      "comment" : "Error advice below 'The server is not in your list yet'."
     },
     "Your NetBird user may not do this. Ask an admin of your network." : {
       "comment" : "Error advice for a missing permission."

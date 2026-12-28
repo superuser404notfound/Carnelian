@@ -76,12 +76,18 @@ nonisolated enum ServerListError: Error, Equatable {
     }
 
     /// The same address again shows a hidden server again, and changes the name of one that is already there.
+    /// With `keepingName` it keeps the name it had, for a caller who has no name from the user.
     /// Returns the server as it is in the list, which may have another ID.
     @discardableResult
-    func add(_ server: ServerRecord) throws(ServerListError) -> ServerRecord {
+    func add(_ server: ServerRecord, keepingName: Bool = false) throws(ServerListError) -> ServerRecord {
         let stored = try readAll()
         // A removed server that is still around is left to its mark.
-        let twins = (resolved(stored).first { $0.record.address == server.address }?.ids ?? []).subtracting(stored.marks)
+        let found = resolved(stored).first { $0.record.address == server.address }
+        let twins = (found?.ids ?? []).subtracting(stored.marks)
+        var server = server
+        if keepingName, let known = ([found?.record] + stored.items.map(\.record)).compactMap(\.self).first(where: { twins.contains($0.id) }) {
+            server = ServerRecord(id: server.id, name: known.name, address: server.address)
+        }
         var shown = twins
         if try !write(server.name, server.address, to: twins, stored) {
             // Under its old ID, a mark would remove it again. An ID in use belongs to another server.

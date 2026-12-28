@@ -78,10 +78,13 @@ struct ErrorText {
 /// An error in place of a screen's content.
 struct ErrorView: View {
     private let text: ErrorText
+    private let signIn: (() -> Void)?
     private let retry: () -> Void
 
-    init(error: APIError, retry: @escaping () -> Void) {
+    /// With `signIn`, that is the main button and trying again the quiet one.
+    init(error: APIError, signIn: (() -> Void)? = nil, retry: @escaping () -> Void) {
         text = ErrorText(error)
+        self.signIn = signIn
         self.retry = retry
     }
 
@@ -119,11 +122,20 @@ struct ErrorView: View {
                     }
                     .multilineTextAlignment(.leading)
                 }
-                Button(action: retry) {
-                    Text(plain: text.retryTitle)
+                if let signIn {
+                    Button(action: signIn) {
+                        Text("Sign in", comment: "Button that signs in to a server.")
+                    }
+                    .buttonStyle(FilledButtonStyle())
+                    .padding(.top, 8)
+                    PlainButton(text.retryTitle, action: retry)
+                } else {
+                    Button(action: retry) {
+                        Text(plain: text.retryTitle)
+                    }
+                    .buttonStyle(FilledButtonStyle())
+                    .padding(.top, 8)
                 }
-                .buttonStyle(FilledButtonStyle())
-                .padding(.top, 8)
             }
             .multilineTextAlignment(.center)
             .foregroundStyle(Theme.ink)

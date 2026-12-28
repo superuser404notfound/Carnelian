@@ -40,3 +40,26 @@ struct FilledButtonStyle: ButtonStyle {
             .clipShape(.rect(cornerRadius: Theme.cardRadius))
     }
 }
+
+/// The quiet button below a filled one.
+struct PlainButton: View {
+    let title: LocalizedStringResource
+    let action: () -> Void
+    @Environment(\.isEnabled) private var isEnabled
+
+    init(_ title: LocalizedStringResource, action: @escaping () -> Void) {
+        self.title = title
+        self.action = action
+    }
+
+    var body: some View {
+        Button(action: action) {
+            Text(plain: title)
+                .foregroundStyle(isEnabled ? Theme.accent : Theme.secondaryInk)
+                .multilineTextAlignment(.center)
+                .frame(maxWidth: .infinity, minHeight: 44)
+                .contentShape(.rect)
+        }
+        .buttonStyle(.plain)
+    }
+}

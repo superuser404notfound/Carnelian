@@ -231,6 +231,12 @@ protocol LockObserving: AnyObject {
         }
     }
 
+    /// The saved login, if the unlock that opened the app still gives it out. Never asks the user.
+    func openLogin(for address: ServerAddress) async -> StoredLogin? {
+        guard let context = appLock.openContext, case .success(let login) = await load(for: address, context: context) else { return nil }
+        return login
+    }
+
     /// In a task of its own: cancelling a load closes the context for good, and the caller may be a view
     /// that just went away.
     private func load(for address: ServerAddress, context: LAContext) async -> Result<StoredLogin?, CredentialError> {

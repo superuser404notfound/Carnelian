@@ -322,6 +322,25 @@ private func record(_ name: String, _ address: String, id: UUID = UUID()) throws
     #expect(device.records(synced: true) == [shown])
 }
 
+/// The connect screens know no name, and a guessed one would replace the user's on all his devices.
+@Test(arguments: [true, false]) func aHiddenServerCanKeepItsName(_ isSyncOn: Bool) throws {
+    let device = try Device()
+    let home = try record("Home", "nb.example.com")
+    try device.store.add(home)
+    try device.store.remove(home, everywhere: false)
+    device.store.isSyncOn = isSyncOn
+
+    let shown = try device.store.add(record("nb.example.com", "nb.example.com"), keepingName: true)
+    #expect(shown.name == "Home")
+    #expect(device.store.servers == [shown])
+    #expect(device.records(synced: true) == [home])
+    device.store.isSyncOn = true
+    #expect(device.store.servers == [home])
+
+    let new = try device.store.add(record("new.example.com", "new.example.com"), keepingName: true)
+    #expect(new.name == "new.example.com")
+}
+
 @Test func hiddenServerAddedWhileSyncIsOffStaysVisible() throws {
     let device = try Device()
     let home = try record("Home", "nb.example.com")

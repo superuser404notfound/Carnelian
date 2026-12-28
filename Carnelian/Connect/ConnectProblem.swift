@@ -28,7 +28,7 @@ struct ConnectProblemText {
             title = LocalizedStringResource("This server is already in your list", comment: "Notice when the user adds a server a second time. A button to open it follows.")
         case .storage:
             title = LocalizedStringResource("Saved data not readable", comment: "Error title. The device's keychain did not hand out the saved servers, or one login.")
-            advice = LocalizedStringResource("This device did not hand out what it knows about this server’s certificate. Nothing was deleted. Try again.", comment: "Error advice when the device's keychain refuses to read or store a confirmed certificate.")
+            advice = LocalizedStringResource("This device did not hand out your saved servers or the confirmed certificate. Nothing was deleted. Try again.", comment: "Error advice when the device's keychain refuses to read the list of servers or a confirmed certificate.")
         case .notAToken:
             title = LocalizedStringResource("This is not an access token", comment: "Error title. The token field is empty or holds something else.")
             advice = LocalizedStringResource("A token has no spaces and no special characters. Copy it again.", comment: "Error advice for something that cannot be an access token.")
@@ -74,6 +74,16 @@ struct ConnectProblemText {
             } else {
                 LocalizedStringResource("This device did not store it. Try again.", comment: "Error advice when the device did not store a login.")
             }
+        case .serverGone(let leftover):
+            title = LocalizedStringResource("This server is no longer in your list", comment: "Error title. The user signs in to a saved server, but it was removed or got another address in the meantime.")
+            advice = if let leftover {
+                LocalizedStringResource("It was removed or has another address now, so nothing was saved. The token named “\(leftover)” is still on the server. Delete it in the NetBird dashboard.", comment: "Error advice below 'This server is no longer in your list'. The placeholder is the name of an access token.")
+            } else {
+                LocalizedStringResource("It was removed or has another address now, so nothing was saved.", comment: "Error advice below 'This server is no longer in your list'.")
+            }
+        case .notListed:
+            title = LocalizedStringResource("The server is not in your list yet", comment: "Error title. The login was stored, but not the entry in the list of servers.")
+            advice = LocalizedStringResource("Your login is saved. Only the entry in the list is missing. Try again, you do not have to sign in once more.", comment: "Error advice below 'The server is not in your list yet'.")
         }
     }
 }
