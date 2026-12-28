@@ -10,18 +10,20 @@ public enum WriteMethod: String, Sendable {
 public struct APIClient: Sendable {
     private let address: ServerAddress
     private let credential: any CredentialProviding
-    let isReadOnly: Bool
+    private let readOnly: @Sendable () -> Bool
+    var isReadOnly: Bool { readOnly() }
     private let transport: any HTTPTransport
 
+    /// `isReadOnly` is asked again before every change, so a switch also counts for a client that is in use already.
     public init(
         address: ServerAddress,
         credential: any CredentialProviding,
-        isReadOnly: Bool,
+        isReadOnly: @autoclosure @escaping @Sendable () -> Bool,
         transport: any HTTPTransport
     ) {
         self.address = address
         self.credential = credential
-        self.isReadOnly = isReadOnly
+        readOnly = isReadOnly
         self.transport = transport
     }
 

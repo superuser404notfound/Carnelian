@@ -1,5 +1,6 @@
 import Foundation
 import NetBirdKit
+import Synchronization
 import Testing
 
 private actor RecordingTransport: HTTPTransport {
@@ -144,6 +145,23 @@ func readOnlySendsNothing(_ method: WriteMethod) async throws {
     _ = try await client(transport, isReadOnly: true).get("/api/peers")
 
     #expect(await transport.requests.count == 1)
+}
+
+/// Whoever holds the client already must not keep the right to write.
+@Test func readOnlyCanBeSwitchedWhileTheClientLives() async throws {
+    let transport = RecordingTransport(.status(200, "{}"))
+    let isOn = Mutex(false)
+    let api = APIClient(
+        address: try ServerAddress(parsing: "nb.example.com"), credential: Credential.token("abc"),
+        isReadOnly: isOn.withLock { $0 }, transport: transport
+    )
+    let copy = api
+    #expect(await failure { () throws(APIError) in try await copy.write(.put, "/api/peers/p1", body: nil) } == nil)
+    isOn.withLock { $0 = true }
+    #expect(await failure { () throws(APIError) in try await copy.write(.put, "/api/peers/p1", body: nil) } == .readOnly)
+    #expect(await transport.requests.count == 1)
+    isOn.withLock { $0 = false }
+    #expect(await failure { () throws(APIError) in try await copy.write(.put, "/api/peers/p1", body: nil) } == nil)
 }
 
 // MARK: - Paths
