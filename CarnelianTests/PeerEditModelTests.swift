@@ -254,6 +254,49 @@ struct PeerEditTests {
         #expect(try text(#require(model.warning()).consequence).contains("from 100.64.0.9 to 100.64.0.1"))
     }
 
+    /// What a fresh look has shown not to be saved is nobody's any more. The same value later is somebody else's.
+    @Test func aValueThatWasNotSavedIsForgotten() async throws {
+        let scene = try await PeerScene()
+        var now = peerText()
+        let model = try form(scene, reload: { try? peer(now) })
+        scene.server.answer("PUT /api/peers/p1", 422, #"{"message":"no"}"#)
+        model.isSSHEnabled = false
+        await model.save()
+        #expect(model.saved == .nothing)
+        model.isSSHEnabled = true
+        model.name = "cellar"
+        // Another admin switches it off now.
+        now = peerText(ssh: false)
+        scene.show(now)
+        await model.save()
+        #expect(model.saved == .nothing)
+        #expect(model.edits == ["name": .string("cellar")])
+        scene.server.answer("PUT /api/peers/p1", 200, peerText(name: "cellar", ssh: false))
+        await model.save()
+        #expect(scene.server.sent.last { $0.line.hasPrefix("PUT") }?.body.contains(#""ssh_enabled":false"#) == true)
+        #expect(model.report != nil)
+    }
+
+    /// The old address alone is no change to what the form started with, but the server may have the new one.
+    @Test(arguments: [true, false]) func theOldAddressAloneCanBeSavedAfterAnUnknownOne(_ isTaken: Bool) async throws {
+        let scene = try await PeerScene()
+        let model = try form(scene)
+        scene.server.answer("PUT /api/peers/p1", 422, #"{"message":"no"}"#)
+        model.ip = "100.64.0.9"
+        await model.save()
+        #expect(model.saved == .unknown)
+        model.ip = "100.64.0.1"
+        #expect(!model.hasChanges)
+        #expect(model.canSave)
+        scene.show(peerText(ip: isTaken ? "100.64.0.9" : "100.64.0.1"))
+        await model.save()
+        #expect(scene.writes.count == 1)
+        // Either there is something to change, and the user is asked first, or the form is done.
+        #expect((model.warning() != nil) == isTaken)
+        #expect((model.report != nil) == !isTaken)
+        #expect(model.canSave == isTaken)
+    }
+
     /// Nothing but the address is known to be saved like this, but it is not taken for granted.
     @Test func everyFieldIsComparedAfterARefusal() async throws {
         let scene = try await PeerScene()
@@ -857,13 +900,32 @@ struct PeerPageTests {
         return (page, store)
     }
 
-    /// Opening the form brings no new values.
-    @Test func openingTheFormKeepsTheNotice() async throws {
+    /// The change without an answer is on the server. A form with the old values would call it somebody else's.
+    @Test func theFormAfterAnOldValueStartsWithTheCurrentOne() async throws {
         let scene = try await PeerScene()
         let (page, _) = try await pageWithANotice(scene)
+        scene.show(peerText(name: "cellar"))
         await page.edit()
-        #expect(page.editing != nil)
+        let form = try #require(page.editing)
+        #expect(form.name == "cellar")
+        #expect(page.report == nil)
+        scene.server.answer("PUT /api/peers/p1", 200, peerText(name: "attic"))
+        form.name = "attic"
+        await form.save()
+        #expect(form.conflicts.isEmpty)
+        #expect(form.report != nil)
+    }
+
+    /// Without the current values there is no form, and the notice says why once more.
+    @Test func theFormWaitsForTheCurrentValues() async throws {
+        let scene = try await PeerScene()
+        let (page, _) = try await pageWithANotice(scene)
+        let notices = page.noticeCount
+        await page.edit()
+        #expect(page.editing == nil)
+        #expect(!page.isPreparing)
         #expect(page.report != nil)
+        #expect(page.noticeCount == notices + 1)
         #expect(await page.deleteWarning() != nil)
         #expect(page.report != nil)
     }

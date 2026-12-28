@@ -79,7 +79,7 @@ import Observation
     @ObservationIgnored private let isThisDevice: Bool
     /// As it was when the form opened.
     @ObservationIgnored private let opened: Peer
-    /// Everything that was sent and refused. None of it is somebody else's change.
+    /// What was sent and refused, and may be on the server all the same. None of it is somebody else's change.
     @ObservationIgnored private var sent: [Field: [JSONValue]] = [:]
     /// Whether the last reload brought the page behind the form something new.
     @ObservationIgnored private var isReloaded = true
@@ -182,7 +182,8 @@ import Observation
 
     var canSave: Bool {
         guard !isSaving else { return false }
-        return conflicts.isEmpty ? hasChanges && invalid.isEmpty : conflicts.allSatisfy { choices[$0.field] != nil }
+        // While the result is unknown, going back to the old values can be a change, too. Saving finds out.
+        return conflicts.isEmpty ? (hasChanges || saved == .unknown) && invalid.isEmpty : conflicts.allSatisfy { choices[$0.field] != nil }
     }
 
     /// The server refuses to change the group All.
@@ -320,7 +321,11 @@ import Observation
         guard case .object(var raw) = original.raw else { return }
         var only: [Field: JSONValue] = [:]
         for (field, values) in sent {
-            guard let value = Self.value(of: field, in: now), values.contains(where: { Self.isSame($0, value) }) else { continue }
+            let value = Self.value(of: field, in: now)
+            // The others were not saved. If one is there later, somebody else did that.
+            let saved = value.map { value in values.filter { Self.isSame($0, value) } } ?? []
+            sent[field] = saved
+            guard let value, !saved.isEmpty else { continue }
             if let edit = edit(field), Self.isSame(edit, value) { enter(value, in: field) }
             raw[field.rawValue] = value
             if Self.value(of: field, in: opened).map({ Self.isSame($0, value) }) != true { only[field] = value }

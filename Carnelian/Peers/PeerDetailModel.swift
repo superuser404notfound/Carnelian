@@ -115,7 +115,18 @@ import Observation
     // MARK: Editing
 
     func edit() async {
-        guard !isPreparing, editing == nil, let surroundings = await surroundings(), let peer else { return }
+        guard !isPreparing, editing == nil else { return }
+        if let report, !report.isReloaded {
+            // With the old values, the form would take the user's own change for somebody else's.
+            isPreparing = true
+            defer { isPreparing = false }
+            guard await peers.load() else {
+                // The notice says already that the values may be old.
+                if peers.version == notice?.version { show(report: report) }
+                return
+            }
+        }
+        guard let surroundings = await surroundings(), let peer else { return }
         editing = PeerEditModel(
             peer: peer, groups: surroundings.groups, repository: peers.repository, policies: surroundings.policies,
             groupsProblem: surroundings.groupsProblem, ownAddresses: ownAddresses()
