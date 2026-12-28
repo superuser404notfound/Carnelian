@@ -61,12 +61,16 @@ struct TokenIssuer {
         do throws(APIError) {
             _ = try await tokensPath(client(.token(secret), address))
         } catch let problem {
-            do throws(APIError) {
-                try await deleteOwnToken(created, address: address)
-            } catch {
-                throw .leftBehind(name: name)
+            // The new token has just failed, the browser login has just worked.
+            for login in [login, .token(secret)] {
+                do throws(APIError) {
+                    try await deleteToken(id, with: login, address: address)
+                } catch {
+                    continue
+                }
+                throw .refused(problem)
             }
-            throw .refused(problem)
+            throw .leftBehind(name: name)
         }
         return created
     }
@@ -74,7 +78,11 @@ struct TokenIssuer {
     /// Deletes a token the app created, with the token itself. Does nothing for a pasted one, others may use it too.
     func deleteOwnToken(_ login: StoredLogin, address: ServerAddress) async throws(APIError) {
         guard let id = login.tokenID else { return }
-        let client = client(.token(login.secret), address)
+        try await deleteToken(id, with: .token(login.secret), address: address)
+    }
+
+    func deleteToken(_ id: String, with login: Credential, address: ServerAddress) async throws(APIError) {
+        let client = client(login, address)
         _ = try await client.write(.delete, "\(try await tokensPath(client))/\(APIClient.pathComponent(id))", body: nil)
     }
 

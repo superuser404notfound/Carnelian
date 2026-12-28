@@ -37,6 +37,8 @@ nonisolated final class FakeServer: Sendable {
             "GET /api/users/current": (200, userOne),
         ]
         var failures: [String: any Error] = [:]
+        var gates: [String: Gate] = [:]
+        var revoked: Set<String> = []
         var sent: [Sent] = []
     }
 
@@ -46,6 +48,9 @@ nonisolated final class FakeServer: Sendable {
     var lines: [String] { sent.map(\.line) }
     func show(_ certificate: String?) { state.withLock { $0.certificate = certificate } }
     func answer(_ line: String, _ status: Int = 200, _ body: String = "{}") { state.withLock { $0.answers[line] = (status, body) } }
+    /// The answer waits until the gate opens.
+    func hold(_ line: String, at gate: Gate) { state.withLock { $0.gates[line] = gate } }
+    func revoke(_ token: String) { state.withLock { _ = $0.revoked.insert("Token \(token)") } }
     func fail(_ line: String, _ error: any Error) { state.withLock { $0.failures[line] = error } }
 
     func offerBrowserLogin(at origin: String, authorizeAt other: String? = nil) {
@@ -86,8 +91,10 @@ nonisolated final class FakeServer: Sendable {
                     pin: pin
                 ))
                 if let failure = state.failures[line] { throw failure }
+                if state.revoked.contains(request.value(forHTTPHeaderField: "Authorization") ?? "") { return (status: 401, body: "{}") }
                 return state.answers[line] ?? (404, #"{"message":"not found"}"#)
             }
+            if let gate = server.state.withLock({ $0.gates[line] }) { await gate.pass() }
             return (Data(answer.body.utf8), HTTPURLResponse(url: url, statusCode: answer.status, httpVersion: nil, headerFields: nil)!)
         }
     }
@@ -142,8 +149,8 @@ private nonisolated func readOn(_ connection: NWConnection, into chunk: AsyncStr
 }
 
 /// App Transport Security keeps URLSession in the app from plain HTTP, the browser is not bound by that.
-func rawRequest(_ line: String, headers: String? = nil, to port: UInt16) async -> String {
-    let connection = NWConnection(host: "127.0.0.1", port: NWEndpoint.Port(rawValue: port) ?? 1, using: .tcp)
+func rawRequest(_ line: String, headers: String? = nil, to port: UInt16, at host: NWEndpoint.Host = "127.0.0.1") async -> String {
+    let connection = NWConnection(host: host, port: NWEndpoint.Port(rawValue: port) ?? 1, using: .tcp)
     let (chunks, chunk) = AsyncStream.makeStream(of: Data.self)
     connection.stateUpdateHandler = { state in
         switch state {
@@ -167,17 +174,17 @@ func rawRequest(_ line: String, headers: String? = nil, to port: UInt16) async -
 }
 
 /// Another app that uses the port. The system lets go of a closed one only a moment later, so this tries for a while.
-func occupy(_ port: UInt16) async throws -> NWListener {
+func occupy(_ port: UInt16, at host: NWEndpoint.Host = .ipv4(.loopback)) async throws -> NWListener {
     for _ in 0..<100 {
-        if let listener = try? await listen(on: port) { return listener }
+        if let listener = try? await listen(on: port, at: host) { return listener }
         try await Task.sleep(for: .milliseconds(20))
     }
-    return try await listen(on: port)
+    return try await listen(on: port, at: host)
 }
 
-private func listen(on port: UInt16) async throws -> NWListener {
+private func listen(on port: UInt16, at host: NWEndpoint.Host) async throws -> NWListener {
     let parameters = NWParameters.tcp
-    parameters.requiredLocalEndpoint = .hostPort(host: .ipv4(.loopback), port: try #require(NWEndpoint.Port(rawValue: port)))
+    parameters.requiredLocalEndpoint = .hostPort(host: host, port: try #require(NWEndpoint.Port(rawValue: port)))
     let listener = try NWListener(using: parameters)
     listener.newConnectionHandler = { $0.cancel() }
     let states = AsyncStream<Bool> { found in
@@ -203,15 +210,32 @@ private func listen(on port: UInt16) async throws -> NWListener {
 }
 
 func isFree(_ port: UInt16) async -> Bool {
-    guard let listener = try? await listen(on: port) else { return false }
+    guard let listener = try? await listen(on: port, at: .ipv4(.loopback)) else { return false }
     listener.cancel()
     return true
 }
 
 func becomesFree(_ port: UInt16) async -> Bool {
-    guard let listener = try? await occupy(port) else { return false }
-    listener.cancel()
+    for host in [NWEndpoint.Host.ipv4(.loopback), .ipv6(.loopback)] {
+        guard let listener = try? await occupy(port, at: host) else { return false }
+        listener.cancel()
+    }
     return true
+}
+
+/// Opens a connection and says nothing.
+func silentConnection(to port: UInt16) async -> NWConnection {
+    let connection = NWConnection(host: "127.0.0.1", port: NWEndpoint.Port(rawValue: port) ?? 1, using: .tcp)
+    let (changes, change) = AsyncStream.makeStream(of: Void.self)
+    connection.stateUpdateHandler = { state in
+        switch state {
+        case .ready, .waiting, .failed, .cancelled: change.finish()
+        default: break
+        }
+    }
+    connection.start(queue: .global())
+    for await _ in changes {}
+    return connection
 }
 
 /// Two ports of its own for every test, they run side by side.
@@ -297,17 +321,17 @@ final class ConnectScene {
     }
 
     /// Up to the token field.
-    func connectToTokenStep() async -> ConnectModel {
-        let model = connect()
+    func connectToTokenStep(to known: ServerRecord? = nil) async -> ConnectModel {
+        let model = connect(to: known)
         await model.checkAddress()
         model.chooseToken()
         #expect(model.step == .token)
         return model
     }
 
-    func connectToBrowserStep() async -> ConnectModel {
+    func connectToBrowserStep(to known: ServerRecord? = nil) async -> ConnectModel {
         server.offerBrowserLogin(at: address.origin)
-        let model = connect()
+        let model = connect(to: known)
         await model.checkAddress()
         #expect(model.step == .method(browserAvailable: true))
         model.chooseBrowser()

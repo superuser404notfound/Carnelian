@@ -3,11 +3,14 @@ import Foundation
 import NetBirdKit
 import Network
 import Security
+import Synchronization
 import Testing
+import UIKit
 @testable import Carnelian
 
 private let discovery = "GET /oauth2/.well-known/openid-configuration"
 private let creation = "POST /api/users/user-one/tokens"
+private let deletion = "DELETE /api/users/user-one/tokens/token-one"
 
 @Suite(.timeLimit(.minutes(1)))
 struct BrowserLoginTests {
@@ -199,6 +202,112 @@ struct BrowserLoginTests {
         both.cancel()
     }
 
+    /// `localhost` can also mean ::1, and another app there would get the code.
+    @Test func bothLoopbackAddressesAreOurs() async throws {
+        let scene = try offering()
+        scene.sheet.act = { _, url async throws(LoginSheetError) in
+            let line = "GET /?code=the-code&state=\(url.query("state")) HTTP/1.1"
+            guard let location = await rawRequest(line, to: url.redirectPort, at: "::1").header("Location") else { throw .failed }
+            return URL(string: location)!
+        }
+        #expect(await failure(scene) == nil)
+        #expect(await becomesFree(scene.ports[0]))
+    }
+
+    @Test func aPortTakenOnTheOtherAddressIsTaken() async throws {
+        let scene = try offering()
+        let other = try await occupy(scene.ports[0], at: .ipv6(.loopback))
+        #expect(await failure(scene) == nil)
+        #expect(scene.sheet.opened.first?.redirectPort == scene.ports[1])
+        #expect(await isFree(scene.ports[0]))
+        other.cancel()
+    }
+
+    @Test func silentConnectionsDoNotBlockTheRedirect() async throws {
+        let scene = try offering()
+        var silent: [NWConnection] = []
+        scene.sheet.act = { sheet, url async throws(LoginSheetError) in
+            for _ in 0..<12 { silent.append(await silentConnection(to: url.redirectPort)) }
+            return try await sheet.follow(url)
+        }
+        #expect(await failure(scene) == nil)
+        silent.forEach { $0.cancel() }
+    }
+
+    // MARK: Return to the app
+
+    /// A login whose sheet can reach the listener. Cancelling the sockets is what iOS does to a suspended app.
+    private func returning(
+        _ scene: ConnectScene, _ act: @escaping (RedirectListener, FakeSheet, URL) async throws(LoginSheetError) -> URL
+    ) async -> BrowserLoginError? {
+        var browser = login(scene)
+        var listener: RedirectListener?
+        browser.listen = {
+            listener = await RedirectListener(ports: $0, state: $1, scheme: BrowserLogin.callbackScheme)
+            return listener
+        }
+        scene.sheet.act = { sheet, url async throws(LoginSheetError) in
+            guard let listener else { throw .failed }
+            return try await act(listener, sheet, url)
+        }
+        do throws(BrowserLoginError) {
+            _ = try await browser.signIn(address: scene.address)
+            return nil
+        } catch {
+            return error
+        }
+    }
+
+    private func comeBack() { NotificationCenter.default.post(name: UIApplication.willEnterForegroundNotification, object: nil) }
+
+    @Test func aWorkingListenerStaysAfterTheReturn() async throws {
+        let scene = try offering()
+        let result = await returning(scene) { listener, sheet, url async throws(LoginSheetError) in
+            let before = listener.sockets.map(ObjectIdentifier.init)
+            #expect(!before.isEmpty)
+            comeBack()
+            try? await Task.sleep(for: .milliseconds(500))
+            #expect(listener.sockets.map(ObjectIdentifier.init) == before)
+            return try await sheet.follow(url)
+        }
+        #expect(result == nil)
+    }
+
+    @Test func aLostPortIsOpenedAgain() async throws {
+        let scene = try offering()
+        let result = await returning(scene) { listener, sheet, url async throws(LoginSheetError) in
+            for socket in listener.sockets { socket.cancel() }
+            comeBack()
+            var callback: URL?
+            for _ in 0..<40 where callback == nil {
+                try? await Task.sleep(for: .milliseconds(100))
+                callback = try? await sheet.follow(url)
+            }
+            guard let callback else { throw .failed }
+            return callback
+        }
+        #expect(result == nil)
+    }
+
+    /// Otherwise the user types his password and lands on the page of another app.
+    @Test func aPortTakenDuringTheTripEndsTheLogin() async throws {
+        let scene = try offering()
+        var other: NWListener?
+        let start = ContinuousClock.now
+        let result = await returning(scene) { listener, _, url async throws(LoginSheetError) in
+            for socket in listener.sockets { socket.cancel() }
+            other = try? await occupy(url.redirectPort)
+            #expect(other != nil)
+            comeBack()
+            return try await FakeSheet.waitForDismissal()
+        }
+        #expect(result == .portsInUse)
+        #expect(scene.sheet.isDone)
+        #expect(start.duration(to: .now) < .seconds(10))
+        #expect(!scene.server.lines.contains("POST /oauth2/token"))
+        other?.cancel()
+    }
+
     @Test func theWaitHasAnEnd() async throws {
         let scene = try offering()
         scene.timeout = .milliseconds(100)
@@ -344,11 +453,38 @@ struct BrowserLoginTests {
         }
     }
 
-    @Test func aTokenThatDoesNotWorkIsNotKept() async throws {
+    /// The browser login has just worked, the new token has not.
+    @Test func aTokenThatDoesNotWorkIsDeletedWithTheBrowserLogin() async throws {
         let scene = try offering()
-        let issuer = TokenIssuer(transport: SecondLookFails(server: scene.server, address: scene.address))
+        let issuer = TokenIssuer(transport: Faulty(server: scene.server, address: scene.address) { $0.isOwn })
+        await #expect(throws: TokenIssueError.refused(.unreachable)) {
+            try await issuer.createToken(with: .bearer("the-jwt"), days: 90, address: scene.address)
+        }
+        #expect(scene.server.sent.last?.line == deletion)
+        #expect(scene.server.sent.last?.authorization == "Bearer the-jwt")
+        #expect(scene.server.lines.filter { $0 == deletion }.count == 1)
+    }
+
+    @Test func theNewTokenIsTheSecondTryToDeleteIt() async throws {
+        let scene = try offering()
+        let looks = Mutex(0)
+        let issuer = TokenIssuer(transport: Faulty(server: scene.server, address: scene.address) { request in
+            if request.httpMethod == "DELETE" { return !request.isOwn }
+            // Fails the check only.
+            return request.isOwn && looks.withLock { $0 += 1; return $0 == 1 }
+        })
+        await #expect(throws: TokenIssueError.refused(.unreachable)) {
+            try await issuer.createToken(with: .bearer("the-jwt"), days: 90, address: scene.address)
+        }
+        #expect(scene.server.sent.last?.line == deletion)
+        #expect(scene.server.sent.last?.authorization == "Token nbp_own")
+    }
+
+    @Test func aTokenThatNobodyCanDeleteIsNamed() async throws {
+        let scene = try offering()
+        let issuer = TokenIssuer(transport: Faulty(server: scene.server, address: scene.address) { $0.isOwn || $0.httpMethod == "DELETE" })
         await #expect(throws: TokenIssueError.leftBehind(name: issuer.name)) {
-            try await issuer.createToken(with: .bearer("jwt"), days: 90, address: scene.address)
+            try await issuer.createToken(with: .bearer("the-jwt"), days: 90, address: scene.address)
         }
     }
 
@@ -416,15 +552,144 @@ struct BrowserLoginTests {
         #expect(scene.saved?.secret == "nbp_own")
         #expect(scene.app.model.phase.text == "ready nas.local user-one")
     }
+
+    @Test func aLockDuringTheExchangeDelaysTheToken() async throws {
+        let home = try server("home")
+        let scene = try ConnectScene(servers: [home])
+        await scene.app.model.unlock()
+        let model = await scene.connectToBrowserStep()
+        let gate = Gate()
+        gate.close()
+        scene.server.hold("POST /oauth2/token", at: gate)
+        let login = Task { await model.signInWithBrowser() }
+        await gate.waitForArrival()
+        scene.app.goAway(for: .seconds(120))
+        gate.open()
+        try await Task.sleep(for: .milliseconds(100))
+        #expect(!scene.server.lines.contains(creation))
+        #expect(model.isWorking)
+
+        await scene.app.model.unlock()
+        await login.value
+        #expect(model.step == .done)
+        #expect(scene.server.lines.contains(creation))
+    }
+
+    // MARK: The token before
+
+    private let earlier = StoredLogin(secret: "nbp_earlier", tokenID: "token-old", expiresAt: nil)
+    private let oldDeletion = "DELETE /api/users/user-one/tokens/token-old"
+
+    private func signedIn(with login: StoredLogin) async throws -> (ConnectScene, ServerRecord) {
+        let home = try server("home", at: "nas.local")
+        let scene = try ConnectScene(servers: [home])
+        scene.app.credentials.put(login, for: scene.address)
+        await scene.app.model.unlock()
+        return (scene, home)
+    }
+
+    @Test func signingInAgainDeletesTheOldOwnToken() async throws {
+        let (scene, home) = try await signedIn(with: earlier)
+        scene.server.answer(oldDeletion)
+        let model = await scene.connectToBrowserStep(to: home)
+        await model.signInWithBrowser()
+        #expect(model.step == .done)
+        #expect(scene.saved?.secret == "nbp_own")
+        #expect(!model.oldTokenMayRemain)
+        let deletions = scene.server.sent.filter { $0.line.hasPrefix("DELETE") }
+        #expect(deletions.map(\.line) == [oldDeletion])
+        #expect(deletions.map(\.authorization) == ["Token nbp_own"])
+    }
+
+    @Test func anOldTokenThatStaysIsMentioned() async throws {
+        let (scene, home) = try await signedIn(with: earlier)
+        scene.server.fail(oldDeletion, URLError(.timedOut))
+        let model = await scene.connectToBrowserStep(to: home)
+        await model.signInWithBrowser()
+        #expect(model.step == .done)
+        #expect(model.oldTokenMayRemain)
+        #expect(scene.saved?.secret == "nbp_own")
+        #expect(scene.server.lines.filter { $0 == oldDeletion }.count == 1)
+    }
+
+    /// The server says "not found" for a revoked token and for one of another user. Only the second still works.
+    @Test(arguments: [true, false]) func aMissingOldTokenIsMentionedOnlyIfItWorks(_ works: Bool) async throws {
+        let (scene, home) = try await signedIn(with: earlier)
+        scene.server.answer(oldDeletion, 404)
+        if !works { scene.server.revoke("nbp_earlier") }
+        let model = await scene.connectToBrowserStep(to: home)
+        await model.signInWithBrowser()
+        #expect(model.step == .done)
+        #expect(model.oldTokenMayRemain == works)
+    }
+
+    @Test func aPastedOldTokenIsNeverDeleted() async throws {
+        let (scene, home) = try await signedIn(with: secret)
+        let model = await scene.connectToBrowserStep(to: home)
+        await model.signInWithBrowser()
+        #expect(model.step == .done)
+        #expect(!model.oldTokenMayRemain)
+        #expect(!scene.server.lines.contains { $0.hasPrefix("DELETE") })
+    }
+
+    @Test func theSameTokenPastedAgainIsNotDeleted() async throws {
+        let (scene, home) = try await signedIn(with: earlier)
+        let model = await scene.connectToTokenStep(to: home)
+        model.tokenText = "nbp_earlier"
+        await model.signInWithToken()
+        #expect(model.step == .done)
+        #expect(!scene.server.lines.contains { $0.hasPrefix("DELETE") })
+    }
+
+    // MARK: Saving
+
+    /// The login counts already. Another token would only be one more that nobody uses.
+    @Test func aRetryForTheListCreatesNoSecondToken() async throws {
+        let scene = try offering()
+        scene.app.credentials.put(secret, for: scene.address)
+        let model = await scene.connectToBrowserStep()
+        scene.breakServerList()
+        await model.signInWithBrowser()
+        #expect(model.problem == .notListed)
+        #expect(scene.saved?.secret == "nbp_own")
+        #expect(!scene.server.lines.contains { $0.hasPrefix("DELETE") })
+
+        scene.app.keychain.work()
+        await model.signInWithBrowser()
+        #expect(model.step == .done)
+        #expect(model.expiresAt != nil)
+        #expect(scene.server.lines.filter { $0 == creation }.count == 1)
+        #expect(scene.sheet.opened.count == 1)
+        #expect(scene.app.list.servers.map(\.address) == [scene.address])
+    }
+
+    @Test func aServerRemovedDuringTheLoginStaysRemoved() async throws {
+        let home = try server("home", at: "nas.local")
+        let scene = try ConnectScene(signedOut: [home])
+        await scene.app.model.unlock()
+        let model = await scene.connectToBrowserStep(to: home)
+        try scene.app.list.remove(home, everywhere: true)
+        await model.signInWithBrowser()
+        #expect(model.problem == .serverGone(leftover: nil))
+        #expect(model.step == .address)
+        #expect(scene.saved == nil)
+        #expect(scene.app.list.servers.isEmpty)
+        #expect(scene.server.sent.last?.line == deletion)
+    }
 }
 
-/// Works for the browser login and fails for the token that came from it.
-private nonisolated struct SecondLookFails: HTTPTransport {
+private extension URLRequest {
+    nonisolated var isOwn: Bool { value(forHTTPHeaderField: "Authorization") == "Token nbp_own" }
+}
+
+/// Loses the requests that the test picks.
+private nonisolated struct Faulty: HTTPTransport {
     let server: FakeServer
     let address: ServerAddress
+    let loses: @Sendable (URLRequest) -> Bool
 
     func send(_ request: URLRequest) async throws -> (Data, HTTPURLResponse) {
-        if request.value(forHTTPHeaderField: "Authorization") == "Token nbp_own" { throw URLError(.timedOut) }
+        if loses(request) { throw URLError(.timedOut) }
         return try await server.transport(for: address, pin: nil).send(request)
     }
 }

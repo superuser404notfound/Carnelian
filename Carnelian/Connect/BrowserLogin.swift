@@ -32,6 +32,9 @@ struct BrowserLogin {
     var timeout = Duration.seconds(300)
     /// The login is not used before this returns.
     var untilUnlocked: () async -> Void = {}
+    var listen: (_ ports: [UInt16], _ state: String) async -> RedirectListener? = {
+        await RedirectListener(ports: $0, state: $1, scheme: Self.callbackScheme)
+    }
 
     private struct Endpoints {
         let authorization, token: URL
@@ -57,24 +60,28 @@ struct BrowserLogin {
         guard let endpoints else { throw .notOffered }
 
         let (state, verifier) = (Self.randomText(), Self.randomText())
-        guard let listener = await RedirectListener(ports: ports, state: state, scheme: Self.callbackScheme) else { throw .portsInUse }
+        guard let listener = await listen(ports, state) else { throw .portsInUse }
         defer { listener.close() }
         let redirectURI = "http://localhost:\(listener.port)/"
         guard let page = Self.loginPage(endpoints.authorization, state: state, verifier: verifier, redirectURI: redirectURI) else { throw .notOffered }
 
-        guard try await wait(for: page) == listener.callback else { throw .failed }
+        guard try await wait(for: page, listener) == listener.callback else { throw .failed }
         listener.close()
         switch listener.redirect {
         case .code(let code):
             await untilUnlocked()
             guard !Task.isCancelled else { throw .cancelled }
-            return try await exchange(code, verifier, redirectURI, at: endpoints.token, of: address)
+            let login = try await exchange(code, verifier, redirectURI, at: endpoints.token, of: address)
+            // The lock may have closed again in the meantime.
+            await untilUnlocked()
+            guard !Task.isCancelled else { throw .cancelled }
+            return login
         case .refused(let message): throw .refused(message: message)
         case nil: throw .failed
         }
     }
 
-    private func wait(for page: URL) async throws(BrowserLoginError) -> URL {
+    private func wait(for page: URL, _ listener: RedirectListener) async throws(BrowserLoginError) -> URL {
         let login = Task { () -> Result<URL, LoginSheetError> in
             do throws(LoginSheetError) {
                 return .success(try await sheet.open(page, callbackScheme: Self.callbackScheme))
@@ -82,6 +89,7 @@ struct BrowserLogin {
                 return .failure(error)
             }
         }
+        listener.onLoss = { login.cancel() }
         // Also counts while the app is in the background.
         let clock = Task { () -> Bool in
             guard (try? await Task.sleep(for: timeout)) != nil else { return false }
@@ -96,6 +104,7 @@ struct BrowserLogin {
         clock.cancel()
         switch result {
         case .success(let url): return url
+        case .failure where listener.isLost: throw .portsInUse
         case .failure(.failed): throw .failed
         case .failure(.dismissed): throw await clock.value ? .timedOut : .cancelled
         }
