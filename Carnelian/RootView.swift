@@ -4,11 +4,24 @@ import SwiftUI
 /// The screen for the current phase.
 struct RootView: View {
     let model: AppModel
+    let connectTools: ConnectTools
+    @State private var connecting: ConnectModel?
+    /// `sheet(item:)` has let go of the item by the time it reports the dismissal.
+    @State private var opened: ConnectModel?
 
     var body: some View {
         content
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .background(Theme.background)
+            // Out here, because the content changes while the sheet is open: a lock takes it away, and the first
+            // server ends the screen the sheet came from.
+            .sheet(item: $connecting, onDismiss: { opened?.leave() }) { ConnectView(model: $0) }
+    }
+
+    private func connect(to server: ServerRecord? = nil) {
+        let way = ConnectModel(app: model, tools: connectTools, server: server)
+        opened = way
+        connecting = way
     }
 
     @ViewBuilder private var content: some View {
@@ -22,7 +35,12 @@ struct RootView: View {
                 symbol: "server.rack",
                 title: LocalizedStringResource("No servers yet", comment: "Title of the first screen while no server is saved."),
                 text: LocalizedStringResource("Carnelian manages NetBird servers that you host yourself.", comment: "Text of the first screen while no server is saved.")
-            )
+            ) {
+                Button { connect() } label: {
+                    Text("Add a server", comment: "Title of the first step, and the button that leads to it.")
+                }
+                .buttonStyle(FilledButtonStyle())
+            }
         case .storageUnreadable:
             MessageView(
                 symbol: "exclamationmark.circle",
@@ -56,7 +74,7 @@ struct RootView: View {
                 symbol: "person.badge.key",
                 title: LocalizedStringResource("Not signed in", comment: "Title when this device has no login for the selected server."),
                 text: LocalizedStringResource("This device has no login for \(server.name).", comment: "The placeholder is the name of a server.")
-            )
+            ) { signInButton(server) }
         case .connecting(let server):
             ProgressView {
                 Text(plain: LocalizedStringResource("Connecting to \(server.name)…", comment: "Next to a spinner. The placeholder is the name of a server."))
@@ -68,12 +86,29 @@ struct RootView: View {
             ErrorView(error: error) {
                 Task { await model.select(server) }
             }
+            .safeAreaInset(edge: .bottom) {
+                // Trying again does not help with an expired login.
+                if error == .unauthorized {
+                    signInButton(server)
+                        .padding(24)
+                        .frame(maxWidth: 520)
+                        .frame(maxWidth: .infinity)
+                        .background(Theme.background)
+                }
+            }
         case .ready(let session):
             MessageView(
                 symbol: "checkmark.circle",
                 title: LocalizedStringResource("Connected to \(session.server.name)", comment: "Title once the server answered. The placeholder is its name.")
             )
         }
+    }
+
+    private func signInButton(_ server: ServerRecord) -> some View {
+        Button { connect(to: server) } label: {
+            Text("Sign in", comment: "Button that signs in to a server.")
+        }
+        .buttonStyle(FilledButtonStyle())
     }
 }
 

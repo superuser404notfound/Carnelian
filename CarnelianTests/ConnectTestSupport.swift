@@ -1,0 +1,316 @@
+import Foundation
+import Network
+import Security
+import Synchronization
+import Testing
+import UserNotifications
+@testable import Carnelian
+@testable import NetBirdKit
+
+/// Self-signed, made for these tests. Nobody has the key.
+let testCertificate: CertificateSummary = {
+    let der = Data(base64Encoded: """
+    MIIBJDCBzAIJAOv6wgBfPr2LMAoGCCqGSM49BAMCMBsxGTAXBgNVBAMMEFRlc3QgY2VydGlmaWNhdGUwHhcNMjYxMjI4MDIxNTIw\
+    WhcNMzYxMjI1MDIxNTIwWjAbMRkwFwYDVQQDDBBUZXN0IGNlcnRpZmljYXRlMFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEAK4s\
+    wYjJPAUkdp93EFTwo4sBYeyydnEQXaIjTAwqiT95nTmb21RLWmL11c+Zb8hhnbeRAf+/MzrpxoLuEv0ccjAKBggqhkjOPQQDAgNH\
+    ADBEAiAINVnJE1qWITSCVnJ0VxmrQDrbVLD1dA7WSFFW+WXwwgIgWRyLRVP7jT0pL+D08Zmq+GTrKEScJo4zhwsGrSQ45e0=
+    """)!
+    return CertificateSummary(SecCertificateCreateWithData(nil, der as CFData)!)
+}()
+
+nonisolated let userOne = #"{"id":"user-one"}"#
+
+/// One NetBird server with answers per path. It also plays the certificate check of the real transport.
+nonisolated final class FakeServer: Sendable {
+    struct Sent {
+        let line: String
+        let authorization: String?
+        let body: String
+        let pin: String?
+    }
+
+    private struct State {
+        /// Nil is a certificate the system trusts.
+        var certificate: String?
+        var answers: [String: (status: Int, body: String)] = [
+            "GET /api/instance": (200, #"{"setup_required":false}"#),
+            "GET /api/users/current": (200, userOne),
+        ]
+        var failures: [String: any Error] = [:]
+        var sent: [Sent] = []
+    }
+
+    private let state = Mutex(State())
+
+    var sent: [Sent] { state.withLock { $0.sent } }
+    var lines: [String] { sent.map(\.line) }
+    func show(_ certificate: String?) { state.withLock { $0.certificate = certificate } }
+    func answer(_ line: String, _ status: Int = 200, _ body: String = "{}") { state.withLock { $0.answers[line] = (status, body) } }
+    func fail(_ line: String, _ error: any Error) { state.withLock { $0.failures[line] = error } }
+
+    func offerBrowserLogin(at origin: String, authorizeAt other: String? = nil) {
+        let expiry = Date(timeIntervalSinceNow: 90 * 86400).formatted(Date.ISO8601FormatStyle(includingFractionalSeconds: true))
+        answer("GET /oauth2/.well-known/openid-configuration", 200, """
+            {"issuer":"\(origin)/oauth2","authorization_endpoint":"\(other ?? origin)/oauth2/auth",\
+            "token_endpoint":"\(origin)/oauth2/token"}
+            """)
+        answer("POST /oauth2/token", 200, #"{"access_token":"the-jwt","id_token":"id-jwt","refresh_token":"never-use"}"#)
+        answer("POST /api/users/user-one/tokens", 200, """
+            {"plain_token":"nbp_own","personal_access_token":{"id":"token-one","name":"x","expiration_date":"\(expiry)"}}
+            """)
+        answer("DELETE /api/users/user-one/tokens/token-one")
+    }
+
+    func transport(for address: ServerAddress, pin: String?) -> any HTTPTransport { Transport(server: self, address: address, pin: pin) }
+
+    private struct Transport: HTTPTransport {
+        let server: FakeServer
+        let address: ServerAddress
+        let pin: String?
+
+        func send(_ request: URLRequest) async throws -> (Data, HTTPURLResponse) {
+            let url = try #require(request.url)
+            try #require(address.isOrigin(of: url))
+            let line = "\(request.httpMethod ?? "GET") \(url.path())"
+            let answer = try server.state.withLock { state in
+                if let certificate = state.certificate {
+                    let verdict = certificateVerdict(isSystemTrusted: false, presented: certificate, pinned: pin)
+                    if case .refused(let reason) = verdict { throw reason }
+                    // What App Transport Security does.
+                    if !address.allowsFingerprintConfirmation { throw APIError.certificateRejected }
+                }
+                state.sent.append(Sent(
+                    line: line,
+                    authorization: request.value(forHTTPHeaderField: "Authorization"),
+                    body: request.httpBody.map { String(decoding: $0, as: UTF8.self) } ?? "",
+                    pin: pin
+                ))
+                if let failure = state.failures[line] { throw failure }
+                return state.answers[line] ?? (404, #"{"message":"not found"}"#)
+            }
+            return (Data(answer.body.utf8), HTTPURLResponse(url: url, statusCode: answer.status, httpVersion: nil, headerFields: nil)!)
+        }
+    }
+}
+
+/// Plays the browser. By default the user signs in and the server sends him back to this device.
+final class FakeSheet: LoginSheet {
+    private(set) var opened: [URL] = []
+    private(set) var isDone = false
+    var act: (FakeSheet, URL) async throws(LoginSheetError) -> URL = { sheet, url async throws(LoginSheetError) in
+        try await sheet.follow(url)
+    }
+
+    func open(_ url: URL, callbackScheme: String) async throws(LoginSheetError) -> URL {
+        opened.append(url)
+        defer { isDone = true }
+        return try await act(self, url)
+    }
+
+    /// Stays open until the user closes it, or the app does.
+    static func waitForDismissal() async throws(LoginSheetError) -> URL {
+        try? await Task.sleep(for: .seconds(30))
+        throw .dismissed
+    }
+
+    func follow(_ url: URL, code: String = "the-code") async throws(LoginSheetError) -> URL {
+        let answer = await rawRequest("GET /?code=\(code)&state=\(url.query("state")) HTTP/1.1", to: url.redirectPort)
+        guard let location = answer.header("Location"), let callback = URL(string: location) else { throw .failed }
+        return callback
+    }
+}
+
+extension URL {
+    func query(_ name: String) -> String {
+        URLComponents(url: self, resolvingAgainstBaseURL: false)?.queryItems?.first { $0.name == name }?.value ?? ""
+    }
+
+    var redirectPort: UInt16 { UInt16(URL(string: query("redirect_uri"))?.port ?? 0) }
+}
+
+extension String {
+    func header(_ name: String) -> String? {
+        split(separator: "\r\n").first { $0.hasPrefix("\(name): ") }.map { String($0.dropFirst(name.count + 2)) }
+    }
+}
+
+private nonisolated func readOn(_ connection: NWConnection, into chunk: AsyncStream<Data>.Continuation) {
+    connection.receive(minimumIncompleteLength: 1, maximumLength: 65536) { data, _, isComplete, error in
+        if let data { chunk.yield(data) }
+        if isComplete || error != nil { chunk.finish() } else { readOn(connection, into: chunk) }
+    }
+}
+
+/// App Transport Security keeps URLSession in the app from plain HTTP, the browser is not bound by that.
+func rawRequest(_ line: String, headers: String? = nil, to port: UInt16) async -> String {
+    let connection = NWConnection(host: "127.0.0.1", port: NWEndpoint.Port(rawValue: port) ?? 1, using: .tcp)
+    let (chunks, chunk) = AsyncStream.makeStream(of: Data.self)
+    connection.stateUpdateHandler = { state in
+        switch state {
+        case .waiting, .failed, .cancelled: chunk.finish()
+        default: break
+        }
+    }
+    connection.start(queue: .global())
+    let text = "\(line)\r\n\(headers ?? "Host: localhost:\(port)\r\n")\r\n"
+    connection.send(content: Data(text.utf8), completion: .idempotent)
+    readOn(connection, into: chunk)
+    let limit = Task {
+        try await Task.sleep(for: .seconds(5))
+        chunk.finish()
+    }
+    var answer = Data()
+    for await data in chunks { answer += data }
+    limit.cancel()
+    connection.cancel()
+    return String(decoding: answer, as: UTF8.self)
+}
+
+/// Another app that uses the port. The system lets go of a closed one only a moment later, so this tries for a while.
+func occupy(_ port: UInt16) async throws -> NWListener {
+    for _ in 0..<100 {
+        if let listener = try? await listen(on: port) { return listener }
+        try await Task.sleep(for: .milliseconds(20))
+    }
+    return try await listen(on: port)
+}
+
+private func listen(on port: UInt16) async throws -> NWListener {
+    let parameters = NWParameters.tcp
+    parameters.requiredLocalEndpoint = .hostPort(host: .ipv4(.loopback), port: try #require(NWEndpoint.Port(rawValue: port)))
+    let listener = try NWListener(using: parameters)
+    listener.newConnectionHandler = { $0.cancel() }
+    let states = AsyncStream<Bool> { found in
+        listener.stateUpdateHandler = { state in
+            switch state {
+            case .ready: found.yield(true)
+            case .failed, .waiting, .cancelled: found.yield(false)
+            default: break
+            }
+        }
+    }
+    listener.start(queue: .global())
+    var isReady = false
+    for await state in states {
+        isReady = state
+        break
+    }
+    guard isReady else {
+        listener.cancel()
+        throw POSIXError(.EADDRINUSE)
+    }
+    return listener
+}
+
+func isFree(_ port: UInt16) async -> Bool {
+    guard let listener = try? await listen(on: port) else { return false }
+    listener.cancel()
+    return true
+}
+
+func becomesFree(_ port: UInt16) async -> Bool {
+    guard let listener = try? await occupy(port) else { return false }
+    listener.cancel()
+    return true
+}
+
+/// Two ports of its own for every test, they run side by side.
+private let nextPort = Mutex<UInt16>(UInt16.random(in: 20000..<40000))
+func testPorts() -> [UInt16] {
+    nextPort.withLock { port in
+        defer { port += 2 }
+        return [port, port + 1]
+    }
+}
+
+nonisolated final class FakeNotifications: Notifying, @unchecked Sendable {
+    private let lock = NSLock()
+    private var isAllowed = true
+    private var asked = 0
+    private var pending: [UNNotificationRequest] = []
+
+    var questions: Int { lock.withLock { asked } }
+    var requests: [UNNotificationRequest] { lock.withLock { pending } }
+    func refuse() { lock.withLock { isAllowed = false } }
+
+    func askForPermission() async -> Bool {
+        lock.withLock {
+            asked += 1
+            return isAllowed
+        }
+    }
+
+    func add(_ request: UNNotificationRequest) async throws {
+        lock.withLock {
+            pending.removeAll { $0.identifier == request.identifier }
+            pending.append(request)
+        }
+    }
+
+    func remove(_ identifiers: [String]) { lock.withLock { pending.removeAll { identifiers.contains($0.identifier) } } }
+}
+
+/// An app, a server and the way from one to the other.
+final class ConnectScene {
+    let app: TestApp
+    let server = FakeServer()
+    let sheet = FakeSheet()
+    let notifications = FakeNotifications()
+    let ports = testPorts()
+    let address: ServerAddress
+    var hasPasscode = true
+    var timeout = Duration.seconds(20)
+    private(set) var certificateLooks = 0
+    let certificateGate = Gate()
+
+    init(_ address: String = "nas.local", servers: [ServerRecord] = [], signedOut: [ServerRecord] = []) throws {
+        self.address = try ServerAddress(parsing: address)
+        app = try TestApp(servers, signedOut: signedOut)
+    }
+
+    var pins: CertificatePins { CertificatePins(keychain: app.keychain) }
+    var saved: StoredLogin? { app.credentials.login(for: address) }
+
+    func connect(to known: ServerRecord? = nil) -> ConnectModel {
+        let expiry = TokenExpiry(notifications: notifications)
+        let model = ConnectModel(
+            app: app.model,
+            tools: ConnectTools(
+                credentials: LoginsWithReminders(logins: app.credentials, expiry: expiry),
+                pins: pins,
+                transport: { [server] in server.transport(for: $0, pin: $1) },
+                certificate: { [unowned self] _ in
+                    certificateLooks += 1
+                    await certificateGate.pass()
+                    return testCertificate
+                },
+                hasPasscode: { [unowned self] in hasPasscode },
+                sheet: sheet,
+                ports: ports,
+                loginTimeout: timeout,
+                expiry: expiry
+            ),
+            server: known
+        )
+        if known == nil { model.addressText = address.origin }
+        return model
+    }
+
+    /// Up to the token field.
+    func connectToTokenStep() async -> ConnectModel {
+        let model = connect()
+        await model.checkAddress()
+        model.chooseToken()
+        #expect(model.step == .token)
+        return model
+    }
+
+    func connectToBrowserStep() async -> ConnectModel {
+        server.offerBrowserLogin(at: address.origin)
+        let model = connect()
+        await model.checkAddress()
+        #expect(model.step == .method(browserAvailable: true))
+        model.chooseBrowser()
+        return model
+    }
+}

@@ -10,6 +10,11 @@ struct ServerSession {
     let user: CurrentUser
 }
 
+/// Holds something that a lock has to take away.
+protocol LockObserving: AnyObject {
+    func appDidLock()
+}
+
 /// What the app shows, and the only place that opens a server.
 @Observable final class AppModel {
     enum Phase {
@@ -68,6 +73,7 @@ struct ServerSession {
     /// False until the list was read, and again if an empty one can no longer be read.
     @ObservationIgnored private var isListKnown = false
     @ObservationIgnored private var request: Task<Result<JSONValue, APIError>, Never>?
+    @ObservationIgnored private let lockObservers = NSHashTable<AnyObject>.weakObjects()
 
     init(
         servers: ServerListStore,
@@ -124,6 +130,10 @@ struct ServerSession {
         appLock.willEnterForeground()
     }
 
+    /// Told before `lock()` returns, for as long as the observer lives. Without a server there is no lock screen, but
+    /// the time in the background counts all the same.
+    func observeLocks(_ observer: any LockObserving) { lockObservers.add(observer) }
+
     private func openAfterUnlock() async {
         // Another window may have been first.
         guard phase.isLocked, appLock.state == .unlocked else { return }
@@ -132,6 +142,7 @@ struct ServerSession {
 
     private func closeSession() {
         endAttempt()
+        for case let observer as any LockObserving in lockObservers.allObjects { observer.appDidLock() }
         if case .storageUnreadable = phase { return }
         phase = servers.servers.isEmpty ? phaseWithoutServers : .locked
     }
@@ -275,7 +286,9 @@ struct ServerSession {
     func serversChanged() {
         guard !servers.servers.isEmpty else {
             phase = phaseWithoutServers
-            return appLock.lock()
+            // Every return to the app comes through here, and only a real lock may take away what was typed.
+            if appLock.state != .locked { appLock.lock() }
+            return
         }
         // Whoever added a server has read the list.
         isListKnown = true

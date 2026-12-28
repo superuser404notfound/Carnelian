@@ -68,6 +68,7 @@ nonisolated final class FakeCredentials: CredentialStoring {
         var failures: [ServerAddress: CredentialError] = [:]
         var failure: CredentialError?
         var loads: [ObjectIdentifier] = []
+        var saveFailure: CredentialError?
         var saveCount = 0
         var deleteCount = 0
     }
@@ -81,14 +82,18 @@ nonisolated final class FakeCredentials: CredentialStoring {
     var saveCount: Int { state.withLock { $0.saveCount } }
     var deleteCount: Int { state.withLock { $0.deleteCount } }
     func put(_ login: StoredLogin?, for address: ServerAddress) { state.withLock { $0.logins[address] = login } }
+    func login(for address: ServerAddress) -> StoredLogin? { state.withLock { $0.logins[address] } }
+    func failSaves(_ failure: CredentialError?) { state.withLock { $0.saveFailure = failure } }
     func fail(_ failure: CredentialError?) { state.withLock { $0.failure = failure } }
     func fail(_ failure: CredentialError?, for address: ServerAddress) { state.withLock { $0.failures[address] = failure } }
 
     func save(_ login: StoredLogin, for address: ServerAddress) throws(CredentialError) {
-        state.withLock {
+        let failure = state.withLock {
             $0.saveCount += 1
-            $0.logins[address] = login
+            if $0.saveFailure == nil { $0.logins[address] = login }
+            return $0.saveFailure
         }
+        if let failure { throw failure }
     }
 
     func load(for address: ServerAddress, context: LAContext) async throws(CredentialError) -> StoredLogin? {

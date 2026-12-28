@@ -1,0 +1,117 @@
+import NetBirdKit
+import SwiftUI
+
+/// What the screens say about a problem on the way to a server.
+struct ConnectProblemText {
+    let title: LocalizedStringResource
+    var advice: LocalizedStringResource?
+    /// The server's own words, already in quotes.
+    var quote: String?
+
+    init(_ problem: ConnectModel.Problem) {
+        switch problem {
+        case .noPasscode:
+            title = LocalizedStringResource("This device has no passcode", comment: "Error title. The app stores logins only on a device with a passcode.")
+            advice = LocalizedStringResource("Carnelian keeps server logins only on a device that has one. Set a passcode in the Settings app, then come back.", comment: "Error advice below 'This device has no passcode'.")
+        case .address(.empty):
+            title = LocalizedStringResource("Enter the address of your server", comment: "Error title. The address field is empty.")
+        case .address(.notHTTPS):
+            title = LocalizedStringResource("Only HTTPS is possible", comment: "Error title. The user typed an address with http.")
+            advice = LocalizedStringResource("Carnelian never sends a login without encryption. Leave out http:// or write https:// instead.", comment: "Error advice for an address that starts with http://.")
+        case .address(.invalid):
+            title = LocalizedStringResource("This is not a server address", comment: "Error title. The typed address cannot be read.")
+            advice = LocalizedStringResource("Write it like netbird.example.com or 192.168.1.10:8443.", comment: "Error advice for an address that cannot be read. Keep the examples.")
+        case .setupRequired:
+            title = LocalizedStringResource("This server is not set up yet", comment: "Error title. The NetBird server has no first user yet.")
+            advice = LocalizedStringResource("Finish the setup in the web dashboard, then come back.", comment: "Error advice for a NetBird server without a first user.")
+        case .alreadyListed:
+            title = LocalizedStringResource("This server is already in your list", comment: "Notice when the user adds a server a second time. A button to open it follows.")
+        case .storage:
+            title = LocalizedStringResource("Saved data not readable", comment: "Error title. The device's keychain did not hand out the saved servers, or one login.")
+            advice = LocalizedStringResource("This device did not hand out what it knows about this server’s certificate. Nothing was deleted. Try again.", comment: "Error advice when the device's keychain refuses to read or store a confirmed certificate.")
+        case .notAToken:
+            title = LocalizedStringResource("This is not an access token", comment: "Error title. The token field is empty or holds something else.")
+            advice = LocalizedStringResource("A token has no spaces and no special characters. Copy it again.", comment: "Error advice for something that cannot be an access token.")
+        case .api(let error):
+            let text = ErrorText(error)
+            title = text.title
+            advice = text.advice
+            quote = text.quote
+        case .browser(let error):
+            switch error {
+            case .timedOut:
+                title = LocalizedStringResource("The sign-in took too long", comment: "Error title. The user did not finish on the login page.")
+                advice = LocalizedStringResource("The app waits five minutes for the login page. Try again.", comment: "Error advice after five minutes without a login.")
+            case .portsInUse:
+                title = LocalizedStringResource("The browser cannot return to the app", comment: "Error title. Both network ports the login needs are in use on this device.")
+                advice = LocalizedStringResource("Another app uses the ports 53000 and 54000 on this device. Close other apps and try again, or use an access token.", comment: "Error advice when both ports are in use.")
+            case .notOffered:
+                title = LocalizedStringResource("No login page", comment: "Error title. The server has no login page the app can use.")
+                advice = LocalizedStringResource("This server offers no login page at this address. Use an access token.", comment: "Error advice when the server has no login page the app can use.")
+            case .refused(let message):
+                title = LocalizedStringResource("The server refused the login", comment: "Error title. The login page said no. The server's own message follows.")
+                quote = ErrorText(.rejected(message: message)).quote
+            case .failed, .cancelled, .connection:
+                title = LocalizedStringResource("The sign-in did not finish", comment: "Error title. The browser did not come back to the app as expected.")
+                advice = LocalizedStringResource("Try again, or use an access token.", comment: "Error advice after a browser login that did not finish.")
+            }
+        case .token(.daysOutOfRange):
+            title = LocalizedStringResource("Enter 1 to 365 days", comment: "Error title. The server creates access tokens for 1 to 365 days only.")
+        case .token(.refused(let error)):
+            title = LocalizedStringResource("No access token was created", comment: "Error title after a browser login. The step to paste a token follows.")
+            advice = LocalizedStringResource("Signing in worked, but creating an access token did not. You can paste one instead.", comment: "Error advice when the server did not create an access token for the app.")
+            quote = ErrorText(error).quote
+        case .token(.mayExist(let name)):
+            title = LocalizedStringResource("Result unknown", comment: "Error title. A change was sent, but no answer came back.")
+            advice = LocalizedStringResource("No answer came back. There may be a token named “\(name)” on the server now. Delete it in the NetBird dashboard, then try again.", comment: "Error advice after a lost answer. The placeholder is the name of an access token.")
+        case .token(.leftBehind(let name)):
+            title = LocalizedStringResource("The new access token did not work", comment: "Error title after a browser login.")
+            advice = LocalizedStringResource("The token named “\(name)” is still on the server. Delete it in the NetBird dashboard, then try again.", comment: "Error advice when the app could not delete an access token it created. The placeholder is its name.")
+        case .notSaved(let leftover):
+            title = LocalizedStringResource("The login was not saved", comment: "Error title. The server accepted the login, but the device did not store it.")
+            advice = if let leftover {
+                LocalizedStringResource("The token named “\(leftover)” is still on the server. Delete it in the NetBird dashboard, then try again.", comment: "Error advice when the app could not delete an access token it created. The placeholder is its name.")
+            } else {
+                LocalizedStringResource("This device did not store it. Try again.", comment: "Error advice when the device did not store a login.")
+            }
+        }
+    }
+}
+
+struct ConnectProblemView: View {
+    private let text: ConnectProblemText
+
+    init(_ problem: ConnectModel.Problem) { text = ConnectProblemText(problem) }
+
+    var body: some View {
+        Notice {
+            Text(plain: text.title)
+                .font(.headline)
+            if let advice = text.advice { Text(plain: advice) }
+            if let quote = text.quote { Text(verbatim: quote) }
+        }
+    }
+}
+
+/// Something the user should not overlook, with a warning symbol.
+struct Notice<Content: View>: View {
+    @ViewBuilder var content: Content
+    @Environment(\.dynamicTypeSize) private var typeSize
+
+    var body: some View {
+        // Side by side, the symbol would squeeze the text into a narrow column at large sizes.
+        let layout = typeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8))
+            : AnyLayout(HStackLayout(alignment: .firstTextBaseline, spacing: 10))
+        layout {
+            Image(systemName: "exclamationmark.triangle.fill")
+                .foregroundStyle(Theme.accent)
+                .accessibilityLabel(Text("Warning", comment: "VoiceOver label of the warning symbol in a confirmation."))
+            VStack(alignment: .leading, spacing: 4) { content }
+        }
+        .padding(14)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(Theme.soft, in: .rect(cornerRadius: Theme.cardRadius))
+        .accessibilityElement(children: .combine)
+    }
+}

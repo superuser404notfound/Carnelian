@@ -38,6 +38,17 @@ targets:
     platform: iOS
     sources:
       - path: Carnelian
+    # Only what has no build setting. Xcode merges it with the generated keys below.
+    info:
+      path: Carnelian/Info.plist
+      properties:
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        CFBundleURLTypes:
+          # Ends the login page of the server, see BrowserLogin.callbackScheme.
+          - CFBundleURLName: de.superuser404.Carnelian.login
+            CFBundleURLSchemes: [de.superuser404.carnelian]
+            CFBundleTypeRole: Editor
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: de.superuser404.Carnelian
@@ -46,6 +57,7 @@ targets:
         ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
         GENERATE_INFOPLIST_FILE: YES
         INFOPLIST_KEY_NSFaceIDUsageDescription: Carnelian uses Face ID to unlock your saved server logins.
+        INFOPLIST_KEY_NSLocalNetworkUsageDescription: Carnelian connects to NetBird servers in your local network.
         INFOPLIST_KEY_ITSAppUsesNonExemptEncryption: NO
         INFOPLIST_KEY_UILaunchScreen_Generation: YES
         INFOPLIST_KEY_UISupportedInterfaceOrientations_iPad: UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight

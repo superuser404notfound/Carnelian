@@ -1,0 +1,430 @@
+import CryptoKit
+import Foundation
+import NetBirdKit
+import Network
+import Security
+import Testing
+@testable import Carnelian
+
+private let discovery = "GET /oauth2/.well-known/openid-configuration"
+private let creation = "POST /api/users/user-one/tokens"
+
+@Suite(.timeLimit(.minutes(1)))
+struct BrowserLoginTests {
+    private func login(_ scene: ConnectScene) -> BrowserLogin {
+        BrowserLogin(
+            transport: scene.server.transport(for: scene.address, pin: nil), sheet: scene.sheet, ports: scene.ports, timeout: scene.timeout
+        )
+    }
+
+    private func failure(_ scene: ConnectScene) async -> BrowserLoginError? {
+        do throws(BrowserLoginError) {
+            _ = try await login(scene).signIn(address: scene.address)
+            return nil
+        } catch {
+            return error
+        }
+    }
+
+    private func offering() throws -> ConnectScene {
+        let scene = try ConnectScene()
+        scene.server.offerBrowserLogin(at: scene.address.origin)
+        return scene
+    }
+
+    @Test func usesThePortsAndTheTimeTheServerKnows() {
+        #expect(BrowserLogin.ports == [53000, 54000])
+        #expect(BrowserLogin(transport: FakeServer().transport(for: try! ServerAddress(parsing: "a"), pin: nil), sheet: FakeSheet()).timeout == .seconds(300))
+    }
+
+    @Test func signsInWithACodeAndAProof() async throws {
+        let scene = try offering()
+        let credential = try await login(scene).signIn(address: scene.address)
+        guard case .bearer("the-jwt") = credential else {
+            Issue.record("Not the access token")
+            return
+        }
+
+        let url = try #require(scene.sheet.opened.first)
+        #expect(url.absoluteString.hasPrefix("https://nas.local/oauth2/auth?"))
+        #expect(url.query("response_type") == "code")
+        #expect(url.query("client_id") == "netbird-cli")
+        #expect(url.query("redirect_uri") == "http://localhost:\(scene.ports[0])/")
+        #expect(url.query("scope") == "openid profile email groups")
+        #expect(url.query("code_challenge_method") == "S256")
+        #expect(url.query("state").count >= 32)
+
+        let exchange = try #require(scene.server.sent.last)
+        #expect(exchange.line == "POST /oauth2/token")
+        #expect(exchange.authorization == nil)
+        let form = try #require(URL(string: "https://form/?\(exchange.body)"))
+        #expect(form.query("grant_type") == "authorization_code")
+        #expect(form.query("code") == "the-code")
+        #expect(form.query("client_id") == "netbird-cli")
+        #expect(form.query("redirect_uri") == "http://localhost:\(scene.ports[0])/")
+        let proof = Data(SHA256.hash(data: Data(form.query("code_verifier").utf8))).base64EncodedString()
+            .replacingOccurrences(of: "+", with: "-").replacingOccurrences(of: "/", with: "_").replacingOccurrences(of: "=", with: "")
+        #expect(url.query("code_challenge") == proof)
+        #expect(await becomesFree(scene.ports[0]))
+    }
+
+    @Test func neverAsksForOfflineAccess() async throws {
+        let scene = try offering()
+        let model = await scene.connectToBrowserStep()
+        await model.signInWithBrowser()
+        #expect(model.step == .done)
+        #expect(scene.sheet.opened.allSatisfy { !$0.absoluteString.contains("offline_access") })
+        #expect(!scene.server.sent.isEmpty)
+        #expect(scene.server.sent.allSatisfy { !$0.body.contains("refresh_token") && !$0.body.contains("never-use") })
+    }
+
+    @Test func everyLoginHasItsOwnSecrets() async throws {
+        let scene = try offering()
+        _ = try await login(scene).signIn(address: scene.address)
+        _ = try await login(scene).signIn(address: scene.address)
+        let (first, second) = (scene.sheet.opened[0], scene.sheet.opened[1])
+        #expect(first.query("state") != second.query("state"))
+        #expect(first.query("code_challenge") != second.query("code_challenge"))
+    }
+
+    @Test func wrongStateIsRefused() async throws {
+        let scene = try offering()
+        scene.sheet.act = { _, url async throws(LoginSheetError) in
+            let answer = await rawRequest("GET /?code=stolen&state=other HTTP/1.1", to: url.redirectPort)
+            #expect(answer.hasPrefix("HTTP/1.1 400"))
+            #expect(answer.header("Location") == nil)
+            throw .dismissed
+        }
+        #expect(await failure(scene) == .cancelled)
+        #expect(!scene.server.lines.contains("POST /oauth2/token"))
+    }
+
+    /// Anything on this device can talk to the port. The wait has to survive that.
+    @Test func otherRequestsDoNotEndTheWait() async throws {
+        let scene = try offering()
+        scene.sheet.act = { sheet, url async throws(LoginSheetError) in
+            let port = url.redirectPort
+            let good = "code=the-code&state=\(url.query("state"))"
+            for (line, headers) in [
+                ("GET /favicon.ico HTTP/1.1", nil),
+                ("GET /other?\(good) HTTP/1.1", nil),
+                ("POST /?\(good) HTTP/1.1", nil),
+                ("GET /?code=a&\(good) HTTP/1.1", nil),
+                ("GET /?state=\(url.query("state")) HTTP/1.1", nil),
+                ("GET /?\(good) HTTP/1.1", "Host: evil.example.com:\(port)\r\n"),
+                ("GET /?\(good) HTTP/1.1", "X-Long: \(String(repeating: "a", count: 20000))\r\n"),
+                ("nonsense", nil),
+            ] {
+                let answer = await rawRequest(line, headers: headers, to: port)
+                #expect(!answer.contains(" 302 "), "\(line.prefix(30))")
+                #expect(answer.header("Location") == nil)
+            }
+            return try await sheet.follow(url)
+        }
+        #expect(await failure(scene) == nil)
+        #expect(scene.server.sent.last?.body.contains("code=the-code") == true)
+    }
+
+    @Test func aSecondRedirectChangesNothing() async throws {
+        let scene = try offering()
+        scene.sheet.act = { sheet, url async throws(LoginSheetError) in
+            let callback = try await sheet.follow(url)
+            let again = await rawRequest("GET /?code=second&state=\(url.query("state")) HTTP/1.1", to: url.redirectPort)
+            #expect(!again.contains(" 302 "))
+            return callback
+        }
+        #expect(await failure(scene) == nil)
+        #expect(scene.server.sent.last?.body.contains("code=the-code") == true)
+    }
+
+    @Test func theWayBackCarriesNeitherCodeNorState() async throws {
+        let scene = try offering()
+        var callbacks: [String] = []
+        scene.sheet.act = { sheet, url async throws(LoginSheetError) in
+            let callback = try await sheet.follow(url)
+            callbacks.append(callback.absoluteString)
+            #expect(!callback.absoluteString.contains("the-code"))
+            #expect(!callback.absoluteString.contains(url.query("state")))
+            return callback
+        }
+        _ = await failure(scene)
+        _ = await failure(scene)
+        #expect(callbacks.allSatisfy { $0.hasPrefix("de.superuser404.carnelian:") })
+        #expect(Set(callbacks).count == 2)
+    }
+
+    @Test func aWayBackThatIsNotOursIsRefused() async throws {
+        let scene = try offering()
+        scene.sheet.act = { sheet, url async throws(LoginSheetError) in
+            _ = try await sheet.follow(url)
+            return URL(string: "de.superuser404.carnelian:/signed-in?id=guessed")!
+        }
+        #expect(await failure(scene) == .failed)
+        #expect(!scene.server.lines.contains("POST /oauth2/token"))
+    }
+
+    @Test func dismissingTheSheetFreesThePort() async throws {
+        let scene = try offering()
+        scene.sheet.act = { _, url async throws(LoginSheetError) in
+            #expect(await !isFree(url.redirectPort))
+            throw .dismissed
+        }
+        #expect(await failure(scene) == .cancelled)
+        #expect(await becomesFree(scene.ports[0]))
+    }
+
+    @Test func leavingClosesTheSheetAndFreesThePort() async throws {
+        let scene = try offering()
+        scene.sheet.act = { _, _ async throws(LoginSheetError) in try await FakeSheet.waitForDismissal() }
+        let model = await scene.connectToBrowserStep()
+        let login = Task { await model.signInWithBrowser() }
+        await wait { !scene.sheet.opened.isEmpty }
+        model.leave()
+        await login.value
+        #expect(await becomesFree(scene.ports[0]))
+        #expect(scene.saved == nil)
+        #expect(!scene.server.lines.contains("POST /oauth2/token"))
+    }
+
+    @Test func theSecondPortIsTheFallback() async throws {
+        let scene = try offering()
+        let other = try await occupy(scene.ports[0])
+        #expect(await failure(scene) == nil)
+        #expect(scene.sheet.opened.first?.redirectPort == scene.ports[1])
+
+        let both = try await occupy(scene.ports[1])
+        #expect(await failure(scene) == .portsInUse)
+        #expect(scene.sheet.opened.count == 1)
+        other.cancel()
+        both.cancel()
+    }
+
+    @Test func theWaitHasAnEnd() async throws {
+        let scene = try offering()
+        scene.timeout = .milliseconds(100)
+        scene.sheet.act = { _, _ async throws(LoginSheetError) in try await FakeSheet.waitForDismissal() }
+        #expect(await failure(scene) == .timedOut)
+        #expect(await becomesFree(scene.ports[0]))
+    }
+
+    @Test func theLoginPageMayRefuse() async throws {
+        let scene = try offering()
+        scene.sheet.act = { _, url async throws(LoginSheetError) in
+            let line = "GET /?error=access_denied&error_description=not%20**today**&state=\(url.query("state")) HTTP/1.1"
+            guard let location = await rawRequest(line, to: url.redirectPort).header("Location") else { throw .failed }
+            return URL(string: location)!
+        }
+        #expect(await failure(scene) == .refused(message: "not **today**"))
+        #expect(!scene.server.lines.contains("POST /oauth2/token"))
+    }
+
+    @Test func aRefusedCodeShowsTheServersWords() async throws {
+        let scene = try offering()
+        scene.server.answer("POST /oauth2/token", 400, #"{"error":"invalid_grant","error_description":"code expired"}"#)
+        #expect(await failure(scene) == .refused(message: "code expired"))
+    }
+
+    @Test func endpointsMustBeOnTheServer() async throws {
+        for (key, bad) in [
+            ("authorization_endpoint", "https://evil.example.com/oauth2/auth"),
+            ("authorization_endpoint", "http://nas.local/oauth2/auth"),
+            ("authorization_endpoint", "https://nas.local:8443/oauth2/auth"),
+            ("authorization_endpoint", "https://nas.local@evil.example.com/oauth2/auth"),
+            ("token_endpoint", "https://evil.example.com/oauth2/token"),
+            ("issuer", "https://evil.example.com/oauth2"),
+        ] {
+            let scene = try offering()
+            var fields = [
+                "issuer": "https://nas.local/oauth2",
+                "authorization_endpoint": "https://nas.local/oauth2/auth",
+                "token_endpoint": "https://nas.local/oauth2/token",
+            ]
+            fields[key] = bad
+            scene.server.answer(discovery, 200, String(decoding: try JSONEncoder().encode(fields), as: UTF8.self))
+            #expect(await failure(scene) == .notOffered, "\(bad)")
+            #expect(scene.sheet.opened.isEmpty)
+            let model = scene.connect()
+            await model.checkAddress()
+            #expect(model.step == .method(browserAvailable: false))
+        }
+    }
+
+    // MARK: Own token
+
+    @Test func browserLoginEndsInAnOwnToken() async throws {
+        let scene = try offering()
+        let model = await scene.connectToBrowserStep()
+        await model.signInWithBrowser()
+        #expect(model.step == .done)
+
+        let sent = scene.server.sent.drop { $0.line != "POST /oauth2/token" }.dropFirst()
+        // Nothing is open yet, the first server waits for the unlock.
+        #expect(sent.map(\.line) == ["GET /api/users/current", creation, "GET /api/users/current"])
+        #expect(sent.map(\.authorization) == ["Bearer the-jwt", "Bearer the-jwt", "Token nbp_own"])
+        let body = try JSONDecoder().decode(JSONValue.self, from: Data(try #require(sent.dropFirst().first).body.utf8))
+        guard case .string(let name) = body["name"] else {
+            Issue.record("No name")
+            return
+        }
+        #expect(name.wholeMatch(of: /Carnelian [a-z0-9]{6}/) != nil)
+        #expect(body["expires_in"] == .int(90))
+
+        let saved = try #require(scene.saved)
+        #expect(saved.secret == "nbp_own")
+        #expect(saved.tokenID == "token-one")
+        #expect(saved.expiresAt != nil)
+        for item in scene.app.keychain.items {
+            let data = item[kSecValueData as String] as? Data ?? Data()
+            #expect(!String(decoding: data, as: UTF8.self).contains("jwt"))
+        }
+    }
+
+    @Test(arguments: [0, 366, -1, nil]) func daysOutOfRangeSendNothing(_ days: Int?) async throws {
+        let scene = try offering()
+        let model = await scene.connectToBrowserStep()
+        let before = scene.server.sent.count
+        model.days = days
+        await model.signInWithBrowser()
+        #expect(model.problem == .token(.daysOutOfRange))
+        #expect(scene.sheet.opened.isEmpty)
+        #expect(scene.server.sent.count == before)
+
+        let issuer = TokenIssuer(transport: scene.server.transport(for: scene.address, pin: nil))
+        await #expect(throws: TokenIssueError.daysOutOfRange) {
+            try await issuer.createToken(with: .bearer("jwt"), days: days ?? 0, address: scene.address)
+        }
+        #expect(scene.server.sent.count == before)
+    }
+
+    @Test(arguments: [1, 365]) func theLimitsThemselvesAreFine(_ days: Int) async throws {
+        let scene = try offering()
+        let model = await scene.connectToBrowserStep()
+        model.days = days
+        await model.signInWithBrowser()
+        #expect(model.step == .done)
+        #expect(scene.server.sent.first { $0.line == creation }?.body.contains("\"expires_in\":\(days)") == true)
+    }
+
+    @Test func refusedTokenStoresNothing() async throws {
+        let scene = try offering()
+        scene.server.answer(creation, 403)
+        let model = await scene.connectToBrowserStep()
+        scene.server.answer(creation, 403)
+        await model.signInWithBrowser()
+        #expect(model.step == .token)
+        #expect(model.problem == .token(.refused(.forbidden)))
+        #expect(scene.app.credentials.saveCount == 0)
+        #expect(scene.app.list.servers.isEmpty)
+    }
+
+    @Test func lostAnswerIsNotRetried() async throws {
+        let scene = try offering()
+        let model = await scene.connectToBrowserStep()
+        scene.server.fail(creation, URLError(.timedOut))
+        await model.signInWithBrowser()
+        let requests = scene.server.sent.filter { $0.line == creation }
+        #expect(requests.count == 1)
+        guard case .token(.mayExist(let name)) = model.problem else {
+            Issue.record("Nobody hears of the token: \(String(describing: model.problem))")
+            return
+        }
+        #expect(name.hasPrefix("Carnelian "))
+        #expect(requests.first?.body.contains(name) == true)
+        #expect(scene.saved == nil)
+    }
+
+    @Test func anUnreadableAnswerLeavesATokenBehind() async throws {
+        let scene = try offering()
+        let model = await scene.connectToBrowserStep()
+        scene.server.answer(creation, 200, "{}")
+        await model.signInWithBrowser()
+        guard case .token(.mayExist) = model.problem else {
+            Issue.record("Nobody hears of the token")
+            return
+        }
+    }
+
+    @Test func aTokenThatDoesNotWorkIsNotKept() async throws {
+        let scene = try offering()
+        let issuer = TokenIssuer(transport: SecondLookFails(server: scene.server, address: scene.address))
+        await #expect(throws: TokenIssueError.leftBehind(name: issuer.name)) {
+            try await issuer.createToken(with: .bearer("jwt"), days: 90, address: scene.address)
+        }
+    }
+
+    @Test func aTokenThatCannotBeSavedIsDeleted() async throws {
+        let scene = try offering()
+        let model = await scene.connectToBrowserStep()
+        scene.breakServerList()
+        await model.signInWithBrowser()
+        #expect(model.problem == .notSaved(leftover: nil))
+        #expect(scene.saved == nil)
+        #expect(scene.server.sent.last?.line == "DELETE /api/users/user-one/tokens/token-one")
+        #expect(scene.server.sent.last?.authorization == "Token nbp_own")
+    }
+
+    @Test func ifItCannotBeDeletedTheUserIsTold() async throws {
+        let scene = try offering()
+        let model = await scene.connectToBrowserStep()
+        scene.server.fail("DELETE /api/users/user-one/tokens/token-one", URLError(.timedOut))
+        scene.app.credentials.failSaves(.failed(errSecIO))
+        await model.signInWithBrowser()
+        guard case .notSaved(let name?) = model.problem else {
+            Issue.record("Nobody hears of the token")
+            return
+        }
+        #expect(name.hasPrefix("Carnelian "))
+    }
+
+    @Test func onlyOwnTokensAreDeleted() async throws {
+        let scene = try offering()
+        let issuer = TokenIssuer(transport: scene.server.transport(for: scene.address, pin: nil))
+        try await issuer.deleteOwnToken(StoredLogin(secret: "nbp_pasted", tokenID: nil, expiresAt: nil), address: scene.address)
+        #expect(scene.server.sent.isEmpty)
+        try await issuer.deleteOwnToken(StoredLogin(secret: "nbp_own", tokenID: "token-one", expiresAt: nil), address: scene.address)
+        #expect(scene.server.lines == ["GET /api/users/current", "DELETE /api/users/user-one/tokens/token-one"])
+    }
+
+    // MARK: Lock
+
+    @Test func aLockDuringTheLoginOnlyDelaysIt() async throws {
+        let home = try server("home")
+        let scene = try ConnectScene(servers: [home])
+        await scene.app.model.unlock()
+        let gate = Gate()
+        gate.close()
+        scene.sheet.act = { sheet, url async throws(LoginSheetError) in
+            await gate.pass()
+            return try await sheet.follow(url)
+        }
+        let model = await scene.connectToBrowserStep()
+        let login = Task { await model.signInWithBrowser() }
+        await gate.waitForArrival()
+
+        scene.app.goAway(for: .seconds(120))
+        #expect(scene.app.model.phase.text == "locked")
+        #expect(model.isWorking)
+        gate.open()
+        await wait { scene.sheet.isDone }
+        try await Task.sleep(for: .milliseconds(100))
+        #expect(!scene.server.lines.contains("POST /oauth2/token"))
+        #expect(scene.saved == nil)
+
+        await scene.app.model.unlock()
+        await login.value
+        #expect(model.step == .done)
+        #expect(scene.saved?.secret == "nbp_own")
+        #expect(scene.app.model.phase.text == "ready nas.local user-one")
+    }
+}
+
+/// Works for the browser login and fails for the token that came from it.
+private nonisolated struct SecondLookFails: HTTPTransport {
+    let server: FakeServer
+    let address: ServerAddress
+
+    func send(_ request: URLRequest) async throws -> (Data, HTTPURLResponse) {
+        if request.value(forHTTPHeaderField: "Authorization") == "Token nbp_own" { throw URLError(.timedOut) }
+        return try await server.transport(for: address, pin: nil).send(request)
+    }
+}

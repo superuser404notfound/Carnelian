@@ -12,6 +12,18 @@
           }
         }
       }
+    },
+    "NSLocalNetworkUsageDescription" : {
+      "comment" : "Reason in the system's question whether the app may find and connect to devices in the local network.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Carnelian connects to NetBird servers in your local network."
+          }
+        }
+      }
     }
   },
   "version" : "1.0"
