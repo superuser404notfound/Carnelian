@@ -23,4 +23,13 @@ public struct ModelList<M: RawModel>: Sendable {
         items = entries.compactMap { M(raw: $0) }
         skipped = entries.count - items.count
     }
+
+    private init(items: [M], skipped: Int) {
+        self.items = items
+        self.skipped = skipped
+    }
+
+    public func without(_ ids: Set<String>) -> Self {
+        Self(items: items.filter { !ids.contains($0.id) }, skipped: skipped)
+    }
 }

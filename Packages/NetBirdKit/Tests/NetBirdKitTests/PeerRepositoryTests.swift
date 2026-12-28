@@ -100,6 +100,38 @@ private let rename: [String: JSONValue] = ["name": .string("B")]
     #expect(await transport.log == ["GET /api/peers", "GET /api/peers/p1/accessible-peers", "GET /api/peers/p1"])
 }
 
+@Test func loadsWhatIsAroundAPeer() async throws {
+    let transport = ScriptedTransport([
+        .ok("[\(groupText("g1", ["p1"])),5]"), .ok(#"[{"id":"x1"}]"#),
+        .ok(#"[{"id":"u1","name":"Kim"},{"id":"u2","name":"","email":"sam@example.com"},{"id":"u3"},{"name":"no id"}]"#), .ok("{}"),
+    ])
+    let peers = try repository(transport)
+
+    let groups = try await peers.groups()
+    #expect(groups.items.map(\.allPeerIDs) == [["p1"]])
+    #expect(groups.skipped == 1)
+    #expect(try await peers.policies().items.map(\.id) == ["x1"])
+    #expect(try await peers.userNames() == ["u1": "Kim", "u2": "sam@example.com"])
+    #expect(await failure { () throws(APIError) in try await peers.userNames() } == .unexpectedResponse)
+    #expect(await transport.log == ["GET /api/groups", "GET /api/policies", "GET /api/users", "GET /api/users"])
+}
+
+@Test func aShortenedMemberListIsNotTheWholeOne() throws {
+    #expect(try #require(NetBirdGroup(raw: json(#"{"id":"g1","peers":[{"id":"p1"}],"peers_count":2}"#))).allPeerIDs == nil)
+    #expect(try #require(NetBirdGroup(raw: json(#"{"id":"g1","peers":null,"peers_count":0}"#))).allPeerIDs == [])
+}
+
+@Test func aPeerWithMissingFieldsIsNotEditable() throws {
+    #expect(try original().isEditable)
+    #expect(try #require(Peer(raw: json(#"{"id":"p1","name":"A","ssh_enabled":true}"#))).isEditable == false)
+}
+
+@Test func aListWithoutSomeEntriesKeepsTheCountOfTheUnreadable() throws {
+    let list = try ModelList<Peer>(raw: json(#"[{"id":"a"},{"id":"b"},5]"#)).without(["a", "z"])
+    #expect(list.items.map(\.id) == ["b"])
+    #expect(list.skipped == 1)
+}
+
 @Test func answerAboutAnotherPeerIsRefused() async throws {
     let transport = ScriptedTransport([.ok(peerText(id: "p2")), .ok(peerText(id: "p2"))])
     let peers = try repository(transport)

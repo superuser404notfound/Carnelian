@@ -44,6 +44,26 @@ public struct PeerRepository: Sendable {
         try ModelList(raw: await client.get(Self.path(id) + "/accessible-peers"))
     }
 
+    /// The full list. Which groups a peer is in, only their member lists can say for certain.
+    public func groups() async throws(APIError) -> ModelList<NetBirdGroup> {
+        try ModelList(raw: await client.get("/api/groups"))
+    }
+
+    public func policies() async throws(APIError) -> ModelList<Policy> {
+        try ModelList(raw: await client.get("/api/policies"))
+    }
+
+    /// A peer only has the ID of its user. Per ID, users without a name have their email here.
+    public func userNames() async throws(APIError) -> [String: String] {
+        guard case .array(let users) = try await client.get("/api/users") else { throw .unexpectedResponse }
+        var names: [String: String] = [:]
+        for user in users {
+            guard let id = user.id else { continue }
+            names[id] = ["name", "email"].compactMap { user[$0]?.string }.first { !$0.isEmpty }
+        }
+        return names
+    }
+
     public func delete(id: String) async throws(APIError) {
         _ = try await client.write(.delete, Self.path(id), body: nil)
     }

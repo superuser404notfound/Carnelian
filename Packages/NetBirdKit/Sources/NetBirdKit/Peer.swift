@@ -37,6 +37,9 @@ public struct Peer: RawModel {
     public var isLoginExpirationEnabled: Bool? { raw["login_expiration_enabled"]?.bool }
     public var isInactivityExpirationEnabled: Bool? { raw["inactivity_expiration_enabled"]?.bool }
 
+    /// False if the server left out something that saving would reset then.
+    public var isEditable: Bool { RequestShape.peer.isComplete(raw) }
+
     public var groups: [GroupReference]? {
         raw["groups"]?.array?.compactMap { group in
             group.id.map { GroupReference(id: $0, name: group["name"]?.string) }

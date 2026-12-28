@@ -30,7 +30,7 @@ public func impact(ofRemoving peer: Peer, groups: [NetBirdGroup], policies: [Pol
     var policyNames: [String] = []
     var unreadablePolicies = 0
     for policy in policies {
-        switch isAttached(policy, to: peer.id, memberships: memberships) {
+        switch isAttached(policy, to: peer.id, isMember: { memberships[$0] }) {
         case true?: policyNames.append(policy.name ?? policy.id)
         case false?: break
         case nil: unreadablePolicies += 1
@@ -44,23 +44,36 @@ public func impact(ofRemoving peer: Peer, groups: [NetBirdGroup], policies: [Pol
     )
 }
 
+/// The policies that use one of the groups. `groupNames` stays empty, the caller knows them.
+public func impact(ofLeaving groupIDs: Set<String>, policies: [Policy]) -> PeerImpact {
+    let answers = policies.map { ($0, isAttached($0, to: nil) { groupIDs.contains($0) }) }
+    return PeerImpact(
+        groupNames: [],
+        policyNames: answers.filter { $0.1 == true }.map { $0.0.name ?? $0.0.id },
+        unreadablePolicies: answers.count { $0.1 == nil },
+        unreadableGroups: 0
+    )
+}
+
 // In both functions nil means it cannot be told.
 
-private func isAttached(_ policy: Policy, to peerID: String, memberships: [String: Bool]) -> Bool? {
+/// Without a peer only the groups count.
+private func isAttached(_ policy: Policy, to peerID: String?, isMember: (String) -> Bool?) -> Bool? {
     if policy.isEnabled == false { return false }
     guard let rules = policy.rules else { return nil }
     let attached = any(rules.map { rule in
         if rule.isEnabled == false { return false }
-        let named = names(rule, peerID, memberships)
+        let named = names(rule, peerID, isMember)
         return named == true && rule.isEnabled == nil ? nil : named
     })
     return attached == true && policy.isEnabled == nil ? nil : attached
 }
 
-private func names(_ rule: Policy.Rule, _ peerID: String, _ memberships: [String: Bool]) -> Bool? {
+private func names(_ rule: Policy.Rule, _ peerID: String?, _ isMember: (String) -> Bool?) -> Bool? {
     let groups = [rule.sourceGroupIDs, rule.destinationGroupIDs].map { ids in
-        ids.flatMap { any($0.map { memberships[$0] }) }
+        ids.flatMap { any($0.map(isMember)) }
     }
+    guard let peerID else { return any(groups) }
     let resources = [("sourceResource", rule.sourceResource), ("destinationResource", rule.destinationResource)]
         .map { field, resource -> Bool? in
             if let resource { return resource.id == peerID }

@@ -119,3 +119,16 @@ func groupThatMayHoldThePeerIsUnreadable(_ text: String) throws {
     )
     #expect(result == PeerImpact(groupNames: ["servers"], policyNames: ["policy 0"], unreadablePolicies: 0, unreadableGroups: 1))
 }
+
+// MARK: - Leaving groups
+
+@Test func leavingCountsThePoliciesOfThoseGroupsOnly() throws {
+    let result = impact(ofLeaving: ["g1"], policies: try policies(
+        #"[{"enabled":true,"sources":[{"id":"g1"}],"destinations":[{"id":"g2"}]}]"#,
+        #"[{"enabled":true,"sources":[{"id":"g2"}],"destinations":[{"id":"g9"}]}]"#,
+        // What names the peer itself still counts after it has left.
+        #"[{"enabled":true,"sources":[{"id":"g2"}],"destinationResource":{"id":"p1","type":"peer"}}]"#,
+        #"[{"enabled":true,"sources":[{"name":"no id"}],"destinations":[{"id":"g2"}]}]"#
+    ))
+    #expect(result == PeerImpact(groupNames: [], policyNames: ["policy 0"], unreadablePolicies: 1, unreadableGroups: 0))
+}

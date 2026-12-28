@@ -29,5 +29,7 @@ public struct NetBirdGroup: RawModel {
     public var isAll: Bool { name == "All" }
     /// Nil when unknown.
     public var peerIDs: [String]? { raw["peers"]?.list(\.id) }
+    /// Nil also when the group may have members that the answer does not show.
+    public var allPeerIDs: [String]? { RequestShape.peerIDs(ofGroup: raw) }
     public var resources: [Resource]? { JSONValue.optionalList(raw["resources"], Resource.init) }
 }
