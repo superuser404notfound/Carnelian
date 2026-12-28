@@ -122,6 +122,8 @@ public struct APIClient: Sendable {
         case 300..<400: throw .redirectRefused
         case 401: throw .unauthorized
         case 403: throw .forbidden
+        // A deleted or unknown token. The message holds the token's hash, so it must not leave this method.
+        case 404 where message(in: data).hasPrefix("invalid token"): throw .unauthorized
         case 404: throw .notFound
         case 405, 501: throw .unsupportedByServer
         case 400..<500: throw .rejected(message: message(in: data))

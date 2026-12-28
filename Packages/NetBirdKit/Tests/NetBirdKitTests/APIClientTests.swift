@@ -269,6 +269,23 @@ func statusMapping(_ status: Int, _ expected: APIError) async throws {
     #expect(await failure { () throws(APIError) in try await api.get("/api/peers") } == expected)
 }
 
+/// NetBird 0.86.0 says this for a deleted or unknown token, on every path.
+@Test(arguments: [
+    (#"{"message":"invalid token: pat: 0a1b2c not found","code":404}"#, APIError.unauthorized),
+    (#"{"message":"peer not found: invalid token","code":404}"#, .notFound),
+    (#"{"message":"peer not found: x","code":404}"#, .notFound),
+    (#"{"code":404}"#, .notFound),
+    ("not JSON", .notFound),
+])
+func aRevokedTokenIsARefusedLogin(_ body: String, _ expected: APIError) async throws {
+    let api = try client(RecordingTransport(.status(404, body)))
+
+    #expect(await failure { () throws(APIError) in try await api.get("/api/peers/p1") } == expected)
+    for method in methods {
+        #expect(await failure { () throws(APIError) in try await api.write(method, "/api/peers/p1", body: nil) } == expected)
+    }
+}
+
 @Test(arguments: [
     (302, APIError.redirectRefused),
     (401, .unauthorized),
