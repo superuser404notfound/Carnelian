@@ -50,7 +50,7 @@ enum PeerQuestions {
         return ChangeWarning(
             title: LocalizedStringResource("Delete \(name)?", comment: "Title of a question. The placeholder is the name of a peer."),
             consequence: LocalizedStringResource(paragraphs: sentences),
-            selfLockout: lockout(peer, ownAddresses),
+            selfLockout: isThisDevice(peer, ownAddresses) ? lockout : nil,
             actionTitle: LocalizedStringResource("Delete peer", comment: "Button that removes a peer from the network. 'Peer' is a NetBird term."),
             perform: perform
         )
@@ -65,7 +65,7 @@ enum PeerQuestions {
         var isEmpty: Bool { addresses.isEmpty && !switchesOffSSH && leaves.isEmpty }
     }
 
-    static func save(_ peer: Peer, risks: Risks, surroundings: PeerSurroundings, ownAddresses: Set<String>, perform: @escaping () async -> Void) -> ChangeWarning {
+    static func save(_ peer: Peer, risks: Risks, surroundings: PeerSurroundings, isThisDevice: Bool, perform: @escaping () async -> Void) -> ChangeWarning {
         var sentences: [LocalizedStringResource] = []
         for (old, new) in risks.addresses {
             guard !old.isEmpty else {
@@ -87,7 +87,7 @@ enum PeerQuestions {
         return ChangeWarning(
             title: LocalizedStringResource("Save the changes to \(peer.displayName.withBreakPoints)?", comment: "Title of a question. The placeholder is the name of a peer."),
             consequence: LocalizedStringResource(paragraphs: sentences),
-            selfLockout: mayLoseConnection ? lockout(peer, ownAddresses) : nil,
+            selfLockout: mayLoseConnection && isThisDevice ? lockout : nil,
             actionTitle: LocalizedStringResource("Save changes", comment: "Button that sends confirmed changes to the server."),
             perform: perform
         )
@@ -119,9 +119,11 @@ enum PeerQuestions {
     }
 
     /// A guess: another VPN can use the same address.
-    private static func lockout(_ peer: Peer, _ ownAddresses: Set<String>) -> LocalizedStringResource? {
-        let addresses = [peer.ip, peer.ipv6].compactMap(\.self).compactMap(DeviceAddresses.normalized)
-        guard !ownAddresses.isDisjoint(with: addresses) else { return nil }
-        return LocalizedStringResource("This seems to be the device you are using. You may lose the connection to this server.", comment: "Warning in a question. The address of the peer is also an address of this iPhone or iPad.")
+    static func isThisDevice(_ peer: Peer, _ ownAddresses: Set<String>) -> Bool {
+        !ownAddresses.isDisjoint(with: [peer.ip, peer.ipv6].compactMap(\.self).compactMap(DeviceAddresses.normalized))
+    }
+
+    private static var lockout: LocalizedStringResource {
+        LocalizedStringResource("This seems to be the device you are using. You may lose the connection to this server.", comment: "Warning in a question. The address of the peer is also an address of this iPhone or iPad.")
     }
 }

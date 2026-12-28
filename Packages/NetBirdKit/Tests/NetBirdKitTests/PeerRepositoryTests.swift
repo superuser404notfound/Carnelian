@@ -290,12 +290,17 @@ func acceptedWithoutThePeerIsUnknown(_ answer: String) async throws {
 
 @Test func rejectedSaveIsNotRepeated() async throws {
     let transport = ScriptedTransport([.ok(peerText()), .status(500)])
-    let peers = try repository(transport)
-    let original = try original()
-    #expect(await failure { () throws(APIError) in
-        try await peers.save(original, edits: rename, overwrite: false)
-    } == .serverFailure(status: 500))
+    let outcome = try await repository(transport).save(original(), edits: rename, overwrite: false)
+    guard case .refused(.serverFailure(status: 500)) = outcome else { Issue.record("\(outcome)"); return }
     #expect(await transport.requests.count == 2)
+}
+
+/// Before the change was sent, or turned away at the door.
+@Test(arguments: [([502], APIError.serverFailure(status: 502)), ([200, 403], .forbidden)])
+func anErrorMeansThatNothingWasChanged(_ answers: [Int], _ error: APIError) async throws {
+    let transport = ScriptedTransport(answers.map { $0 == 200 ? .ok(peerText()) : .status($0) })
+    let (peers, original) = (try repository(transport), try original())
+    #expect(await failure { () throws(APIError) in try await peers.save(original, edits: rename, overwrite: false) } == error)
 }
 
 @Test func readOnlyModeSendsNothing() async throws {

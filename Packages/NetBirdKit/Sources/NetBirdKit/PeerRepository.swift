@@ -4,6 +4,8 @@ public enum SaveOutcome<M: Sendable>: Sendable {
     case conflict([FieldConflict])
     /// `current` is what the server had right after, nil when it could not be asked.
     case outcomeUnknown(current: M?)
+    /// The server got the change and refused it, `.rejected` or `.serverFailure`. It may have taken a part all the same.
+    case refused(APIError)
 }
 
 /// Group IDs. A group that already was as wanted is in neither list.
@@ -73,6 +75,7 @@ public struct PeerRepository: Sendable {
 
     /// `original` is the peer the user started from. The edits go on top of what the server has now.
     /// `overwrite` skips the question about fields that somebody else changed too, everything else of theirs stays.
+    /// An error means that nothing was changed.
     /// Throws `.unexpectedResponse` without writing when an edit is not for a writable field or the peer is incomplete.
     public func save(
         _ original: Peer,
@@ -101,7 +104,11 @@ public struct PeerRepository: Sendable {
             let answer = try await client.write(.put, Self.path(original.id), body: .object(body))
             if let saved = Peer(raw: answer), saved.id == original.id { return .saved(saved) }
         } catch {
-            guard error == .outcomeUnknown else { throw error }
+            switch error {
+            case .outcomeUnknown: break
+            case .rejected, .serverFailure: return .refused(error)
+            default: throw error
+            }
         }
         return .outcomeUnknown(current: try? await peer(id: original.id))
     }

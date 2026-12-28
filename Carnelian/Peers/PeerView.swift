@@ -44,10 +44,14 @@ struct PeerView: View {
         }
         // Not before the question is off the screen, it would be left without its page.
         .onChange(of: model.isDeleted && warning == nil) { if model.isDeleted, warning == nil { close() } }
-        .onChange(of: model.report) { if let report = model.report, !report.isEmpty { announce([report.title] + report.sentences) } }
-        .onChange(of: model.deleteProblem) { if let text = model.deleteProblem.map(ErrorText.init) { announce([text.title, text.advice]) } }
+        .onChange(of: model.noticeCount) {
+            if let report = model.report, !report.isEmpty { announce([report.title] + report.sentences) }
+            if let text = model.deleteProblem.map(ErrorText.init) { announce([Self.notDeleted, text.advice]) }
+        }
         .task { await model.loadUserName() }
     }
+
+    private static let notDeleted = LocalizedStringResource("The peer was not deleted", comment: "Error title. The reason follows.")
 
     private func announce(_ sentences: [LocalizedStringResource]) {
         AccessibilityNotification.Announcement(sentences.map { String(localized: $0) }.joined(separator: " ")).post()
@@ -72,6 +76,16 @@ struct PeerView: View {
             settings(peer)
             groups(peer)
             reachable
+            // Here and not at the top, which can be off the screen when the button was tapped.
+            if let problem = model.deleteProblem {
+                Notice {
+                    let text = ErrorText(problem)
+                    Text(plain: Self.notDeleted)
+                        .font(.headline)
+                    Text(plain: text.advice)
+                    if let quote = text.quote { Text(verbatim: quote) }
+                }
+            }
             if rights.deletes { delete }
         }
         .refreshable { await model.refresh() }
@@ -93,15 +107,6 @@ struct PeerView: View {
                 Text(plain: report.title)
                     .font(.headline)
                 ForEach(report.sentences.indices, id: \.self) { Text(plain: report.sentences[$0]) }
-            }
-        }
-        if let problem = model.deleteProblem {
-            Notice {
-                let text = ErrorText(problem)
-                Text("The peer was not deleted", comment: "Error title. The reason follows.")
-                    .font(.headline)
-                Text(plain: text.advice)
-                if let quote = text.quote { Text(verbatim: quote) }
             }
         }
         if isAlone, let problem = peers.problem { PeersNotLoaded(problem: problem) }
@@ -175,9 +180,9 @@ struct PeerView: View {
 
     private func settings(_ peer: Peer) -> some View {
         section(LocalizedStringResource("Settings", comment: "Heading above the settings of a peer."), [
-            Row(PeerEditView.sshTitle, peer.isSSHEnabled),
-            Row(PeerEditView.loginTitle, peer.isLoginExpirationEnabled),
-            Row(PeerEditView.inactivityTitle, peer.isInactivityExpirationEnabled),
+            Row(PeerEditModel.Field.ssh.title, peer.isSSHEnabled),
+            Row(PeerEditModel.Field.loginExpiration.title, peer.isLoginExpirationEnabled),
+            Row(PeerEditModel.Field.inactivityExpiration.title, peer.isInactivityExpirationEnabled),
         ])
     }
 

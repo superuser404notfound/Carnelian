@@ -15,15 +15,33 @@ import Observation
         case mine, theirs
     }
 
-    enum Problem: Equatable {
-        /// Nothing was changed.
-        case error(APIError)
-        /// The server's data did not fit the form, and it does not say which part.
-        case nothingSaved
-        /// The server refused the rest, but has these new addresses.
-        case onlyAddressSaved([String], APIError)
-        /// The server refused something, and nobody knows whether it took the new address before that.
-        case addressUnknown(APIError)
+    /// What the server has of the changes that were sent. Only a fresh look at the peer can settle `unknown`.
+    enum Saved: Equatable {
+        case nothing
+        /// These and nothing else, as the server writes them.
+        case only([Field: JSONValue])
+        case unknown
+
+        var title: LocalizedStringResource {
+            switch self {
+            case .nothing:
+                LocalizedStringResource("Nothing was saved", comment: "Error title above a form. The reason follows.")
+            case .only(let values):
+                LocalizedStringResource("Only this was saved: \(Self.list(values))", comment: "Title of a notice after a change to a peer. The placeholder is one or more new values, like an IP address or 'SSH access: Off'.")
+            case .unknown:
+                LocalizedStringResource("The change may not have been saved completely.", comment: "Title of a notice after a change to a peer.")
+            }
+        }
+
+        private static func list(_ values: [Field: JSONValue]) -> String {
+            Field.allCases.compactMap { field in
+                switch values[field] {
+                case .string(let text)?: text.withBreakPoints
+                case .bool(let isOn)?: "\(String(localized: field.title)): \(String(localized: isOn.title))"
+                default: nil
+                }
+            }.joined(separator: ", ")
+        }
     }
 
     var name: String
@@ -37,7 +55,9 @@ import Observation
     /// Somebody else changed these fields too, and nothing was saved. The user picks a side for each.
     private(set) var conflicts: [FieldConflict] = []
     var choices: [String: Side] = [:]
-    private(set) var problem: Problem?
+    /// Why the last attempt did not get through. What is on the server now, only `saved` says.
+    private(set) var problem: APIError?
+    private(set) var saved = Saved.nothing
     private(set) var isSaving = false
     /// Not nil once the form has nothing left to do.
     private(set) var report: PeerSaveReport?
@@ -55,7 +75,14 @@ import Observation
     private(set) var original: Peer
     @ObservationIgnored private let repository: PeerRepository
     @ObservationIgnored private let surroundings: PeerSurroundings
-    @ObservationIgnored private let ownAddresses: Set<String>
+    /// Decided once: the address of the peer can change while the form is open, the one of this device lags behind.
+    @ObservationIgnored private let isThisDevice: Bool
+    /// As it was when the form opened.
+    @ObservationIgnored private let opened: Peer
+    /// Everything that was sent and refused. None of it is somebody else's change.
+    @ObservationIgnored private var sent: [Field: [JSONValue]] = [:]
+    /// Whether the last reload brought the page behind the form something new.
+    @ObservationIgnored private var isReloaded = true
     @ObservationIgnored private let reload: () async -> Peer?
 
     /// `reload` gives the peer as the server has it now, or nil if it did not answer or the session is over.
@@ -69,8 +96,9 @@ import Observation
         reload: @escaping () async -> Peer? = { nil }
     ) {
         original = peer
+        opened = peer
         self.repository = repository
-        self.ownAddresses = ownAddresses
+        isThisDevice = PeerQuestions.isThisDevice(peer, ownAddresses)
         self.reload = reload
         self.groupsProblem = groupsProblem
         surroundings = PeerSurroundings(groups: groups, policies: policies)
@@ -174,7 +202,7 @@ import Observation
         risks.switchesOffSSH = edits[Field.ssh.rawValue] == .bool(false)
         if let groupsBefore { risks.leaves = groupsBefore.subtracting(groupIDs) }
         guard !risks.isEmpty else { return nil }
-        return PeerQuestions.save(original, risks: risks, surroundings: surroundings, ownAddresses: ownAddresses) { [self] in await save() }
+        return PeerQuestions.save(original, risks: risks, surroundings: surroundings, isThisDevice: isThisDevice) { [self] in await save() }
     }
 
     /// Takes over the chosen sides. Afterwards the changes are compared with what the other person saved, so a
@@ -215,6 +243,18 @@ import Observation
         defer { isSaving = false }
         problem = nil
 
+        if saved == .unknown {
+            let asked = Set(edits.keys)
+            do throws(APIError) {
+                settle(with: try await repository.peer(id: original.id))
+            } catch {
+                problem = error
+                return
+            }
+            // Something is a change only now, for example the old address. The user was not asked about that.
+            guard asked.isSuperset(of: edits.keys) else { return }
+        }
+
         let edits = edits
         var isUnknown = false
         if !edits.isEmpty {
@@ -223,12 +263,18 @@ import Observation
                 case .saved(let peer): original = peer
                 case .conflict(let found):
                     conflicts = found
-                    if found.isEmpty { problem = .nothingSaved }
+                    // The server's data did not fit the form, and it does not say which part.
+                    if found.isEmpty { problem = .unexpectedResponse }
                     return
                 case .outcomeUnknown: isUnknown = true
+                case .refused(let error):
+                    guard await hasEverything(of: edits) else {
+                        problem = error
+                        return
+                    }
                 }
             } catch {
-                problem = await refusal(error, edits)
+                problem = error
                 return
             }
         }
@@ -245,7 +291,7 @@ import Observation
                 } catch {
                     // Thrown before the first group.
                     guard !edits.isEmpty else {
-                        problem = .error(error)
+                        problem = error
                         return
                     }
                     groupResult = GroupChangeResult(changed: [], failed: all, stoppedBy: error)
@@ -255,27 +301,45 @@ import Observation
         report = makeReport(isUnknown: isUnknown, groupResult: groupResult, reloaded: await reload())
     }
 
-    /// NetBird 0.86.0 saves a new address first. If it then refuses another field, the address stays changed.
-    private func refusal(_ error: APIError, _ edits: [String: JSONValue]) async -> Problem {
-        let addresses = [Field.ip, .ipv6].filter { edits[$0.rawValue] != nil }
-        switch error {
-        case .rejected, .serverFailure: break
-        // Nothing was sent, or the server did not look at it.
-        default: return .error(error)
+    /// Whether a refused change is on the server all the same. NetBird 0.86.0 saves a new address first. If it then
+    /// refuses another field, the address stays changed.
+    private func hasEverything(of edits: [String: JSONValue]) async -> Bool {
+        for field in fields {
+            if let value = edits[field.rawValue] { sent[field, default: []].append(value) }
         }
-        guard !addresses.isEmpty else { return .error(error) }
-        guard let now = await reload() else { return .addressUnknown(error) }
-        // By value, because the server writes an address its own way.
-        func normalized(_ value: JSONValue?) -> String? {
-            guard case .string(let text)? = value else { return nil }
-            return DeviceAddresses.normalized(text)
+        saved = .unknown
+        let now = await reload()
+        isReloaded = now != nil
+        guard let now else { return false }
+        settle(with: now)
+        return self.edits.isEmpty
+    }
+
+    /// Takes over what the user sent and the server has. Anything else that is new there is still a conflict.
+    private func settle(with now: Peer) {
+        guard case .object(var raw) = original.raw else { return }
+        var only: [Field: JSONValue] = [:]
+        for (field, values) in sent {
+            guard let value = Self.value(of: field, in: now), values.contains(where: { Self.isSame($0, value) }) else { continue }
+            if let edit = edit(field), Self.isSame(edit, value) { enter(value, in: field) }
+            raw[field.rawValue] = value
+            if Self.value(of: field, in: opened).map({ Self.isSame($0, value) }) != true { only[field] = value }
         }
-        let saved = addresses.filter { normalized(Self.value(of: $0, in: now)) == normalized(edits[$0.rawValue]) }
-        guard !saved.isEmpty, case .object(var raw) = original.raw else { return .error(error) }
-        // Only these. Anything else that is new on the server is still a conflict.
-        for field in saved { raw[field.rawValue] = edits[field.rawValue] }
         if let peer = Peer(raw: .object(raw)) { original = peer }
-        return .onlyAddressSaved(saved.compactMap { $0 == .ip ? now.ip : now.ipv6 }, error)
+        saved = only.isEmpty ? .nothing : .only(only)
+    }
+
+    /// The server writes an address its own way.
+    private static func isSame(_ one: JSONValue, _ other: JSONValue) -> Bool {
+        if case .string(let one) = one, case .string(let other) = other, let address = DeviceAddresses.normalized(one) {
+            return address == DeviceAddresses.normalized(other)
+        }
+        return one == other
+    }
+
+    /// For the page behind the form once it is closed. Nil if there is nothing to say.
+    var closingReport: PeerSaveReport? {
+        report ?? (saved == .nothing ? nil : PeerSaveReport(isReloaded: isReloaded, saved: saved))
     }
 
     private func makeReport(isUnknown: Bool, groupResult: GroupChangeResult?, reloaded: Peer?) -> PeerSaveReport {
@@ -303,6 +367,8 @@ struct PeerSaveReport: Equatable {
     /// Whether the page shows what the server had afterwards.
     var isReloaded: Bool
     var isUnknown = false
+    /// Of a form that was closed after a refusal.
+    var saved = PeerEditModel.Saved.nothing
     var notJoined: [String] = []
     var stillIn: [String] = []
     /// The change was sent, and nobody knows what came of it.
@@ -313,10 +379,11 @@ struct PeerSaveReport: Equatable {
 
     fileprivate var hasGroups: Bool { !notJoined.isEmpty || !stillIn.isEmpty || !unknownGroups.isEmpty }
     /// Everything worked as wanted.
-    var isEmpty: Bool { !isUnknown && !hasGroups }
+    var isEmpty: Bool { !isUnknown && !hasGroups && saved == .nothing }
 
     var title: LocalizedStringResource {
-        isUnknown || notJoined.isEmpty && stillIn.isEmpty ? ErrorText(.outcomeUnknown).title : LocalizedStringResource("Not all groups were changed", comment: "Title of a notice after changing the groups of a peer.")
+        if saved != .nothing { return saved.title }
+        return isUnknown || notJoined.isEmpty && stillIn.isEmpty ? ErrorText(.outcomeUnknown).title : LocalizedStringResource("Not all groups were changed", comment: "Title of a notice after changing the groups of a peer.")
     }
 
     var sentences: [LocalizedStringResource] {

@@ -81,7 +81,7 @@ struct PeerEditTests {
         scene.server.answer("PUT /api/peers/p1", 422, #"{"message":"name is taken"}"#)
         model.name = "cellar"
         await model.save()
-        #expect(model.problem == .error(.rejected(message: "name is taken")))
+        #expect(model.problem == .rejected(message: "name is taken"))
         #expect(model.report == nil)
         #expect(model.name == "cellar")
         #expect(model.canSave)
@@ -120,7 +120,8 @@ struct PeerEditTests {
         model.name = "cellar"
         await model.save()
         #expect(reloads == 1)
-        #expect(model.problem == .onlyAddressSaved(["100.64.0.9"], .rejected(message: "no user")))
+        #expect(model.problem == .rejected(message: "no user"))
+        #expect(model.saved == .only([.ip: .string("100.64.0.9")]))
         #expect(model.report == nil)
         // The address is done, the rest is still to do.
         #expect(model.edits == ["name": .string("cellar")])
@@ -135,8 +136,11 @@ struct PeerEditTests {
         model.ip = "100.64.0.9"
         model.ipv6 = "FD00:0::9"
         await model.save()
-        #expect(model.problem == .onlyAddressSaved(["fd00::9"], .rejected(message: "taken")))
+        #expect(model.saved == .only([.ipv6: .string("fd00::9")]))
         #expect(model.edits == ["ip": .string("100.64.0.9")])
+        // So a later change of it is no conflict with the way it was typed.
+        #expect(model.ipv6 == "fd00::9")
+        #expect(model.original.ipv6 == "fd00::9")
     }
 
     @Test func aRefusalWithoutAReloadDoesNotSayNothingWasSaved() async throws {
@@ -145,7 +149,10 @@ struct PeerEditTests {
         scene.server.answer("PUT /api/peers/p1", 422, #"{"message":"no"}"#)
         model.ipv6 = "fd00::9"
         await model.save()
-        #expect(model.problem == .addressUnknown(.rejected(message: "no")))
+        #expect(model.problem == .rejected(message: "no"))
+        #expect(model.saved == .unknown)
+        // True as well if the address was the only change.
+        #expect(text(model.saved.title) == "The change may not have been saved completely.")
         #expect(model.canSave)
     }
 
@@ -156,7 +163,8 @@ struct PeerEditTests {
         scene.server.answer("PUT /api/peers/p1", 422, #"{"message":"taken"}"#)
         model.ip = "100.64.0.9"
         await model.save()
-        #expect(model.problem == .error(.rejected(message: "taken")))
+        #expect(model.problem == .rejected(message: "taken"))
+        #expect(model.saved == .nothing)
         #expect(model.edits == ["ip": .string("100.64.0.9")])
         #expect(model.original.name == "nas")
     }
@@ -169,8 +177,118 @@ struct PeerEditTests {
         scene.server.fail("GET /api/peers/p1", URLError(.cannotConnectToHost))
         model.ip = "100.64.0.9"
         await model.save()
-        #expect(model.problem == .error(.unreachable))
+        #expect(model.problem == .unreachable)
         #expect(reloads == 0)
+    }
+
+    /// A proxy without its server, already at the look before the change. No change was sent.
+    @Test func aFailedLookBeforeTheChangeSavedNothing() async throws {
+        let scene = try await PeerScene()
+        let model = try form(scene)
+        scene.server.answer("GET /api/peers/p1", 502)
+        model.ip = "100.64.0.9"
+        await model.save()
+        #expect(scene.writes.isEmpty)
+        #expect(model.problem == .serverFailure(status: 502))
+        #expect(model.saved == .nothing)
+    }
+
+    /// A form after a refusal that nobody could look into. The server has the address or not.
+    private func unsettled(_ scene: PeerScene, reload: @escaping () async -> Peer? = { nil }) async throws -> PeerEditModel {
+        let model = try form(scene, reload: reload)
+        scene.server.answer("PUT /api/peers/p1", 422, #"{"message":"no"}"#)
+        model.ip = "100.64.0.9"
+        model.name = "cellar"
+        await model.save()
+        #expect(model.saved == .unknown)
+        return model
+    }
+
+    @Test func theNextAttemptRemembersWhatMayHaveBeenSaved() async throws {
+        let scene = try await PeerScene()
+        let model = try await unsettled(scene)
+        scene.server.fail("GET /api/peers/p1", URLError(.cannotConnectToHost))
+        await model.save()
+        #expect(model.problem == .unreachable)
+        #expect(model.saved == .unknown)
+        #expect(scene.writes.count == 1)
+    }
+
+    @Test func aConflictStillSaysWhatWasSaved() async throws {
+        let scene = try await PeerScene()
+        let model = try form(scene, reload: { try? peer(peerText(ip: "100.64.0.9")) })
+        scene.server.answer("PUT /api/peers/p1", 422, #"{"message":"no"}"#)
+        model.ip = "100.64.0.9"
+        model.name = "cellar"
+        await model.save()
+        scene.show(peerText(name: "attic", ip: "100.64.0.9"))
+        await model.save()
+        #expect(model.conflicts.map(\.field) == ["name"])
+        #expect(model.saved == .only([.ip: .string("100.64.0.9")]))
+    }
+
+    /// What the user sent is not somebody else's change.
+    @Test func aThirdAddressAfterAnUnknownOneIsNoConflict() async throws {
+        let scene = try await PeerScene()
+        let model = try await unsettled(scene)
+        scene.show(peerText(ip: "100.64.0.9"))
+        scene.server.answer("PUT /api/peers/p1", 200, peerText(name: "cellar", ip: "100.64.0.8"))
+        model.ip = "100.64.0.8"
+        await model.save()
+        #expect(model.conflicts.isEmpty)
+        #expect(scene.writes.count == 2)
+        #expect(model.report != nil)
+    }
+
+    /// Going back is a change if the server has the new address. Nobody was asked about it yet.
+    @Test func theOldAddressAfterAnUnknownOneIsAskedFor() async throws {
+        let scene = try await PeerScene()
+        let model = try await unsettled(scene)
+        model.ip = "100.64.0.1"
+        #expect(model.warning() == nil)
+        scene.show(peerText(ip: "100.64.0.9"))
+        await model.save()
+        #expect(scene.writes.count == 1)
+        #expect(model.report == nil)
+        #expect(model.saved == .only([.ip: .string("100.64.0.9")]))
+        #expect(try text(#require(model.warning()).consequence).contains("from 100.64.0.9 to 100.64.0.1"))
+    }
+
+    /// Nothing but the address is known to be saved like this, but it is not taken for granted.
+    @Test func everyFieldIsComparedAfterARefusal() async throws {
+        let scene = try await PeerScene()
+        let model = try form(scene, reload: { try? peer(peerText(name: "cellar", ssh: false)) })
+        scene.server.answer("PUT /api/peers/p1", 500)
+        model.name = "cellar"
+        model.isSSHEnabled = false
+        model.ip = "100.64.0.9"
+        await model.save()
+        #expect(model.problem == .serverFailure(status: 500))
+        #expect(model.edits == ["ip": .string("100.64.0.9")])
+        #expect(text(model.saved.title) == "Only this was saved: cellar, SSH access: Off")
+    }
+
+    /// "Only this" would be wrong, there is nothing else.
+    @Test func aRefusalThatTookEverythingEndsTheForm() async throws {
+        let scene = try await PeerScene()
+        let model = try form(scene, reload: { try? peer(peerText(ip: "100.64.0.9")) })
+        scene.server.answer("PUT /api/peers/p1", 500)
+        model.ip = "100.64.0.9"
+        await model.save()
+        #expect(model.problem == nil)
+        #expect(model.report?.isEmpty == true)
+    }
+
+    /// After a partial save the peer has the new address and this device still the old one.
+    @Test func theSecondQuestionStillKnowsThisDevice() async throws {
+        let scene = try await PeerScene()
+        let model = try form(scene, ownAddresses: ["100.64.0.1"], reload: { try? peer(peerText(ip: "100.64.0.9")) })
+        scene.server.answer("PUT /api/peers/p1", 422, #"{"message":"no"}"#)
+        model.ip = "100.64.0.9"
+        model.name = "cellar"
+        await model.save()
+        model.ip = "100.64.0.8"
+        #expect(model.warning()?.selfLockout != nil)
     }
 
     // MARK: Questions
@@ -401,6 +519,34 @@ struct PeerEditTests {
         #expect(scene.server.lines.count { $0 == "GET /api/peers" } == reads)
         #expect(store.problem == nil)
         #expect(model.report?.isReloaded == false)
+    }
+
+    /// A lock takes the page away, and the change goes on without it.
+    @Test func aConfirmedChangeFinishesWithoutThePage() async throws {
+        let scene = try await PeerScene()
+        scene.server.answer("PUT /api/peers/p1", 200, peerText(ssh: false))
+        scene.server.answer("GET /api/groups/g-servers", 200, groupText("servers", ["p1"]))
+        scene.server.answer("PUT /api/groups/g-servers", 200, groupText("servers", []))
+        let gate = Gate()
+        gate.close()
+        scene.server.hold("GET /api/peers/p1", at: gate)
+        weak var page: PeerDetailModel?
+        func start() async throws -> Task<Void, Never> {
+            let (open, _) = try await scene.page()
+            page = open
+            await open.edit()
+            let form = try #require(open.editing)
+            form.isSSHEnabled = false
+            form.setMembership(in: try #require(form.groups.first { $0.name == "servers" }), false)
+            return Task { await form.save() }
+        }
+        let save = try await start()
+        await gate.waitForArrival()
+        scene.model.lock()
+        #expect(page == nil)
+        gate.open()
+        await save.value
+        #expect(scene.writes == ["PUT /api/peers/p1", "PUT /api/groups/g-servers"])
     }
 
     // MARK: Groups
@@ -741,6 +887,72 @@ struct PeerPageTests {
         #expect(page.deleteProblem == .forbidden)
         await page.refresh()
         #expect(page.deleteProblem == nil)
+    }
+
+    /// The user closes the form, but the change may be on the server.
+    @Test(arguments: [true, false]) func aClosedFormLeavesWhatItKnows(_ isKnown: Bool) async throws {
+        let scene = try await PeerScene()
+        let (page, _) = try await scene.page()
+        await page.edit()
+        let form = try #require(page.editing)
+        scene.server.answer("PUT /api/peers/p1", 422, #"{"message":"no"}"#)
+        if isKnown { scene.show(peerText(ip: "100.64.0.9")) } else { scene.server.answer("GET /api/peers", 500) }
+        // The look before the change has to show the old address.
+        scene.server.answer("GET /api/peers/p1", 200, peerText())
+        form.ip = "100.64.0.9"
+        form.name = "cellar"
+        await form.save()
+        page.editing = nil
+        let report = try #require(page.report)
+        #expect(!report.isEmpty)
+        #expect(text(report.title) == (isKnown ? "Only this was saved: 100.64.0.9" : "The change may not have been saved completely."))
+        #expect(report.sentences.map(text).contains { $0.contains("old values") } == !isKnown)
+        scene.show(peerText())
+        await page.refresh()
+        #expect(page.report == nil)
+    }
+
+    @Test func aFormClosedWithoutSavingLeavesNothing() async throws {
+        let (page, _) = try await PeerScene().page()
+        await page.edit()
+        page.editing?.name = "cellar"
+        page.editing = nil
+        #expect(page.report == nil)
+        #expect(page.noticeCount == 0)
+    }
+
+    /// A lock takes the view away with the form open. The data of the session must not stay in memory.
+    @Test func thePageAndItsFormAreReleased() async throws {
+        let scene = try await PeerScene()
+        weak var page: PeerDetailModel?
+        weak var form: PeerEditModel?
+        weak var store: PeerStore?
+        func open() async throws {
+            let (opened, peers) = try await scene.page()
+            await opened.edit()
+            (page, form, store) = (opened, opened.editing, peers)
+            #expect(form != nil)
+        }
+        try await open()
+        scene.model.lock()
+        #expect(page == nil)
+        #expect(form == nil)
+        #expect(store == nil)
+    }
+
+    /// The second refusal is the same, but it is a new one.
+    @Test func theSameRefusalTwiceIsTwoNotices() async throws {
+        let scene = try await PeerScene()
+        scene.server.answer("DELETE /api/peers/p1", 403)
+        let (page, _) = try await scene.page()
+        await (try #require(await page.deleteWarning())).perform()
+        #expect(page.noticeCount == 1)
+        let second = try #require(await page.deleteWarning())
+        // Gone while the user is asked again, so its return can be seen.
+        #expect(page.deleteProblem == nil)
+        await second.perform()
+        #expect(page.deleteProblem == .forbidden)
+        #expect(page.noticeCount == 2)
     }
 
     private static let accessible = "GET /api/peers/p1/accessible-peers"

@@ -10,14 +10,10 @@ struct PeerEditView: View {
     @State private var warning: ChangeWarning?
     @Environment(\.dismiss) private var dismiss
 
-    static let sshTitle = LocalizedStringResource("SSH access", comment: "Setting of a peer: SSH through NetBird.")
-    static let loginTitle = LocalizedStringResource("Login expires", comment: "Setting of a peer: its user has to sign in again after some time.")
-    static let inactivityTitle = LocalizedStringResource("Login expires when inactive", comment: "Setting of a peer: its user has to sign in again after the peer was offline for some time.")
-
     var body: some View {
         NavigationStack {
             Page(spacing: 24) {
-                if let problem = model.problem { problemNotice(problem) }
+                if model.conflicts.isEmpty, model.problem != nil || model.saved != .nothing { problemNotice }
                 if model.conflicts.isEmpty {
                     if rights.changesPeers { fields }
                     if rights.changesGroups { groups }
@@ -55,9 +51,13 @@ struct PeerEditView: View {
         .confirmChange(item: $warning)
         // The question goes first, it would be left without its page.
         .onChange(of: model.report != nil && warning == nil) { if model.report != nil, warning == nil { finish() } }
-        .onChange(of: model.problem) {
-            guard let problem = model.problem else { return }
-            AccessibilityNotification.Announcement([Self.title(problem), Self.text(problem).advice].map { String(localized: $0) }.joined(separator: " ")).post()
+        // Not `problem`: two attempts can fail the same way, and a conflict has none.
+        .onChange(of: model.isSaving) {
+            guard !model.isSaving, model.report == nil else { return }
+            var sentences = [model.saved.title]
+            if !model.conflicts.isEmpty { sentences = [PeerConflictView.title, model.saved.title, PeerConflictView.advice] }
+            if let problem = model.problem { sentences.append(ErrorText(problem).advice) }
+            AccessibilityNotification.Announcement(sentences.map { String(localized: $0) }.joined(separator: " ")).post()
         }
     }
 
@@ -75,29 +75,14 @@ struct PeerEditView: View {
 
     // MARK: Problems
 
-    private static func text(_ problem: PeerEditModel.Problem) -> ErrorText {
-        switch problem {
-        case .error(let error): ErrorText(error)
-        case .nothingSaved: ErrorText(.unexpectedResponse)
-        case .onlyAddressSaved(_, let error), .addressUnknown(let error): ErrorText(error)
-        }
-    }
-
-    private static func title(_ problem: PeerEditModel.Problem) -> LocalizedStringResource {
-        switch problem {
-        case .error, .nothingSaved: LocalizedStringResource("Nothing was saved", comment: "Error title above a form. The reason follows.")
-        case .onlyAddressSaved(let addresses, _): LocalizedStringResource("Only this was saved: \(addresses.map(\.withBreakPoints).joined(separator: ", "))", comment: "Error title above the form for a peer. The placeholder is one or two IP addresses. Why the rest was not saved follows.")
-        case .addressUnknown: LocalizedStringResource("Not everything was saved. The new address may have been.", comment: "Error title above the form for a peer. The reason follows.")
-        }
-    }
-
-    private func problemNotice(_ problem: PeerEditModel.Problem) -> some View {
-        let text = Self.text(problem)
-        return Notice {
-            Text(plain: Self.title(problem))
+    private var problemNotice: some View {
+        Notice {
+            Text(plain: model.saved.title)
                 .font(.headline)
-            Text(plain: text.advice)
-            if let quote = text.quote { Text(verbatim: quote) }
+            if let text = model.problem.map(ErrorText.init) {
+                Text(plain: text.advice)
+                if let quote = text.quote { Text(verbatim: quote) }
+            }
         }
     }
 
@@ -105,16 +90,16 @@ struct PeerEditView: View {
 
     @ViewBuilder private var fields: some View {
         if model.fields.contains(.name) {
-            field(.name, LocalizedStringResource("Name", comment: "Label of the field with the name of a server or a peer."), $model.name,
+            field(.name, $model.name,
                   LocalizedStringResource("A peer needs a name.", comment: "Below the empty name field of a peer."))
         }
         if model.fields.contains(.ip) {
-            field(.ip, LocalizedStringResource("Address", comment: "Label of a peer's address in the NetBird network."), $model.ip,
+            field(.ip, $model.ip,
                   LocalizedStringResource("This is not an IPv4 address.", comment: "Below a field for an IP address."))
                 .keyboardType(.numbersAndPunctuation)
         }
         if model.fields.contains(.ipv6) {
-            field(.ipv6, LocalizedStringResource("IPv6 address", comment: "Label of a peer's address in the NetBird network."), $model.ipv6,
+            field(.ipv6, $model.ipv6,
                   LocalizedStringResource("This is not an IPv6 address.", comment: "Below a field for an IP address."))
                 .keyboardType(.asciiCapable)
         }
@@ -134,23 +119,23 @@ struct PeerEditView: View {
 
     private var switches: [(title: LocalizedStringResource, isOn: Binding<Bool>)] {
         var switches: [(title: LocalizedStringResource, isOn: Binding<Bool>)] = []
-        if model.fields.contains(.ssh) { switches.append((Self.sshTitle, $model.isSSHEnabled)) }
+        if model.fields.contains(.ssh) { switches.append((PeerEditModel.Field.ssh.title, $model.isSSHEnabled)) }
         // The server refuses to turn these on for a peer that joined with a setup key and has no user.
         let hasUser = model.original.userID?.isEmpty == false
         if model.fields.contains(.loginExpiration), hasUser || model.original.isLoginExpirationEnabled == true {
-            switches.append((Self.loginTitle, $model.isLoginExpirationEnabled))
+            switches.append((PeerEditModel.Field.loginExpiration.title, $model.isLoginExpirationEnabled))
         }
         if model.fields.contains(.inactivityExpiration), hasUser || model.original.isInactivityExpirationEnabled == true {
-            switches.append((Self.inactivityTitle, $model.isInactivityExpirationEnabled))
+            switches.append((PeerEditModel.Field.inactivityExpiration.title, $model.isInactivityExpirationEnabled))
         }
         return switches
     }
 
-    private func field(_ field: PeerEditModel.Field, _ label: LocalizedStringResource, _ text: Binding<String>, _ hint: LocalizedStringResource) -> some View {
+    private func field(_ field: PeerEditModel.Field, _ text: Binding<String>, _ hint: LocalizedStringResource) -> some View {
         VStack(alignment: .leading, spacing: 6) {
-            Field(label) {
+            Field(field.title) {
                 // An address has to be readable to its end, an IPv6 one does not fit on a line.
-                TextField(text: field == .name ? text : text.withoutLineBreaks, axis: field == .name ? .horizontal : .vertical) { Text(plain: label) }
+                TextField(text: field == .name ? text : text.withoutLineBreaks, axis: field == .name ? .horizontal : .vertical) { Text(plain: field.title) }
                     .autocorrectionDisabled()
                     .textInputAutocapitalization(.never)
                     .submitLabel(.done)
@@ -199,14 +184,18 @@ struct PeerEditView: View {
 private struct PeerConflictView: View {
     @Bindable var model: PeerEditModel
 
+    static let title = LocalizedStringResource("Someone else changed this peer", comment: "Title of a notice. Two people edited the same peer.")
+    static let advice = LocalizedStringResource("Choose which value to keep, then save again.", comment: "Text of a notice. Two people edited the same peer.")
+
     var body: some View {
         Notice {
-            Text("Someone else changed this peer", comment: "Title of a notice. Two people edited the same peer.")
+            Text(plain: Self.title)
                 .font(.headline)
-            Text("Nothing was saved yet. Choose which value to keep, then save again.", comment: "Text of a notice. Two people edited the same peer.")
+            Text(plain: model.saved.title)
+            Text(plain: Self.advice)
         }
         ForEach(model.conflicts, id: \.field) { conflict in
-            SettingsSection(title: Self.title(conflict.field)) {
+            SettingsSection(title: (PeerEditModel.Field(rawValue: conflict.field) ?? .name).title) {
                 Card {
                     choice(conflict, .mine, LocalizedStringResource("Your value", comment: "Above one of two values to choose from."), conflict.mine)
                     RowSeparator()
@@ -228,15 +217,17 @@ private struct PeerConflictView: View {
             }
         }
     }
+}
 
-    private static func title(_ field: String) -> LocalizedStringResource {
-        switch PeerEditModel.Field(rawValue: field) {
-        case .name?, nil: LocalizedStringResource("Name", comment: "Label of the field with the name of a server or a peer.")
-        case .ip?: LocalizedStringResource("Address", comment: "Label of a peer's address in the NetBird network.")
-        case .ipv6?: LocalizedStringResource("IPv6 address", comment: "Label of a peer's address in the NetBird network.")
-        case .ssh?: PeerEditView.sshTitle
-        case .loginExpiration?: PeerEditView.loginTitle
-        case .inactivityExpiration?: PeerEditView.inactivityTitle
+extension PeerEditModel.Field {
+    var title: LocalizedStringResource {
+        switch self {
+        case .name: LocalizedStringResource("Name", comment: "Label of the field with the name of a server or a peer.")
+        case .ip: LocalizedStringResource("Address", comment: "Label of a peer's address in the NetBird network.")
+        case .ipv6: LocalizedStringResource("IPv6 address", comment: "Label of a peer's address in the NetBird network.")
+        case .ssh: LocalizedStringResource("SSH access", comment: "Setting of a peer: SSH through NetBird.")
+        case .loginExpiration: LocalizedStringResource("Login expires", comment: "Setting of a peer: its user has to sign in again after some time.")
+        case .inactivityExpiration: LocalizedStringResource("Login expires when inactive", comment: "Setting of a peer: its user has to sign in again after the peer was offline for some time.")
         }
     }
 }

@@ -5,12 +5,16 @@ import Observation
 /// The page of one peer.
 @Observable final class PeerDetailModel {
     let id: Peer.ID
-    /// The open form.
-    var editing: PeerEditModel?
+    /// The open form. What it leaves to say stays on the page, however it was closed.
+    var editing: PeerEditModel? {
+        didSet { if editing == nil, let report = oldValue?.closingReport { show(report: report) } }
+    }
     /// Both speak about the list from when they came up. Every newer one, wherever it was loaded, ends them.
     var report: PeerSaveReport? { notice?.version == peers.version ? notice?.report : nil }
     var deleteProblem: APIError? { notice?.version == peers.version ? notice?.deleteProblem : nil }
     private var notice: (version: Int, report: PeerSaveReport?, deleteProblem: APIError?)?
+    /// Counts the notices, because the same one can come up again.
+    private(set) var noticeCount = 0
     private(set) var isDeleted = false
     /// The groups and policies for a form or a question are on their way.
     private(set) var isPreparing = false
@@ -74,11 +78,10 @@ import Observation
         }
     }
 
-    /// After every change that was sent, also one with an unknown result. True if the list is a new one.
-    private func loadAfterChange() async -> Bool {
+    /// After every change that was sent, also one with an unknown result.
+    private func forgetReachable() {
         reachableAttempt += 1
         (reachable, reachableProblem, isLoadingReachable) = (nil, nil, false)
-        return await peers.load()
     }
 
     /// The peer itself only has the ID of its user.
@@ -116,19 +119,28 @@ import Observation
         editing = PeerEditModel(
             peer: peer, groups: surroundings.groups, repository: peers.repository, policies: surroundings.policies,
             groupsProblem: surroundings.groupsProblem, ownAddresses: ownAddresses()
-        ) { [self] in await loadAfterChange() ? self.peer : nil }
+        ) { [weak self, peers, id] in
+            // Not `self`: this page holds the form, and both hold the data of a session that may be over.
+            self?.forgetReachable()
+            return await peers.load() ? peers.list?.items.first { $0.id == id } : nil
+        }
     }
 
-    func finishEditing() {
-        if let report = editing?.report { notice = (peers.version, report, nil) }
-        editing = nil
+    func finishEditing() { editing = nil }
+
+    private func show(report: PeerSaveReport? = nil, deleteProblem: APIError? = nil) {
+        notice = (peers.version, report, deleteProblem)
+        noticeCount += 1
     }
 
     // MARK: Deleting
 
     /// Loads what the peer is part of first, so the question can name it. Nil if there is nobody to ask any more.
     func deleteWarning() async -> ChangeWarning? {
-        guard !isPreparing, let surroundings = await surroundings(), let peer else { return nil }
+        guard !isPreparing else { return nil }
+        // About the last attempt. If the next one fails the same way, that has to be seen.
+        if deleteProblem != nil { notice = nil }
+        guard let surroundings = await surroundings(), let peer else { return nil }
         return PeerQuestions.delete(peer, surroundings: surroundings, ownAddresses: ownAddresses()) { [self] in await delete() }
     }
 
@@ -137,20 +149,22 @@ import Observation
             try await peers.repository.delete(id: id)
             isDeleted = true
             peers.forget(id)
-            _ = await loadAfterChange()
+            forgetReachable()
+            await peers.load()
         } catch {
             // Either answer can mean that the peer is gone. Only the list can tell.
             guard error == .outcomeUnknown || error == .notFound else {
-                notice = (peers.version, nil, error)
+                show(deleteProblem: error)
                 return
             }
-            let isReloaded = await loadAfterChange()
+            forgetReachable()
+            let isReloaded = await peers.load()
             if isReloaded, peer == nil {
                 isDeleted = true
             } else if error == .outcomeUnknown {
-                notice = (peers.version, PeerSaveReport(isReloaded: isReloaded, isUnknown: true), nil)
+                show(report: PeerSaveReport(isReloaded: isReloaded, isUnknown: true))
             } else {
-                notice = (peers.version, nil, error)
+                show(deleteProblem: error)
             }
         }
     }
