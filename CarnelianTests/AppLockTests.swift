@@ -342,7 +342,7 @@ struct AppModelTests {
                 transport = new
                 return new
             },
-            defaults: app.defaults, keychain: app.keychain
+            defaults: app.defaults, keychain: app.keychain, changes: app.changes
         )
         await model.unlock()
         #expect(model.phase.text == "ready home user-one")
@@ -818,13 +818,13 @@ struct AppModelTests {
     }
 
     @Test(arguments: [
-        (CertificatePinError.keychain(errSecIO), "loginUnreadable home"), (.notAFingerprint, "failed home certificateRejected"),
+        (CertificatePinError.keychain(errSecIO), "loginUnreadable home"), (.notAFingerprint, "certificateDamaged home"),
     ])
     func anUnreadablePinStopsTheConnection(error: CertificatePinError, expected: String) async throws {
         let app = try TestApp([server("home")])
         let model = AppModel(
             servers: app.list, credentials: app.credentials, authenticator: app.authenticator,
-            transport: { _ throws(CertificatePinError) in throw error }, defaults: app.defaults, keychain: app.keychain
+            transport: { _ throws(CertificatePinError) in throw error }, defaults: app.defaults, keychain: app.keychain, changes: app.changes
         )
         await model.unlock()
         #expect(model.phase.text == expected)

@@ -97,14 +97,14 @@
     "1 to 365 days. After that you sign in again." : {
       "comment" : "Hint below the number of days an access token lasts."
     },
+    "A change was interrupted" : {
+      "comment" : "Title of a note after unlocking the app. A change to a peer did not go through to its end."
+    },
     "A login expires soon" : {
       "comment" : "Title of a notification. It must not name the server."
     },
     "A peer needs a name." : {
       "comment" : "Below the empty name field of a peer."
-    },
-    "A service user’s token can read everything in the account, whatever its role." : {
-      "comment" : "Warning in the help about access tokens. A service user is a NetBird user for programs."
     },
     "A token has no spaces and no special characters. Copy it again." : {
       "comment" : "Error advice for something that cannot be an access token."
@@ -162,6 +162,18 @@
     },
     "Carnelian cannot tell any more which certificate you confirmed. Remove this server and add it again." : {
       "comment" : "Error advice below 'Stored certificate damaged'."
+    },
+    "Carnelian closed the page before the peer was deleted. It is no longer on the server." : {
+      "comment" : "Note after unlocking the app."
+    },
+    "Carnelian closed the page before the peer was deleted. The list shows whether the peer is still there." : {
+      "comment" : "Note after unlocking the app."
+    },
+    "Carnelian closed the page before your change to a peer was done. All of it was saved." : {
+      "comment" : "Note after unlocking the app."
+    },
+    "Carnelian closed the page before your change to a peer was done. Some of it may be saved and some not. Open that peer and check its values and groups." : {
+      "comment" : "Note after unlocking the app."
     },
     "Carnelian contacts this server only after you continue." : {
       "comment" : "Below the address of a server that is in the list but has no login here."
@@ -242,6 +254,9 @@
     "Carnelian never sends a login without encryption. Leave out http:// or write https:// instead." : {
       "comment" : "Error advice for an address that starts with http://."
     },
+    "Carnelian now accepts every certificate that this device trusts for this address." : {
+      "comment" : "Result after the user confirmed a replaced certificate that iOS trusts by itself."
+    },
     "Carnelian now accepts only the new certificate." : {
       "comment" : "Result after the user confirmed a replaced certificate."
     },
@@ -250,6 +265,9 @@
     },
     "Carnelian then changes nothing in this network, it only shows it. This counts for this device. Signing in and out can still create or delete the app’s own access token." : {
       "comment" : "Note below the switch for read-only mode."
+    },
+    "Carnelian then sends your login to every server at this address that this device trusts. If you did not replace the certificate yourself, someone may be trying to read the connection." : {
+      "comment" : "Text of the question before a confirmed certificate is replaced by one that iOS trusts by itself."
     },
     "Carnelian then sends your login to whoever has this certificate, and no longer accepts the old one. If you did not replace it yourself, someone may be trying to read the connection." : {
       "comment" : "Text of the question before a confirmed certificate is replaced."
@@ -322,6 +340,9 @@
     },
     "Delete peer" : {
       "comment" : "Button that removes a peer from the network. 'Peer' is a NetBird term."
+    },
+    "Deleting was interrupted" : {
+      "comment" : "Title of a note after unlocking the app. It is not known whether a peer was deleted."
     },
     "Device" : {
       "comment" : "Heading on the page of a peer."
@@ -461,6 +482,17 @@
     },
     "It stays in: %@. It leaves groups only after it has joined all the new ones." : {
       "comment" : "Notice after changing the groups of a peer. The placeholder is one or more names of groups."
+    },
+    "It was changed on another of your devices, from %@ to %@. Sign in only if you know about this." : {
+      "comment" : "Warning before signing in to a server whose address changed. The placeholders are the old and the new address.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "It was changed on another of your devices, from %1$@ to %2$@. Sign in only if you know about this."
+          }
+        }
+      }
     },
     "It was removed or has another address now, so nothing was saved." : {
       "comment" : "Error advice below 'This server is no longer in your list'."
@@ -834,10 +866,13 @@
       "comment" : "Title of a notice before the login page opens."
     },
     "The certificate has just changed" : {
-      "comment" : "Error title. The server shows another certificate than the one the user confirmed a moment ago."
+      "comment" : "Warning title. The server shows another certificate than the one the user confirmed a moment ago."
     },
     "The change may not have been saved completely." : {
       "comment" : "Title of a notice after a change to a peer."
+    },
+    "The change was saved" : {
+      "comment" : "Title of a note after unlocking the app. A change to a peer worked while the app was locked."
     },
     "The connection dropped before the server answered, so the change may have worked or not." : {
       "comment" : "Notice after a change to a peer without an answer."
@@ -860,6 +895,9 @@
     "The peer gets the address %@." : {
       "comment" : "In the question before a peer is saved. It had no such address before. The placeholder is an IP address."
     },
+    "The peer was deleted" : {
+      "comment" : "Title of a note after unlocking the app. Deleting a peer worked while the app was locked."
+    },
     "The peer was not deleted" : {
       "comment" : "Error title. The reason follows."
     },
@@ -880,6 +918,9 @@
     },
     "The server does not say which token you pasted. Carnelian asks only to remind you before it expires." : {
       "comment" : "Text above the list of the user's access tokens."
+    },
+    "The server does not say which user it belongs to. This may be the token of a service user. Carnelian needs the token of a normal user." : {
+      "comment" : "Error advice below 'This token cannot be used here'. A service user is a NetBird user for programs."
     },
     "The server failed with status %lld. Try again later, or check the server’s logs." : {
       "comment" : "Error advice. The number is an HTTP status code such as 502."
@@ -989,6 +1030,12 @@
     "This device has no passcode. Carnelian keeps server logins only on a device that has one. Set a passcode in the Settings app, then try again." : {
       "comment" : "On the lock screen, when the device has no passcode and therefore cannot unlock the app."
     },
+    "This device no longer trusts this server" : {
+      "comment" : "Warning title. iOS accepted the server's certificate until now and does not any more."
+    },
+    "This device trusts the new certificate by itself, like that of a website. If you accept it, Carnelian forgets the old fingerprint and does not ask again when the certificate is renewed." : {
+      "comment" : "Below the text about a replaced certificate, when iOS trusts the new one."
+    },
     "This is not a server address" : {
       "comment" : "Error title. The typed address cannot be read."
     },
@@ -1010,8 +1057,11 @@
     "This is not the certificate you confirmed. Someone may be trying to read the connection. Do not continue unless you know it was replaced. If you replaced it yourself, confirm the new one in the settings of this server in the app." : {
       "comment" : "Warning text under the changed certificate title."
     },
+    "This is not the one you confirmed a moment ago, but this device trusts it by itself. Go on only if you replaced it yourself." : {
+      "comment" : "Warning below 'The certificate has just changed', when iOS trusts the new one. Its details follow."
+    },
     "This is not the one you confirmed a moment ago. Someone may be trying to read the connection. Go on only if you replaced it yourself, and compare the fingerprint again." : {
-      "comment" : "Error advice below 'The certificate has just changed'. The details of the new certificate are on the same page."
+      "comment" : "Warning below 'The certificate has just changed'. The details of the new certificate follow."
     },
     "This login expired on %@." : {
       "comment" : "The placeholder is a date in the past."
@@ -1031,6 +1081,9 @@
     "This seems to be the device you are using. You may lose the connection to this server." : {
       "comment" : "Warning in a question. The address of the peer is also an address of this iPhone or iPad."
     },
+    "This server has a new address" : {
+      "comment" : "Warning title. The address of a saved server was changed on another device of the user."
+    },
     "This server is already in your list" : {
       "comment" : "Notice when the user adds a server a second time. A button to open it follows."
     },
@@ -1045,6 +1098,9 @@
     },
     "This server version cannot do this. Update NetBird on the server, or use the web dashboard." : {
       "comment" : "Error advice for a function the server does not have."
+    },
+    "This token cannot be used here" : {
+      "comment" : "Error title. The server knows the pasted access token but does not say whose it is."
     },
     "Trust the new certificate" : {
       "comment" : "Button that replaces the confirmed certificate."
@@ -1079,8 +1135,14 @@
     "Unlock your saved server logins." : {
       "comment" : "Reason in the system's Touch ID or passcode prompt when the app is unlocked."
     },
+    "Until now it trusted the certificate by itself. It may have expired or been replaced, or someone may be trying to read the connection. Go on only if you know the reason." : {
+      "comment" : "Warning below 'This device no longer trusts this server'."
+    },
     "Use an access token instead" : {
       "comment" : "Button to the other way to sign in."
+    },
+    "Use the token of a normal user. Carnelian cannot sign in with the token of a service user." : {
+      "comment" : "Warning in the help about access tokens. A service user is a NetBird user for programs."
     },
     "User" : {
       "comment" : "Label of the NetBird user a peer belongs to."

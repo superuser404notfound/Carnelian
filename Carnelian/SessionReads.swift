@@ -4,7 +4,7 @@ import NetBirdKit
 /// Everything the screens read through one session. A lock and a switch to another server end the session, and then
 /// no request goes on and no late answer gets through. Confirmed changes do not belong in here, they may finish.
 final class SessionReads {
-    private var isOver = false
+    private(set) var isOver = false
     private var tasks: [UUID: () -> Void] = [:]
 
     /// Nil if the session has ended. The caller's own cancellation does not count: SwiftUI cancels a pull when the

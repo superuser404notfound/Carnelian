@@ -18,6 +18,9 @@ let testCertificate: CertificateSummary = {
     return CertificateSummary(SecCertificateCreateWithData(nil, der as CFData)!)
 }()
 
+/// What a `FakeServer` shows unless it is told otherwise.
+nonisolated let trustedCertificate = Array(repeating: "5A", count: 32).joined(separator: ":")
+
 nonisolated let userOne = #"{"id":"user-one"}"#
 
 /// One NetBird server with answers per path. It also plays the certificate check of the real transport.
@@ -30,13 +33,13 @@ nonisolated final class FakeServer: Sendable {
     }
 
     private struct State {
-        /// Nil is a certificate the system trusts.
-        var certificate: String?
+        var certificate = trustedCertificate
+        var isTrusted = true
         var answers: [String: (status: Int, body: String)] = [
             "GET /api/instance": (200, #"{"setup_required":false}"#),
             "GET /api/users/current": (200, userOne),
         ]
-        var failures: [String: any Error] = [:]
+        var failures: [String: (error: any Error, after: String?)] = [:]
         var gates: [String: (gate: Gate, onCancel: @Sendable () -> Void)] = [:]
         var revoked: Set<String> = []
         var sent: [Sent] = []
@@ -46,14 +49,15 @@ nonisolated final class FakeServer: Sendable {
 
     var sent: [Sent] { state.withLock { $0.sent } }
     var lines: [String] { sent.map(\.line) }
-    func show(_ certificate: String?) { state.withLock { $0.certificate = certificate } }
+    func show(_ certificate: String, isTrusted: Bool = false) { state.withLock { ($0.certificate, $0.isTrusted) = (certificate, isTrusted) } }
     func answer(_ line: String, _ status: Int = 200, _ body: String = "{}") { state.withLock { $0.answers[line] = (status, body) } }
     /// The answer waits until the gate opens.
     func hold(_ line: String, at gate: Gate, onCancel: @escaping @Sendable () -> Void = {}) {
         state.withLock { $0.gates[line] = (gate, onCancel) }
     }
     func revoke(_ token: String) { state.withLock { _ = $0.revoked.insert("Token \(token)") } }
-    func fail(_ line: String, _ error: any Error) { state.withLock { $0.failures[line] = error } }
+    /// With `other`, only once that was sent.
+    func fail(_ line: String, _ error: any Error, after other: String? = nil) { state.withLock { $0.failures[line] = (error, other) } }
 
     func offerBrowserLogin(at origin: String, authorizeAt other: String? = nil) {
         let expiry = Date(timeIntervalSinceNow: 90 * 86400).formatted(Date.ISO8601FormatStyle(includingFractionalSeconds: true))
@@ -80,19 +84,19 @@ nonisolated final class FakeServer: Sendable {
             try #require(address.isOrigin(of: url))
             let line = "\(request.httpMethod ?? "GET") \(url.path())"
             let answer = try server.state.withLock { state in
-                if let certificate = state.certificate {
-                    let verdict = certificateVerdict(isSystemTrusted: false, presented: certificate, pinned: pin)
-                    if case .refused(let reason) = verdict { throw reason }
-                    // What App Transport Security does.
-                    if !address.allowsFingerprintConfirmation { throw APIError.certificateRejected }
-                }
+                let verdict = certificateVerdict(isSystemTrusted: state.isTrusted, presented: state.certificate, pinned: pin)
+                if case .refused(let reason) = verdict { throw reason }
+                // What App Transport Security does.
+                if !state.isTrusted, !address.allowsFingerprintConfirmation { throw APIError.certificateRejected }
                 state.sent.append(Sent(
                     line: line,
                     authorization: request.value(forHTTPHeaderField: "Authorization"),
                     body: request.httpBody.map { String(decoding: $0, as: UTF8.self) } ?? "",
                     pin: pin
                 ))
-                if let failure = state.failures[line] { throw failure }
+                if let failure = state.failures[line], failure.after.map({ other in state.sent.contains { $0.line == other } }) ?? true {
+                    throw failure.error
+                }
                 if state.revoked.contains(request.value(forHTTPHeaderField: "Authorization") ?? "") { return (status: 401, body: "{}") }
                 return state.answers[line] ?? (404, #"{"message":"not found"}"#)
             }
@@ -302,28 +306,28 @@ final class ConnectScene {
     var pins: CertificatePins { CertificatePins(keychain: app.keychain) }
     var saved: StoredLogin? { app.credentials.login(for: address) }
 
-    func connect(to known: ServerRecord? = nil) -> ConnectModel {
+    var tools: ConnectTools {
         let expiry = TokenExpiry(notifications: notifications)
-        let model = ConnectModel(
-            app: app.model,
-            tools: ConnectTools(
-                credentials: LoginsWithReminders(logins: app.credentials, expiry: expiry),
-                pins: pins,
-                transport: { [server] in server.transport(for: $0, pin: $1) },
-                certificate: { [unowned self] _ in
-                    certificateLooks += 1
-                    await certificateGate.pass()
-                    return testCertificate
-                },
-                hasPasscode: { [unowned self] in hasPasscode },
-                sheet: sheet,
-                ports: ports,
-                loginTimeout: timeout,
-                lockLimit: lockLimit,
-                expiry: expiry
-            ),
-            server: known
+        return ConnectTools(
+            credentials: LoginsWithReminders(logins: app.credentials, expiry: expiry),
+            pins: pins,
+            transport: { [server] in server.transport(for: $0, pin: $1) },
+            certificate: { [unowned self] _ in
+                certificateLooks += 1
+                await certificateGate.pass()
+                return testCertificate
+            },
+            hasPasscode: { [unowned self] in hasPasscode },
+            sheet: sheet,
+            ports: ports,
+            loginTimeout: timeout,
+            lockLimit: lockLimit,
+            expiry: expiry
         )
+    }
+
+    func connect(to known: ServerRecord? = nil) -> ConnectModel {
+        let model = ConnectModel(app: app.model, tools: tools, server: known)
         if known == nil { model.addressText = address.origin }
         return model
     }

@@ -87,7 +87,7 @@ struct PeerStoreTests {
         server.answer("GET /api/users/current", 200, user)
         let model = AppModel(
             servers: app.list, credentials: app.credentials, authenticator: app.authenticator,
-            transport: { server.transport(for: $0, pin: nil) }, defaults: app.defaults, keychain: app.keychain
+            transport: { server.transport(for: $0, pin: nil) }, defaults: app.defaults, keychain: app.keychain, changes: app.changes
         )
         await model.unlock()
         await model.select(servers[0])

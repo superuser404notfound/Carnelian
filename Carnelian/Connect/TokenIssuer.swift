@@ -36,6 +36,7 @@ struct TokenIssuer {
     static let allowedDays = 1...365
 
     let transport: any HTTPTransport
+    var deadline = WriteDeadline.none
     /// Says nothing about the device or its owner, because everybody who manages the account can read it.
     let name = "Carnelian " + String((0..<6).map { _ in "abcdefghijkmnpqrstuvwxyz23456789".randomElement()! })
 
@@ -60,6 +61,9 @@ struct TokenIssuer {
 
         do throws(APIError) {
             _ = try await tokensPath(client(.token(secret), address))
+        } catch .deadlinePassed {
+            // Nothing may go out any more, also not to delete it.
+            throw .mayExist(name: name)
         } catch let problem {
             // The new token has just failed, the browser login has just worked.
             var isAnswerLost = false
@@ -93,7 +97,7 @@ struct TokenIssuer {
     }
 
     private func client(_ login: Credential, _ address: ServerAddress) -> APIClient {
-        APIClient(address: address, credential: login, isReadOnly: false, transport: transport)
+        APIClient(address: address, credential: login, isReadOnly: false, transport: transport).limited(by: deadline)
     }
 
     /// Of the user this login belongs to.

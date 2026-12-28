@@ -18,7 +18,7 @@ private final class Scene {
         transport: { [base] address throws(CertificatePinError) in
             base.server.transport(for: address, pin: try base.pins.fingerprint(for: address))
         },
-        defaults: base.app.defaults, keychain: base.app.keychain
+        defaults: base.app.defaults, keychain: base.app.keychain, changes: base.app.changes
     )
     lazy var tools = ConnectTools(
         credentials: base.app.credentials,
@@ -221,6 +221,58 @@ struct SignOutTests {
         gate.open()
         try await signOut.value
         #expect(scene.login == nil)
+    }
+
+    /// Whoever sits in between cuts the connection and then asks for a client certificate.
+    @Test func aForgedRequestForACertificateIsNoDeletion() async throws {
+        let scene = try Scene()
+        await scene.open()
+        scene.base.server.fail(deletion, URLError(.networkConnectionLost))
+        scene.base.server.fail("GET /api/users/current", APIError.clientCertificateRequired, after: deletion)
+        await #expect(throws: SignOutProblem.noAnswer) { try await scene.model.signOut(of: scene.home, deletingToken: true) }
+        #expect(scene.login == own)
+        #expect(scene.base.server.lines.count { $0 == deletion } == 1)
+    }
+
+    /// The app was stopped in the middle and continued hours later.
+    @Test func anUnansweredDeletionPastTheDeadlineIsUnknown() async throws {
+        let scene = try Scene()
+        await scene.open()
+        let gate = Gate()
+        gate.close()
+        scene.base.server.answer(deletion, 502)
+        scene.base.server.hold(deletion, at: gate)
+        let (model, home) = (scene.model, scene.home)
+        let signOut = Task { () -> SignOutProblem? in
+            do throws(SignOutProblem) { try await model.signOut(of: home, deletingToken: true); return nil } catch { return error }
+        }
+        await gate.waitForArrival()
+        model.lock()
+        scene.base.app.wait(.seconds(3600))
+        gate.open()
+        #expect(await signOut.value == .noAnswer)
+        #expect(scene.login == own)
+        #expect(scene.base.server.lines.last == deletion)
+        #expect(scene.base.app.background.began == 1)
+        #expect(scene.base.app.background.open.isEmpty)
+    }
+
+    @Test func aLateDeletionOfTheTokenIsNotSent() async throws {
+        let scene = try Scene()
+        await scene.open()
+        let gate = Gate()
+        gate.close()
+        scene.base.server.hold("GET /api/users/current", at: gate)
+        let (model, home) = (scene.model, scene.home)
+        let signOut = Task { () -> SignOutProblem? in
+            do throws(SignOutProblem) { try await model.signOut(of: home, deletingToken: true); return nil } catch { return error }
+        }
+        await gate.waitForArrival()
+        scene.base.app.wait(.seconds(45))
+        gate.open()
+        #expect(await signOut.value == .tokenNotDeleted(.deadlinePassed))
+        #expect(!scene.base.server.lines.contains(deletion))
+        #expect(scene.login == own)
     }
 
     /// Half a change is worse than a finished one.
@@ -539,7 +591,7 @@ struct ReplacedCertificateTests {
         let check = scene.settings().certificateCheck()
         #expect(check.state == .waiting)
         await check.look()
-        #expect(check.state == .changed(confirmed: old, shown: new))
+        #expect(check.state == .changed(confirmed: old, shown: new, isTrusted: false))
         #expect(try scene.base.pins.fingerprint(for: scene.home.address) == Fingerprint.normal(old))
         // The login went nowhere.
         #expect(scene.base.server.sent.last { $0.authorization != nil }?.pin.map(Fingerprint.display) == old)
@@ -552,8 +604,44 @@ struct ReplacedCertificateTests {
         let check = scene.settings().certificateCheck()
         await check.look()
         await check.replace()
-        #expect(check.state == .replaced)
+        #expect(check.state == .replaced(isTrusted: false))
         #expect(try scene.base.pins.fingerprint(for: scene.home.address) == Fingerprint.normal(new))
+        #expect(scene.model.phase.text == "ready home user-one")
+    }
+
+    // MARK: One that iOS trusts
+
+    @Test func aTrustedCertificateHasToBeConfirmedToo() async throws {
+        let scene = try await scene()
+        scene.base.server.show(new, isTrusted: true)
+        await scene.model.select(scene.home)
+        #expect(scene.model.phase.text.hasPrefix("failed home certificateChanged"))
+        let check = scene.settings().certificateCheck()
+        await check.look()
+        #expect(check.state == .changed(confirmed: old, shown: new, isTrusted: true))
+        #expect(try scene.base.pins.fingerprint(for: scene.home.address) == Fingerprint.normal(old))
+        // The login went nowhere.
+        #expect(scene.base.server.sent.last { $0.authorization != nil }?.pin.map(Fingerprint.display) == old)
+    }
+
+    /// Otherwise every renewal would ask, for Let's Encrypt every 60 days.
+    @Test func confirmingATrustedOneRemovesThePin() async throws {
+        let scene = try await scene()
+        scene.base.server.show(new, isTrusted: true)
+        let settings = scene.settings()
+        #expect(settings.hasConfirmedCertificate)
+        let check = settings.certificateCheck()
+        await check.look()
+        await check.replace()
+        #expect(check.state == .replaced(isTrusted: true))
+        #expect(try scene.base.pins.fingerprint(for: scene.home.address) == nil)
+        #expect(scene.model.phase.text == "ready home user-one")
+        // The row stays while the page behind it shows the result.
+        #expect(settings.hasConfirmedCertificate)
+        #expect(!scene.settings().hasConfirmedCertificate)
+
+        scene.base.server.show(Array(repeating: "EF", count: 32).joined(separator: ":"), isTrusted: true)
+        await scene.model.select(scene.home)
         #expect(scene.model.phase.text == "ready home user-one")
     }
 
@@ -574,7 +662,7 @@ struct ReplacedCertificateTests {
         let third = Array(repeating: "CD", count: 32).joined(separator: ":")
         try scene.base.pins.confirm(third, for: scene.home.address)
         await check.replace()
-        #expect(check.state == .changed(confirmed: third, shown: new))
+        #expect(check.state == .changed(confirmed: third, shown: new, isTrusted: false))
         #expect(try scene.base.pins.fingerprint(for: scene.home.address) == Fingerprint.normal(third))
     }
 
@@ -626,7 +714,7 @@ struct ReplacedCertificateTests {
     }
 
     /// Confirmed a moment ago and saved nowhere, so there is nothing to replace.
-    @Test func aCertificateThatChangesInTheConnectFlowIsShownLikeAFirstOne() async throws {
+    @Test func aCertificateThatChangesInTheConnectFlowIsAWarning() async throws {
         let scene = try ConnectScene()
         scene.server.show(new)
         let model = scene.connect()
@@ -637,8 +725,8 @@ struct ReplacedCertificateTests {
         scene.server.show(old)
         model.back()
         await model.checkAddress()
-        #expect(model.step == .certificate(testCertificate))
-        #expect(model.problem == .certificateReplaced)
+        #expect(model.step == .certificate(testCertificate, .justChanged(isTrusted: false)))
+        #expect(CertificateWarningText(model.step).map { text($0.title) } == "The certificate has just changed")
         #expect(!model.isPinned)
         scene.server.show(new)
         await model.confirmCertificate()
@@ -648,8 +736,8 @@ struct ReplacedCertificateTests {
         model.tokenText = "nbp_pasted"
         scene.server.show(old)
         await model.signInWithToken()
-        #expect(model.step == .certificate(testCertificate))
-        #expect(model.problem == .certificateReplaced)
+        #expect(model.step == .certificate(testCertificate, .justChanged(isTrusted: false)))
+        #expect(CertificateWarningText(model.step).map { text($0.title) } == "The certificate has just changed")
         #expect(model.tokenText.isEmpty)
         #expect(!scene.server.sent.contains { $0.authorization != nil })
     }
@@ -663,12 +751,12 @@ struct ReplacedCertificateTests {
         let model = scene.connect()
         await model.checkAddress()
         #expect(model.step == .certificateChanged(confirmed: old, shown: new))
-        #expect(!model.isInSettings)
+        #expect(model.listedServer == nil)
 
         let check = try #require(model.certificateCheck())
         await check.look()
         await check.replace()
-        #expect(check.state == .replaced)
+        #expect(check.state == .replaced(isTrusted: false))
         model.back()
         await model.checkAddress()
         #expect(model.step == .method(browserAvailable: false))
@@ -683,7 +771,7 @@ struct ReplacedCertificateTests {
         let model = scene.connect(to: home)
         await model.checkAddress()
         #expect(model.step == .certificateChanged(confirmed: old, shown: new))
-        #expect(model.isInSettings)
+        #expect(model.listedServer == home)
         #expect(model.certificateCheck() == nil)
     }
 }

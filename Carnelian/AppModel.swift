@@ -16,12 +16,15 @@ struct ServerSession: Identifiable {
     fileprivate(set) var isReadOnly: Bool
     /// Every screen has to read through this, so nothing goes on after a lock or a switch.
     let reads = SessionReads()
+    /// Every confirmed change has to run through this.
+    let changes: ConfirmedChanges
 
-    fileprivate init(server: ServerRecord, client: APIClient, user: CurrentUser, isReadOnly: Bool) {
+    fileprivate init(server: ServerRecord, client: APIClient, user: CurrentUser, isReadOnly: Bool, changes: ConfirmedChanges) {
         self.server = server
         self.client = client
         self.user = user
         self.isReadOnly = isReadOnly
+        self.changes = changes
     }
 
     fileprivate func renamed(_ server: ServerRecord) -> Self {
@@ -81,6 +84,9 @@ protocol LockObserving: AnyObject {
         /// `retryLogin()` tries again.
         case loginUnreadable(ServerRecord)
 
+        /// What the device stored about the confirmed certificate is no fingerprint. Trying again changes nothing.
+        case certificateDamaged(ServerRecord)
+
         var isLocked: Bool {
             if case .locked = self { true } else { false }
         }
@@ -89,7 +95,7 @@ protocol LockObserving: AnyObject {
         var server: ServerRecord? {
             switch self {
             case .noServer, .locked, .storageUnreadable, .chooseServer: nil
-            case .signedOut(let server), .connecting(let server), .failed(let server, _), .loginUnreadable(let server): server
+            case .signedOut(let server), .connecting(let server), .failed(let server, _), .loginUnreadable(let server), .certificateDamaged(let server): server
             case .ready(let session): session.server
             }
         }
@@ -108,6 +114,7 @@ protocol LockObserving: AnyObject {
 
     /// Call `serversChanged()` after changing something here.
     let servers: ServerListStore
+    let changes: ConfirmedChanges
 
     var isUnlocking: Bool { appLock.state == .unlocking }
     var unlockProblem: UnlockProblem? { appLock.problem }
@@ -143,12 +150,14 @@ protocol LockObserving: AnyObject {
         transport: @escaping TransportFactory = AppModel.pinnedTransport,
         defaults: UserDefaults = .standard,
         keychain: any KeychainAccess = SystemKeychain(),
+        changes: ConfirmedChanges = ConfirmedChanges(),
         now: @escaping () -> ContinuousClock.Instant = { .now }
     ) {
         self.servers = servers
         self.credentials = credentials
         self.transport = transport
         self.defaults = defaults
+        self.changes = changes
         lockDelays = LockDelayStore(keychain: keychain)
         appLock = AppLock(delay: lockDelays.read(), authenticator: authenticator, now: now)
         appLock.onLock = { [unowned self] in closeSession() }
@@ -175,8 +184,9 @@ protocol LockObserving: AnyObject {
 
     /// Closes the session and forgets the login.
     ///
-    /// A change the user confirmed before may still finish, with all its steps, because half a change is worse
-    /// than none. Its result is not shown. A screen must not start a new change after the lock.
+    /// A change the user confirmed before may still finish within `ConfirmedChanges.limit`, because half a change is
+    /// worse than none. If its page is gone, a note after the unlock says what came of it. A screen must not start a
+    /// new change after the lock.
     func lock() { appLock.lock() }
 
     /// For the whole app, not for one of its windows.
@@ -259,7 +269,7 @@ protocol LockObserving: AnyObject {
                 )
             } catch .notAFingerprint {
                 // A damaged pin confirms nothing.
-                phase = .failed(server, .certificateRejected)
+                phase = .certificateDamaged(server)
                 return
             } catch {
                 SafeLog.event("certificate pin unreadable")
@@ -287,7 +297,7 @@ protocol LockObserving: AnyObject {
         switch answer {
         case .success(let raw):
             if let user = CurrentUser(raw: raw) {
-                phase = .ready(ServerSession(server: server, client: client, user: user, isReadOnly: readOnly.isOn(for: address)))
+                phase = .ready(ServerSession(server: server, client: client, user: user, isReadOnly: readOnly.isOn(for: address), changes: changes))
             } else {
                 phase = .failed(server, .unexpectedResponse)
             }
@@ -371,7 +381,7 @@ protocol LockObserving: AnyObject {
             phase = .locked
         case .chooseServer:
             connectWithoutAsking()
-        case .signedOut(let open), .connecting(let open), .failed(let open, _), .loginUnreadable(let open):
+        case .signedOut(let open), .connecting(let open), .failed(let open, _), .loginUnreadable(let open), .certificateDamaged(let open):
             follow(from: open)
         case .ready(let session):
             follow(from: session.server)
@@ -395,6 +405,7 @@ protocol LockObserving: AnyObject {
         case .signedOut: .signedOut(server)
         case .connecting: .connecting(server)
         case .loginUnreadable: .loginUnreadable(server)
+        case .certificateDamaged: .certificateDamaged(server)
         case .failed(_, let error): .failed(server, error)
         case .ready(let session): .ready(session.renamed(server))
         case .noServer, .locked, .storageUnreadable, .chooseServer: phase
@@ -488,7 +499,10 @@ protocol LockObserving: AnyObject {
     /// it. Read-only mode does not stop this: it is the app's own token, and the user asked for it.
     func signOut(of server: ServerRecord, deletingToken: Bool) async throws(SignOutProblem) {
         let address = server.address
-        if deletingToken { try await deleteOwnToken(at: address) }
+        if deletingToken {
+            // The settings stay open over a lock and show what came of it.
+            try await changes.run { deadline throws(SignOutProblem) in try await deleteOwnToken(at: address, until: deadline) }
+        }
         do {
             try credentials.delete(for: address)
         } catch {
@@ -499,13 +513,14 @@ protocol LockObserving: AnyObject {
         phase = .signedOut(open)
     }
 
-    private func deleteOwnToken(at address: ServerAddress) async throws(SignOutProblem) {
+    private func deleteOwnToken(at address: ServerAddress, until deadline: WriteDeadline) async throws(SignOutProblem) {
         guard let login = await openLogin(for: address), login.tokenID != nil, let transport = try? transport(address)
         else { throw .storage }
         do throws(APIError) {
-            try await TokenIssuer(transport: transport).deleteOwnToken(login, address: address)
+            try await TokenIssuer(transport: transport, deadline: deadline).deleteOwnToken(login, address: address)
         } catch .outcomeUnknown {
             let client = APIClient(address: address, credential: Credential.token(login.secret), isReadOnly: true, transport: transport)
+                .limited(by: deadline)
             do throws(APIError) {
                 _ = try await client.get("/api/users/current")
             } catch .unauthorized {

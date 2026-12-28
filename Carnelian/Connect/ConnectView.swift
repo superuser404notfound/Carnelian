@@ -4,6 +4,8 @@ import SwiftUI
 /// The screens from an address to a saved login.
 struct ConnectView: View {
     @Bindable var model: ConnectModel
+    /// Leaves this way for the settings of a server.
+    var openSettings: (ServerRecord) -> Void = { _ in }
     @State private var isHelpShown = false
     @State private var certificateCheck: CertificateCheck?
     @State private var isCertificateReplaced = false
@@ -28,6 +30,10 @@ struct ConnectView: View {
             let text = ConnectProblemText(problem)
             let parts = [String(localized: text.title), text.advice.map { String(localized: $0) }, text.quote].compactMap(\.self)
             AccessibilityNotification.Announcement(parts.joined(separator: " ")).post()
+        }
+        .onChange(of: model.step) {
+            guard let text = CertificateWarningText(model.step) else { return }
+            AccessibilityNotification.Announcement([text.title, text.advice].map { String(localized: $0) }.joined(separator: " ")).post()
         }
         .onChange(of: model.oldTokenMayRemain) {
             if model.oldTokenMayRemain { AccessibilityNotification.Announcement(String(localized: Self.oldTokenNotice)).post() }
@@ -86,7 +92,7 @@ struct ConnectView: View {
     @ViewBuilder private var step: some View {
         switch model.step {
         case .address: addressStep
-        case .certificate(let summary): certificateStep(summary)
+        case .certificate(let summary, let reason): certificateStep(summary, reason)
         case .certificateHelp: certificateHelp
         case .certificateChanged: EmptyView()
         case .method(let browserAvailable): methodStep(browserAvailable)
@@ -122,6 +128,14 @@ struct ConnectView: View {
                     .onSubmit { Task { await model.checkAddress() } }
                 }
             } else if let server = model.server {
+                if let old = model.earlierAddress {
+                    let text = MovedServerText(old: old, new: server.address)
+                    Notice {
+                        Text(plain: text.title)
+                            .font(.headline)
+                        Text(plain: text.advice)
+                    }
+                }
                 Card {
                     Text(name: server.address.origin)
                         .padding(14)
@@ -145,9 +159,21 @@ struct ConnectView: View {
 
     // MARK: Certificate
 
-    @ViewBuilder private func certificateStep(_ summary: CertificateSummary) -> some View {
+    /// First on the page, or it would be read after the details, if at all.
+    @ViewBuilder private var certificateWarning: some View {
+        if let text = CertificateWarningText(model.step) {
+            Notice {
+                Text(plain: text.title)
+                    .font(.headline)
+                Text(plain: text.advice)
+            }
+        }
+    }
+
+    @ViewBuilder private func certificateStep(_ summary: CertificateSummary, _ reason: ConnectModel.CertificateReason) -> some View {
+        certificateWarning
         Heading(LocalizedStringResource("Is this your server?", comment: "Title of the step that shows an unknown certificate."))
-        Text("This device does not know the server’s certificate. That is normal for one you made yourself. But someone could also be pretending to be your server, so compare the fingerprint.", comment: "Text above the details of an unknown certificate.")
+        if reason == .firstVisit { Text("This device does not know the server’s certificate. That is normal for one you made yourself. But someone could also be pretending to be your server, so compare the fingerprint.", comment: "Text above the details of an unknown certificate.") }
         Card {
             Detail(LocalizedStringResource("SHA-256 fingerprint", comment: "Heading above a certificate's fingerprint.")) {
                 FingerprintText(summary.sha256)
@@ -171,6 +197,7 @@ struct ConnectView: View {
     }
 
     @ViewBuilder private var certificateHelp: some View {
+        certificateWarning
         Heading(LocalizedStringResource("Install the certificate first", comment: "Title of the help for a certificate that iOS does not accept."))
         Text("iOS does not trust this server’s certificate. At this address an app cannot change that, only you can.", comment: "Text above the steps to install a certificate.")
         Steps([
@@ -187,9 +214,12 @@ struct ConnectView: View {
     private func certificateChanged(_ confirmed: String, _ shown: String) -> some View {
         ErrorView(
             error: .certificateChanged(old: confirmed, new: shown),
-            advice: model.isInSettings ? nil : LocalizedStringResource("This is not the certificate you confirmed. Someone may be trying to read the connection. Do not continue unless you know it was replaced.", comment: "Warning text under the changed certificate title, for a server that is not in the list."),
+            advice: model.listedServer != nil ? nil : LocalizedStringResource("This is not the certificate you confirmed. Someone may be trying to read the connection. Do not continue unless you know it was replaced.", comment: "Warning text under the changed certificate title, for a server that is not in the list."),
             retry: checkAgain
         ) {
+            if let server = model.listedServer {
+                PlainButton(LocalizedStringResource("Settings of this server", comment: "Button below an error. Leads to the page where one can sign in again, rename or remove the server.")) { openSettings(server) }
+            }
             if let check = model.certificateCheck() {
                 PlainButton(LocalizedStringResource("I replaced the certificate", comment: "Button below a certificate warning. Leads to a page that compares both certificates and asks.")) {
                     certificateCheck = check
@@ -200,7 +230,7 @@ struct ConnectView: View {
             if isCertificateReplaced { checkAgain() }
         } content: { check in
             NavigationStack { CertificateCheckView(check: check, isSheet: true) }
-                .onChange(of: check.state) { isCertificateReplaced = check.state == .replaced }
+                .onChange(of: check.state) { if case .replaced = check.state { isCertificateReplaced = true } }
         }
     }
 
@@ -406,7 +436,7 @@ struct TokenHelpView: View {
                         LocalizedStringResource("Copy the token right away, the dashboard shows it only once. Then paste it here.", comment: "Step 4 of creating an access token."),
                     ])
                     Notice {
-                        Text("A service user’s token can read everything in the account, whatever its role.", comment: "Warning in the help about access tokens. A service user is a NetBird user for programs.")
+                        Text("Use the token of a normal user. Carnelian cannot sign in with the token of a service user.", comment: "Warning in the help about access tokens. A service user is a NetBird user for programs.")
                     }
                 }
                 .foregroundStyle(Theme.ink)

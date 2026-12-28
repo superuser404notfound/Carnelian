@@ -1,0 +1,193 @@
+import Foundation
+import NetBirdKit
+import Testing
+@testable import Carnelian
+
+@Suite(.timeLimit(.minutes(1)))
+struct ConfirmedChangesTests {
+    @Test func aChangeAsksForTimeAndGivesItBack() async throws {
+        let (background, clock) = (FakeBackgroundTime(), TestClock())
+        let changes = ConfirmedChanges(background: background) { clock.now }
+        await changes.run(.peer, isShown: { true }) { deadline in
+            #expect(background.open.count == 1)
+            clock.wait(.seconds(44))
+            #expect(!deadline.isOver)
+            clock.wait(.seconds(1))
+            #expect(deadline.isOver)
+            return true
+        }
+        #expect(background.began == 1)
+        #expect(background.open.isEmpty)
+        #expect(changes.note == nil)
+    }
+
+    @Test func anErrorGivesItBackToo() async throws {
+        let background = FakeBackgroundTime()
+        let changes = ConfirmedChanges(background: background)
+        await #expect(throws: APIError.unreachable) {
+            try await changes.run { _ throws(APIError) in throw .unreachable }
+        }
+        #expect(background.began == 1)
+        #expect(background.open.isEmpty)
+    }
+
+    /// iOS ends the app if a task is still open then. Whatever comes back later must not end it again.
+    @Test func theEndOfTheTimeGivesItBackOnce() async throws {
+        let background = FakeBackgroundTime()
+        let changes = ConfirmedChanges(background: background)
+        await changes.run(.peer, isShown: { true }) { _ in
+            background.expire()
+            #expect(background.open.isEmpty)
+            return true
+        }
+        #expect(background.began == 1)
+    }
+
+    @Test(arguments: [ConfirmedChanges.Change.peer, .peerDeletion], [true, false])
+    func onlyAResultNobodySawIsNoted(_ change: ConfirmedChanges.Change, _ isDone: Bool) async throws {
+        let changes = ConfirmedChanges(background: FakeBackgroundTime())
+        await changes.run(change, isShown: { true }) { _ in isDone }
+        #expect(changes.note == nil)
+        await changes.run(change, isShown: { false }) { _ in isDone }
+        #expect(changes.note == ConfirmedChanges.Note(change: change, isDone: isDone))
+        changes.forgetNote()
+        #expect(changes.note == nil)
+    }
+
+    // MARK: Peers
+
+    private func editing(_ scene: PeerScene) async throws -> PeerEditModel {
+        scene.server.answer("PUT /api/peers/p1", 200, peerText(ssh: false))
+        scene.server.answer("GET /api/groups/g-servers", 200, groupText("servers", ["p1"]))
+        scene.server.answer("PUT /api/groups/g-servers", 200, groupText("servers", []))
+        let (page, _) = try await scene.page()
+        await page.edit()
+        let form = try #require(page.editing)
+        form.isSSHEnabled = false
+        form.setMembership(in: try #require(form.groups.first { $0.name == "servers" }), false)
+        return form
+    }
+
+    /// Starts to save and stops before `line` is answered.
+    private func save(_ form: PeerEditModel, _ scene: PeerScene, until line: String, _ between: () -> Void) async {
+        let gate = Gate()
+        gate.close()
+        scene.server.hold(line, at: gate)
+        let save = Task { await form.save() }
+        await gate.waitForArrival()
+        between()
+        gate.open()
+        await save.value
+    }
+
+    @Test func aSavedPeerIsNotedAfterALock() async throws {
+        let scene = try await PeerScene()
+        let form = try await editing(scene)
+        await save(form, scene, until: "PUT /api/peers/p1") { scene.model.lock() }
+        #expect(scene.writes == ["PUT /api/peers/p1", "PUT /api/groups/g-servers"])
+        #expect(scene.app.changes.note == ConfirmedChanges.Note(change: .peer, isDone: true))
+        #expect(scene.app.background.began == 1)
+        #expect(scene.app.background.open.isEmpty)
+    }
+
+    @Test func aSaveOnTheOpenPageNeedsNoNote() async throws {
+        let scene = try await PeerScene()
+        let form = try await editing(scene)
+        await form.save()
+        #expect(scene.writes.count == 2)
+        #expect(scene.app.changes.note == nil)
+        #expect(scene.app.background.began == 1)
+    }
+
+    /// iOS stopped the app after the first request went out, and continued it an hour later.
+    @Test func whatIsLateIsNotSentAndNamed() async throws {
+        let scene = try await PeerScene()
+        let form = try await editing(scene)
+        await save(form, scene, until: "PUT /api/peers/p1") {
+            scene.model.lock()
+            scene.app.wait(.seconds(3600))
+        }
+        #expect(scene.writes == ["PUT /api/peers/p1"])
+        let report = try #require(form.report)
+        #expect(!report.isEmpty)
+        #expect(scene.app.changes.note == ConfirmedChanges.Note(change: .peer, isDone: false))
+        #expect(scene.app.background.open.isEmpty)
+    }
+
+    @Test func aSaveThatNeverBeganInTimeSendsNothing() async throws {
+        let scene = try await PeerScene()
+        let form = try await editing(scene)
+        await save(form, scene, until: "GET /api/peers/p1") { scene.app.wait(.seconds(45)) }
+        #expect(scene.writes.isEmpty)
+        #expect(form.problem == .deadlinePassed)
+        #expect(form.report == nil)
+    }
+
+    @Test(arguments: [true, false]) func aDeletionIsNotedAfterALock(_ works: Bool) async throws {
+        let scene = try await PeerScene()
+        scene.server.answer("DELETE /api/peers/p1", works ? 200 : 502, "{}")
+        let (page, _) = try await scene.page()
+        let warning = try #require(await page.deleteWarning())
+        let gate = Gate()
+        gate.close()
+        scene.server.hold("DELETE /api/peers/p1", at: gate)
+        let run = try #require(warning.run.start(warning.perform) {})
+        await gate.waitForArrival()
+        scene.model.lock()
+        gate.open()
+        await run.value
+        #expect(scene.app.changes.note == ConfirmedChanges.Note(change: .peerDeletion, isDone: works))
+        #expect(scene.app.background.began == 1)
+        #expect(scene.app.background.open.isEmpty)
+    }
+
+    // MARK: New logins
+
+    @Test func aTokenIsCreatedInTheBackgroundToo() async throws {
+        let scene = try ConnectScene()
+        let model = await scene.connectToBrowserStep()
+        await model.signInWithBrowser()
+        #expect(model.step == .done)
+        #expect(scene.app.background.began == 1)
+        #expect(scene.app.background.open.isEmpty)
+    }
+
+    /// The token is on the server, and nothing may go out to delete it.
+    @Test func aTokenWhoseCheckComesTooLateIsNamed() async throws {
+        let (server, clock) = (FakeServer(), TestClock())
+        let address = try ServerAddress(parsing: "nas.local")
+        server.answer("GET /api/users/current", 200, userOne)
+        server.answer("POST /api/users/user-one/tokens", 200, #"{"plain_token":"nbp_own","personal_access_token":{"id":"token-one"}}"#)
+        let gate = Gate()
+        gate.close()
+        server.hold("POST /api/users/user-one/tokens", at: gate)
+        let deadline = WriteDeadline(clock.now + .seconds(45)) { clock.now }
+        let issuer = TokenIssuer(transport: server.transport(for: address, pin: nil), deadline: deadline)
+        let creation = Task { () -> TokenIssueError? in
+            do throws(TokenIssueError) {
+                _ = try await issuer.createToken(with: .bearer("jwt"), days: 90, address: address)
+                return nil
+            } catch { return error }
+        }
+        await gate.waitForArrival()
+        clock.wait(.seconds(45))
+        gate.open()
+        #expect(await creation.value == .mayExist(name: issuer.name))
+        #expect(server.lines.last == "POST /api/users/user-one/tokens")
+    }
+
+    /// Neither the check nor the deletion got a real answer, so nobody knows whether the token is gone.
+    @Test func aForgedRequestForACertificateLeavesTheTokenNamed() async throws {
+        let scene = try ConnectScene()
+        let model = await scene.connectToBrowserStep()
+        let deletion = "DELETE /api/users/user-one/tokens/token-one"
+        scene.server.fail(deletion, URLError(.networkConnectionLost))
+        scene.server.fail("GET /api/users/current", APIError.clientCertificateRequired, after: "POST /api/users/user-one/tokens")
+        await model.signInWithBrowser()
+        guard case .token(.leftBehind) = model.problem else {
+            Issue.record("Nobody hears of the token: \(String(describing: model.problem))")
+            return
+        }
+        #expect(scene.saved == nil)
+    }
+}

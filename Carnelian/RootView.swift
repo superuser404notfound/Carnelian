@@ -12,11 +12,13 @@ struct RootView: View {
         case servers
         /// With a server, its page is on top.
         case settings(ServerRecord?)
+        case note(ConfirmedChanges.Note)
 
         var id: String {
             switch self {
             case .servers: "servers"
             case .settings(let server): "settings \(server?.id.uuidString ?? "")"
+            case .note: "note"
             }
         }
     }
@@ -27,15 +29,32 @@ struct RootView: View {
             .background(Theme.background)
             // Out here, because the content changes while a sheet is open: a lock takes it away, and the first
             // server ends the screen the sheet came from.
-            .sheet(item: $connecting.current, onDismiss: connecting.dismissed) { ConnectView(model: $0) }
+            .sheet(item: $connecting.current, onDismiss: connecting.dismissed) { way in
+                ConnectView(model: way) { server in
+                    connecting.current = nil
+                    panel = .settings(server)
+                }
+            }
             .sheet(item: $panel) { panel in
                 switch panel {
                 case .servers:
                     ServersView(servers: model.servers.servers, current: model.phase.server, choose: choose) { connect() }
                 case .settings(let server):
                     AppSettingsView(model: model, tools: connectTools, server: server) { connect(to: $0) }
+                case .note(let note):
+                    ChangeNoteView(note: note)
                 }
             }
+            .onChange(of: waitingNote, initial: true) {
+                guard let waitingNote else { return }
+                panel = .note(waitingNote)
+                model.changes.forgetNote()
+            }
+    }
+
+    /// Waits for the unlock, and does not push away what the user has opened.
+    private var waitingNote: ConfirmedChanges.Note? {
+        model.phase.isLocked || panel != nil || connecting.current != nil ? nil : model.changes.note
     }
 
     private func connect(to server: ServerRecord? = nil) {
@@ -102,12 +121,17 @@ struct RootView: View {
                     waysOut(server)
                 }
             }
+        case .certificateDamaged(let server):
+            withSettings {
+                MessageView(symbol: "lock.slash", title: DamagedCertificate.title, text: DamagedCertificate.advice) { waysOut(server) }
+            }
         case .signedOut(let server):
             withSettings {
+                let moved = model.servers.earlierAddress(of: server).map { MovedServerText(old: $0, new: server.address) }
                 MessageView(
-                    symbol: "person.badge.key",
-                    title: LocalizedStringResource("Not signed in", comment: "Title when this device has no login for the selected server."),
-                    text: LocalizedStringResource("This device has no login for \(server.name.withBreakPoints).", comment: "The placeholder is the name of a server.")
+                    symbol: moved == nil ? "person.badge.key" : "exclamationmark.triangle.fill",
+                    title: moved?.title ?? LocalizedStringResource("Not signed in", comment: "Title when this device has no login for the selected server."),
+                    text: moved?.advice ?? LocalizedStringResource("This device has no login for \(server.name.withBreakPoints).", comment: "The placeholder is the name of a server.")
                 ) {
                     Button { connect(to: server) } label: {
                         Text("Sign in", comment: "Button that signs in to a server.")
@@ -134,8 +158,7 @@ struct RootView: View {
                 ErrorView(error: error, signIn: error == .unauthorized ? { connect(to: server) } : nil) {
                     Task { await model.select(server) }
                 } more: {
-                    // The settings accept another certificate, and nothing here may lead there in one tap.
-                    if case .certificateChanged = error { otherServers } else { waysOut(server) }
+                    waysOut(server)
                 }
             }
         case .ready(let session):
@@ -164,6 +187,55 @@ struct RootView: View {
 
     private var otherServers: some View {
         PlainButton(LocalizedStringResource("Other servers", comment: "Button below an error. Opens the list of saved servers, where one can also add one.")) { panel = .servers }
+    }
+}
+
+/// A synced server got another address on another device. Its login stays with the old one.
+struct MovedServerText {
+    let title = LocalizedStringResource("This server has a new address", comment: "Warning title. The address of a saved server was changed on another device of the user.")
+    let advice: LocalizedStringResource
+
+    init(old: ServerAddress, new: ServerAddress) {
+        advice = LocalizedStringResource("It was changed on another of your devices, from \(old.origin.withBreakPoints) to \(new.origin.withBreakPoints). Sign in only if you know about this.", comment: "Warning before signing in to a server whose address changed. The placeholders are the old and the new address.")
+    }
+}
+
+/// What came of a change while the app was locked.
+struct ChangeNoteView: View {
+    let note: ConfirmedChanges.Note
+    @Environment(\.dismiss) private var dismiss
+
+    var body: some View {
+        NavigationStack {
+            Page {
+                Heading(title)
+                Text(plain: text)
+            }
+            .background(Theme.background)
+            .navigationBarTitleDisplayMode(.inline)
+            .solidTopBar()
+            .toolbar { DoneButton(action: dismiss.callAsFunction) }
+        }
+        .tint(Theme.accent)
+        .presentationDetents([.medium, .large])
+    }
+
+    private var title: LocalizedStringResource {
+        switch (note.change, note.isDone) {
+        case (.peer, true): LocalizedStringResource("The change was saved", comment: "Title of a note after unlocking the app. A change to a peer worked while the app was locked.")
+        case (.peer, false): LocalizedStringResource("A change was interrupted", comment: "Title of a note after unlocking the app. A change to a peer did not go through to its end.")
+        case (.peerDeletion, true): LocalizedStringResource("The peer was deleted", comment: "Title of a note after unlocking the app. Deleting a peer worked while the app was locked.")
+        case (.peerDeletion, false): LocalizedStringResource("Deleting was interrupted", comment: "Title of a note after unlocking the app. It is not known whether a peer was deleted.")
+        }
+    }
+
+    private var text: LocalizedStringResource {
+        switch (note.change, note.isDone) {
+        case (.peer, true): LocalizedStringResource("Carnelian closed the page before your change to a peer was done. All of it was saved.", comment: "Note after unlocking the app.")
+        case (.peer, false): LocalizedStringResource("Carnelian closed the page before your change to a peer was done. Some of it may be saved and some not. Open that peer and check its values and groups.", comment: "Note after unlocking the app.")
+        case (.peerDeletion, true): LocalizedStringResource("Carnelian closed the page before the peer was deleted. It is no longer on the server.", comment: "Note after unlocking the app.")
+        case (.peerDeletion, false): LocalizedStringResource("Carnelian closed the page before the peer was deleted. The list shows whether the peer is still there.", comment: "Note after unlocking the app.")
+        }
     }
 }
 

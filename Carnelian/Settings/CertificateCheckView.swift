@@ -24,10 +24,12 @@ struct CertificateCheckView: View {
                 lookButton(LocalizedStringResource("Look at the certificate", comment: "Button that asks the server for its current certificate."))
             case .unchanged:
                 Text("The server shows a certificate that this device accepts. There is nothing to do.", comment: "Result on the page for a replaced certificate.")
-            case .changed(let confirmed, let shown):
-                changed(confirmed, shown)
-            case .replaced:
+            case .changed(let confirmed, let shown, let isTrusted):
+                changed(confirmed, shown, isTrusted)
+            case .replaced(isTrusted: false):
                 Text("Carnelian now accepts only the new certificate.", comment: "Result after the user confirmed a replaced certificate.")
+            case .replaced(isTrusted: true):
+                Text("Carnelian now accepts every certificate that this device trusts for this address.", comment: "Result after the user confirmed a replaced certificate that iOS trusts by itself.")
             case .failed(let error):
                 let text = ErrorText(error)
                 Notice {
@@ -38,9 +40,9 @@ struct CertificateCheckView: View {
                 lookButton(text.retryTitle)
             case .damaged:
                 Notice {
-                    Text("Stored certificate damaged", comment: "Error title. The fingerprint the device stored for a server cannot be used.")
+                    Text(plain: DamagedCertificate.title)
                         .font(.headline)
-                    Text("Carnelian cannot tell any more which certificate you confirmed. Remove this server and add it again.", comment: "Error advice below 'Stored certificate damaged'.")
+                    Text(plain: DamagedCertificate.advice)
                 }
             case .storage:
                 Notice {
@@ -62,21 +64,26 @@ struct CertificateCheckView: View {
         WorkButton(title, isWorking: check.state == .looking) { await check.look() }
     }
 
-    @ViewBuilder private func changed(_ confirmed: String, _ shown: String) -> some View {
+    @ViewBuilder private func changed(_ confirmed: String, _ shown: String, _ isTrusted: Bool) -> some View {
         Text("The server shows another certificate than the one you confirmed. Go on only if you replaced it yourself. Compare the new fingerprint with the one on your server.", comment: "Text above the old and the new fingerprint of a certificate.")
+        if isTrusted {
+            Text("This device trusts the new certificate by itself, like that of a website. If you accept it, Carnelian forgets the old fingerprint and does not ask again when the certificate is renewed.", comment: "Below the text about a replaced certificate, when iOS trusts the new one.")
+        }
         Card {
             Detail(LocalizedStringResource("Confirmed fingerprint", comment: "Heading above the SHA-256 fingerprint of the certificate the user accepted earlier.")) { FingerprintText(confirmed) }
             RowSeparator()
             Detail(LocalizedStringResource("Fingerprint shown now", comment: "Heading above the SHA-256 fingerprint of the certificate the server presents now.")) { FingerprintText(shown) }
         }
         FingerprintCommand()
-        WorkButton(LocalizedStringResource("Trust the new certificate…", comment: "Button that asks before it replaces a confirmed certificate.")) { warning = question() }
+        WorkButton(LocalizedStringResource("Trust the new certificate…", comment: "Button that asks before it replaces a confirmed certificate.")) { warning = question(isTrusted) }
     }
 
-    private func question() -> ChangeWarning {
+    private func question(_ isTrusted: Bool) -> ChangeWarning {
         ChangeWarning(
             title: LocalizedStringResource("Trust the new certificate?", comment: "Title of a question."),
-            consequence: LocalizedStringResource("Carnelian then sends your login to whoever has this certificate, and no longer accepts the old one. If you did not replace it yourself, someone may be trying to read the connection.", comment: "Text of the question before a confirmed certificate is replaced."),
+            consequence: isTrusted
+                ? LocalizedStringResource("Carnelian then sends your login to every server at this address that this device trusts. If you did not replace the certificate yourself, someone may be trying to read the connection.", comment: "Text of the question before a confirmed certificate is replaced by one that iOS trusts by itself.")
+                : LocalizedStringResource("Carnelian then sends your login to whoever has this certificate, and no longer accepts the old one. If you did not replace it yourself, someone may be trying to read the connection.", comment: "Text of the question before a confirmed certificate is replaced."),
             selfLockout: nil,
             actionTitle: LocalizedStringResource("Trust the new certificate", comment: "Button that replaces the confirmed certificate."),
             perform: { await check.replace() }

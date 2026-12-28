@@ -18,6 +18,11 @@ struct ConnectTools {
     /// How long a browser login may wait in memory while the app is locked.
     var lockLimit = Duration.seconds(300)
     var expiry = TokenExpiry()
+
+    /// Whether iOS accepts the server's certificate by itself. Sends no login. Without an answer it does not.
+    func isTrusted(_ address: ServerAddress) async -> Bool {
+        (try? await OpenRequests(address: address, transport: transport(address, nil)).get("/api/instance")) != nil
+    }
 }
 
 /// The way from an address to a saved login, for one presentation of the screens.
@@ -25,11 +30,21 @@ struct ConnectTools {
 /// The order is fixed: the address, then the certificate, and only then anything with a login. The login is saved once
 /// the server has accepted it.
 @Observable final class ConnectModel: Identifiable, LockObserving {
+    /// Why the user has to look at a certificate.
+    enum CertificateReason: Equatable {
+        /// This device never accepted one here.
+        case firstVisit
+        /// There is a login and no pin, so iOS trusted the one before by itself.
+        case noLongerTrusted
+        /// Another one than the user confirmed a moment ago. Nothing was saved.
+        case justChanged(isTrusted: Bool)
+    }
+
     enum Step: Equatable {
         case address
-        case certificate(CertificateSummary)
+        case certificate(CertificateSummary, CertificateReason = .firstVisit)
         /// iOS refuses this certificate at this address, whatever the user confirms.
-        case certificateHelp
+        case certificateHelp(wasTrusted: Bool = false)
         case certificateChanged(confirmed: String, shown: String)
         case method(browserAvailable: Bool)
         case browser
@@ -45,10 +60,12 @@ struct ConnectTools {
         case alreadyListed(ServerRecord)
         /// The keychain did not hand out or keep something.
         case storage
+        /// What the device stored about the confirmed certificate is no fingerprint.
+        case certificateDamaged
         case notAToken
+        /// The server knows the token, but does not say whose it is. NetBird 0.86.0 does that for service users.
+        case serviceUserToken
         case api(APIError)
-        /// Another certificate than the one confirmed a moment ago. Nothing was saved, so it is shown like a first one.
-        case certificateReplaced
         case browser(BrowserLoginError)
         case token(TokenIssueError)
         /// The login was accepted but not saved. The name is that of a new token that is still on the server.
@@ -161,7 +178,7 @@ struct ConnectTools {
         } catch {
             guard mine == attempt else { return }
             // Taking this for "no pin yet" would offer a changed certificate as if it were the first one.
-            return problem = .storage
+            return problem = problem(for: error)
         }
         guard mine == attempt else { return }
         isPinned = pin != nil
@@ -185,15 +202,23 @@ struct ConnectTools {
         } catch {
             guard mine == attempt else { return }
             switch error as? APIError ?? .unreachable {
+            case .certificateRejected where pin == nil && !(address.allowsFingerprintConfirmation && summary == nil):
+                // A login without a pin was made while iOS trusted the server.
+                let wasTrusted = await hasLogin(for: address)
+                guard mine == attempt else { return }
+                if address.allowsFingerprintConfirmation, let summary {
+                    step = .certificate(summary, wasTrusted ? .noLongerTrusted : .firstVisit)
+                } else {
+                    step = .certificateHelp(wasTrusted: wasTrusted)
+                }
             case .certificateRejected where !address.allowsFingerprintConfirmation:
-                step = .certificateHelp
-            case .certificateRejected where pin == nil && summary != nil:
-                step = .certificate(summary!)
+                step = .certificateHelp()
             case .certificateChanged where stored == nil && summary != nil:
+                let isTrusted = await tools.isTrusted(address)
+                guard mine == attempt else { return }
                 confirmed = nil
                 isPinned = false
-                step = .certificate(summary!)
-                problem = .certificateReplaced
+                step = .certificate(summary!, .justChanged(isTrusted: isTrusted))
             case .certificateChanged(let old, let new):
                 step = .certificateChanged(confirmed: old, shown: new)
             case let error:
@@ -203,16 +228,17 @@ struct ConnectTools {
     }
 
     func confirmCertificate() async {
-        guard case .certificate(let summary) = step, let address, address.allowsFingerprintConfirmation else { return }
+        guard case .certificate(let summary, let reason) = step, let address, address.allowsFingerprintConfirmation else { return }
         await run { [self] mine in
             do {
                 // Never against a pin that counts, one may have come from another window.
                 let pin = try await countingPin(for: address)
                 guard mine == attempt else { return }
-                if pin == nil { confirmed = (address, Fingerprint.normal(summary.sha256)) }
+                // What iOS trusts gets no pin, or every renewal would ask.
+                if pin == nil, reason != .justChanged(isTrusted: true) { confirmed = (address, Fingerprint.normal(summary.sha256)) }
             } catch {
                 guard mine == attempt else { return }
-                return problem = .storage
+                return problem = problem(for: error)
             }
             await inspect(address, mine)
         }
@@ -240,15 +266,18 @@ struct ConnectTools {
     }
 
     /// The settings of a listed server have the step to accept another certificate.
-    var isInSettings: Bool { address.map { listed(at: $0) != nil } ?? false }
+    var listedServer: ServerRecord? { address.flatMap(listed) }
 
     /// That step for an address with a login here but no server in the list. Nil if the settings have it.
     func certificateCheck() -> CertificateCheck? {
-        guard case .certificateChanged = step, let address, !isInSettings else { return nil }
+        guard case .certificateChanged = step, let address, listedServer == nil else { return nil }
         return CertificateCheck(app: app, tools: tools, address: address)
     }
 
     // MARK: List
+
+    /// Nil unless the server the user came from has moved to another address since.
+    var earlierAddress: ServerAddress? { server.flatMap(app.servers.earlierAddress) }
 
     private func readList() throws(ServerListError) {
         let before = app.servers.servers
@@ -292,13 +321,14 @@ struct ConnectTools {
                 tokens = answer.map(TokenSummary.list) ?? []
             } catch {
                 guard mine == attempt else { return }
+                if error as? APIError == .forbidden { return problem = .serviceUserToken }
                 return await report(error, for: address, mine)
             }
             guard mine == attempt else { return }
             tokenText = ""
             let login = StoredLogin(secret: secret, tokenID: nil, expiresAt: nil)
             if tokens.isEmpty {
-                await save(login, for: address)
+                await commit { await save(login, for: address, until: $0) }
             } else {
                 accepted = login
                 step = .expiry(tokens)
@@ -311,7 +341,8 @@ struct ConnectTools {
         guard case .expiry = step, let address, let login = accepted else { return }
         await run { [self] _ in
             accepted = nil
-            await save(StoredLogin(secret: login.secret, tokenID: nil, expiresAt: token?.expiresAt), for: address)
+            let dated = StoredLogin(secret: login.secret, tokenID: nil, expiresAt: token?.expiresAt)
+            await commit { await save(dated, for: address, until: $0) }
         }
     }
 
@@ -340,15 +371,16 @@ struct ConnectTools {
             }
             guard mine == attempt else { return }
 
-            isCommitting = true
-            defer { isCommitting = false }
-            let issuer = TokenIssuer(transport: transport)
-            do throws(TokenIssueError) {
-                let login = try await issuer.createToken(with: browser, days: days, address: address)
-                await save(login, for: address, from: issuer)
-            } catch {
-                problem = .token(error)
-                if case .refused = error { step = .token }
+            await commit { deadline in
+                let issuer = TokenIssuer(transport: transport, deadline: deadline)
+                do throws(TokenIssueError) {
+                    let login = try await issuer.createToken(with: browser, days: days, address: address)
+                    return await save(login, for: address, from: issuer, until: deadline)
+                } catch {
+                    problem = .token(error)
+                    if case .refused = error { step = .token }
+                    return nil
+                }
             }
         }
     }
@@ -389,11 +421,16 @@ struct ConnectTools {
         }
     }
 
-    /// The order matters if iOS ends the app in between: a pin without login and server means nothing, and a login
-    /// without a server is replaced by the next one.
-    private func save(_ login: StoredLogin, for address: ServerAddress, from issuer: TokenIssuer? = nil) async {
+    /// A confirmed change. The connection it opens is none any more and has all the time it needs.
+    private func commit(_ body: (WriteDeadline) async -> Task<Void, Never>?) async {
         isCommitting = true
         defer { isCommitting = false }
+        await app.changes.run(body)?.value
+    }
+
+    /// The order matters if iOS ends the app in between: a pin without login and server means nothing, and a login
+    /// without a server is replaced by the next one.
+    private func save(_ login: StoredLogin, for address: ServerAddress, from issuer: TokenIssuer? = nil, until deadline: WriteDeadline) async -> Task<Void, Never>? {
         oldTokenMayRemain = false
         let old = await app.openLogin(for: address)
         var hadLogin = old != nil
@@ -429,7 +466,7 @@ struct ConnectTools {
             let wasNoted = app.mayHaveOldToken(at: address)
             app.noteOldToken(true, at: address)
             if isOldUnreadable { oldTokenMayRemain = true }
-            await deleteToken(of: old, replacedBy: login, at: address, pin ?? mine)
+            await deleteToken(of: old, replacedBy: login, at: address, pin ?? mine, until: deadline)
             if !oldTokenMayRemain, !wasNoted { app.noteOldToken(false, at: address) }
         }
         guard let record = listed(at: address) ?? newRecord(for: address) else {
@@ -437,7 +474,8 @@ struct ConnectTools {
                 // The login from before is gone already, and the new one works.
                 isListingLeft = true
                 problem = .notListed
-                return await cleanUp()
+                await cleanUp()
+                return nil
             }
             do {
                 try tools.credentials.delete(for: address)
@@ -447,9 +485,10 @@ struct ConnectTools {
             if pin == nil { removePin(address) }
             return await giveUp(login, address, issuer)
         }
+        app.servers.confirmAddress(of: record)
         let connection = open(record)
         await cleanUp()
-        await connection.value
+        return connection
     }
 
     /// Once more, without another login.
@@ -479,14 +518,15 @@ struct ConnectTools {
     }
 
     /// Only a token the app made itself. A pasted one may be in use elsewhere, also when it is the same one again.
-    private func deleteToken(of old: StoredLogin?, replacedBy new: StoredLogin, at address: ServerAddress, _ pin: String?) async {
+    private func deleteToken(of old: StoredLogin?, replacedBy new: StoredLogin, at address: ServerAddress, _ pin: String?, until deadline: WriteDeadline) async {
         guard let old, let id = old.tokenID, old.secret != new.secret else { return }
         let transport = tools.transport(address, pin)
         do throws(APIError) {
-            try await TokenIssuer(transport: transport).deleteToken(id, with: .token(new.secret), address: address)
+            try await TokenIssuer(transport: transport, deadline: deadline).deleteToken(id, with: .token(new.secret), address: address)
         } catch .notFound {
             // Revoked already, or it belongs to another user. Only then does it still work.
             let client = APIClient(address: address, credential: Credential.token(old.secret), isReadOnly: true, transport: transport)
+                .limited(by: deadline)
             do throws(APIError) {
                 _ = try await client.get("/api/users/current")
                 oldTokenMayRemain = true
@@ -506,7 +546,7 @@ struct ConnectTools {
         }
     }
 
-    private func giveUp(_ login: StoredLogin, _ address: ServerAddress, _ issuer: TokenIssuer?, isServerGone: Bool = false) async {
+    private func giveUp(_ login: StoredLogin, _ address: ServerAddress, _ issuer: TokenIssuer?, isServerGone: Bool = false) async -> Task<Void, Never>? {
         var leftover: String?
         if let issuer {
             do {
@@ -523,6 +563,7 @@ struct ConnectTools {
             if case .expiry = step { step = .token }
             problem = .notSaved(leftover: leftover)
         }
+        return nil
     }
 
     // MARK: Reminder
@@ -622,6 +663,7 @@ struct ConnectTools {
         case let error as APIError: .api(error)
         case BrowserLoginError.connection(let error): .api(error)
         case let error as BrowserLoginError: .browser(error)
+        case CertificatePinError.notAFingerprint: .certificateDamaged
         default: .storage
         }
     }

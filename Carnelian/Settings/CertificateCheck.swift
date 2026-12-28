@@ -6,10 +6,11 @@ import Observation
     enum State: Equatable {
         case waiting
         case looking
-        /// The confirmed one, or one that iOS trusts by itself.
+        /// The confirmed one, or there is no pin and iOS trusts it by itself.
         case unchanged
-        case changed(confirmed: String, shown: String)
-        case replaced
+        /// If iOS trusts the new one by itself, the pin goes once the user agrees.
+        case changed(confirmed: String, shown: String, isTrusted: Bool)
+        case replaced(isTrusted: Bool)
         case failed(APIError)
         /// The keychain did not hand out or keep the certificate.
         case storage
@@ -56,8 +57,10 @@ import Observation
             _ = try await tools.certificate(address)
             _ = try await OpenRequests(address: address, transport: tools.transport(address, pin)).get("/api/instance")
             return .unchanged
-        } catch APIError.certificateChanged(let old, let new) where address.allowsFingerprintConfirmation {
-            return .changed(confirmed: old, shown: new)
+        } catch APIError.certificateChanged(let old, let new) {
+            let isTrusted = await tools.isTrusted(address)
+            guard isTrusted || address.allowsFingerprintConfirmation else { return .failed(.certificateRejected) }
+            return .changed(confirmed: old, shown: new, isTrusted: isTrusted)
         } catch let error as CertificatePinError {
             return state(for: error)
         } catch {
@@ -69,16 +72,22 @@ import Observation
 
     /// Only after the user confirmed exactly these two fingerprints.
     func replace() async {
-        guard case .changed(let confirmed, let shown) = state else { return }
+        guard case .changed(let confirmed, let shown, let isTrusted) = state else { return }
         do throws(CertificatePinError) {
             // Another window may have been first.
             guard try tools.pins.fingerprint(for: address) == Fingerprint.normal(confirmed) else { return await look() }
-            try tools.pins.confirm(shown, for: address)
+            if isTrusted {
+                // A pin would ask again at every renewal. If the server shows one that iOS does not trust after all,
+                // it is refused and has to be confirmed.
+                try tools.pins.remove(for: address)
+            } else {
+                try tools.pins.confirm(shown, for: address)
+            }
         } catch {
             state = state(for: error)
             return
         }
-        state = .replaced
+        state = .replaced(isTrusted: isTrusted)
         await app.reopen(address)
     }
 }

@@ -46,7 +46,7 @@ final class PeerScene {
         server.answer("GET /api/users/current", 200, user)
         model = AppModel(
             servers: app.list, credentials: app.credentials, authenticator: app.authenticator,
-            transport: { [server] in server.transport(for: $0, pin: nil) }, defaults: app.defaults, keychain: app.keychain
+            transport: { [server] in server.transport(for: $0, pin: nil) }, defaults: app.defaults, keychain: app.keychain, changes: app.changes
         )
         await model.unlock()
         show(peerText())

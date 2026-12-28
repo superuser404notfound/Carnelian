@@ -84,6 +84,9 @@ import Observation
     /// Whether the last reload brought the page behind the form something new.
     @ObservationIgnored private var isReloaded = true
     @ObservationIgnored private let reload: () async -> Peer?
+    @ObservationIgnored private let changes: ConfirmedChanges
+    /// Whether the page is still there. After a lock nobody sees the report.
+    @ObservationIgnored private let isShown: () -> Bool
 
     /// `reload` gives the peer as the server has it now, or nil if it did not answer or the session is over.
     init(
@@ -93,6 +96,8 @@ import Observation
         policies: ModelList<Policy>? = nil,
         groupsProblem: APIError? = nil,
         ownAddresses: Set<String> = [],
+        changes: ConfirmedChanges = ConfirmedChanges(),
+        isShown: @escaping () -> Bool = { true },
         reload: @escaping () async -> Peer? = { nil }
     ) {
         original = peer
@@ -100,6 +105,8 @@ import Observation
         self.repository = repository
         isThisDevice = PeerQuestions.isThisDevice(peer, ownAddresses)
         self.reload = reload
+        self.changes = changes
+        self.isShown = isShown
         self.groupsProblem = groupsProblem
         surroundings = PeerSurroundings(groups: groups, policies: policies)
         self.groups = (groups?.items ?? []).sorted {
@@ -243,7 +250,13 @@ import Observation
         isSaving = true
         defer { isSaving = false }
         problem = nil
+        await changes.run(.peer, isShown: isShown) { deadline in
+            await send(with: repository.limited(by: deadline))
+            return report?.isEmpty == true
+        }
+    }
 
+    private func send(with repository: PeerRepository) async {
         if saved == .unknown {
             let asked = Set(edits.keys)
             do throws(APIError) {

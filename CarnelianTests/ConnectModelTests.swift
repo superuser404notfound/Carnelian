@@ -174,11 +174,140 @@ struct ConnectCertificateTests {
         scene.server.show(testCertificate.sha256)
         let model = scene.connect()
         await model.checkAddress()
-        #expect(model.step == .certificateHelp)
+        #expect(model.step == .certificateHelp())
         await model.confirmCertificate()
-        #expect(model.step == .certificateHelp)
+        #expect(model.step == .certificateHelp())
         #expect(try scene.pins.fingerprint(for: scene.address) == nil)
         #expect(scene.server.sent.isEmpty)
+    }
+
+    // MARK: Trusted until now
+
+    /// A login without a pin means that iOS trusted the server when it was made.
+    @Test(arguments: [true, false]) func aServerThatWasTrustedIsNotAFirstVisit(_ isReadable: Bool) async throws {
+        let home = try server("home", at: "nas.local")
+        let scene = try ConnectScene(servers: [home])
+        await scene.app.model.unlock()
+        if !isReadable { scene.app.credentials.fail(.failed(errSecIO)) }
+        scene.server.show(testCertificate.sha256)
+        let model = scene.connect(to: home)
+        await model.checkAddress()
+        #expect(model.step == .certificate(testCertificate, .noLongerTrusted))
+        #expect(CertificateWarningText(model.step).map { text($0.title) } == "This device no longer trusts this server")
+        #expect(scene.server.sent.isEmpty)
+
+        await model.confirmCertificate()
+        #expect(model.step == .method(browserAvailable: false))
+        #expect(CertificateWarningText(model.step) == nil)
+    }
+
+    @Test func helpToInstallACertificateWarnsTooIfItWasTrusted() async throws {
+        let home = try server("home", at: "nb.example.com")
+        let scene = try ConnectScene("nb.example.com", servers: [home])
+        await scene.app.model.unlock()
+        scene.server.show(testCertificate.sha256)
+        let model = scene.connect(to: home)
+        await model.checkAddress()
+        #expect(model.step == .certificateHelp(wasTrusted: true))
+        #expect(CertificateWarningText(model.step) != nil)
+    }
+
+    @Test func withoutALoginHereItIsAFirstVisit() async throws {
+        let (scene, home) = try await listed()
+        let model = scene.connect(to: home)
+        await model.checkAddress()
+        #expect(model.step == .certificate(testCertificate, .firstVisit))
+        #expect(CertificateWarningText(model.step) == nil)
+    }
+
+    // MARK: Moved on another device
+
+    @Test func signingInAtANewAddressWarnsUntilItWorked() async throws {
+        let home = try server("home", at: "old.local")
+        let scene = try ConnectScene(servers: [home])
+        await scene.app.model.unlock()
+        let moved = ServerRecord(id: home.id, name: "home", address: scene.address)
+        for item in scene.app.keychain.items where item[kSecAttrAccount as String] as? String == home.id.uuidString {
+            scene.app.keychain.replaceData(with: try JSONEncoder().encode(moved), account: item[kSecAttrAccount as String] as? String)
+        }
+        try scene.app.list.reload()
+        let model = scene.connect(to: moved)
+        #expect(model.earlierAddress == home.address)
+        let warning = text(MovedServerText(old: home.address, new: moved.address).advice)
+        #expect(warning.contains("old.local") && warning.contains("nas.local"))
+
+        await model.checkAddress()
+        #expect(model.earlierAddress == home.address)
+        model.chooseToken()
+        model.tokenText = "nbp_pasted"
+        await model.signInWithToken()
+        #expect(model.step == .done)
+        #expect(model.earlierAddress == nil)
+        #expect(scene.app.list.earlierAddress(of: moved) == nil)
+    }
+
+    // MARK: A real certificate in place of the confirmed one
+
+    @Test func aTrustedCertificateDoesNotPassThePin() async throws {
+        let (scene, home) = try await listed()
+        try scene.pins.confirm(otherFingerprint, for: scene.address)
+        scene.server.show(testCertificate.sha256, isTrusted: true)
+        let model = scene.connect(to: home)
+        await model.checkAddress()
+        #expect(model.step == .certificateChanged(confirmed: otherFingerprint, shown: testCertificate.sha256))
+        // Only the question whether iOS trusts it may go out, and never with a login.
+        #expect(scene.server.sent.allSatisfy { $0.authorization == nil })
+    }
+
+    /// B6: a pin for another certificate never gets as far as the browser, and once it is gone there is no notice.
+    @Test func theBrowserNoticeGoesWithThePin() async throws {
+        let (scene, home) = try await listed()
+        try scene.pins.confirm(otherFingerprint, for: scene.address)
+        scene.server.show(testCertificate.sha256, isTrusted: true)
+        scene.server.offerBrowserLogin(at: scene.address.origin)
+        let check = CertificateCheck(app: scene.app.model, tools: scene.tools, address: scene.address)
+        await check.look()
+        await check.replace()
+        #expect(try pin(scene) == nil)
+        let model = scene.connect(to: home)
+        await model.checkAddress()
+        #expect(model.step == .method(browserAvailable: true))
+        #expect(!model.isPinned)
+    }
+
+    /// Confirmed a moment ago, then replaced by one that iOS trusts. A pin for that one would ask again at each renewal.
+    @Test func aTrustedReplacementInTheFlowIsNotPinned() async throws {
+        let scene = try ConnectScene()
+        scene.server.show(testCertificate.sha256)
+        let model = scene.connect()
+        await model.checkAddress()
+        await model.confirmCertificate()
+        #expect(model.isPinned)
+        model.back()
+        scene.server.show(otherFingerprint, isTrusted: true)
+        await model.checkAddress()
+        #expect(model.step == .certificate(testCertificate, .justChanged(isTrusted: true)))
+        await model.confirmCertificate()
+        #expect(model.step == .method(browserAvailable: false))
+        #expect(!model.isPinned)
+        model.chooseToken()
+        model.tokenText = "nbp_pasted"
+        await model.signInWithToken()
+        #expect(model.step == .done)
+        #expect(try pin(scene) == nil)
+    }
+
+    @Test func aDamagedPinIsNamed() async throws {
+        let (scene, home) = try await listed()
+        try scene.pins.confirm(otherFingerprint, for: scene.address)
+        for item in scene.app.keychain.items where (item[kSecAttrService as String] as? String)?.hasSuffix("certificate-pins") == true {
+            scene.app.keychain.replaceData(with: Data("no fingerprint".utf8), account: item[kSecAttrAccount as String] as? String)
+        }
+        let model = scene.connect(to: home)
+        await model.checkAddress()
+        #expect(model.step == .address)
+        #expect(model.problem == .certificateDamaged)
+        #expect(text(ConnectProblemText(.certificateDamaged).title) == "Stored certificate damaged")
     }
 
     private func listed() async throws -> (ConnectScene, ServerRecord) {
@@ -369,6 +498,20 @@ struct ConnectTokenTests {
          {"id":"old","name":"old","last_used":"2026-01-01T00:00:00Z","expiration_date":"2027-02-01T00:00:00Z"},
          {"id":"new","name":"new","last_used":"2026-12-27T00:00:00.5Z","expiration_date":"2027-01-26T20:14:34.940907875Z"}]
         """
+
+    /// NetBird 0.86.0 answers so for a service user, whatever its role.
+    @Test func theTokenOfAServiceUserIsNamed() async throws {
+        let scene = try ConnectScene()
+        let model = await scene.connectToTokenStep()
+        scene.server.answer("GET /api/users/current", 403, #"{"message":"permission denied"}"#)
+        model.tokenText = "nbp_service"
+        await model.signInWithToken()
+        #expect(model.problem == .serviceUserToken)
+        #expect(model.step == .token)
+        #expect(scene.saved == nil)
+        let advice = try #require(ConnectProblemText(.serviceUserToken).advice)
+        #expect(text(advice).contains("service user") && text(advice).contains("normal user"))
+    }
 
     @Test func nothingIsSavedBeforeTheServerAccepted() async throws {
         let scene = try ConnectScene()

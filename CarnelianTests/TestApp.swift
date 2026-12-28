@@ -4,6 +4,7 @@ import NetBirdKit
 import Security
 import Synchronization
 import Testing
+import UIKit
 @testable import Carnelian
 
 let secret = StoredLogin(secret: "nbp_secret", tokenID: nil, expiresAt: nil)
@@ -136,6 +137,33 @@ nonisolated final class FakeTransport: HTTPTransport {
     }
 }
 
+/// Moves only when a test says so.
+nonisolated final class TestClock: Sendable {
+    private let time = Mutex(ContinuousClock.now)
+    var now: ContinuousClock.Instant { time.withLock { $0 } }
+    func wait(_ duration: Duration) { time.withLock { $0 += duration } }
+}
+
+final class FakeBackgroundTime: BackgroundTime {
+    private(set) var began = 0
+    private(set) var open: Set<UIBackgroundTaskIdentifier> = []
+    private var onExpiry: () -> Void = {}
+
+    func begin(onExpiry: @escaping @MainActor @Sendable () -> Void) -> UIBackgroundTaskIdentifier {
+        began += 1
+        self.onExpiry = onExpiry
+        let task = UIBackgroundTaskIdentifier(rawValue: began)
+        open.insert(task)
+        return task
+    }
+
+    func end(_ task: UIBackgroundTaskIdentifier) {
+        if open.remove(task) == nil { Issue.record("Ended twice, which could end the one of somebody else") }
+    }
+
+    func expire() { onExpiry() }
+}
+
 /// An app with its own keychain, settings and clock.
 final class TestApp {
     let suite = "AppLockTests.\(UUID())"
@@ -145,7 +173,9 @@ final class TestApp {
     let credentials: FakeCredentials
     let transport: FakeTransport
     let list: ServerListStore
-    private(set) var clock = ContinuousClock.now
+    let clock = TestClock()
+    let background = FakeBackgroundTime()
+    private(set) lazy var changes = ConfirmedChanges(background: background) { [clock] in clock.now }
     private(set) lazy var model = makeModel()
 
     /// The servers get a login unless they are in `signedOut`.
@@ -169,11 +199,12 @@ final class TestApp {
             transport: { [transport] _ in transport },
             defaults: defaults,
             keychain: keychain,
-            now: { [unowned self] in clock }
+            changes: changes,
+            now: { [clock] in clock.now }
         )
     }
 
-    func wait(_ duration: Duration) { clock = clock.advanced(by: duration) }
+    func wait(_ duration: Duration) { clock.wait(duration) }
 
     func goAway(for duration: Duration) {
         model.didEnterBackground()
@@ -216,6 +247,7 @@ extension AppModel.Phase {
         case .locked: "locked"
         case .storageUnreadable: "storageUnreadable"
         case .chooseServer: "chooseServer"
+        case .certificateDamaged(let server): "certificateDamaged \(server.name)"
         case .loginUnreadable(let server): "loginUnreadable \(server.name)"
         case .signedOut(let server): "signedOut \(server.name)"
         case .connecting(let server): "connecting \(server.name)"

@@ -145,14 +145,21 @@ import Observation
     // MARK: Certificate
 
     /// Whether the user confirmed a certificate for this server. If the keychain does not say, the step says so.
+    ///
+    /// It stays true while the settings are open. Confirming a certificate that iOS trusts removes the stored one, and
+    /// the page with the result would go with its row.
     var hasConfirmedCertificate: Bool {
         guard let server else { return false }
+        if certificateAddress == server.address { return true }
         do {
-            return try tools.pins.fingerprint(for: server.address) != nil
+            guard try tools.pins.fingerprint(for: server.address) != nil else { return false }
         } catch {
             return true
         }
+        certificateAddress = server.address
+        return true
     }
+    @ObservationIgnored private var certificateAddress: ServerAddress?
 
     func certificateCheck() -> CertificateCheck {
         CertificateCheck(app: app, tools: tools, address: (server ?? opened).address)

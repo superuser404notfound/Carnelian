@@ -29,6 +29,12 @@ struct ConnectProblemText {
         case .storage:
             title = LocalizedStringResource("Saved data not readable", comment: "Error title. The device's keychain did not hand out the saved servers, or one login.")
             advice = LocalizedStringResource("This device did not hand out your saved servers or the confirmed certificate. Nothing was deleted. Try again.", comment: "Error advice when the device's keychain refuses to read the list of servers or a confirmed certificate.")
+        case .certificateDamaged:
+            title = DamagedCertificate.title
+            advice = DamagedCertificate.advice
+        case .serviceUserToken:
+            title = LocalizedStringResource("This token cannot be used here", comment: "Error title. The server knows the pasted access token but does not say whose it is.")
+            advice = LocalizedStringResource("The server does not say which user it belongs to. This may be the token of a service user. Carnelian needs the token of a normal user.", comment: "Error advice below 'This token cannot be used here'. A service user is a NetBird user for programs.")
         case .notAToken:
             title = LocalizedStringResource("This is not an access token", comment: "Error title. The token field is empty or holds something else.")
             advice = LocalizedStringResource("A token has no spaces and no special characters. Copy it again.", comment: "Error advice for something that cannot be an access token.")
@@ -37,9 +43,6 @@ struct ConnectProblemText {
             title = text.title
             advice = text.advice
             quote = text.quote
-        case .certificateReplaced:
-            title = LocalizedStringResource("The certificate has just changed", comment: "Error title. The server shows another certificate than the one the user confirmed a moment ago.")
-            advice = LocalizedStringResource("This is not the one you confirmed a moment ago. Someone may be trying to read the connection. Go on only if you replaced it yourself, and compare the fingerprint again.", comment: "Error advice below 'The certificate has just changed'. The details of the new certificate are on the same page.")
         case .browser(let error):
             switch error {
             case .timedOut:
@@ -90,6 +93,32 @@ struct ConnectProblemText {
         case .notListed:
             title = LocalizedStringResource("The server is not in your list yet", comment: "Error title. The login was stored, but not the entry in the list of servers.")
             advice = LocalizedStringResource("Your login is saved. Only the entry in the list is missing. Try again, you do not have to sign in once more.", comment: "Error advice below 'The server is not in your list yet'.")
+        }
+    }
+}
+
+/// The entry with the confirmed certificate of a server cannot be used.
+enum DamagedCertificate {
+    static let title = LocalizedStringResource("Stored certificate damaged", comment: "Error title. The fingerprint the device stored for a server cannot be used.")
+    static let advice = LocalizedStringResource("Carnelian cannot tell any more which certificate you confirmed. Remove this server and add it again.", comment: "Error advice below 'Stored certificate damaged'.")
+}
+
+/// The warning at the top of a page with a certificate that is not simply a new one. Nil for a first visit.
+struct CertificateWarningText {
+    let title, advice: LocalizedStringResource
+
+    init?(_ step: ConnectModel.Step) {
+        switch step {
+        case .certificate(_, .justChanged(let isTrusted)):
+            title = LocalizedStringResource("The certificate has just changed", comment: "Warning title. The server shows another certificate than the one the user confirmed a moment ago.")
+            advice = isTrusted
+                ? LocalizedStringResource("This is not the one you confirmed a moment ago, but this device trusts it by itself. Go on only if you replaced it yourself.", comment: "Warning below 'The certificate has just changed', when iOS trusts the new one. Its details follow.")
+                : LocalizedStringResource("This is not the one you confirmed a moment ago. Someone may be trying to read the connection. Go on only if you replaced it yourself, and compare the fingerprint again.", comment: "Warning below 'The certificate has just changed'. The details of the new certificate follow.")
+        case .certificate(_, .noLongerTrusted), .certificateHelp(wasTrusted: true):
+            title = LocalizedStringResource("This device no longer trusts this server", comment: "Warning title. iOS accepted the server's certificate until now and does not any more.")
+            advice = LocalizedStringResource("Until now it trusted the certificate by itself. It may have expired or been replaced, or someone may be trying to read the connection. Go on only if you know the reason.", comment: "Warning below 'This device no longer trusts this server'.")
+        default:
+            return nil
         }
     }
 }

@@ -1,0 +1,81 @@
+import NetBirdKit
+import Observation
+import UIKit
+
+/// The time iOS gives an app that goes to the background in the middle of something.
+protocol BackgroundTime {
+    func begin(onExpiry: @escaping @MainActor @Sendable () -> Void) -> UIBackgroundTaskIdentifier
+    func end(_ task: UIBackgroundTaskIdentifier)
+}
+
+struct SystemBackgroundTime: BackgroundTime {
+    func begin(onExpiry: @escaping @MainActor @Sendable () -> Void) -> UIBackgroundTaskIdentifier {
+        UIApplication.shared.beginBackgroundTask(withName: "Confirmed change", expirationHandler: onExpiry)
+    }
+
+    func end(_ task: UIBackgroundTaskIdentifier) { UIApplication.shared.endBackgroundTask(task) }
+}
+
+/// Runs every change the user confirmed and that sends something to a server.
+///
+/// It may finish after a lock, but not whenever it likes: iOS can stop the app in the middle and continue it hours later.
+/// So it gets a deadline, and whoever sends has to use a client that is `limited(by:)` it.
+@Observable final class ConfirmedChanges {
+    static let limit = Duration.seconds(45)
+
+    enum Change {
+        case peer, peerDeletion
+    }
+
+    /// About a change whose page was gone before it ended. Says nothing about the peer or the server, because it stays
+    /// in memory while the app is locked.
+    struct Note: Equatable {
+        let change: Change
+        /// Everything worked as wanted.
+        let isDone: Bool
+    }
+
+    private(set) var note: Note?
+
+    @ObservationIgnored private let background: any BackgroundTime
+    @ObservationIgnored private let now: @Sendable () -> ContinuousClock.Instant
+
+    init(background: any BackgroundTime = SystemBackgroundTime(), now: @escaping @Sendable () -> ContinuousClock.Instant = { .now }) {
+        self.background = background
+        self.now = now
+    }
+
+    /// For a change whose page is still there after a lock and shows the result.
+    func run<Result, Failure>(_ body: (WriteDeadline) async throws(Failure) -> Result) async throws(Failure) -> Result {
+        let time = Turn(background)
+        defer { time.end() }
+        return try await body(WriteDeadline(now() + Self.limit, now: now))
+    }
+
+    /// `body` returns whether everything worked as wanted. `isShown` is asked at the end, whether the page is still there.
+    func run(_ change: Change, isShown: () -> Bool, _ body: (WriteDeadline) async -> Bool) async {
+        let isDone = await run(body)
+        if !isShown() { note = Note(change: change, isDone: isDone) }
+    }
+
+    func forgetNote() { note = nil }
+
+    /// iOS stops the app for good if this is still open when the time is over, and does not like it ended twice.
+    private final class Turn {
+        private let background: any BackgroundTime
+        private var task: UIBackgroundTaskIdentifier?
+
+        init(_ background: any BackgroundTime) {
+            self.background = background
+            let task = background.begin { [weak self] in self?.end() }
+            // Invalid if iOS gives no time. Then the deadline has to do.
+            self.task = task == .invalid ? nil : task
+        }
+
+        func end() {
+            guard let task else { return }
+            self.task = nil
+            background.end(task)
+        }
+    }
+}

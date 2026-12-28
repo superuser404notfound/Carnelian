@@ -30,6 +30,7 @@ import Observation
 
     @ObservationIgnored private let peers: PeerStore
     @ObservationIgnored private let reads: SessionReads
+    @ObservationIgnored private let changes: ConfirmedChanges
     @ObservationIgnored private let mayRead: Set<Area>
     @ObservationIgnored private let ownAddresses: () -> Set<String>
 
@@ -37,6 +38,7 @@ import Observation
         self.id = id
         self.peers = peers
         reads = session.reads
+        changes = session.changes
         mayRead = Set(Area.allCases.filter { session.allows(.read, $0) })
         self.ownAddresses = ownAddresses
     }
@@ -129,7 +131,8 @@ import Observation
         guard let surroundings = await surroundings(), let peer else { return }
         editing = PeerEditModel(
             peer: peer, groups: surroundings.groups, repository: peers.repository, policies: surroundings.policies,
-            groupsProblem: surroundings.groupsProblem, ownAddresses: ownAddresses()
+            groupsProblem: surroundings.groupsProblem, ownAddresses: ownAddresses(),
+            changes: changes, isShown: { [reads] in !reads.isOver }
         ) { [weak self, peers, id] in
             // Not `self`: this page holds the form, and both hold the data of a session that may be over.
             self?.forgetReachable()
@@ -156,8 +159,15 @@ import Observation
     }
 
     private func delete() async {
+        await changes.run(.peerDeletion, isShown: { [reads] in !reads.isOver }) { deadline in
+            await delete(with: peers.repository.limited(by: deadline))
+            return isDeleted
+        }
+    }
+
+    private func delete(with repository: PeerRepository) async {
         do throws(APIError) {
-            try await peers.repository.delete(id: id)
+            try await repository.delete(id: id)
             isDeleted = true
             peers.forget(id)
             forgetReachable()
