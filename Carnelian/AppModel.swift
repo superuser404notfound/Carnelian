@@ -17,14 +17,20 @@ struct ServerSession {
         case noServer
         /// Say nothing about the servers here, not even how many there are.
         case locked
-        /// The list or a login could not be read. The app is locked, and `reload()` tries again.
+        /// It is not known which servers there are. The app is locked, and `reload()` tries again.
         case storageUnreadable
+        /// Several servers, and none of them was chosen on this device or the chosen one is gone.
+        case chooseServer
         /// No login on this device, and the server was not contacted.
         case signedOut(ServerRecord)
         case connecting(ServerRecord)
         /// The login is still stored, also after `.unauthorized`. `select(_:)` tries again.
         case failed(ServerRecord, APIError)
         case ready(ServerSession)
+
+        /// The login or the confirmed certificate is stored, but the keychain did not hand it out.
+        /// `retryLogin()` tries again.
+        case loginUnreadable(ServerRecord)
 
         var isLocked: Bool {
             if case .locked = self { true } else { false }
@@ -56,6 +62,11 @@ struct ServerSession {
 
     /// Goes up with every lock and every new connection. Whoever waited and finds another number is too late.
     @ObservationIgnored private var attempt = 0
+    /// The chosen server as the list last had it. It outlives a lock, because after a merge with a server from
+    /// another device only the address tells which one it was.
+    @ObservationIgnored private var chosen: ServerRecord?
+    /// False until the list was read, and again if an empty one can no longer be read.
+    @ObservationIgnored private var isListKnown = false
     @ObservationIgnored private var request: Task<Result<JSONValue, APIError>, Never>?
 
     init(
@@ -93,6 +104,10 @@ struct ServerSession {
         await openAfterUnlock()
     }
 
+    /// Closes the session and forgets the login.
+    ///
+    /// A change the user confirmed before may still finish, with all its steps, because half a change is worse
+    /// than none. Its result is not shown. A screen must not start a new change after the lock.
     func lock() { appLock.lock() }
 
     /// For the whole app, not for one of its windows.
@@ -104,31 +119,45 @@ struct ServerSession {
     }
 
     /// Has to run before any content shows again.
-    func decideLock() { appLock.willEnterForeground() }
+    func decideLock() {
+        appLock.delay = .stored(in: defaults)
+        appLock.willEnterForeground()
+    }
 
     private func openAfterUnlock() async {
         // Another window may have been first.
-        guard phase.isLocked, appLock.state == .unlocked, let server = selected else { return }
-        await connect(begin(server))
+        guard phase.isLocked, appLock.state == .unlocked else { return }
+        if let mine = beginWithoutAsking() { await connect(mine) }
     }
 
-    /// A write that was sent already runs on, because its result decides what the server has. Nobody sees it.
     private func closeSession() {
-        attempt += 1
-        request?.cancel()
-        request = nil
+        endAttempt()
         if case .storageUnreadable = phase { return }
-        phase = servers.servers.isEmpty ? .noServer : .locked
+        phase = servers.servers.isEmpty ? phaseWithoutServers : .locked
     }
 
     // MARK: Connecting
 
-    private func begin(_ server: ServerRecord) -> Int {
+    private func endAttempt() {
         attempt += 1
         request?.cancel()
         request = nil
+    }
+
+    private func begin(_ server: ServerRecord) -> Int {
+        endAttempt()
+        remember(server)
         phase = .connecting(server)
         return attempt
+    }
+
+    /// Never picks one of several servers. Nil if the user has to.
+    private func beginWithoutAsking() -> Int? {
+        let list = servers.servers
+        if let server = chosen ?? (list.count == 1 ? list.first : nil) { return begin(server) }
+        endAttempt()
+        phase = .chooseServer
+        return nil
     }
 
     /// The server of this attempt as the list has it now, or nil if the attempt is over.
@@ -158,13 +187,14 @@ struct ServerSession {
                 return
             } catch {
                 SafeLog.event("certificate pin unreadable")
-                return giveUpOnStorage()
+                phase = .loginUnreadable(server)
+                return
             }
-        case .failure(.cancelled):
-            return lock()
         case .failure:
+            // Also `.cancelled`: the user did unlock the app, so locking it again would explain nothing.
             SafeLog.event("login unreadable")
-            return giveUpOnStorage()
+            phase = .loginUnreadable(server)
+            return
         }
 
         let request = Task { () -> Result<JSONValue, APIError> in
@@ -202,10 +232,15 @@ struct ServerSession {
         }.value
     }
 
-    /// Locks as well, so the next try starts with a new context in case this one was the trouble.
-    private func giveUpOnStorage() {
-        lock()
-        phase = .storageUnreadable
+    /// Asks for Face ID again, in case the context of the unlock was the trouble.
+    func retryLogin() async {
+        guard case .loginUnreadable(let server) = phase else { return }
+        let mine = begin(server)
+        if await appLock.renew(ifStillWanted: { mine == attempt }) {
+            await connect(mine)
+        } else if let server = self.server(of: mine) {
+            phase = .loginUnreadable(server)
+        }
     }
 
     // MARK: Servers
@@ -214,9 +249,10 @@ struct ServerSession {
     func select(_ server: ServerRecord) async {
         // The caller's record can be older than the list.
         guard let current = servers.servers.first(where: { $0.id == server.id }) else { return serversChanged() }
-        // Only the ID. UserDefaults is a plain file that ends up in backups.
-        defaults.set(current.id.uuidString, forKey: Self.selectionKey)
-        guard appLock.state == .unlocked else { return serversChanged() }
+        guard appLock.state == .unlocked else {
+            remember(current)
+            return serversChanged()
+        }
         await connect(begin(current))
     }
 
@@ -227,52 +263,79 @@ struct ServerSession {
         } catch {
             SafeLog.event("server list unreadable")
             // An empty list may have been read wrongly. Anything else stays as it was.
+            if servers.servers.isEmpty { isListKnown = false }
             if case .noServer = phase { phase = .storageUnreadable }
             return
         }
+        isListKnown = true
         serversChanged()
     }
 
     /// Brings the phase in line with the list.
     func serversChanged() {
-        guard let selected else {
-            phase = .noServer
+        guard !servers.servers.isEmpty else {
+            phase = phaseWithoutServers
             return appLock.lock()
         }
+        // Whoever added a server has read the list.
+        isListKnown = true
+        findChosen()
         switch phase {
         case .locked:
             break
         case .noServer, .storageUnreadable:
             phase = .locked
-        case .signedOut(let open), .connecting(let open), .failed(let open, _):
-            follow(selected, from: open)
+        case .chooseServer:
+            connectWithoutAsking()
+        case .signedOut(let open), .connecting(let open), .failed(let open, _), .loginUnreadable(let open):
+            follow(from: open)
         case .ready(let session):
-            follow(selected, from: session.server)
+            follow(from: session.server)
         }
     }
 
-    private func follow(_ server: ServerRecord, from open: ServerRecord) {
+    private var phaseWithoutServers: Phase {
+        isListKnown && !servers.isSyncSwitchDamaged ? .noServer : .storageUnreadable
+    }
+
+    private func connectWithoutAsking() {
+        guard let mine = beginWithoutAsking() else { return }
+        Task { await connect(mine) }
+    }
+
+    private func follow(from open: ServerRecord) {
+        guard let server = chosen, server.address == open.address else { return connectWithoutAsking() }
         guard server != open else { return }
-        guard server.id == open.id, server.address == open.address else {
-            let mine = begin(server)
-            Task { await connect(mine) }
-            return
-        }
-        // Only the name changed, which is no reason to connect again.
+        // Another name, or the ID it got in a merge. The login belongs to the address, so the session stays.
         phase = switch phase {
         case .signedOut: .signedOut(server)
         case .connecting: .connecting(server)
+        case .loginUnreadable: .loginUnreadable(server)
         case .failed(_, let error): .failed(server, error)
         case .ready(let session): .ready(ServerSession(server: server, client: session.client, user: session.user))
-        case .noServer, .locked, .storageUnreadable: phase
+        case .noServer, .locked, .storageUnreadable, .chooseServer: phase
         }
     }
 
+    // MARK: The chosen server
+
     private static let selectionKey = "selectedServerID"
 
-    /// The remembered server, or the first one if that is gone.
-    private var selected: ServerRecord? {
-        let id = defaults.string(forKey: Self.selectionKey)
-        return servers.servers.first { $0.id.uuidString == id } ?? servers.servers.first
+    /// Follows it by its ID, then by its address.
+    private func findChosen() {
+        let list = servers.servers
+        guard let old = chosen else {
+            let id = defaults.string(forKey: Self.selectionKey)
+            chosen = list.first { $0.id.uuidString == id }
+            return
+        }
+        chosen = nil
+        if let new = list.first(where: { $0.id == old.id }) ?? list.first(where: { $0.address == old.address }) { remember(new) }
+    }
+
+    private func remember(_ server: ServerRecord) {
+        chosen = server
+        // Only the ID. UserDefaults is a plain file that ends up in backups.
+        defaults.set(server.id.uuidString, forKey: Self.selectionKey)
     }
 }

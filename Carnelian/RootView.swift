@@ -26,10 +26,27 @@ struct RootView: View {
         case .storageUnreadable:
             MessageView(
                 symbol: "exclamationmark.circle",
-                title: LocalizedStringResource("Saved data not readable", comment: "Error title. The device's keychain did not hand out the saved servers or a login."),
-                text: LocalizedStringResource("This device did not hand out your saved servers or logins. Nothing was deleted. If trying again does not help, restart the device.", comment: "Error advice when the device's keychain cannot be read.")
+                title: LocalizedStringResource("Saved data not readable", comment: "Error title. The device's keychain did not hand out the saved servers, or one login."),
+                text: LocalizedStringResource("This device did not hand out your saved servers. Nothing was deleted. If trying again does not help, restart the device.", comment: "Error advice when the device's keychain does not hand out the list of servers.")
             ) {
                 Button(action: model.reload) {
+                    Text("Try again", comment: "Button under an error. Repeats the request that failed.")
+                }
+                .buttonStyle(FilledButtonStyle())
+            }
+        case .chooseServer:
+            ServerChoiceView(servers: model.servers.servers) { server in
+                Task { await model.select(server) }
+            }
+        case .loginUnreadable(let server):
+            MessageView(
+                symbol: "exclamationmark.circle",
+                title: LocalizedStringResource("Saved data not readable", comment: "Error title. The device's keychain did not hand out the saved servers, or one login."),
+                text: LocalizedStringResource("This device did not hand out the login or the confirmed certificate for \(server.name). Nothing was deleted. Try again.", comment: "Error advice when the device's keychain refuses one login. The placeholder is the name of a server.")
+            ) {
+                Button {
+                    Task { await model.retryLogin() }
+                } label: {
                     Text("Try again", comment: "Button under an error. Repeats the request that failed.")
                 }
                 .buttonStyle(FilledButtonStyle())
@@ -57,6 +74,48 @@ struct RootView: View {
                 title: LocalizedStringResource("Connected to \(session.server.name)", comment: "Title once the server answered. The placeholder is its name.")
             )
         }
+    }
+}
+
+struct ServerChoiceView: View {
+    let servers: [ServerRecord]
+    let choose: (ServerRecord) -> Void
+
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 16) {
+                Text("Choose a server", comment: "Title above the list of saved servers.")
+                    .font(.title2.bold())
+                    .foregroundStyle(Theme.ink)
+                    .accessibilityAddTraits(.isHeader)
+                Card {
+                    ForEach(servers) { server in
+                        if server != servers.first { Theme.separator.frame(height: 1) }
+                        Button {
+                            choose(server)
+                        } label: {
+                            VStack(alignment: .leading, spacing: 4) {
+                                Text(verbatim: server.name)
+                                    .font(.body.weight(.medium))
+                                // Two servers can have the same name.
+                                Text(verbatim: server.address.origin)
+                                    .font(.subheadline)
+                                    .foregroundStyle(Theme.secondaryInk)
+                            }
+                            .multilineTextAlignment(.leading)
+                            .padding(14)
+                            .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                            .contentShape(.rect)
+                        }
+                        .buttonStyle(.plain)
+                    }
+                }
+            }
+            .padding(24)
+            .frame(maxWidth: 520)
+            .frame(maxWidth: .infinity)
+        }
+        .scrollBounceBehavior(.basedOnSize)
     }
 }
 

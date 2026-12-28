@@ -81,6 +81,8 @@ enum UnlockProblem {
 
     /// Also tells a late answer of an earlier unlock from the current one.
     @ObservationIgnored private var context: LAContext?
+    /// A second prompt while the app is open.
+    @ObservationIgnored private var renewal: LAContext?
     @ObservationIgnored private var leftAt: ContinuousClock.Instant?
     @ObservationIgnored private var mayAskByItself = true
     @ObservationIgnored private let authenticator: any Authenticating
@@ -108,7 +110,12 @@ enum UnlockProblem {
     func willEnterForeground() {
         guard let leftAt else { return }
         self.leftAt = nil
-        if leftAt.duration(to: now()) >= .seconds(delay.rawValue) { lock() }
+        if leftAt.duration(to: now()) >= .seconds(delay.rawValue) {
+            lock()
+        } else if state == .unlocked {
+            // A later lock did not come from this trip.
+            mayAskByItself = false
+        }
     }
 
     func unlock() async {
@@ -139,8 +146,28 @@ enum UnlockProblem {
         await unlock()
     }
 
+    /// Asks again while the app stays open, and swaps the context if that worked. Cancelling keeps the old one.
+    func renew(ifStillWanted isWanted: () -> Bool) async -> Bool {
+        guard state == .unlocked, renewal == nil else { return false }
+        let fresh = LAContext()
+        renewal = fresh
+        let outcome = await authenticator.authenticate(fresh)
+        // A lock has invalidated it already.
+        guard renewal === fresh else { return false }
+        renewal = nil
+        guard outcome == .success, isWanted() else {
+            fresh.invalidate()
+            return false
+        }
+        context?.invalidate()
+        context = fresh
+        return true
+    }
+
     func lock() {
         problem = nil
+        renewal?.invalidate()
+        renewal = nil
         drop(context)
         onLock()
     }

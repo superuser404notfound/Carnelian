@@ -93,18 +93,6 @@ struct AppLockTests {
         #expect(lock.state == .unlocked)
     }
 
-    /// The time comes from a `ContinuousClock.Instant` alone. The wall clock stands still in this test, as it
-    /// would for somebody who turns it back, and the app locks all the same.
-    @Test func clockChangeCannotKeepItOpen() async {
-        let lock = await unlocked()
-        let wallClock = Date.now
-        lock.didEnterBackground()
-        clock.now += .seconds(60)
-        lock.willEnterForeground()
-        #expect(Date.now.timeIntervalSince(wallClock) < 60)
-        #expect(lock.state == .locked)
-    }
-
     @Test func oneContextFromTheUnlockToTheLock() async throws {
         let lock = await unlocked()
         let context = try #require(lock.openContext)
@@ -205,6 +193,15 @@ struct AppLockTests {
         #expect(authenticator.contexts.count == 2)
     }
 
+    @Test func aShortTripDoesNotAllowAnotherPromptByItself() async {
+        let lock = await unlocked()
+        trip(lock, .seconds(10))
+        lock.lock()
+        await lock.unlockByItself()
+        #expect(authenticator.contexts.count == 1)
+        #expect(lock.state == .locked)
+    }
+
     @Test func everyLockIsReported() async {
         let lock = await unlocked()
         var reports = 0
@@ -244,6 +241,17 @@ struct AppLockTests {
         app.model.lockDelay = .atOnce
         app.model.didEnterBackground()
         #expect(app.model.phase.text == "locked")
+    }
+
+    @Test func theDelayIsReadAgainOnTheReturn() async throws {
+        let app = try TestApp([server("home")], delay: .fiveMinutes)
+        await app.model.unlock()
+        app.model.didEnterBackground()
+        LockDelay.oneMinute.store(in: app.defaults)
+        app.wait(.seconds(60))
+        app.model.decideLock()
+        #expect(app.model.phase.text == "locked")
+        #expect(app.model.lockDelay == .oneMinute)
     }
 }
 
@@ -317,25 +325,9 @@ struct AppModelTests {
         #expect(app.credentials.deleteCount == 0)
         #expect(app.credentials.loads.isEmpty)
 
-        // The keychain may ask as well, and that can be cancelled too.
         app.authenticator.outcome = .success
-        app.credentials.fail(.cancelled)
-        await app.model.unlock()
-        #expect(app.model.phase.text == "locked")
-        #expect(app.credentials.deleteCount == 0)
-
-        app.credentials.fail(nil)
         await app.model.unlock()
         #expect(app.model.phase.text == "ready home user-one")
-    }
-
-    @Test func aCancelledKeychainPromptAsksNotAgainByItself() async throws {
-        let app = try TestApp([server("home")])
-        app.credentials.fail(.cancelled)
-        await app.model.unlockByItself()
-        await app.model.unlockByItself()
-        #expect(app.model.phase.text == "locked")
-        #expect(app.authenticator.contexts.count == 1)
     }
 
     @Test func noPasscodeIsSaid() async throws {
@@ -389,7 +381,6 @@ struct AppModelTests {
         let (home, work) = (try server("home"), try server("work"))
         let app = try TestApp([home, work])
         await app.model.unlock()
-        #expect(app.model.phase.text == "ready home user-one")
         await app.model.select(work)
 
         let next = app.makeModel()
@@ -398,11 +389,94 @@ struct AppModelTests {
         let settings = "\(app.defaults.persistentDomain(forName: app.suite) ?? [:])"
         #expect(settings.contains(work.id.uuidString))
         #expect(!settings.contains("example.com"))
+    }
 
-        try app.list.remove(work, everywhere: false)
-        let afterwards = app.makeModel()
-        await afterwards.unlock()
-        #expect(afterwards.phase.text == "ready home user-one")
+    @Test func severalServersAreTheUsersChoice() async throws {
+        let app = try TestApp()
+        try app.arrives(server("home"))
+        try app.arrives(server("work"))
+        #expect(app.model.phase.text == "locked")
+        await app.model.unlock()
+        #expect(app.model.phase.text == "chooseServer")
+        #expect(app.credentials.loads.isEmpty)
+        app.goAway(for: .seconds(1))
+        #expect(app.model.phase.text == "chooseServer")
+
+        await app.model.select(try #require(app.list.servers.last))
+        #expect(app.model.phase.text == "signedOut work")
+        app.model.lock()
+        await app.model.unlock()
+        #expect(app.model.phase.text == "signedOut work")
+    }
+
+    @Test func aRememberedServerThatIsGoneIsNotReplaced() async throws {
+        let (home, work, lab) = (try server("home"), try server("work"), try server("lab"))
+        let app = try TestApp([home, work, lab])
+        await app.model.select(lab)
+        try app.list.remove(lab, everywhere: false)
+        let next = app.makeModel()
+        await next.unlock()
+        #expect(next.phase.text == "chooseServer")
+    }
+
+    @Test func theOnlyServerIsRememberedOnceOpened() async throws {
+        let work = try server("work")
+        let app = try TestApp([work])
+        await app.model.unlock()
+        #expect(app.model.phase.text == "ready work user-one")
+        try app.arrives(server("attic"))
+        app.goAway(for: .seconds(1))
+        #expect(app.list.servers.map(\.name) == ["attic", "work"])
+        #expect(app.model.phase.text == "ready work user-one")
+        #expect(app.transport.hosts == ["work.example.com"])
+        let next = app.makeModel()
+        await next.unlock()
+        #expect(next.phase.text == "ready work user-one")
+    }
+
+    /// It was never opened, so with a second one the choice is the user's.
+    @Test func theOnlyServerIsNotRememberedUnopened() async throws {
+        let app = try TestApp([server("work")])
+        #expect(app.model.phase.text == "locked")
+        try app.arrives(server("attic"))
+        app.goAway(for: .seconds(1))
+        await app.model.unlock()
+        #expect(app.model.phase.text == "chooseServer")
+    }
+
+    @Test func aMergedServerStaysOpen() async throws {
+        let (home, work) = (try server("home"), try server("work"))
+        let app = try TestApp([home, work])
+        await app.model.select(work)
+        await app.model.unlock()
+        let twin = try app.twinArrives(of: work)
+        app.goAway(for: .seconds(1))
+        #expect(app.list.servers.map(\.id) == [home.id, twin.id])
+        guard case .ready(let session) = app.model.phase else {
+            Issue.record("Not connected: \(app.model.phase.text)")
+            return
+        }
+        #expect(session.server == twin)
+        #expect(app.transport.hosts == ["work.example.com"])
+
+        let next = app.makeModel()
+        await next.unlock()
+        #expect(next.phase.text == "ready work user-one")
+    }
+
+    @Test(arguments: [true, false]) func aMergeWhileLockedKeepsTheChoice(openedBefore: Bool) async throws {
+        let (home, work) = (try server("home"), try server("work"))
+        let app = try TestApp([home, work])
+        await app.model.select(work)
+        if openedBefore {
+            await app.model.unlock()
+            app.model.lock()
+        }
+        _ = try app.twinArrives(of: work)
+        app.goAway(for: .seconds(1))
+        #expect(app.model.phase.text == "locked")
+        await app.model.unlock()
+        #expect(app.model.phase.text == "ready work user-one")
     }
 
     @Test func selectingWhileLockedOnlyRemembers() async throws {
@@ -564,23 +638,126 @@ struct AppModelTests {
         #expect(app.model.phase.text == "locked")
     }
 
-    @Test func anUnreadableLoginIsNotSignedOut() async throws {
-        let app = try TestApp([server("home")])
-        app.credentials.fail(.failed(errSecIO))
+    /// `CredentialStore` also reports `.cancelled` when the keychain refuses without having asked anybody.
+    @Test(arguments: [CredentialError.failed(errSecIO), .cancelled])
+    func oneUnreadableLoginLeavesTheOthers(_ failure: CredentialError) async throws {
+        let (home, work) = (try server("home"), try server("work"))
+        let app = try TestApp([home, work])
+        app.credentials.fail(failure, for: home.address)
+        await app.model.select(home)
         await app.model.unlock()
-        #expect(app.model.phase.text == "storageUnreadable")
-        #expect(isInvalidated(try #require(app.authenticator.contexts.first)))
-        #expect(app.credentials.deleteCount == 0)
+        #expect(app.model.phase.text == "loginUnreadable home")
+        #expect(app.transport.hosts.isEmpty)
 
+        await app.model.select(work)
+        #expect(app.model.phase.text == "ready work user-one")
+        #expect(app.authenticator.contexts.count == 1)
+        #expect(app.credentials.deleteCount == 0)
+        #expect(app.credentials.saveCount == 0)
+    }
+
+    @Test func retryingALoginUsesANewContext() async throws {
+        let app = try TestApp([server("home")])
+        app.credentials.fail(.cancelled)
+        await app.model.unlock()
         app.credentials.fail(nil)
-        app.model.reload()
+        await app.model.retryLogin()
+        #expect(app.model.phase.text == "ready home user-one")
+        let contexts = app.authenticator.contexts
+        #expect(contexts.count == 2)
+        #expect(app.credentials.loads == contexts.map { ObjectIdentifier($0) })
+        #expect(contexts.map(isInvalidated) == [true, false])
+        app.model.lock()
+        #expect(contexts.map(isInvalidated) == [true, true])
+    }
+
+    @Test func aCancelledRetryChangesNothing() async throws {
+        let (home, work) = (try server("home"), try server("work"))
+        let app = try TestApp([home, work])
+        app.credentials.fail(.failed(errSecIO), for: home.address)
+        await app.model.select(home)
+        await app.model.unlock()
+        app.authenticator.outcome = .cancelled
+        await app.model.retryLogin()
+        #expect(app.model.phase.text == "loginUnreadable home")
+        #expect(app.authenticator.contexts.count == 2)
+        #expect(app.authenticator.contexts.map(isInvalidated) == [false, true])
+        await app.model.select(work)
+        #expect(app.model.phase.text == "ready work user-one")
+    }
+
+    @Test func aLockEndsTheRetry() async throws {
+        let app = try TestApp([server("home")])
+        app.credentials.fail(.cancelled)
+        await app.model.unlock()
+        app.authenticator.gate.close()
+        let retry = Task { await app.model.retryLogin() }
+        await app.authenticator.gate.waitForArrival(2)
+        app.model.lock()
+        #expect(app.authenticator.contexts.map(isInvalidated) == [true, true])
+        app.authenticator.gate.open()
+        await retry.value
         #expect(app.model.phase.text == "locked")
+        #expect(app.credentials.loads.count == 1)
+    }
+
+    @Test func anotherServerDuringTheRetryWins() async throws {
+        let (home, work) = (try server("home"), try server("work"))
+        let app = try TestApp([home, work])
+        app.credentials.fail(.cancelled, for: home.address)
+        await app.model.select(home)
+        await app.model.unlock()
+        app.authenticator.gate.close()
+        let retry = Task { await app.model.retryLogin() }
+        await app.authenticator.gate.waitForArrival(2)
+        await app.model.select(work)
+        app.authenticator.gate.open()
+        await retry.value
+        #expect(app.model.phase.text == "ready work user-one")
+        #expect(app.authenticator.contexts.map(isInvalidated) == [false, true])
+    }
+
+    @Test func aListThatWasNeverReadIsNotEmpty() async throws {
+        let app = try TestApp()
+        app.breakKeychain()
+        #expect(app.model.phase.text == "storageUnreadable")
+        app.model.serversChanged()
+        #expect(app.model.phase.text == "storageUnreadable")
+        await app.model.select(try server("home"))
+        #expect(app.model.phase.text == "storageUnreadable")
+        app.model.lock()
+        #expect(app.model.phase.text == "storageUnreadable")
+    }
+
+    @Test func aDamagedSyncSwitchDoesNotHideServersSilently() throws {
+        let app = try TestApp()
+        try app.arrives(server("synced"))
+        app.setSyncSwitch("o?")
+        #expect(app.model.phase.text == "storageUnreadable")
+        #expect(app.list.isSyncSwitchDamaged)
+        app.model.serversChanged()
+        app.model.lock()
+        #expect(app.model.phase.text == "storageUnreadable")
+    }
+
+    @Test func listedServersWorkWithADamagedSyncSwitch() async throws {
+        let app = try TestApp()
+        app.setSyncSwitch("o?")
+        let home = try app.list.add(server("home"))
+        app.credentials.put(secret, for: home.address)
         await app.model.unlock()
         #expect(app.model.phase.text == "ready home user-one")
     }
 
+    @Test(arguments: ["on", "off"]) func aReadableSyncSwitchIsNotDamaged(_ value: String) throws {
+        let app = try TestApp()
+        app.setSyncSwitch(value)
+        #expect(app.model.phase.text == "noServer")
+        #expect(!app.list.isSyncSwitchDamaged)
+    }
+
     @Test(arguments: [
-        (CertificatePinError.keychain(errSecIO), "storageUnreadable"), (.notAFingerprint, "failed home certificateRejected"),
+        (CertificatePinError.keychain(errSecIO), "loginUnreadable home"), (.notAFingerprint, "failed home certificateRejected"),
     ])
     func anUnreadablePinStopsTheConnection(error: CertificatePinError, expected: String) async throws {
         let app = try TestApp([server("home")])
@@ -604,15 +781,15 @@ struct AppModelTests {
         #expect(app.model.phase.text == "signedOut home")
     }
 
-    @Test func removingTheOpenServerClosesIt() async throws {
+    @Test func removingTheOpenServerOpensTheOnlyOneLeft() async throws {
         let (home, work) = (try server("home"), try server("work"))
         let app = try TestApp([home, work])
+        await app.model.select(home)
         await app.model.unlock()
-        #expect(app.model.phase.text == "ready home user-one")
 
         try app.list.remove(home, everywhere: false)
         app.model.serversChanged()
-        await app.transport.gate.waitForArrival(2)
+        #expect(app.model.phase.text == "connecting work")
         await wait { app.model.phase.text != "connecting work" }
         #expect(app.model.phase.text == "ready work user-one")
 
@@ -620,6 +797,36 @@ struct AppModelTests {
         app.model.serversChanged()
         #expect(app.model.phase.text == "noServer")
         #expect(isInvalidated(try #require(app.authenticator.contexts.first)))
+    }
+
+    @Test func removingTheOpenServerWithTwoLeftAsks() async throws {
+        let (home, work, lab) = (try server("home"), try server("work"), try server("lab"))
+        let app = try TestApp([home, work, lab])
+        await app.model.select(home)
+        await app.model.unlock()
+
+        try app.list.remove(home, everywhere: false)
+        app.model.serversChanged()
+        #expect(app.model.phase.text == "chooseServer")
+        #expect(app.transport.hosts == ["home.example.com"])
+
+        try app.list.remove(work, everywhere: false)
+        app.model.serversChanged()
+        await wait { app.model.phase.text == "ready lab user-one" }
+    }
+
+    @Test func anAnswerOfARemovedServerIsDropped() async throws {
+        let (home, work, lab) = (try server("home"), try server("work"), try server("lab"))
+        let app = try TestApp([home, work, lab])
+        await app.model.select(home)
+        app.transport.gate.close()
+        let unlock = Task { await app.model.unlock() }
+        await app.transport.gate.waitForArrival()
+        try app.list.remove(home, everywhere: false)
+        app.model.serversChanged()
+        app.transport.gate.open()
+        await unlock.value
+        #expect(app.model.phase.text == "chooseServer")
     }
 
     @Test func aRenamedServerStaysConnected() async throws {

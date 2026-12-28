@@ -25,6 +25,9 @@
     "Check what you entered and try again." : {
       "comment" : "Error advice for a rejected request. The server's own message may follow below."
     },
+    "Choose a server" : {
+      "comment" : "Title above the list of saved servers."
+    },
     "Confirmed fingerprint" : {
       "comment" : "Heading above the SHA-256 fingerprint of the certificate the user accepted earlier."
     },
@@ -71,7 +74,7 @@
       "comment" : "Error title. A change was sent, but no answer came back."
     },
     "Saved data not readable" : {
-      "comment" : "Error title. The device's keychain did not hand out the saved servers or a login."
+      "comment" : "Error title. The device's keychain did not hand out the saved servers, or one login."
     },
     "Server error" : {
       "comment" : "Error title. The server failed."
@@ -103,8 +106,11 @@
     "This device did not accept the server’s certificate, so no connection was made. It may be self-signed, expired or issued for another name." : {
       "comment" : "Error advice for a TLS certificate the device does not trust."
     },
-    "This device did not hand out your saved servers or logins. Nothing was deleted. If trying again does not help, restart the device." : {
-      "comment" : "Error advice when the device's keychain cannot be read."
+    "This device did not hand out the login or the confirmed certificate for %@. Nothing was deleted. Try again." : {
+      "comment" : "Error advice when the device's keychain refuses one login. The placeholder is the name of a server."
+    },
+    "This device did not hand out your saved servers. Nothing was deleted. If trying again does not help, restart the device." : {
+      "comment" : "Error advice when the device's keychain does not hand out the list of servers."
     },
     "This device has no login for %@." : {
       "comment" : "The placeholder is the name of a server."

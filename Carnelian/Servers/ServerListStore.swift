@@ -32,6 +32,9 @@ nonisolated enum ServerListError: Error, Equatable {
 /// iOS does not tell when a synced item arrives. Call `reload()` on launch and on every return to the app.
 @Observable final class ServerListStore {
     private(set) var servers: [ServerRecord] = []
+    /// The stored sync switch says neither on nor off. It counts as off, so servers that exist only as synced
+    /// items are missing, and an empty list does not mean that there are none.
+    private(set) var isSyncSwitchDamaged = false
     private var syncOn = false
 
     @ObservationIgnored private let credentials: any CredentialStoring
@@ -629,8 +632,10 @@ nonisolated enum ServerListError: Error, Equatable {
 
     /// On until the user turns it off. A damaged value counts as off, and stays until the user sets it again.
     private func readSync() throws(ServerListError) -> Bool {
-        guard let data = try readOne(Self.syncQuery) else { return true }
-        return data == Data("on".utf8)
+        let data = try readOne(Self.syncQuery)
+        let isOn = data.map { $0 == Data("on".utf8) } ?? true
+        isSyncSwitchDamaged = !isOn && data != Data("off".utf8)
+        return isOn
     }
 
     private func writeSync(_ isOn: Bool) throws(ServerListError) {

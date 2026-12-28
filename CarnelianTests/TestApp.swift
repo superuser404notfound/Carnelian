@@ -65,6 +65,7 @@ final class FakeAuthenticator: Authenticating {
 nonisolated final class FakeCredentials: CredentialStoring {
     private struct State {
         var logins: [ServerAddress: StoredLogin] = [:]
+        var failures: [ServerAddress: CredentialError] = [:]
         var failure: CredentialError?
         var loads: [ObjectIdentifier] = []
         var saveCount = 0
@@ -81,6 +82,7 @@ nonisolated final class FakeCredentials: CredentialStoring {
     var deleteCount: Int { state.withLock { $0.deleteCount } }
     func put(_ login: StoredLogin?, for address: ServerAddress) { state.withLock { $0.logins[address] = login } }
     func fail(_ failure: CredentialError?) { state.withLock { $0.failure = failure } }
+    func fail(_ failure: CredentialError?, for address: ServerAddress) { state.withLock { $0.failures[address] = failure } }
 
     func save(_ login: StoredLogin, for address: ServerAddress) throws(CredentialError) {
         state.withLock {
@@ -93,7 +95,7 @@ nonisolated final class FakeCredentials: CredentialStoring {
         let context = ObjectIdentifier(context)
         let (login, failure) = state.withLock {
             $0.loads.append(context)
-            return ($0.logins[address], $0.failure)
+            return ($0.logins[address], $0.failures[address] ?? $0.failure)
         }
         await gate.pass()
         if let failure { throw failure }
@@ -173,6 +175,30 @@ final class TestApp {
         model.willEnterForeground()
     }
 
+    /// A server from another device, as iCloud Keychain delivers it.
+    func arrives(_ server: ServerRecord) throws {
+        keychain.insert([
+            kSecClass as String: kSecClassGenericPassword, kSecAttrService as String: "de.superuser404.Carnelian.servers",
+            kSecAttrAccount as String: server.id.uuidString, kSecAttrSynchronizable as String: true,
+            kSecValueData as String: try JSONEncoder().encode(server),
+        ])
+    }
+
+    /// The same server, added on another device as well. The lower ID wins the merge.
+    func twinArrives(of server: ServerRecord) throws -> ServerRecord {
+        let id = try #require(UUID(uuidString: "00000000-0000-4000-8000-000000000000"))
+        let twin = ServerRecord(id: id, name: server.name, address: server.address)
+        try arrives(twin)
+        return twin
+    }
+
+    func setSyncSwitch(_ text: String) {
+        keychain.insert([
+            kSecClass as String: kSecClassGenericPassword, kSecAttrService as String: "de.superuser404.Carnelian.server-sync",
+            kSecAttrAccount as String: "sync", kSecAttrSynchronizable as String: false, kSecValueData as String: Data(text.utf8),
+        ])
+    }
+
     func breakKeychain() { keychain.fail { _, _ in errSecInteractionNotAllowed } }
 }
 
@@ -183,6 +209,8 @@ extension AppModel.Phase {
         case .noServer: "noServer"
         case .locked: "locked"
         case .storageUnreadable: "storageUnreadable"
+        case .chooseServer: "chooseServer"
+        case .loginUnreadable(let server): "loginUnreadable \(server.name)"
         case .signedOut(let server): "signedOut \(server.name)"
         case .connecting(let server): "connecting \(server.name)"
         case .failed(let server, let error): "failed \(server.name) \(error)"
