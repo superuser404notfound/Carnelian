@@ -1,0 +1,153 @@
+import Foundation
+import LocalAuthentication
+import Observation
+
+/// How long the app may be in the background before it locks. The raw value is in seconds.
+enum LockDelay: Int, CaseIterable {
+    case atOnce = 0
+    case oneMinute = 60
+    case fiveMinutes = 300
+
+    static let key = "lockDelay"
+
+    /// A value this version does not know counts as the strictest one.
+    static func stored(in defaults: UserDefaults) -> LockDelay {
+        guard let value = defaults.object(forKey: key) else { return .oneMinute }
+        return (value as? Int).flatMap(LockDelay.init) ?? .atOnce
+    }
+
+    func store(in defaults: UserDefaults) {
+        defaults.set(rawValue, forKey: Self.key)
+    }
+}
+
+enum AuthenticationOutcome {
+    case success
+    /// By the user, or because iOS took the prompt away.
+    case cancelled
+    case noPasscode
+    case failed
+}
+
+/// Face ID, Touch ID or the device passcode, behind a protocol so tests need none of them.
+protocol Authenticating {
+    func authenticate(_ context: LAContext) async -> AuthenticationOutcome
+}
+
+struct DeviceAuthenticator: Authenticating {
+    func authenticate(_ context: LAContext) async -> AuthenticationOutcome {
+        let reason = String(localized: "Unlock your saved server logins.", comment: "Reason in the system's Touch ID or passcode prompt when the app is unlocked.")
+        // For the keychain, in case it asks once more.
+        context.localizedReason = reason
+        let code: Int? = await withCheckedContinuation { continuation in
+            context.evaluatePolicy(.deviceOwnerAuthentication, localizedReason: reason) { @Sendable isDone, error in
+                continuation.resume(returning: isDone ? nil : (error as? NSError)?.code ?? LAError.authenticationFailed.rawValue)
+            }
+        }
+        guard let code else { return .success }
+        SafeLog.event("unlock refused", code: code)
+        return switch LAError.Code(rawValue: code) {
+        case .userCancel, .appCancel, .systemCancel, .invalidContext, .notInteractive: .cancelled
+        case .passcodeNotSet: .noPasscode
+        default: .failed
+        }
+    }
+}
+
+enum UnlockProblem {
+    case noPasscode
+    case notRecognized
+}
+
+/// Whether the app is open, and the authentication that opened it.
+///
+/// The time in the background is counted with `ContinuousClock`. It keeps running while the device sleeps,
+/// and changing the date does not move it.
+@Observable final class AppLock {
+    enum State {
+        case locked, unlocking, unlocked
+    }
+
+    private(set) var state = State.locked
+    /// Why the last unlock failed. Nil after a cancel, the user knows about that one.
+    private(set) var problem: UnlockProblem?
+    var delay: LockDelay
+
+    /// Runs on every lock, whatever caused it. Everything the unlock gave access to has to go here.
+    @ObservationIgnored var onLock: () -> Void = {}
+
+    /// Reads logins without another prompt, for as long as the app is open.
+    var openContext: LAContext? { state == .unlocked ? context : nil }
+
+    /// Also tells a late answer of an earlier unlock from the current one.
+    @ObservationIgnored private var context: LAContext?
+    @ObservationIgnored private var leftAt: ContinuousClock.Instant?
+    @ObservationIgnored private var mayAskByItself = true
+    @ObservationIgnored private let authenticator: any Authenticating
+    @ObservationIgnored private let now: () -> ContinuousClock.Instant
+
+    init(
+        delay: LockDelay,
+        authenticator: any Authenticating = DeviceAuthenticator(),
+        now: @escaping () -> ContinuousClock.Instant = { .now }
+    ) {
+        self.delay = delay
+        self.authenticator = authenticator
+        self.now = now
+    }
+
+    func didEnterBackground() {
+        mayAskByItself = true
+        // A second notice must not restart the time.
+        if leftAt == nil { leftAt = now() }
+        // Without waiting for the return, so the login does not stay in memory.
+        if delay == .atOnce { lock() }
+    }
+
+    /// Does nothing if the app was not in the background.
+    func willEnterForeground() {
+        guard let leftAt else { return }
+        self.leftAt = nil
+        if leftAt.duration(to: now()) >= .seconds(delay.rawValue) { lock() }
+    }
+
+    func unlock() async {
+        guard state == .locked else { return }
+        mayAskByItself = false
+        problem = nil
+        state = .unlocking
+        let context = LAContext()
+        self.context = context
+        let outcome = await authenticator.authenticate(context)
+        guard self.context === context else { return }
+        if outcome == .success {
+            state = .unlocked
+            return
+        }
+        drop(context)
+        problem = switch outcome {
+        case .noPasscode: .noPasscode
+        case .failed: .notRecognized
+        case .success, .cancelled: nil
+        }
+    }
+
+    /// For the lock screen. Asks once each time the app comes to the front. After a cancel the user has to
+    /// ask for the next prompt.
+    func unlockByItself() async {
+        guard mayAskByItself, leftAt == nil else { return }
+        await unlock()
+    }
+
+    func lock() {
+        problem = nil
+        drop(context)
+        onLock()
+    }
+
+    private func drop(_ context: LAContext?) {
+        context?.invalidate()
+        self.context = nil
+        state = .locked
+    }
+}

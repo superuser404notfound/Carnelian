@@ -7,6 +7,12 @@
     "Cancel" : {
       "comment" : "Button that closes a confirmation without changing anything."
     },
+    "Carnelian is locked" : {
+      "comment" : "Title of the lock screen. Carnelian is the app's name."
+    },
+    "Carnelian manages NetBird servers that you host yourself." : {
+      "comment" : "Text of the first screen while no server is saved."
+    },
     "Certificate not accepted" : {
       "comment" : "Error title. The device does not trust the server's TLS certificate."
     },
@@ -22,17 +28,29 @@
     "Confirmed fingerprint" : {
       "comment" : "Heading above the SHA-256 fingerprint of the certificate the user accepted earlier."
     },
+    "Connected to %@" : {
+      "comment" : "Title once the server answered. The placeholder is its name."
+    },
+    "Connecting to %@…" : {
+      "comment" : "Next to a spinner. The placeholder is the name of a server."
+    },
     "Fingerprint shown now" : {
       "comment" : "Heading above the SHA-256 fingerprint of the certificate the server presents now."
     },
     "Login not accepted" : {
       "comment" : "Error title. The server refused the access token."
     },
+    "No servers yet" : {
+      "comment" : "Title of the first screen while no server is saved."
+    },
     "Not found" : {
       "comment" : "Error title. The entry does not exist on the server."
     },
     "Not permitted" : {
       "comment" : "Error title. The user's role does not allow this."
+    },
+    "Not signed in" : {
+      "comment" : "Title when this device has no login for the selected server."
     },
     "Not supported by this server" : {
       "comment" : "Error title. The server's NetBird version lacks this function."
@@ -51,6 +69,9 @@
     },
     "Result unknown" : {
       "comment" : "Error title. A change was sent, but no answer came back."
+    },
+    "Saved data not readable" : {
+      "comment" : "Error title. The device's keychain did not hand out the saved servers or a login."
     },
     "Server error" : {
       "comment" : "Error title. The server failed."
@@ -76,8 +97,20 @@
     "The server refused this" : {
       "comment" : "Error title. The server rejected the request."
     },
+    "This device could not confirm that it is you. Try again." : {
+      "comment" : "On the lock screen, after Face ID, Touch ID and the passcode failed."
+    },
     "This device did not accept the server’s certificate, so no connection was made. It may be self-signed, expired or issued for another name." : {
       "comment" : "Error advice for a TLS certificate the device does not trust."
+    },
+    "This device did not hand out your saved servers or logins. Nothing was deleted. If trying again does not help, restart the device." : {
+      "comment" : "Error advice when the device's keychain cannot be read."
+    },
+    "This device has no login for %@." : {
+      "comment" : "The placeholder is the name of a server."
+    },
+    "This device has no passcode. Carnelian keeps server logins only on a device that has one. Set a passcode in the Settings app, then try again." : {
+      "comment" : "On the lock screen, when the device has no passcode and therefore cannot unlock the app."
     },
     "This is not an answer NetBird would send. A proxy or a sign-in page may be in the way. Check the address." : {
       "comment" : "Error advice for an unreadable answer."
@@ -93,6 +126,12 @@
     },
     "Unexpected answer" : {
       "comment" : "Error title. The answer could not be read."
+    },
+    "Unlock" : {
+      "comment" : "Button on the lock screen. Asks for Face ID, Touch ID or the passcode."
+    },
+    "Unlock your saved server logins." : {
+      "comment" : "Reason in the system's Touch ID or passcode prompt when the app is unlocked."
     },
     "Warning" : {
       "comment" : "VoiceOver label of the warning symbol in a confirmation."

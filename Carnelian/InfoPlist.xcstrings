@@ -1,0 +1,18 @@
+{
+  "sourceLanguage" : "en",
+  "strings" : {
+    "NSFaceIDUsageDescription" : {
+      "comment" : "Reason in the system's question whether the app may use Face ID.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Carnelian uses Face ID to unlock your saved server logins."
+          }
+        }
+      }
+    }
+  },
+  "version" : "1.0"
+}

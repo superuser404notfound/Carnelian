@@ -13,23 +13,31 @@
 		356AC656E1290EC44EEA489C /* CarnelianApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 86E040A25940478A9424EF61 /* CarnelianApp.swift */; };
 		374B904524CFB8DBF86AAD39 /* CredentialStoreTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1EF66877634A955AB7A7E874 /* CredentialStoreTests.swift */; };
 		4362557C76F5B40007FA43F2 /* TestServerTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 34E16A1E5F9202C6D22D1700 /* TestServerTests.swift */; };
+		453BA608E2D9B16AC9D30AE5 /* AppLock.swift in Sources */ = {isa = PBXBuildFile; fileRef = 96E97892D37EACA1F72EE844 /* AppLock.swift */; };
+		55A01AD2B6E527822C572DE3 /* RootView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 33DDA812C4383354678EC874 /* RootView.swift */; };
+		56184D568FAA81186BC93337 /* AppLockTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = F6CEAA784977D00996AEFCE4 /* AppLockTests.swift */; };
 		5BF70272378052CABA36FB43 /* CertificatePinsTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7B23B50A4ECC1532C50733B2 /* CertificatePinsTests.swift */; };
 		6738A9438FAD337B53C4B7C9 /* ServerListStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 71C964E58DC25383B7B5D486 /* ServerListStore.swift */; };
 		69CA4BF09CC0B999E2EECEA9 /* StatusLabel.swift in Sources */ = {isa = PBXBuildFile; fileRef = D1302D55AF3747B3E2FBE8D8 /* StatusLabel.swift */; };
 		7611BCC02B20B337A6158D5B /* ServerListStoreTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A898DD43EB31B957FD08DBAB /* ServerListStoreTests.swift */; };
 		843860500023422D77F10AF4 /* ErrorTextTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 918931B19F65BE639508F029 /* ErrorTextTests.swift */; };
 		8D5CCD97FCA3AEFFC3F38DEA /* Keychain.swift in Sources */ = {isa = PBXBuildFile; fileRef = 05A469EDD965C78DBA720701 /* Keychain.swift */; };
+		906C431E636EA39FB1594D4D /* TestApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 33C85E9784098A2F222443D5 /* TestApp.swift */; };
 		9111D817F35420F5D69C6CDA /* SafeLog.swift in Sources */ = {isa = PBXBuildFile; fileRef = A93F15CA7816FCDD8FB25F2F /* SafeLog.swift */; };
 		9134CFDD0FA6191FBD1D6731 /* ErrorView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6A314595E758039909954772 /* ErrorView.swift */; };
+		A99BF99134A949D724B8AD29 /* AppModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2A11AE30BE5C5FA19CCE062F /* AppModel.swift */; };
 		B2CC2EFD955B9F2B02B1C690 /* FakeKeychain.swift in Sources */ = {isa = PBXBuildFile; fileRef = E5D9C5E3C8CFB2F9CC064D42 /* FakeKeychain.swift */; };
 		B5E2AB7674B1EA8680EE6CA0 /* PlainTextTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 790090D71624DA1AB919B86D /* PlainTextTests.swift */; };
 		C1F90DDE252C005F503696AC /* Card.swift in Sources */ = {isa = PBXBuildFile; fileRef = FE6FAD5B2FDDA3206FB10A72 /* Card.swift */; };
 		D37380260A608F2CC24873A7 /* ConfirmChangeTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7A4C9D5D250F13E79BB35929 /* ConfirmChangeTests.swift */; };
+		D40AA1BE5D3D55CD733031F1 /* InfoPlist.xcstrings in Resources */ = {isa = PBXBuildFile; fileRef = F76DA2FA225CEFE6BAFACE00 /* InfoPlist.xcstrings */; };
+		D63A43F2EFF2B124E5983D04 /* PrivacyShieldTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = D884487305D93C928261AAE0 /* PrivacyShieldTests.swift */; };
 		DCDDA1A89DD9C7B0CFDE861B /* Localizable.xcstrings in Resources */ = {isa = PBXBuildFile; fileRef = D7C6AB48C953CC372F4E12BC /* Localizable.xcstrings */; };
 		E5D53C8C93341C08372B1E4E /* ConfirmChange.swift in Sources */ = {isa = PBXBuildFile; fileRef = A2424E3E7000685E2671AF18 /* ConfirmChange.swift */; };
 		E7D1A2F07151A11AD64199C9 /* Theme.swift in Sources */ = {isa = PBXBuildFile; fileRef = DEF3B8F7D8ADA35AB722D88F /* Theme.swift */; };
 		E7DDCD8EAE64B6CBB92457A0 /* NetBirdKit in Frameworks */ = {isa = PBXBuildFile; productRef = 324D84BF600A0704C1C832F2 /* NetBirdKit */; };
 		E91612195523472AFC1DA102 /* ServerRecord.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1194D061B4BB448D4A0CBE32 /* ServerRecord.swift */; };
+		F2DFE4F7A18506935C2470E6 /* PrivacyShield.swift in Sources */ = {isa = PBXBuildFile; fileRef = FBE9DEF0FF26ED0A2B82FCEC /* PrivacyShield.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -48,6 +56,9 @@
 		197B646C35B257762CF6885E /* CertificatePins.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CertificatePins.swift; sourceTree = "<group>"; };
 		19F9F0E668C4231F4B8B7E0E /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
 		1EF66877634A955AB7A7E874 /* CredentialStoreTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CredentialStoreTests.swift; sourceTree = "<group>"; };
+		2A11AE30BE5C5FA19CCE062F /* AppModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppModel.swift; sourceTree = "<group>"; };
+		33C85E9784098A2F222443D5 /* TestApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TestApp.swift; sourceTree = "<group>"; };
+		33DDA812C4383354678EC874 /* RootView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RootView.swift; sourceTree = "<group>"; };
 		34E16A1E5F9202C6D22D1700 /* TestServerTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TestServerTests.swift; sourceTree = "<group>"; };
 		4870B9AD2B11AF0344A1C6DC /* NetBirdKit */ = {isa = PBXFileReference; lastKnownFileType = folder; name = NetBirdKit; path = Packages/NetBirdKit; sourceTree = SOURCE_ROOT; };
 		6A314595E758039909954772 /* ErrorView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ErrorView.swift; sourceTree = "<group>"; };
@@ -57,16 +68,21 @@
 		7B23B50A4ECC1532C50733B2 /* CertificatePinsTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CertificatePinsTests.swift; sourceTree = "<group>"; };
 		86E040A25940478A9424EF61 /* CarnelianApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CarnelianApp.swift; sourceTree = "<group>"; };
 		918931B19F65BE639508F029 /* ErrorTextTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ErrorTextTests.swift; sourceTree = "<group>"; };
+		96E97892D37EACA1F72EE844 /* AppLock.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppLock.swift; sourceTree = "<group>"; };
 		A2424E3E7000685E2671AF18 /* ConfirmChange.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ConfirmChange.swift; sourceTree = "<group>"; };
 		A898DD43EB31B957FD08DBAB /* ServerListStoreTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ServerListStoreTests.swift; sourceTree = "<group>"; };
 		A93F15CA7816FCDD8FB25F2F /* SafeLog.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SafeLog.swift; sourceTree = "<group>"; };
 		B13459438AA54707B8AB1231 /* CarnelianTests.xctest */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.cfbundle; path = CarnelianTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		D1302D55AF3747B3E2FBE8D8 /* StatusLabel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StatusLabel.swift; sourceTree = "<group>"; };
 		D7C6AB48C953CC372F4E12BC /* Localizable.xcstrings */ = {isa = PBXFileReference; lastKnownFileType = text.json.xcstrings; path = Localizable.xcstrings; sourceTree = "<group>"; };
+		D884487305D93C928261AAE0 /* PrivacyShieldTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PrivacyShieldTests.swift; sourceTree = "<group>"; };
 		DEF3B8F7D8ADA35AB722D88F /* Theme.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Theme.swift; sourceTree = "<group>"; };
 		E3AAF219CB28F3DF8676F430 /* CredentialStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CredentialStore.swift; sourceTree = "<group>"; };
 		E5D9C5E3C8CFB2F9CC064D42 /* FakeKeychain.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FakeKeychain.swift; sourceTree = "<group>"; };
 		EAA14D79616632EAD3885CE7 /* Carnelian.app */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.application; path = Carnelian.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		F6CEAA784977D00996AEFCE4 /* AppLockTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppLockTests.swift; sourceTree = "<group>"; };
+		F76DA2FA225CEFE6BAFACE00 /* InfoPlist.xcstrings */ = {isa = PBXFileReference; lastKnownFileType = text.json.xcstrings; path = InfoPlist.xcstrings; sourceTree = "<group>"; };
+		FBE9DEF0FF26ED0A2B82FCEC /* PrivacyShield.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PrivacyShield.swift; sourceTree = "<group>"; };
 		FE6FAD5B2FDDA3206FB10A72 /* Card.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Card.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
@@ -96,9 +112,12 @@
 				A607855DFF61A5A24EEA957A /* Components */,
 				BCF7504BCC833C90CC99A602 /* Security */,
 				FA52C438644E81F893D16A41 /* Servers */,
+				2A11AE30BE5C5FA19CCE062F /* AppModel.swift */,
 				19F9F0E668C4231F4B8B7E0E /* Assets.xcassets */,
 				86E040A25940478A9424EF61 /* CarnelianApp.swift */,
+				F76DA2FA225CEFE6BAFACE00 /* InfoPlist.xcstrings */,
 				D7C6AB48C953CC372F4E12BC /* Localizable.xcstrings */,
+				33DDA812C4383354678EC874 /* RootView.swift */,
 				A93F15CA7816FCDD8FB25F2F /* SafeLog.swift */,
 				DEF3B8F7D8ADA35AB722D88F /* Theme.swift */,
 			);
@@ -128,9 +147,11 @@
 		BCF7504BCC833C90CC99A602 /* Security */ = {
 			isa = PBXGroup;
 			children = (
+				96E97892D37EACA1F72EE844 /* AppLock.swift */,
 				197B646C35B257762CF6885E /* CertificatePins.swift */,
 				E3AAF219CB28F3DF8676F430 /* CredentialStore.swift */,
 				05A469EDD965C78DBA720701 /* Keychain.swift */,
+				FBE9DEF0FF26ED0A2B82FCEC /* PrivacyShield.swift */,
 			);
 			path = Security;
 			sourceTree = "<group>";
@@ -138,13 +159,16 @@
 		D0EA4BC9FD4BDC323B4CC19E /* CarnelianTests */ = {
 			isa = PBXGroup;
 			children = (
+				F6CEAA784977D00996AEFCE4 /* AppLockTests.swift */,
 				7B23B50A4ECC1532C50733B2 /* CertificatePinsTests.swift */,
 				7A4C9D5D250F13E79BB35929 /* ConfirmChangeTests.swift */,
 				1EF66877634A955AB7A7E874 /* CredentialStoreTests.swift */,
 				918931B19F65BE639508F029 /* ErrorTextTests.swift */,
 				E5D9C5E3C8CFB2F9CC064D42 /* FakeKeychain.swift */,
 				790090D71624DA1AB919B86D /* PlainTextTests.swift */,
+				D884487305D93C928261AAE0 /* PrivacyShieldTests.swift */,
 				A898DD43EB31B957FD08DBAB /* ServerListStoreTests.swift */,
+				33C85E9784098A2F222443D5 /* TestApp.swift */,
 				34E16A1E5F9202C6D22D1700 /* TestServerTests.swift */,
 			);
 			path = CarnelianTests;
@@ -258,6 +282,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				17B9A09575A0731F6A124C00 /* Assets.xcassets in Resources */,
+				D40AA1BE5D3D55CD733031F1 /* InfoPlist.xcstrings in Resources */,
 				DCDDA1A89DD9C7B0CFDE861B /* Localizable.xcstrings in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
@@ -269,13 +294,16 @@
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				56184D568FAA81186BC93337 /* AppLockTests.swift in Sources */,
 				5BF70272378052CABA36FB43 /* CertificatePinsTests.swift in Sources */,
 				D37380260A608F2CC24873A7 /* ConfirmChangeTests.swift in Sources */,
 				374B904524CFB8DBF86AAD39 /* CredentialStoreTests.swift in Sources */,
 				843860500023422D77F10AF4 /* ErrorTextTests.swift in Sources */,
 				B2CC2EFD955B9F2B02B1C690 /* FakeKeychain.swift in Sources */,
 				B5E2AB7674B1EA8680EE6CA0 /* PlainTextTests.swift in Sources */,
+				D63A43F2EFF2B124E5983D04 /* PrivacyShieldTests.swift in Sources */,
 				7611BCC02B20B337A6158D5B /* ServerListStoreTests.swift in Sources */,
+				906C431E636EA39FB1594D4D /* TestApp.swift in Sources */,
 				4362557C76F5B40007FA43F2 /* TestServerTests.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
@@ -284,6 +312,8 @@
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				453BA608E2D9B16AC9D30AE5 /* AppLock.swift in Sources */,
+				A99BF99134A949D724B8AD29 /* AppModel.swift in Sources */,
 				C1F90DDE252C005F503696AC /* Card.swift in Sources */,
 				356AC656E1290EC44EEA489C /* CarnelianApp.swift in Sources */,
 				220B6D445CFBC05E0353839C /* CertificatePins.swift in Sources */,
@@ -291,6 +321,8 @@
 				16C172F665632C20FC80D828 /* CredentialStore.swift in Sources */,
 				9134CFDD0FA6191FBD1D6731 /* ErrorView.swift in Sources */,
 				8D5CCD97FCA3AEFFC3F38DEA /* Keychain.swift in Sources */,
+				F2DFE4F7A18506935C2470E6 /* PrivacyShield.swift in Sources */,
+				55A01AD2B6E527822C572DE3 /* RootView.swift in Sources */,
 				9111D817F35420F5D69C6CDA /* SafeLog.swift in Sources */,
 				6738A9438FAD337B53C4B7C9 /* ServerListStore.swift in Sources */,
 				E91612195523472AFC1DA102 /* ServerRecord.swift in Sources */,

@@ -1,0 +1,142 @@
+import LocalAuthentication
+import SwiftUI
+import Testing
+import UIKit
+@testable import Carnelian
+
+/// The shield in the scene the tests run in, driven by the notifications iOS sends.
+@Suite(.timeLimit(.minutes(1)))
+struct PrivacyShieldTests {
+    private let center = NotificationCenter()
+    private let scene: UIWindowScene
+    private let app: TestApp
+    private let shield: PrivacyShield
+
+    init() throws {
+        scene = try #require(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first)
+        app = try TestApp([server("home")])
+        shield = PrivacyShield(model: app.model, center: center)
+    }
+
+    private func post(_ name: Notification.Name) { center.post(name: name, object: scene) }
+
+    private func connect() throws -> UIWindow {
+        post(UIScene.willConnectNotification)
+        return try #require(shield.window(for: scene))
+    }
+
+    private func leave(for duration: Duration) {
+        post(UIScene.willDeactivateNotification)
+        center.post(name: UIApplication.didEnterBackgroundNotification, object: nil)
+        app.wait(duration)
+    }
+
+    @Test func coversWheneverTheSceneIsNotActive() async throws {
+        await app.model.unlock()
+        let cover = try connect()
+        #expect(!cover.isHidden)
+        post(UIScene.didActivateNotification)
+        #expect(cover.isHidden)
+        post(UIScene.willDeactivateNotification)
+        #expect(!cover.isHidden)
+        post(UIScene.didActivateNotification)
+        #expect(cover.isHidden)
+    }
+
+    @Test func liesAboveEverythingAndLetsNothingThrough() throws {
+        let cover = try connect()
+        #expect(cover.windowLevel > .alert)
+        #expect(cover.backgroundColor?.cgColor.alpha == 1)
+        #expect(cover.frame == scene.effectiveGeometry.coordinateSpace.bounds)
+        #expect(cover.rootViewController?.view.accessibilityViewIsModal == true)
+    }
+
+    /// iOS draws the keyboard above every window, with suggestions for what was typed.
+    @Test func takesTheKeyboardAwayAndGivesItBack() async throws {
+        await app.model.unlock()
+        let cover = try connect()
+        post(UIScene.didActivateNotification)
+        let content = UIWindow(windowScene: scene)
+        let field = UITextField()
+        content.rootViewController = UIViewController()
+        content.rootViewController?.view.addSubview(field)
+        content.makeKeyAndVisible()
+        #expect(field.becomeFirstResponder())
+
+        post(UIScene.willDeactivateNotification)
+        #expect(cover.isKeyWindow)
+        post(UIScene.didActivateNotification)
+        #expect(content.isKeyWindow)
+        #expect(field.isFirstResponder)
+        content.isHidden = true
+    }
+
+    @Test func aLongTripEndsAtTheLockScreen() async throws {
+        await app.model.unlock()
+        let cover = try connect()
+        post(UIScene.didActivateNotification)
+        leave(for: .seconds(60))
+        center.post(name: UIApplication.willEnterForegroundNotification, object: nil)
+        #expect(app.model.phase.text == "locked")
+        #expect(!cover.isHidden)
+        app.authenticator.outcome = .cancelled
+        post(UIScene.didActivateNotification)
+        #expect(!cover.isHidden)
+    }
+
+    /// The scene may become active without the app's notice having arrived.
+    @Test func theLockIsDecidedBeforeTheContentShows() async throws {
+        await app.model.unlock()
+        let cover = try connect()
+        post(UIScene.didActivateNotification)
+        leave(for: .seconds(60))
+        post(UIScene.didActivateNotification)
+        #expect(app.model.phase.text == "locked")
+        #expect(!cover.isHidden)
+    }
+
+    @Test func aShortTripShowsTheContentAgain() async throws {
+        await app.model.unlock()
+        let cover = try connect()
+        post(UIScene.didActivateNotification)
+        leave(for: .seconds(59))
+        #expect(!cover.isHidden)
+        center.post(name: UIApplication.willEnterForegroundNotification, object: nil)
+        #expect(!cover.isHidden)
+        post(UIScene.didActivateNotification)
+        #expect(cover.isHidden)
+        #expect(app.model.phase.text == "ready home user-one")
+    }
+
+    @Test func asksOnceWhenTheLockScreenAppears() async throws {
+        app.authenticator.outcome = .cancelled
+        let cover = try connect()
+        #expect(app.authenticator.contexts.isEmpty)
+        post(UIScene.didActivateNotification)
+        await app.authenticator.gate.waitForArrival()
+        // Face ID takes the scene's focus and gives it back.
+        for _ in 0..<3 {
+            post(UIScene.willDeactivateNotification)
+            post(UIScene.didActivateNotification)
+        }
+        try await Task.sleep(for: .milliseconds(100))
+        #expect(app.authenticator.contexts.count == 1)
+        #expect(!cover.isHidden)
+    }
+
+    @Test func goesOnceUnlockedAndComesBackWithTheLock() async throws {
+        let cover = try connect()
+        post(UIScene.didActivateNotification)
+        await wait { cover.isHidden }
+        #expect(app.model.phase.text != "locked")
+        app.model.lock()
+        await wait { !cover.isHidden }
+        #expect(app.model.phase.text == "locked")
+    }
+
+    @Test func aClosedSceneLetsItsWindowGo() throws {
+        _ = try connect()
+        post(UIScene.didDisconnectNotification)
+        #expect(shield.window(for: scene) == nil)
+    }
+}

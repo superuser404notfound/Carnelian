@@ -1,0 +1,198 @@
+import Foundation
+import LocalAuthentication
+import NetBirdKit
+import Security
+import Synchronization
+import Testing
+@testable import Carnelian
+
+let secret = StoredLogin(secret: "nbp_secret", tokenID: nil, expiresAt: nil)
+
+func server(_ name: String, at host: String? = nil) throws -> ServerRecord {
+    ServerRecord(id: UUID(), name: name, address: try ServerAddress(parsing: host ?? "\(name).example.com"))
+}
+
+/// Holds callers until it is opened, so a test decides when an answer arrives.
+final class Gate {
+    private(set) var arrivals = 0
+    private var isOpen = true
+    private var waiting: [CheckedContinuation<Void, Never>] = []
+
+    func close() { isOpen = false }
+
+    func open() {
+        isOpen = true
+        waiting.forEach { $0.resume() }
+        waiting = []
+    }
+
+    func pass() async {
+        arrivals += 1
+        if isOpen { return }
+        await withCheckedContinuation { waiting.append($0) }
+    }
+
+    func waitForArrival(_ count: Int = 1) async {
+        await wait { arrivals >= count }
+    }
+}
+
+/// Gives up after a while, so a broken app fails a test instead of stopping all of them.
+func wait(_ isDone: () -> Bool) async {
+    let end = ContinuousClock.now + .seconds(5)
+    while !isDone() {
+        guard ContinuousClock.now < end else {
+            Issue.record("Waited in vain")
+            return
+        }
+        try? await Task.sleep(for: .milliseconds(2))
+    }
+}
+
+final class FakeAuthenticator: Authenticating {
+    var outcome = AuthenticationOutcome.success
+    let gate = Gate()
+    private(set) var contexts: [LAContext] = []
+
+    func authenticate(_ context: LAContext) async -> AuthenticationOutcome {
+        contexts.append(context)
+        let outcome = outcome
+        await gate.pass()
+        return outcome
+    }
+}
+
+nonisolated final class FakeCredentials: CredentialStoring {
+    private struct State {
+        var logins: [ServerAddress: StoredLogin] = [:]
+        var failure: CredentialError?
+        var loads: [ObjectIdentifier] = []
+        var saveCount = 0
+        var deleteCount = 0
+    }
+
+    private let state = Mutex(State())
+    let gate: Gate
+
+    init(gate: Gate) { self.gate = gate }
+
+    var loads: [ObjectIdentifier] { state.withLock { $0.loads } }
+    var saveCount: Int { state.withLock { $0.saveCount } }
+    var deleteCount: Int { state.withLock { $0.deleteCount } }
+    func put(_ login: StoredLogin?, for address: ServerAddress) { state.withLock { $0.logins[address] = login } }
+    func fail(_ failure: CredentialError?) { state.withLock { $0.failure = failure } }
+
+    func save(_ login: StoredLogin, for address: ServerAddress) throws(CredentialError) {
+        state.withLock {
+            $0.saveCount += 1
+            $0.logins[address] = login
+        }
+    }
+
+    func load(for address: ServerAddress, context: LAContext) async throws(CredentialError) -> StoredLogin? {
+        let context = ObjectIdentifier(context)
+        let (login, failure) = state.withLock {
+            $0.loads.append(context)
+            return ($0.logins[address], $0.failure)
+        }
+        await gate.pass()
+        if let failure { throw failure }
+        return login
+    }
+
+    func delete(for address: ServerAddress) throws(CredentialError) {
+        state.withLock {
+            $0.deleteCount += 1
+            $0.logins[address] = nil
+        }
+    }
+}
+
+nonisolated final class FakeTransport: HTTPTransport {
+    private let state = Mutex((status: 200, body: #"{"id":"user-one"}"#, hosts: [String]()))
+    let gate: Gate
+
+    init(gate: Gate) { self.gate = gate }
+
+    var hosts: [String] { state.withLock { $0.hosts } }
+    func answer(_ status: Int, _ body: String = "{}") { state.withLock { ($0.status, $0.body) = (status, body) } }
+
+    func send(_ request: URLRequest) async throws -> (Data, HTTPURLResponse) {
+        let url = try #require(request.url)
+        let (status, body) = state.withLock {
+            $0.hosts.append(url.host() ?? "")
+            return ($0.status, $0.body)
+        }
+        await gate.pass()
+        let response = try #require(HTTPURLResponse(url: url, statusCode: status, httpVersion: nil, headerFields: nil))
+        return (Data(body.utf8), response)
+    }
+}
+
+/// An app with its own keychain, settings and clock.
+final class TestApp {
+    let suite = "AppLockTests.\(UUID())"
+    let defaults: UserDefaults
+    let keychain = FakeKeychain()
+    let authenticator = FakeAuthenticator()
+    let credentials: FakeCredentials
+    let transport: FakeTransport
+    let list: ServerListStore
+    private(set) var clock = ContinuousClock.now
+    private(set) lazy var model = makeModel()
+
+    /// The servers get a login unless they are in `signedOut`.
+    init(_ servers: [ServerRecord] = [], signedOut: [ServerRecord] = [], delay: LockDelay? = nil) throws {
+        defaults = try #require(UserDefaults(suiteName: suite))
+        credentials = FakeCredentials(gate: Gate())
+        transport = FakeTransport(gate: Gate())
+        list = ServerListStore(credentials: credentials, keychain: keychain, defaults: defaults)
+        for server in servers + signedOut { try list.add(server) }
+        for server in servers { credentials.put(secret, for: server.address) }
+        if let delay { delay.store(in: defaults) }
+    }
+
+    isolated deinit { defaults.removePersistentDomain(forName: suite) }
+
+    func makeModel() -> AppModel {
+        AppModel(
+            servers: list,
+            credentials: credentials,
+            authenticator: authenticator,
+            transport: { [transport] _ in transport },
+            defaults: defaults,
+            now: { [unowned self] in clock }
+        )
+    }
+
+    func wait(_ duration: Duration) { clock = clock.advanced(by: duration) }
+
+    func goAway(for duration: Duration) {
+        model.didEnterBackground()
+        wait(duration)
+        model.willEnterForeground()
+    }
+
+    func breakKeychain() { keychain.fail { _, _ in errSecInteractionNotAllowed } }
+}
+
+extension AppModel.Phase {
+    /// Phases with a session cannot be compared, so tests compare this.
+    var text: String {
+        switch self {
+        case .noServer: "noServer"
+        case .locked: "locked"
+        case .storageUnreadable: "storageUnreadable"
+        case .signedOut(let server): "signedOut \(server.name)"
+        case .connecting(let server): "connecting \(server.name)"
+        case .failed(let server, let error): "failed \(server.name) \(error)"
+        case .ready(let session): "ready \(session.server.name) \(session.user.id)"
+        }
+    }
+}
+
+func isInvalidated(_ context: LAContext) -> Bool {
+    var error: NSError?
+    _ = context.canEvaluatePolicy(.deviceOwnerAuthentication, error: &error)
+    return error?.code == LAError.invalidContext.rawValue
+}
