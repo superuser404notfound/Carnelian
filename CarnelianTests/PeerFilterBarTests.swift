@@ -95,8 +95,7 @@ struct PeerFilterBarTests {
         choice.column = .detail
         try await Task.sleep(for: .seconds(1.5))
         choice.column = .content
-        // Longer than a second and a half on a busy Mac.
-        await wait { (bar(in: window)?.contentOffset.x ?? 0) > 300 }
+        try await Task.sleep(for: .seconds(1.5))
         #expect(try #require(bar(in: window)).contentOffset.x > 300)
     }
 }
