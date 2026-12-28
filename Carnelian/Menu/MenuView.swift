@@ -37,7 +37,10 @@ struct MenuView: View {
             Group {
                 switch area {
                 case .peers?:
-                    PeersView(peers: peers, filter: $filter, selected: width == .compact ? nil : peerID, open: open(peer:))
+                    PeersView(
+                        peers: peers, filter: $filter, selected: width == .compact ? nil : peerID,
+                        isCovered: width == .compact && column != .content, open: open(peer:)
+                    )
                 case .users?, .groups?, .policies?, .setupKeys?, nil:
                     MessageView(symbol: "hand.raised", title: Self.nothingToShow)
                 }

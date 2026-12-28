@@ -61,7 +61,7 @@ struct ConnectView: View {
                 }
                 .foregroundStyle(Theme.ink)
                 .padding(24)
-                .frame(maxWidth: 520)
+                .frame(maxWidth: 520, alignment: .leading)
                 .frame(maxWidth: .infinity)
             }
             .scrollBounceBehavior(.basedOnSize)
@@ -411,7 +411,7 @@ struct TokenHelpView: View {
                 }
                 .foregroundStyle(Theme.ink)
                 .padding(24)
-                .frame(maxWidth: 520)
+                .frame(maxWidth: 520, alignment: .leading)
                 .frame(maxWidth: .infinity)
             }
             .scrollBounceBehavior(.basedOnSize)

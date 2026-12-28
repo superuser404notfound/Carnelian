@@ -20,7 +20,7 @@ struct ConnectProblemText {
             advice = LocalizedStringResource("Carnelian never sends a login without encryption. Leave out http:// or write https:// instead.", comment: "Error advice for an address that starts with http://.")
         case .address(.invalid):
             title = LocalizedStringResource("This is not a server address", comment: "Error title. The typed address cannot be read.")
-            advice = LocalizedStringResource("Write it like netbird.example.com or 192.168.1.10:8443.", comment: "Error advice for an address that cannot be read. Keep the examples.")
+            advice = LocalizedStringResource("Write it like \("netbird.example.com".withBreakPoints) or \("192.168.1.10:8443".withBreakPoints).", comment: "Error advice for an address that cannot be read. The placeholders are examples, netbird.example.com and 192.168.1.10:8443.")
         case .setupRequired:
             title = LocalizedStringResource("This server is not set up yet", comment: "Error title. The NetBird server has no first user yet.")
             advice = LocalizedStringResource("Finish the setup in the web dashboard, then come back.", comment: "Error advice for a NetBird server without a first user.")

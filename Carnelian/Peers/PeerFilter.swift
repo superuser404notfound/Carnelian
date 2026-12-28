@@ -2,7 +2,7 @@ import Foundation
 import NetBirdKit
 
 struct PeerFilter: Equatable {
-    enum Status: CaseIterable {
+    nonisolated enum Status: CaseIterable {
         case online, offline, loginExpired
     }
 

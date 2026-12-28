@@ -1097,8 +1097,16 @@
     "With the browser" : {
       "comment" : "A way to sign in."
     },
-    "Write it like netbird.example.com or 192.168.1.10:8443." : {
-      "comment" : "Error advice for an address that cannot be read. Keep the examples."
+    "Write it like %@ or %@." : {
+      "comment" : "Error advice for an address that cannot be read. The placeholders are examples, netbird.example.com and 192.168.1.10:8443.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Write it like %1$@ or %2$@."
+          }
+        }
+      }
     },
     "You are signed in" : {
       "comment" : "Title of the last step."

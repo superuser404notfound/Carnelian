@@ -246,7 +246,7 @@ struct Page<Content: View>: View {
             VStack(alignment: .leading, spacing: spacing) { content }
                 .foregroundStyle(Theme.ink)
                 .padding(24)
-                .frame(maxWidth: 520)
+                .frame(maxWidth: 520, alignment: .leading)
                 .frame(maxWidth: .infinity)
         }
         .scrollBounceBehavior(.basedOnSize)

@@ -11,6 +11,7 @@ struct PeerView: View {
     let close: () -> Void
     @State private var model: PeerDetailModel
     @State private var warning: ChangeWarning?
+    @State private var position = ScrollPosition()
 
     init(id: Peer.ID, peers: PeerStore, session: ServerSession, isAlone: Bool, close: @escaping () -> Void) {
         self.peers = peers
@@ -45,7 +46,11 @@ struct PeerView: View {
         // Not before the question is off the screen, it would be left without its page.
         .onChange(of: model.isDeleted && warning == nil) { if model.isDeleted, warning == nil { close() } }
         .onChange(of: model.noticeCount) {
-            if let report = model.report, !report.isEmpty { announce([report.title] + report.sentences) }
+            if let report = model.report, !report.isEmpty {
+                // It stands there, and "Edit" can be tapped from anywhere on the page.
+                withAnimation { position.scrollTo(edge: .top) }
+                announce([report.title] + report.sentences)
+            }
             if let text = model.deleteProblem.map(ErrorText.init) { announce([Self.notDeleted, text.advice]) }
         }
         .task { await model.loadUserName() }
@@ -88,6 +93,7 @@ struct PeerView: View {
             }
             if rights.deletes { delete }
         }
+        .scrollPosition($position)
         .refreshable { await model.refresh() }
         .toolbar {
             if rights.changesPeers && peer.isEditable || rights.changesGroups {

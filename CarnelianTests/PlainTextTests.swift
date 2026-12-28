@@ -19,6 +19,20 @@ struct PlainTextTests {
         #expect(try pixels(Text(plain: resource)) == pixels(Text(verbatim: "Delete \(name)?")))
     }
 
+    /// The hyphen would look like a part of the name.
+    @Test func aNameIsNeverHyphenated() throws {
+        func pixels(_ text: Text) throws -> Data {
+            let view = text.font(.body).dynamicTypeSize(.accessibility5).foregroundStyle(.black).frame(width: 314, alignment: .leading)
+            return try #require(ImageRenderer(content: view).uiImage?.pngData())
+        }
+        let name = "peer-one.netbird.selfhosted"
+        let lines = "peer-one.\nnetbird.\nselfhosted"
+        #expect(try pixels(Text(verbatim: name.withBreakPoints)) != pixels(Text(verbatim: lines)))
+        #expect(try pixels(Text(name: name)) == pixels(Text(verbatim: lines)))
+        let resource: LocalizedStringResource = "\(name.withBreakPoints) everything"
+        #expect(try pixels(Text(plain: resource)) == pixels(Text(verbatim: lines + "\neverything")))
+    }
+
     /// Without this the test above could pass because the two renders never differ.
     @Test func formattingWouldBeSeen() throws {
         #expect(try pixels(Text(LocalizedStringKey("Delete **x**?"))) != pixels(Text(verbatim: "Delete **x**?")))

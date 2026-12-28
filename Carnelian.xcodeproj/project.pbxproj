@@ -18,6 +18,7 @@
 		2597E590678156D0B8C4E7D5 /* PeerQuestions.swift in Sources */ = {isa = PBXBuildFile; fileRef = FEC237EA75A68E99FC5BC935 /* PeerQuestions.swift */; };
 		2776661CBA2C67D053F2DAD9 /* ConnectProblem.swift in Sources */ = {isa = PBXBuildFile; fileRef = 353E378BEE69649F2992C55E /* ConnectProblem.swift */; };
 		294EC9CA806A787108DE86D7 /* BrowserLogin.swift in Sources */ = {isa = PBXBuildFile; fileRef = A3C145B6B3FCC5CCBC359518 /* BrowserLogin.swift */; };
+		299AB787958B653562759F63 /* PeerFilterBarTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = FB8D417181A77A72B73C7E9E /* PeerFilterBarTests.swift */; };
 		2E25E723D87492018B7C9497 /* PeerListModelTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = E283FDECADA5D2B5D6F765CD /* PeerListModelTests.swift */; };
 		30F462396F43F7191FF6EF7F /* LoginSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3AD923A2F5D990C573547FB7 /* LoginSheet.swift */; };
 		356AC656E1290EC44EEA489C /* CarnelianApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 86E040A25940478A9424EF61 /* CarnelianApp.swift */; };
@@ -159,6 +160,7 @@
 		F76DA2FA225CEFE6BAFACE00 /* InfoPlist.xcstrings */ = {isa = PBXFileReference; lastKnownFileType = text.json.xcstrings; path = InfoPlist.xcstrings; sourceTree = "<group>"; };
 		F82181E8FD49D5797B3FE8B8 /* SessionReads.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SessionReads.swift; sourceTree = "<group>"; };
 		F8B4671FBABAD32284B213C8 /* RedirectListener.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RedirectListener.swift; sourceTree = "<group>"; };
+		FB8D417181A77A72B73C7E9E /* PeerFilterBarTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PeerFilterBarTests.swift; sourceTree = "<group>"; };
 		FBE9DEF0FF26ED0A2B82FCEC /* PrivacyShield.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PrivacyShield.swift; sourceTree = "<group>"; };
 		FE6FAD5B2FDDA3206FB10A72 /* Card.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Card.swift; sourceTree = "<group>"; };
 		FEC237EA75A68E99FC5BC935 /* PeerQuestions.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PeerQuestions.swift; sourceTree = "<group>"; };
@@ -310,6 +312,7 @@
 				E5D9C5E3C8CFB2F9CC064D42 /* FakeKeychain.swift */,
 				DE75A2AAE42B908E203601D9 /* MenuTests.swift */,
 				E80B8766F617443C8987C1D2 /* PeerEditModelTests.swift */,
+				FB8D417181A77A72B73C7E9E /* PeerFilterBarTests.swift */,
 				E283FDECADA5D2B5D6F765CD /* PeerListModelTests.swift */,
 				F236731FDA4F8ED6A81DB0BA /* PeerTestSupport.swift */,
 				790090D71624DA1AB919B86D /* PlainTextTests.swift */,
@@ -454,6 +457,7 @@
 				B2CC2EFD955B9F2B02B1C690 /* FakeKeychain.swift in Sources */,
 				A6700F5A4F98A259954B9BF0 /* MenuTests.swift in Sources */,
 				196ECC16A59BCDD4CF7F1800 /* PeerEditModelTests.swift in Sources */,
+				299AB787958B653562759F63 /* PeerFilterBarTests.swift in Sources */,
 				2E25E723D87492018B7C9497 /* PeerListModelTests.swift in Sources */,
 				9DE12C40E27C771286A37CCC /* PeerTestSupport.swift in Sources */,
 				B5E2AB7674B1EA8680EE6CA0 /* PlainTextTests.swift in Sources */,

@@ -19,16 +19,29 @@ extension Text {
     /// A resource with every argument taken literally. `Text(resource)` reads Markdown and links in the
     /// arguments too, and names come from the server.
     init(plain resource: LocalizedStringResource) {
-        self.init(breaking: String(localized: resource))
+        let text = String(localized: resource)
+        var styled = AttributedString(text)
+        // Every address and name with a place to wrap in it.
+        for word in text.ranges(of: /[^\s\x{200B}]*\x{200B}\S*/) {
+            if let range = Range(word, in: styled) { styled[range].languageIdentifier = Self.noLanguage }
+        }
+        self.init(styled, spoken: text)
     }
 
     /// A name or an address, with places to wrap. VoiceOver reads the text without them.
     init(name: String) {
-        self.init(breaking: name.withBreakPoints)
+        let text = name.withBreakPoints
+        var styled = AttributedString(text)
+        styled.languageIdentifier = Self.noLanguage
+        self.init(styled, spoken: text)
     }
 
-    private init(breaking text: String) {
-        self = Text(verbatim: text).accessibilityLabel(Text(verbatim: text.replacing(String.breakPoint, with: "")))
+    /// "No linguistic content". In any language iOS hyphenates a word that does not fit, and in a name that hyphen
+    /// looks like a part of it.
+    private static let noLanguage = "zxx"
+
+    private init(_ styled: AttributedString, spoken text: String) {
+        self = Text(styled).accessibilityLabel(Text(verbatim: text.replacing(String.breakPoint, with: "")))
     }
 }
 
