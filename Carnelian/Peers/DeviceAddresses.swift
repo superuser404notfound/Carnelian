@@ -4,13 +4,16 @@ import Foundation
 /// The addresses of this device in a VPN. They are only compared here and never leave the device.
 nonisolated enum DeviceAddresses {
     /// Of the utun interfaces, where every VPN app has its address.
-    static func tunnels() -> Set<String> {
+    static func tunnels() -> Set<String> { addresses(ofInterfaces: "utun") }
+
+    /// Of all interfaces whose name starts like this.
+    static func addresses(ofInterfaces prefix: String) -> Set<String> {
         var first: UnsafeMutablePointer<ifaddrs>?
         guard getifaddrs(&first) == 0 else { return [] }
         defer { freeifaddrs(first) }
         var found: Set<String> = []
         for entry in sequence(first: first, next: { $0?.pointee.ifa_next }) {
-            guard let interface = entry?.pointee, String(cString: interface.ifa_name).hasPrefix("utun"),
+            guard let interface = entry?.pointee, String(cString: interface.ifa_name).hasPrefix(prefix),
                   let address = interface.ifa_addr else { continue }
             var text = [CChar](repeating: 0, count: Int(NI_MAXHOST))
             guard [AF_INET, AF_INET6].contains(Int32(address.pointee.sa_family)),

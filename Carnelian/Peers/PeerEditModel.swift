@@ -20,6 +20,10 @@ import Observation
         case error(APIError)
         /// The server's data did not fit the form, and it does not say which part.
         case nothingSaved
+        /// The server refused the rest, but has these new addresses.
+        case onlyAddressSaved([String], APIError)
+        /// The server refused something, and nobody knows whether it took the new address before that.
+        case addressUnknown(APIError)
     }
 
     var name: String
@@ -42,6 +46,8 @@ import Observation
     @ObservationIgnored let fields: Set<Field>
     /// Nil if it is not certain which groups the peer is in. Then they cannot be changed.
     @ObservationIgnored let groupsBefore: Set<String>?
+    /// Why the groups are missing.
+    @ObservationIgnored let groupsProblem: APIError?
     /// For the choice, by name.
     @ObservationIgnored let groups: [NetBirdGroup]
 
@@ -58,6 +64,7 @@ import Observation
         groups: ModelList<NetBirdGroup>?,
         repository: PeerRepository,
         policies: ModelList<Policy>? = nil,
+        groupsProblem: APIError? = nil,
         ownAddresses: Set<String> = [],
         reload: @escaping () async -> Peer? = { nil }
     ) {
@@ -65,6 +72,7 @@ import Observation
         self.repository = repository
         self.ownAddresses = ownAddresses
         self.reload = reload
+        self.groupsProblem = groupsProblem
         surroundings = PeerSurroundings(groups: groups, policies: policies)
         self.groups = (groups?.items ?? []).sorted {
             PeerListModel.isOrdered($0.displayName, $1.displayName) ?? ($0.id < $1.id)
@@ -105,14 +113,20 @@ import Observation
         }
     }
 
-    private func entered(_ field: Field) -> JSONValue {
-        switch field {
-        case .name: .string(Self.trimmed(name))
-        case .ip: .string(Self.trimmed(ip))
-        case .ipv6: .string(Self.trimmed(ipv6))
-        case .ssh: .bool(isSSHEnabled)
-        case .loginExpiration: .bool(isLoginExpirationEnabled)
-        case .inactivityExpiration: .bool(isInactivityExpirationEnabled)
+    /// Nil if it is as the server had it. An empty text and a missing one are the same.
+    private func edit(_ field: Field) -> JSONValue? {
+        func change(_ text: String, _ old: String?) -> JSONValue? {
+            let (old, new) = (old ?? "", Self.trimmed(text))
+            return text == old || new == old ? nil : .string(new)
+        }
+        func change(_ isOn: Bool, _ old: Bool?) -> JSONValue? { isOn == old ? nil : .bool(isOn) }
+        return switch field {
+        case .name: change(name, original.name)
+        case .ip: change(ip, original.ip)
+        case .ipv6: change(ipv6, original.ipv6)
+        case .ssh: change(isSSHEnabled, original.isSSHEnabled)
+        case .loginExpiration: change(isLoginExpirationEnabled, original.isLoginExpirationEnabled)
+        case .inactivityExpiration: change(isInactivityExpirationEnabled, original.isInactivityExpirationEnabled)
         }
     }
 
@@ -121,7 +135,7 @@ import Observation
     /// Only what the user changed.
     var edits: [String: JSONValue] {
         var edits: [String: JSONValue] = [:]
-        for field in fields where entered(field) != Self.value(of: field, in: original) { edits[field.rawValue] = entered(field) }
+        for field in fields { edits[field.rawValue] = edit(field) }
         return edits
     }
 
@@ -196,7 +210,7 @@ import Observation
 
     /// Goes through to the end, also when the app locks meanwhile. Only the reload is a read and may bring nothing.
     func save() async {
-        guard !isSaving, report == nil else { return }
+        guard !isSaving, report == nil, invalid.isEmpty else { return }
         isSaving = true
         defer { isSaving = false }
         problem = nil
@@ -214,7 +228,7 @@ import Observation
                 case .outcomeUnknown: isUnknown = true
                 }
             } catch {
-                problem = .error(error)
+                problem = await refusal(error, edits)
                 return
             }
         }
@@ -241,17 +255,41 @@ import Observation
         report = makeReport(isUnknown: isUnknown, groupResult: groupResult, reloaded: await reload())
     }
 
+    /// NetBird 0.86.0 saves a new address first. If it then refuses another field, the address stays changed.
+    private func refusal(_ error: APIError, _ edits: [String: JSONValue]) async -> Problem {
+        let addresses = [Field.ip, .ipv6].filter { edits[$0.rawValue] != nil }
+        switch error {
+        case .rejected, .serverFailure: break
+        // Nothing was sent, or the server did not look at it.
+        default: return .error(error)
+        }
+        guard !addresses.isEmpty else { return .error(error) }
+        guard let now = await reload() else { return .addressUnknown(error) }
+        // By value, because the server writes an address its own way.
+        func normalized(_ value: JSONValue?) -> String? {
+            guard case .string(let text)? = value else { return nil }
+            return DeviceAddresses.normalized(text)
+        }
+        let saved = addresses.filter { normalized(Self.value(of: $0, in: now)) == normalized(edits[$0.rawValue]) }
+        guard !saved.isEmpty, case .object(var raw) = original.raw else { return .error(error) }
+        // Only these. Anything else that is new on the server is still a conflict.
+        for field in saved { raw[field.rawValue] = edits[field.rawValue] }
+        if let peer = Peer(raw: .object(raw)) { original = peer }
+        return .onlyAddressSaved(saved.compactMap { $0 == .ip ? now.ip : now.ipv6 }, error)
+    }
+
     private func makeReport(isUnknown: Bool, groupResult: GroupChangeResult?, reloaded: Peer?) -> PeerSaveReport {
         var report = PeerSaveReport(isReloaded: reloaded != nil, isUnknown: isUnknown)
         guard let groupResult, let groupsBefore else { return report }
-        // A group counts as failed too if only the answer got lost. What the server has now decides.
+        let tried = groupResult.failed + groupResult.unknown
+        // What the server has now decides.
         let now = reloaded?.groups.map { Set($0.map(\.id)) }
-        let failed = groupResult.failed.filter { id in now.map { $0.contains(id) != groupIDs.contains(id) } ?? true }
-        let joins = failed.filter(groupIDs.contains)
-        report.notJoined = names(joins)
+        let failed = now.map { now in tried.filter { now.contains($0) != groupIDs.contains($0) } } ?? groupResult.failed
+        report.notJoined = names(failed.filter(groupIDs.contains))
         report.stillIn = names(failed.filter(groupsBefore.subtracting(groupIDs).contains))
-        report.isHeldBack = !isUnknown && groupResult.stoppedBy == nil && groupResult.failed.contains(where: groupIDs.contains)
-        report.stoppedBy = failed.isEmpty ? nil : groupResult.stoppedBy
+        if now == nil { report.unknownGroups = names(groupResult.unknown) }
+        report.isHeldBack = !isUnknown && groupResult.stoppedBy == nil && tried.contains(where: groupIDs.contains)
+        report.stoppedBy = report.hasGroups ? groupResult.stoppedBy : nil
         return report
     }
 
@@ -267,22 +305,25 @@ struct PeerSaveReport: Equatable {
     var isUnknown = false
     var notJoined: [String] = []
     var stillIn: [String] = []
+    /// The change was sent, and nobody knows what came of it.
+    var unknownGroups: [String] = []
     /// The peer stays in `stillIn` because it did not get into all of the new groups.
     var isHeldBack = false
     var stoppedBy: APIError?
 
-    private var hasGroups: Bool { !notJoined.isEmpty || !stillIn.isEmpty }
+    fileprivate var hasGroups: Bool { !notJoined.isEmpty || !stillIn.isEmpty || !unknownGroups.isEmpty }
     /// Everything worked as wanted.
     var isEmpty: Bool { !isUnknown && !hasGroups }
 
     var title: LocalizedStringResource {
-        isUnknown ? ErrorText(.outcomeUnknown).title : LocalizedStringResource("Not all groups were changed", comment: "Title of a notice after changing the groups of a peer.")
+        isUnknown || notJoined.isEmpty && stillIn.isEmpty ? ErrorText(.outcomeUnknown).title : LocalizedStringResource("Not all groups were changed", comment: "Title of a notice after changing the groups of a peer.")
     }
 
     var sentences: [LocalizedStringResource] {
         var sentences: [LocalizedStringResource] = []
         if isUnknown, isReloaded { sentences.append(ErrorText(.outcomeUnknown).advice) }
         if isUnknown, !isReloaded { sentences.append(LocalizedStringResource("The connection dropped before the server answered, so the change may have worked or not.", comment: "Notice after a change to a peer without an answer.")) }
+        if !unknownGroups.isEmpty { sentences.append(LocalizedStringResource("The connection dropped before the server answered. The change to these groups may have worked or not: \(PeerQuestions.names(unknownGroups)).", comment: "Notice after changing the groups of a peer. The placeholder is one or more names of groups.")) }
         if !notJoined.isEmpty { sentences.append(LocalizedStringResource("This peer did not join: \(PeerQuestions.names(notJoined)).", comment: "Notice after changing the groups of a peer. The placeholder is one or more names of groups.")) }
         if !stillIn.isEmpty {
             sentences.append(

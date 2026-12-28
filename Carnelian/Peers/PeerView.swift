@@ -198,28 +198,32 @@ struct PeerView: View {
 
     // MARK: Reachable peers
 
-    @State private var showsReachable = false
-
     private var reachable: some View {
         SettingsSection(title: LocalizedStringResource("Can reach", comment: "Heading above the peers that a peer may connect to.")) {
             Card {
-                if showsReachable {
-                    if let list = model.reachable {
-                        reachableRows(list)
-                    } else if let problem = model.reachableProblem, !model.isLoadingReachable {
-                        RowLabel { Text(plain: ErrorText(problem).advice) }
-                        RowSeparator()
-                        ActionRow(ErrorText(problem).retryTitle) { Task { await model.loadReachable() } }
-                    } else {
+                let rows = model.reachableRows
+                ForEach(rows.indices, id: \.self) { index in
+                    if index > 0 { RowSeparator() }
+                    switch rows[index] {
+                    case .ask:
+                        ActionRow(LocalizedStringResource("Show the peers", comment: "Button that loads the peers that a peer may connect to.")) { Task { await model.loadReachable() } }
+                    case .loading:
                         RowLabel {
                             ProgressView()
                                 .frame(maxWidth: .infinity)
                         }
-                    }
-                } else {
-                    ActionRow(LocalizedStringResource("Show the peers", comment: "Button that loads the peers that a peer may connect to.")) {
-                        showsReachable = true
-                        Task { await model.loadReachable() }
+                    case .problem(let problem):
+                        let text = ErrorText(problem)
+                        RowLabel {
+                            VStack(alignment: .leading, spacing: 4) {
+                                Text(plain: text.title).fontWeight(.medium)
+                                Text(plain: text.advice)
+                            }
+                        }
+                        RowSeparator()
+                        ActionRow(text.retryTitle) { Task { await model.loadReachable() } }
+                    case .peers:
+                        if let list = model.reachable { reachableRows(list) }
                     }
                 }
             }

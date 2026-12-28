@@ -18,6 +18,13 @@ private func form(
     )
 }
 
+/// The name in the last PUT.
+private func sentName(_ scene: PeerScene) throws -> JSONValue? {
+    let put = try #require(scene.server.sent.last { $0.line.hasPrefix("PUT") })
+    guard case .object(let body) = try json(put.body) else { return nil }
+    return body["name"]
+}
+
 @Suite(.timeLimit(.minutes(1)))
 struct PeerEditTests {
     @Test func editsHoldOnlyWhatWasChanged() async throws {
@@ -60,6 +67,7 @@ struct PeerEditTests {
         model.name = "cellar"
         await model.save()
         #expect(scene.writes == ["PUT /api/peers/p1"])
+        #expect(try sentName(scene) == .string("cellar"))
         #expect(model.report?.isEmpty == true)
         #expect(reloads == 1)
         // The form is done, a late tap changes nothing.
@@ -77,6 +85,92 @@ struct PeerEditTests {
         #expect(model.report == nil)
         #expect(model.name == "cellar")
         #expect(model.canSave)
+    }
+
+    /// The server's name is not the user's edit, however odd it looks.
+    @Test func spacesInTheServersNameAreNoEdit() async throws {
+        let model = try form(await PeerScene(), peer: peerText(name: " nas "))
+        #expect(!model.hasChanges)
+        model.isSSHEnabled = false
+        #expect(model.edits == ["ssh_enabled": .bool(false)])
+        model.name = " cellar "
+        #expect(model.edits["name"] == .string("cellar"))
+    }
+
+    @Test func anEmptyAddressIsNeverSent() async throws {
+        let scene = try await PeerScene()
+        scene.server.answer("PUT /api/peers/p1", 200, peerText())
+        let model = try form(scene)
+        model.ipv6 = ""
+        #expect(model.invalid == [.ipv6])
+        await model.save()
+        #expect(scene.writes.isEmpty)
+        #expect(try !form(scene, peer: peerText(ipv6: "")).hasChanges)
+    }
+
+    // MARK: Refusals
+
+    /// Measured on 0.86.0: a PUT that is refused for another field still changes the address.
+    @Test func aRefusalThatTookTheAddressSaysSo() async throws {
+        let scene = try await PeerScene()
+        var reloads = 0
+        let model = try form(scene, reload: { reloads += 1; return try? peer(peerText(ip: "100.64.0.9")) })
+        scene.server.answer("PUT /api/peers/p1", 412, #"{"message":"no user"}"#)
+        model.ip = "100.64.0.9"
+        model.name = "cellar"
+        await model.save()
+        #expect(reloads == 1)
+        #expect(model.problem == .onlyAddressSaved(["100.64.0.9"], .rejected(message: "no user")))
+        #expect(model.report == nil)
+        // The address is done, the rest is still to do.
+        #expect(model.edits == ["name": .string("cellar")])
+        #expect(scene.writes.count == 1)
+    }
+
+    /// The server writes an address its own way.
+    @Test func aSavedAddressCanLookDifferent() async throws {
+        let scene = try await PeerScene()
+        let model = try form(scene, reload: { try? peer(peerText(ipv6: "fd00::9")) })
+        scene.server.answer("PUT /api/peers/p1", 422, #"{"message":"taken"}"#)
+        model.ip = "100.64.0.9"
+        model.ipv6 = "FD00:0::9"
+        await model.save()
+        #expect(model.problem == .onlyAddressSaved(["fd00::9"], .rejected(message: "taken")))
+        #expect(model.edits == ["ip": .string("100.64.0.9")])
+    }
+
+    @Test func aRefusalWithoutAReloadDoesNotSayNothingWasSaved() async throws {
+        let scene = try await PeerScene()
+        let model = try form(scene)
+        scene.server.answer("PUT /api/peers/p1", 422, #"{"message":"no"}"#)
+        model.ipv6 = "fd00::9"
+        await model.save()
+        #expect(model.problem == .addressUnknown(.rejected(message: "no")))
+        #expect(model.canSave)
+    }
+
+    @Test func aRefusedAddressWasNotSaved() async throws {
+        let scene = try await PeerScene()
+        // Somebody else renamed it meanwhile. That must stay a conflict and not count as seen.
+        let model = try form(scene, reload: { try? peer(peerText(name: "attic")) })
+        scene.server.answer("PUT /api/peers/p1", 422, #"{"message":"taken"}"#)
+        model.ip = "100.64.0.9"
+        await model.save()
+        #expect(model.problem == .error(.rejected(message: "taken")))
+        #expect(model.edits == ["ip": .string("100.64.0.9")])
+        #expect(model.original.name == "nas")
+    }
+
+    /// The request never left, so there is nothing to look up.
+    @Test func withoutAnAnswerFromTheServerNothingIsLoadedAgain() async throws {
+        let scene = try await PeerScene()
+        var reloads = 0
+        let model = try form(scene, reload: { reloads += 1; return nil })
+        scene.server.fail("GET /api/peers/p1", URLError(.cannotConnectToHost))
+        model.ip = "100.64.0.9"
+        await model.save()
+        #expect(model.problem == .error(.unreachable))
+        #expect(reloads == 0)
     }
 
     // MARK: Questions
@@ -113,6 +207,13 @@ struct PeerEditTests {
         }
         #expect(warning.selfLockout == nil)
         #expect(model.warning()?.id != warning.id)
+    }
+
+    @Test func aFirstAddressHasNoOldOne() async throws {
+        let model = try form(await PeerScene(), peer: peerText(ipv6: ""))
+        model.ipv6 = "fd00::9"
+        let says = text(try #require(model.warning()).consequence)
+        #expect(says == "The peer gets the address fd00::9.")
     }
 
     @Test func switchingSSHOnDoesNotAsk() async throws {
@@ -181,6 +282,7 @@ struct PeerEditTests {
         model.resolve()
         await model.save()
         #expect(scene.writes == ["PUT /api/peers/p1"])
+        #expect(try sentName(scene) == .string("cellar"))
         #expect(model.report != nil)
     }
 
@@ -212,6 +314,23 @@ struct PeerEditTests {
         #expect(model.edits == ["ssh_enabled": .bool(false)])
         await model.save()
         #expect(scene.server.sent.last?.body.contains("attic") == true)
+    }
+
+    /// The server left the address out. Taking that over must not send an empty one.
+    @Test func takingAMissingValueSendsNothing() async throws {
+        let scene = try await PeerScene()
+        scene.show(peerText(ipv6: nil))
+        scene.server.answer("PUT /api/peers/p1", 200, peerText(ipv6: nil))
+        let model = try form(scene)
+        model.ipv6 = "fd00::9"
+        await model.save()
+        #expect(model.conflicts.map(\.theirs) == [nil])
+        model.choices["ipv6"] = .theirs
+        model.resolve()
+        #expect(model.edits.isEmpty)
+        #expect(model.invalid.isEmpty)
+        await model.save()
+        #expect(scene.writes.isEmpty)
     }
 
     /// Nothing is left to send, and the page shows what the other one saved.
@@ -336,6 +455,42 @@ struct PeerEditTests {
         #expect(report.sentences.map(text) == ["This peer is still in: servers."])
     }
 
+    /// The PUT may have worked. "Still in" or "did not join" would be a guess.
+    @Test(arguments: [true, false]) func aLostGroupAnswerIsNoFact(_ joins: Bool) async throws {
+        let scene = try await PeerScene()
+        let name = joins ? "lab" : "servers"
+        let line = "/api/groups/g-\(name)"
+        // The look afterwards fails as well.
+        scene.server.answer("GET \(line)", 200, groupText(name, joins ? ["p2"] : ["p1"]))
+        // A proxy that lost the server. A dropped connection would not stop at the gate.
+        scene.server.answer("PUT \(line)", 502)
+        let gate = Gate()
+        gate.close()
+        scene.server.hold("PUT \(line)", at: gate)
+        let model = try form(scene)
+        model.setMembership(in: try #require(model.groups.first { $0.name == name }), joins)
+        let save = Task { await model.save() }
+        await gate.waitForArrival()
+        scene.server.answer("GET \(line)", 500)
+        gate.open()
+        await save.value
+        let report = try #require(model.report)
+        #expect(report.unknownGroups == [name])
+        #expect(report.notJoined.isEmpty)
+        #expect(report.stillIn.isEmpty)
+        #expect(!report.isEmpty)
+        #expect(text(report.title) == "Result unknown")
+        #expect(report.sentences.map(text).first == "The connection dropped before the server answered. The change to these groups may have worked or not: \(name).")
+    }
+
+    @Test func groupsThatCouldNotBeLoadedComeWithTheReason() async throws {
+        let scene = try await PeerScene()
+        scene.server.answer("GET /api/groups", 502)
+        let (page, _) = try await scene.page()
+        await page.edit()
+        #expect(page.editing?.groupsProblem == .serverFailure(status: 502))
+    }
+
     @Test func theReasonForStoppingIsNamed() async throws {
         let scene = try await PeerScene()
         scene.server.fail("GET /api/groups/g-lab", URLError(.cannotConnectToHost))
@@ -369,10 +524,17 @@ struct PeerDeleteTests {
         let says = text(warning.consequence)
         #expect(says.contains("It is in 2 groups: All, servers."))
         #expect(says.contains("2 policies include this peer: any, web."))
-        #expect(says.contains("Other policies may still allow access."))
+        // It is out of the network then, whatever the policies say.
+        #expect(!says.contains("may still allow access"))
         #expect(!says.contains("could not"))
         #expect(warning.selfLockout == nil)
         #expect(scene.writes.isEmpty)
+    }
+
+    @Test func withoutAnyGroupThereIsNoSentenceAboutThem() async throws {
+        let scene = try await PeerScene()
+        scene.server.answer("GET /api/groups", 200, "[\(groupText("lab", ["p2"]))]")
+        #expect(!text(try await question(scene).0.consequence).contains("0 groups"))
     }
 
     /// The same group can be in both numbers.
@@ -533,5 +695,113 @@ struct PeerPageTests {
         scene.show(peerText())
         await page.refresh()
         #expect(page.report == nil)
+    }
+
+    /// A notice about old values, after a save whose reload failed.
+    private func pageWithANotice(_ scene: PeerScene) async throws -> (PeerDetailModel, PeerStore) {
+        let (page, store) = try await scene.page()
+        await page.edit()
+        let form = try #require(page.editing)
+        scene.server.fail("PUT /api/peers/p1", URLError(.networkConnectionLost))
+        scene.server.answer("GET /api/peers", 500)
+        form.name = "cellar"
+        await form.save()
+        page.finishEditing()
+        #expect(page.report?.isReloaded == false)
+        return (page, store)
+    }
+
+    /// Opening the form brings no new values.
+    @Test func openingTheFormKeepsTheNotice() async throws {
+        let scene = try await PeerScene()
+        let (page, _) = try await pageWithANotice(scene)
+        await page.edit()
+        #expect(page.editing != nil)
+        #expect(page.report != nil)
+        #expect(await page.deleteWarning() != nil)
+        #expect(page.report != nil)
+    }
+
+    /// On the iPad the list next to the page can load, too.
+    @Test func aReloadOfTheListClearsTheNotice() async throws {
+        let scene = try await PeerScene()
+        let (page, store) = try await pageWithANotice(scene)
+        await store.load()
+        #expect(page.report != nil)
+        scene.show(peerText())
+        await store.load()
+        #expect(page.report == nil)
+    }
+
+    @Test func aRefreshClearsTheFailedDeletion() async throws {
+        let scene = try await PeerScene()
+        scene.server.answer("DELETE /api/peers/p1", 403)
+        let (page, _) = try await scene.page()
+        await (try #require(await page.deleteWarning())).perform()
+        #expect(page.deleteProblem == .forbidden)
+        await page.refresh()
+        #expect(page.deleteProblem == nil)
+    }
+
+    private static let accessible = "GET /api/peers/p1/accessible-peers"
+
+    enum Change: CaseIterable { case saved, unknown, addressInARefusal, unknownDeletion }
+
+    /// What a peer can reach may be different after any change.
+    @Test(arguments: Change.allCases) func aChangeClearsTheReachablePeers(_ change: Change) async throws {
+        let scene = try await PeerScene()
+        scene.server.answer(Self.accessible, 200, "[\(peerText("p2", name: "router"))]")
+        let (page, _) = try await scene.page()
+        #expect(page.reachableRows == [.ask])
+        await page.loadReachable()
+        #expect(page.reachableRows == [.peers])
+        if change == .unknownDeletion {
+            scene.server.fail("DELETE /api/peers/p1", URLError(.networkConnectionLost))
+            await (try #require(await page.deleteWarning())).perform()
+        } else {
+            await page.edit()
+            let form = try #require(page.editing)
+            switch change {
+            case .saved: scene.server.answer("PUT /api/peers/p1", 200, peerText(ssh: false))
+            case .unknown: scene.server.fail("PUT /api/peers/p1", URLError(.networkConnectionLost))
+            default: scene.server.answer("PUT /api/peers/p1", 412, #"{"message":"no"}"#)
+            }
+            if change == .addressInARefusal { form.ip = "100.64.0.9" } else { form.isSSHEnabled = false }
+            await form.save()
+        }
+        #expect(page.reachable == nil)
+        #expect(page.reachableRows == [.ask])
+        // Only a tap loads them again.
+        #expect(scene.server.lines.count { $0 == Self.accessible } == 1)
+    }
+
+    /// An answer from before the change must not come in after it.
+    @Test func anOldAnswerDoesNotBringTheReachablePeersBack() async throws {
+        let scene = try await PeerScene()
+        scene.server.answer(Self.accessible, 200, "[\(peerText("p2", name: "router"))]")
+        scene.server.answer("PUT /api/peers/p1", 200, peerText(ssh: false))
+        let (page, _) = try await scene.page()
+        await page.edit()
+        let gate = Gate()
+        gate.close()
+        scene.server.hold(Self.accessible, at: gate)
+        let load = Task { await page.loadReachable() }
+        await gate.waitForArrival()
+        let form = try #require(page.editing)
+        form.isSSHEnabled = false
+        await form.save()
+        gate.open()
+        await load.value
+        #expect(page.reachableRows == [.ask])
+    }
+
+    @Test func aFailedRefreshOfTheReachablePeersStandsAboveTheOldOnes() async throws {
+        let scene = try await PeerScene()
+        scene.server.answer(Self.accessible, 200, "[\(peerText("p2", name: "router"))]")
+        let (page, _) = try await scene.page()
+        await page.loadReachable()
+        scene.server.answer(Self.accessible, 500)
+        await page.refresh()
+        #expect(page.reachableRows == [.problem(.serverFailure(status: 500)), .peers])
     }
 }

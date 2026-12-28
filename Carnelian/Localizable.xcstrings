@@ -71,7 +71,7 @@
         }
       }
     },
-    "%lld policies include this peer: %@. Other policies may still allow access." : {
+    "%lld policies include this peer: %@." : {
       "comment" : "In the question before a peer is deleted. The first placeholder is a number, the second the names of the policies.",
       "localizations" : {
         "en" : {
@@ -80,13 +80,13 @@
               "one" : {
                 "stringUnit" : {
                   "state" : "translated",
-                  "value" : "%1$lld policy includes this peer: %2$@. Other policies may still allow access."
+                  "value" : "%1$lld policy includes this peer: %2$@."
                 }
               },
               "other" : {
                 "stringUnit" : {
                   "state" : "translated",
-                  "value" : "%1$lld policies include this peer: %2$@. Other policies may still allow access."
+                  "value" : "%1$lld policies include this peer: %2$@."
                 }
               }
             }
@@ -546,6 +546,9 @@
     "Not all groups were changed" : {
       "comment" : "Title of a notice after changing the groups of a peer."
     },
+    "Not everything was saved. The new address may have been." : {
+      "comment" : "Error title above the form for a peer. The reason follows."
+    },
     "Not found" : {
       "comment" : "Error title. The entry does not exist on the server."
     },
@@ -599,6 +602,9 @@
     },
     "Only HTTPS is possible" : {
       "comment" : "Error title. The user typed an address with http."
+    },
+    "Only this was saved: %@" : {
+      "comment" : "Error title above the form for a peer. The placeholder is one or two IP addresses. Why the rest was not saved follows."
     },
     "Open it" : {
       "comment" : "Button below the notice that a server is in the list already."
@@ -827,6 +833,9 @@
     "The connection dropped before the server answered, so the change may have worked or not." : {
       "comment" : "Notice after a change to a peer without an answer."
     },
+    "The connection dropped before the server answered. The change to these groups may have worked or not: %@." : {
+      "comment" : "Notice after changing the groups of a peer. The placeholder is one or more names of groups."
+    },
     "The connection dropped while saving. This is what the server has now." : {
       "comment" : "Error advice after a lost answer to a change. The current data is shown with it."
     },
@@ -838,6 +847,9 @@
     },
     "The new access token did not work" : {
       "comment" : "Error title after a browser login."
+    },
+    "The peer gets the address %@." : {
+      "comment" : "In the question before a peer is saved. It had no such address before. The placeholder is an IP address."
     },
     "The peer was not deleted" : {
       "comment" : "Error title. The reason follows."

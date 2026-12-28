@@ -57,13 +57,14 @@ struct PeerEditView: View {
         .onChange(of: model.report != nil && warning == nil) { if model.report != nil, warning == nil { finish() } }
         .onChange(of: model.problem) {
             guard let problem = model.problem else { return }
-            let text = Self.text(problem)
-            AccessibilityNotification.Announcement([text.title, text.advice].map { String(localized: $0) }.joined(separator: " ")).post()
+            AccessibilityNotification.Announcement([Self.title(problem), Self.text(problem).advice].map { String(localized: $0) }.joined(separator: " ")).post()
         }
     }
 
     private func save() {
         model.resolve()
+        // A value from the server can be one that the form does not take.
+        guard model.invalid.isEmpty else { return }
         if let question = model.warning() {
             warning = question
         } else {
@@ -78,13 +79,22 @@ struct PeerEditView: View {
         switch problem {
         case .error(let error): ErrorText(error)
         case .nothingSaved: ErrorText(.unexpectedResponse)
+        case .onlyAddressSaved(_, let error), .addressUnknown(let error): ErrorText(error)
+        }
+    }
+
+    private static func title(_ problem: PeerEditModel.Problem) -> LocalizedStringResource {
+        switch problem {
+        case .error, .nothingSaved: LocalizedStringResource("Nothing was saved", comment: "Error title above a form. The reason follows.")
+        case .onlyAddressSaved(let addresses, _): LocalizedStringResource("Only this was saved: \(addresses.map(\.withBreakPoints).joined(separator: ", "))", comment: "Error title above the form for a peer. The placeholder is one or two IP addresses. Why the rest was not saved follows.")
+        case .addressUnknown: LocalizedStringResource("Not everything was saved. The new address may have been.", comment: "Error title above the form for a peer. The reason follows.")
         }
     }
 
     private func problemNotice(_ problem: PeerEditModel.Problem) -> some View {
         let text = Self.text(problem)
         return Notice {
-            Text("Nothing was saved", comment: "Error title above a form. The reason follows.")
+            Text(plain: Self.title(problem))
                 .font(.headline)
             Text(plain: text.advice)
             if let quote = text.quote { Text(verbatim: quote) }
@@ -159,6 +169,11 @@ struct PeerEditView: View {
         if model.groupsBefore == nil {
             Notice {
                 Text("Carnelian could not read all groups completely, so it does not change the groups of this peer. Close this page and try again, or use the NetBird dashboard.", comment: "In place of the groups in the form for a peer.")
+                if let problem = model.groupsProblem {
+                    let text = ErrorText(problem)
+                    Text(plain: text.advice)
+                    if let quote = text.quote { Text(verbatim: quote) }
+                }
             }
         } else {
             SettingsSection(

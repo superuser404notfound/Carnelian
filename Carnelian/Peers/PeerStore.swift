@@ -9,6 +9,8 @@ import Observation
     /// Why the latest load failed.
     private(set) var problem: APIError?
     private(set) var isLoading = false
+    /// Counts the lists that arrived, to tell what is older than the latest one.
+    private(set) var version = 0
 
     @ObservationIgnored let repository: PeerRepository
     @ObservationIgnored private let reads: SessionReads
@@ -36,6 +38,7 @@ import Observation
         switch answer {
         case .success(let new):
             (list, problem) = (new.without(forgotten), nil)
+            version += 1
             return true
         case .failure(let error): problem = error
         case nil: break

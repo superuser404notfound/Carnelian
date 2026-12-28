@@ -4,6 +4,7 @@ import NetBirdKit
 /// What a question can say about the groups and policies around a peer. Nil lists could not be read.
 struct PeerSurroundings {
     var groups: ModelList<NetBirdGroup>?
+    var groupsProblem: APIError?
     var policies: ModelList<Policy>?
 }
 
@@ -36,7 +37,7 @@ enum PeerQuestions {
         var sentences = [LocalizedStringResource("\(name) can no longer use this network. To come back, it has to be added again.", comment: "Text of the question before a peer is deleted. The placeholder is its name.")]
         if let groups = surroundings.groups {
             let impact = impact(ofRemoving: peer, groups: groups.items, policies: surroundings.policies?.items ?? [])
-            sentences.append(LocalizedStringResource("It is in \(impact.groupNames.count) groups: \(names(impact.groupNames)).", comment: "In the question before a peer is deleted. The first placeholder is a number, the second the names of the groups."))
+            if !impact.groupNames.isEmpty { sentences.append(LocalizedStringResource("It is in \(impact.groupNames.count) groups: \(names(impact.groupNames)).", comment: "In the question before a peer is deleted. The first placeholder is a number, the second the names of the groups.")) }
             // Not added to the number above, the same group can be in both.
             let unread = impact.unreadableGroups + groups.skipped
             if unread > 0 {
@@ -67,6 +68,10 @@ enum PeerQuestions {
     static func save(_ peer: Peer, risks: Risks, surroundings: PeerSurroundings, ownAddresses: Set<String>, perform: @escaping () async -> Void) -> ChangeWarning {
         var sentences: [LocalizedStringResource] = []
         for (old, new) in risks.addresses {
+            guard !old.isEmpty else {
+                sentences.append(LocalizedStringResource("The peer gets the address \(new.withBreakPoints).", comment: "In the question before a peer is saved. It had no such address before. The placeholder is an IP address."))
+                continue
+            }
             sentences.append(LocalizedStringResource("The address changes from \(old.withBreakPoints) to \(new.withBreakPoints). Devices that use the old address no longer reach this peer.", comment: "In the question before a peer is saved. The placeholders are IP addresses."))
         }
         if risks.switchesOffSSH {
@@ -100,7 +105,7 @@ enum PeerQuestions {
             sentences.append(
                 isLeaving
                     ? LocalizedStringResource("\(count) policies apply to the groups it leaves: \(names). Other policies may still allow access.", comment: "In the question before a peer leaves groups. The first placeholder is a number, the second the names of the policies.")
-                    : LocalizedStringResource("\(count) policies include this peer: \(names). Other policies may still allow access.", comment: "In the question before a peer is deleted. The first placeholder is a number, the second the names of the policies.")
+                    : LocalizedStringResource("\(count) policies include this peer: \(names).", comment: "In the question before a peer is deleted. The first placeholder is a number, the second the names of the policies.")
             )
         }
         let unread = impact.unreadablePolicies + policies.skipped

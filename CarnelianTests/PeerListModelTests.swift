@@ -112,6 +112,12 @@ struct DeviceAddressTests {
         #expect(DeviceAddresses.normalized(text) == nil)
     }
 
+    /// Every device has this one, a VPN not.
+    @Test func theAddressesOfAnInterfaceAreFound() {
+        #expect(DeviceAddresses.addresses(ofInterfaces: "lo").contains("127.0.0.1"))
+        #expect(DeviceAddresses.addresses(ofInterfaces: "none").isEmpty)
+    }
+
     /// The Mac under the simulator may have a VPN of its own, so only the form can be checked.
     @Test func theTunnelsOfThisDeviceAreReadable() {
         #expect(DeviceAddresses.tunnels().allSatisfy { DeviceAddresses.isIPv4($0) || $0.count == 32 })

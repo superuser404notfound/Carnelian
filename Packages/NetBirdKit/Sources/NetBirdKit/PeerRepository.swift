@@ -9,16 +9,19 @@ public enum SaveOutcome<M: Sendable>: Sendable {
 /// Group IDs. A group that already was as wanted is in neither list.
 public struct GroupChangeResult: Equatable, Sendable {
     public let changed: [String]
-    /// Not confirmed as changed. After a lost connection the server may still have done it.
+    /// Refused or not tried, so nothing was changed.
     public let failed: [String]
+    /// Sent, but neither the answer nor a look afterwards came back. The server may have done it or not.
+    public let unknown: [String]
 
     /// Why the rest was not tried: the login, the connection or the certificate. Nil when it ran through,
     /// also when a failed join kept the peer in its old groups.
     public let stoppedBy: APIError?
 
-    public init(changed: [String], failed: [String], stoppedBy: APIError? = nil) {
+    public init(changed: [String], failed: [String], unknown: [String] = [], stoppedBy: APIError? = nil) {
         self.changed = changed
         self.failed = failed
+        self.unknown = unknown
         self.stoppedBy = stoppedBy
     }
 }
@@ -120,6 +123,7 @@ public struct PeerRepository: Sendable {
             + from.subtracting(to).sorted().map { (id: $0, joins: false) }
         var changed: [String] = []
         var failed: [String] = []
+        var unknown: [String] = []
         var allJoined = true
         for (index, step) in steps.enumerated() {
             if !step.joins, !allJoined {
@@ -133,24 +137,38 @@ public struct PeerRepository: Sendable {
                 case .failed:
                     failed.append(step.id)
                     if step.joins { allJoined = false }
+                case .unknown(let error):
+                    unknown.append(step.id)
+                    if step.joins { allJoined = false }
+                    if let error, Self.stops(error) {
+                        let rest = steps[(index + 1)...].map(\.id)
+                        return GroupChangeResult(changed: changed, failed: failed + rest, unknown: unknown, stoppedBy: error)
+                    }
                 }
             } catch {
-                switch error {
-                case .unauthorized, .unreachable, .certificateChanged, .certificateRejected:
-                    // The next group would fail the same way.
+                if Self.stops(error) {
                     let rest = steps[index...].map(\.id)
-                    return GroupChangeResult(changed: changed, failed: failed + rest, stoppedBy: error)
-                default:
-                    failed.append(step.id)
-                    if step.joins { allJoined = false }
+                    return GroupChangeResult(changed: changed, failed: failed + rest, unknown: unknown, stoppedBy: error)
                 }
+                failed.append(step.id)
+                if step.joins { allJoined = false }
             }
         }
-        return GroupChangeResult(changed: changed, failed: failed)
+        return GroupChangeResult(changed: changed, failed: failed, unknown: unknown)
+    }
+
+    /// The next group would fail the same way.
+    private static func stops(_ error: APIError) -> Bool {
+        switch error {
+        case .unauthorized, .unreachable, .certificateChanged, .certificateRejected: true
+        default: false
+        }
     }
 
     private enum Step {
         case changed, alreadyDone, failed
+        /// Sent. Why the look afterwards failed, nil if it brought something unreadable.
+        case unknown(APIError?)
     }
 
     private func setMembership(of peerID: String, in groupID: String, to joins: Bool) async throws(APIError) -> Step {
@@ -173,8 +191,14 @@ public struct PeerRepository: Sendable {
         } catch {
             guard error == .outcomeUnknown else { throw error }
         }
-        if answer?.id != groupID || answer.flatMap(RequestShape.peerIDs) == nil { answer = try await client.get(path) }
-        guard let answer, answer.id == groupID, let after = RequestShape.peerIDs(ofGroup: answer) else { return .failed }
+        if answer?.id != groupID || answer.flatMap(RequestShape.peerIDs) == nil {
+            do {
+                answer = try await client.get(path)
+            } catch {
+                return .unknown(error)
+            }
+        }
+        guard let answer, answer.id == groupID, let after = RequestShape.peerIDs(ofGroup: answer) else { return .unknown(nil) }
         return after.contains(peerID) == joins ? .changed : .failed
     }
 

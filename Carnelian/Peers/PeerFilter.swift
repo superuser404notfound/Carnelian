@@ -23,11 +23,14 @@ struct PeerFilter: Equatable {
     }
 }
 
+/// The server allows an empty name in some places.
+nonisolated private func shownName(_ name: String?, or id: String) -> String { name.flatMap { $0.isEmpty ? nil : $0 } ?? id }
+
 extension Peer {
     /// The server also marks peers that never have to sign in again, those are fine.
     var needsLogin: Bool { isLoginExpirationEnabled == true && isLoginExpired == true }
 
-    var displayName: String { name.flatMap { $0.isEmpty ? nil : $0 } ?? id }
+    var displayName: String { shownName(name, or: id) }
 
     /// A peer whose login expired is offline as well. One with an unknown state is neither online nor offline.
     func has(_ status: PeerFilter.Status) -> Bool {
@@ -75,11 +78,11 @@ struct PeerListModel {
 }
 
 extension GroupReference {
-    var displayName: String { name.flatMap { $0.isEmpty ? nil : $0 } ?? id }
+    var displayName: String { shownName(name, or: id) }
 }
 
 extension NetBirdGroup {
-    var displayName: String { name.flatMap { $0.isEmpty ? nil : $0 } ?? id }
+    var displayName: String { shownName(name, or: id) }
 }
 
 /// What this user may do with peers on this server. The rest is not shown at all.

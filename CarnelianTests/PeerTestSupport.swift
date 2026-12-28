@@ -6,10 +6,10 @@ import Testing
 nonisolated func json(_ text: String) throws -> JSONValue { try JSONDecoder().decode(JSONValue.self, from: Data(text.utf8)) }
 
 /// One peer as the server sends it. `more` starts with a comma.
-nonisolated func peerText(_ id: String = "p1", name: String = "nas", ssh: Bool = true, groups: [String] = ["All", "servers"], more: String = "") -> String {
+nonisolated func peerText(_ id: String = "p1", name: String = "nas", ssh: Bool = true, groups: [String] = ["All", "servers"], ip: String = "100.64.0.1", ipv6: String? = "fd00::1", more: String = "") -> String {
     let groups = groups.map { #"{"id":"g-\#($0)","name":"\#($0)"}"# }.joined(separator: ",")
     return """
-        {"id":"\(id)","name":"\(name)","ip":"100.64.0.1","ipv6":"fd00::1","dns_label":"\(name).example.net","os":"Linux","connected":true,\
+        {"id":"\(id)","name":"\(name)","ip":"\(ip)"\(ipv6.map { #","ipv6":"\#($0)""# } ?? ""),"dns_label":"\(name).example.net","os":"Linux","connected":true,\
         "ssh_enabled":\(ssh),"login_expiration_enabled":true,"inactivity_expiration_enabled":false,"groups":[\(groups)]\(more)}
         """
 }
@@ -25,7 +25,6 @@ nonisolated func policyText(_ name: String, group: String) -> String {
 }
 
 func peer(_ text: String = peerText()) throws -> Peer { try #require(Peer(raw: json(text))) }
-func groupList(_ entries: String...) throws -> ModelList<NetBirdGroup> { try ModelList(raw: json("[\(entries.joined(separator: ","))]")) }
 func policyList(_ entries: String...) throws -> ModelList<Policy> { try ModelList(raw: json("[\(entries.joined(separator: ","))]")) }
 func text(_ resource: LocalizedStringResource) -> String { String(localized: resource).replacing("\u{200B}", with: "") }
 

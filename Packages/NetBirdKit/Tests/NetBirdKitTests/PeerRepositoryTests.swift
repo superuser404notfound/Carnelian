@@ -477,8 +477,25 @@ func untrustedServerStopsTheRest(_ error: APIError) async throws {
 
     let gone = ScriptedTransport([.ok(groupText("g1", [])), .failure(.timedOut), .failure(.timedOut)])
     #expect(try await repository(gone).setGroups(peerID: "p1", from: [], to: ["g1", "g2"])
-        == GroupChangeResult(changed: [], failed: ["g1", "g2"], stoppedBy: .unreachable))
+        == GroupChangeResult(changed: [], failed: ["g2"], unknown: ["g1"], stoppedBy: .unreachable))
     #expect(await gone.requests.count == 3)
+}
+
+/// Refused is not the same as sent and never heard of again.
+@Test func aLostGroupAnswerIsNotAFailure() async throws {
+    // The rest goes on, but the peer must not leave without a certain join.
+    let joining = ScriptedTransport([.ok(groupText("g1", [])), .failure(.networkConnectionLost), .status(500), .ok(groupText("g2", [])), .ok(groupText("g2", ["p1"]))])
+    #expect(try await repository(joining).setGroups(peerID: "p1", from: ["a1"], to: ["g1", "g2"])
+        == GroupChangeResult(changed: ["g2"], failed: ["a1"], unknown: ["g1"]))
+
+    let leaving = ScriptedTransport([.ok(groupText("a1", ["p1"])), .failure(.networkConnectionLost), .failure(.networkConnectionLost)])
+    #expect(try await repository(leaving).setGroups(peerID: "p1", from: ["a1", "a2"], to: [])
+        == GroupChangeResult(changed: [], failed: ["a2"], unknown: ["a1"], stoppedBy: .unreachable))
+
+    // Accepted, but the answer says nothing about the members.
+    let unreadable = ScriptedTransport([.ok(groupText("g1", [])), .ok("{}"), .ok("{}")])
+    #expect(try await repository(unreadable).setGroups(peerID: "p1", from: [], to: ["g1"])
+        == GroupChangeResult(changed: [], failed: [], unknown: ["g1"]))
 }
 
 @Test(arguments: [
