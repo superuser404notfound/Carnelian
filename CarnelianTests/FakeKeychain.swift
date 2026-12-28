@@ -31,6 +31,7 @@ nonisolated final class FakeKeychain: KeychainAccess, @unchecked Sendable {
     var wasUsedOnMainThread: Bool { lock.withLock { ranOnMain } }
 
     func resetPrompts() { lock.withLock { promptCount = 0 } }
+    func setItems(_ items: [[String: Any]]) { lock.withLock { stored = items } }
     func insert(_ item: [String: Any]) { lock.withLock { stored.append(item) } }
     func replaceData(with data: Data, account: String? = nil) {
         lock.withLock {

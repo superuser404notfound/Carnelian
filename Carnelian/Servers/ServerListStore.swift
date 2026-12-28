@@ -78,17 +78,17 @@ nonisolated enum ServerListError: Error, Equatable {
     func add(_ server: ServerRecord) throws(ServerListError) -> ServerRecord {
         let stored = try readAll()
         // A removed server that is still around is left to its mark.
-        let twins = stored.items.filter { $0.record?.address == server.address && !stored.marks.contains($0.id) }
-        let own = twins.filter(isOwn)
-        if own.isEmpty {
-            // Under its old ID, a mark would remove it again.
-            let isMarked = stored.marks.contains(server.id)
-            try insert(isMarked ? ServerRecord(id: UUID(), name: server.name, address: server.address) : server, synced: syncOn)
-        } else {
-            for item in own { try write(server.name, server.address, to: item) }
+        let twins = (resolved(stored).first { $0.record.address == server.address }?.ids ?? []).subtracting(stored.marks)
+        var shown = twins
+        if try !write(server.name, server.address, to: twins, stored) {
+            // Under its old ID, a mark would remove it again. An ID in use belongs to another server.
+            let isTaken = stored.marks.contains(server.id) || stored.items.contains { $0.id == server.id }
+            let new = isTaken ? ServerRecord(id: UUID(), name: server.name, address: server.address) : server
+            try insert(new, synced: syncOn)
+            shown.insert(new.id)
         }
         // Synced twins as well while sync is off, or the server would vanish when it is turned on.
-        hidden = hidden.subtracting(twins.map(\.id) + [server.id])
+        hidden = hidden.subtracting(shown)
         try reload()
         return servers.first { $0.address == server.address } ?? server
     }
@@ -96,14 +96,12 @@ nonisolated enum ServerListError: Error, Equatable {
     /// A login stays with the address it was made for, a new address starts signed out.
     func update(_ server: ServerRecord) throws(ServerListError) {
         let stored = try readAll()
-        let own = own(stored)
-        let current = record(of: server.id, in: own)
+        let all = resolved(stored)
+        guard let current = all.first(where: { $0.ids.contains(server.id) }) else { throw .keychain(errSecItemNotFound) }
+        guard !all.contains(where: { $0.isListed && $0.record.address == server.address && $0.ids != current.ids })
+        else { throw .addressInUse }
         // Twins move along, otherwise the one left behind would show up as a second server.
-        let affected = own.filter { $0.id == server.id || ($0.record != nil && $0.record?.address == current?.address) }
-        guard !affected.isEmpty else { throw .keychain(errSecItemNotFound) }
-        let ids = Set(affected.map(\.id))
-        guard !visible(stored).contains(where: { $0.address == server.address && !ids.contains($0.id) }) else { throw .addressInUse }
-        for item in affected { try write(server.name, server.address, to: item) }
+        guard try write(server.name, server.address, to: current.ids, stored) else { throw .keychain(errSecItemNotFound) }
         try reload()
     }
 
@@ -119,10 +117,9 @@ nonisolated enum ServerListError: Error, Equatable {
         guard syncOn || !everywhere else { throw .syncIsOff }
 
         // The caller's record can be older than the last sync, and another server may have its address by now.
-        // So the stored address decides which twins go too. Without them, one would take the server's place.
-        let current = record(of: server.id, in: own(stored)) ?? record(of: server.id, in: stored.items)
-        let twins = stored.items.filter { $0.record != nil && $0.record?.address == current?.address }
-        let ids = Set(twins.map(\.id) + [server.id])
+        // So only the stored state decides which twins go too. Without them, one would take the server's place.
+        let current = resolved(stored).first { $0.ids.contains(server.id) }
+        let ids = (current?.ids ?? []).union([server.id])
 
         if everywhere {
             try mark(ids)
@@ -132,7 +129,7 @@ nonisolated enum ServerListError: Error, Equatable {
 
         var seen = stored.seen
         let earlier = ids.reduce(into: Set<ServerAddress>()) { $0.formUnion(seen[$1.uuidString]?.addresses ?? []) }
-        let unused = earlier.union([current?.address ?? server.address]).subtracting(usedAddresses(stored, without: ids))
+        let unused = earlier.union([current?.record.address ?? server.address]).subtracting(usedAddresses(stored, without: ids))
         for address in unused {
             if let problem = deleteLogin(address) { throw problem }
         }
@@ -145,12 +142,6 @@ nonisolated enum ServerListError: Error, Equatable {
         for id in ids { try delete(id, synchronizable: false) }
         try reload()
         if let pinProblem { throw pinProblem }
-    }
-
-    /// The synced version if there is one, a local one next to it is only a leftover.
-    private func record(of id: UUID, in items: [Item]) -> ServerRecord? {
-        let versions = items.filter { $0.id == id && $0.record != nil }
-        return (versions.first(where: \.isSynced) ?? versions.first)?.record
     }
 
     /// Addresses whose login and pin have to stay. A damaged item counts with what was last known about it.
@@ -166,7 +157,8 @@ nonisolated enum ServerListError: Error, Equatable {
 
     private func copySyncedServers() throws(ServerListError) {
         let stored = try readAll()
-        let copied = visible(stored).filter { server in stored.items.contains { $0.id == server.id && $0.isSynced } }
+        // A change made here and not merged yet has its local item already, and has to stay a change.
+        let copied = visible(stored).filter { server in stored.items.contains { $0.isSynced && $0.record == server } }
         // First, because a copy that differs from what was last seen counts as changed here.
         var seen = stored.seen
         for server in copied { seen[server.id.uuidString, default: Seen(server)].see(server) }
@@ -217,12 +209,11 @@ nonisolated enum ServerListError: Error, Equatable {
     private func refresh() throws(ServerListError) -> [ServerListError] {
         var stored = try readAll()
         let before = stored.seen
-        var problems: [ServerListError] = []
+        var problems = stored.problems
 
         let removed = takeOutMarked(&stored, &problems)
         dropHiddenLeftovers(&stored, &problems)
         if syncOn { mergeLocalCopies(&stored, &problems) }
-        keepVanished(&stored, &problems)
         servers = visible(stored)
         forget(removed, &stored, &problems)
 
@@ -265,7 +256,6 @@ nonisolated enum ServerListError: Error, Equatable {
     /// Local items whose server is synced as well: left from the last switch, or kept while it was missing.
     private func mergeLocalCopies(_ stored: inout Stored, _ problems: inout [ServerListError]) {
         // Same IDs first: a change made here can free an address that another local server has now.
-        var unsettled: Set<UUID> = []
         for local in stored.items where !local.isSynced {
             guard let record = local.record,
                   let index = stored.items.firstIndex(where: { $0.isSynced && $0.id == local.id && $0.record != nil })
@@ -277,17 +267,22 @@ nonisolated enum ServerListError: Error, Equatable {
                 drop(local, &stored, &problems)
             } catch {
                 problems.append(error)
-                unsettled.insert(local.id)
             }
         }
 
-        let synced = stored.items.filter { $0.isSynced && !hidden.contains($0.id) && !unsettled.contains($0.id) }.compactMap(\.record)
-        for local in stored.items where !local.isSynced {
-            guard let twin = synced.first(where: { $0.address == local.record?.address && $0.id != local.id }) else { continue }
-            // One entry for both, or the deleted one would count as vanished.
-            let addresses = stored.seen.removeValue(forKey: local.id.uuidString)?.addresses ?? []
-            stored.seen[twin.id.uuidString, default: Seen(twin)].addresses.formUnion(addresses)
-            drop(local, &stored, &problems)
+        for server in resolved(stored) where server.isListed {
+            // The synced one has to be at this address already. A change that could not be written is not.
+            let synced = stored.items.filter {
+                $0.isSynced && server.ids.contains($0.id) && !hidden.contains($0.id) && $0.record?.address == server.record.address
+            }
+            for local in stored.items where !local.isSynced && local.record != nil && server.ids.contains(local.id) {
+                guard let twin = synced.first(where: { $0.id != local.id })?.record, !synced.contains(where: { $0.id == local.id })
+                else { continue }
+                // One entry for both, or the deleted one would count as vanished.
+                let addresses = stored.seen.removeValue(forKey: local.id.uuidString)?.addresses ?? []
+                stored.seen[twin.id.uuidString, default: Seen(twin)].addresses.formUnion(addresses)
+                drop(local, &stored, &problems)
+            }
         }
     }
 
@@ -297,20 +292,6 @@ nonisolated enum ServerListError: Error, Equatable {
             stored.items.removeAll { $0.id == local.id && !$0.isSynced }
         } catch {
             problems.append(error)
-        }
-    }
-
-    /// Gone without a mark means trouble with iCloud, not a removed server.
-    private func keepVanished(_ stored: inout Stored, _ problems: inout [ServerListError]) {
-        let present = Set(stored.items.map(\.id))
-        for server in stored.seen.values.map(\.record)
-        where !present.contains(server.id) && !stored.marks.contains(server.id) && !hidden.contains(server.id) {
-            do throws(ServerListError) {
-                try insert(server, synced: false)
-            } catch {
-                problems.append(error)
-            }
-            stored.items.append(Item(id: server.id, isSynced: false, record: server))
         }
     }
 
@@ -389,37 +370,66 @@ nonisolated enum ServerListError: Error, Equatable {
         /// IDs removed from all devices.
         let marks: Set<UUID>
         var seen: SeenServers
+        /// What reading could not put right. Tried again next time.
+        var problems: [ServerListError] = []
     }
 
     private static let service = "de.superuser404.Carnelian.servers"
     private static let markService = "de.superuser404.Carnelian.removed-servers"
 
-    private func isOwn(_ item: Item) -> Bool { syncOn || !item.isSynced }
+    private struct Resolved {
+        /// The version that counts.
+        let record: ServerRecord
+        /// All servers at this address, hidden ones and, while sync is off, synced ones included.
+        let ids: Set<UUID>
+        let isListed: Bool
+    }
 
-    /// Without servers that a mark is about to remove.
-    private func own(_ stored: Stored) -> [Item] {
-        stored.items.filter { isOwn($0) && !(syncOn && stored.marks.contains($0.id)) }
+    /// The stored items as the servers they stand for, one per address. The only place that decides which
+    /// version of a server counts and which servers belong together. Whoever changes or removes a server has
+    /// to ask here with fresh items, or it can hit another server that has the address by now.
+    private func resolved(_ stored: Stored) -> [Resolved] {
+        struct Version {
+            let record: ServerRecord
+            let isListed: Bool
+            let rank: (Int, Int, String)
+        }
+        let hidden = hidden
+        // While sync is on, a mark is about to remove these.
+        let items = stored.items.filter { $0.record != nil && !(syncOn && stored.marks.contains($0.id)) }
+        let versions = Dictionary(grouping: items, by: \.id).values.compactMap { items -> Version? in
+            let synced = items.first(where: \.isSynced)?.record
+            let local = items.first { !$0.isSynced }?.record
+            let localCounts = local.map { synced == nil || !syncOn || isChangedHere($0, stored.seen) } ?? false
+            guard let record = localCounts ? local : synced else { return nil }
+            // Every device has to pick the same one of two servers with the same address. A marked one comes
+            // last, it goes as soon as sync is on.
+            return Version(
+                record: record,
+                isListed: (syncOn || local != nil) && !hidden.contains(record.id),
+                rank: (stored.marks.contains(record.id) ? 1 : 0, syncOn && synced != nil ? 0 : 1, record.id.uuidString)
+            )
+        }
+        return Dictionary(grouping: versions, by: \.record.address).values.compactMap { twins in
+            let listed = twins.filter(\.isListed)
+            guard let first = (listed.isEmpty ? twins : listed).min(by: { $0.rank < $1.rank }) else { return nil }
+            return Resolved(record: first.record, ids: Set(twins.map(\.record.id)), isListed: !listed.isEmpty)
+        }
     }
 
     private func visible(_ stored: Stored) -> [ServerRecord] {
-        let hidden = hidden
-        // Every device has to pick the same one of two servers with the same address. A marked one comes last,
-        // it goes as soon as sync is on.
-        func rank(_ item: Item) -> (Int, Int, String) {
-            (stored.marks.contains(item.id) ? 1 : 0, item.isSynced ? 0 : 1, item.id.uuidString)
-        }
-        let candidates = own(stored)
-            .filter { !hidden.contains($0.id) }
-            .sorted { rank($0) < rank($1) }
-            .compactMap(\.record)
-        var chosen: [ServerRecord] = []
-        for server in candidates where !chosen.contains(where: { $0.id == server.id || $0.address == server.address }) {
-            chosen.append(server)
-        }
-        return chosen.sorted {
+        resolved(stored).filter(\.isListed).map(\.record).sorted {
             let order = $0.name.localizedStandardCompare($1.name)
             return order == .orderedSame ? $0.id.uuidString < $1.id.uuidString : order == .orderedAscending
         }
+    }
+
+    /// Changes every item of these servers that this device may write. False if there is none.
+    private func write(_ name: String, _ address: ServerAddress, to ids: Set<UUID>, _ stored: Stored) throws(ServerListError) -> Bool {
+        let own = stored.items.filter { ids.contains($0.id) && $0.record != nil && (syncOn || !$0.isSynced) }
+        // Local ones first: if the synced one fails, the change made here still counts and is merged later.
+        for item in own.filter({ !$0.isSynced }) + own.filter(\.isSynced) { try write(name, address, to: item) }
+        return !own.isEmpty
     }
 
     /// A locked keychain can answer a search with "nothing found". The list of seen servers is read before
@@ -443,11 +453,38 @@ nonisolated enum ServerListError: Error, Equatable {
                 record: record?.id == id ? record : nil
             )
         }
-        return Stored(
+        var stored = Stored(
             items: items,
             marks: Set(marks.compactMap { ($0[kSecAttrAccount as String] as? String).flatMap(UUID.init(uuidString:)) }),
             seen: seen
         )
+        try keepVanished(&stored)
+        return stored
+    }
+
+    /// Gone without a mark means trouble with iCloud, not a removed server. Part of reading, because a vanished
+    /// server is still in the list and has to count when another one is changed or removed.
+    private func keepVanished(_ stored: inout Stored) throws(ServerListError) {
+        let present = Set(stored.items.map(\.id))
+        let gone = stored.seen.values.map(\.record).filter {
+            !present.contains($0.id) && !stored.marks.contains($0.id) && !hidden.contains($0.id)
+        }
+        let before = stored.seen
+        for server in gone.sorted(by: { $0.id.uuidString < $1.id.uuidString }) {
+            // Another server has taken over the address. It inherits the logins to clean up.
+            if let heir = resolved(stored).first(where: { $0.isListed && $0.record.address == server.address })?.record {
+                let addresses = stored.seen.removeValue(forKey: server.id.uuidString)?.addresses ?? []
+                stored.seen[heir.id.uuidString, default: Seen(heir)].addresses.formUnion(addresses)
+                continue
+            }
+            do throws(ServerListError) {
+                try insert(server, synced: false)
+            } catch {
+                stored.problems.append(error)
+            }
+            stored.items.append(Item(id: server.id, isSynced: false, record: server))
+        }
+        if stored.seen != before { try writeSeen(stored.seen) }
     }
 
     private func search(_ query: [String: Any]) throws(ServerListError) -> [[String: Any]] {
