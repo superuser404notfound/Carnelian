@@ -24,6 +24,8 @@ struct MenuColumnTests {
         window.isHidden = false
         defer { window.isHidden = true }
         try await Task.sleep(for: .seconds(2))
+        // The first one takes longer on a simulator that has just started.
+        await wait { isListVisible(in: window) }
         #expect(isListVisible(in: window))
     }
 }
