@@ -19,8 +19,24 @@ extension Text {
     /// A resource with every argument taken literally. `Text(resource)` reads Markdown and links in the
     /// arguments too, and names come from the server.
     init(plain resource: LocalizedStringResource) {
-        self.init(verbatim: String(localized: resource))
+        self.init(breaking: String(localized: resource))
     }
+
+    /// A name or an address, with places to wrap. VoiceOver reads the text without them.
+    init(name: String) {
+        self.init(breaking: name.withBreakPoints)
+    }
+
+    private init(breaking text: String) {
+        self = Text(verbatim: text).accessibilityLabel(Text(verbatim: text.replacing(String.breakPoint, with: "")))
+    }
+}
+
+extension String {
+    /// Lets a long address wrap after its dots, colons and slashes. Without them iOS cuts a word anywhere and adds a
+    /// hyphen that is not part of the address.
+    var withBreakPoints: String { replacing(/([.:\/@_-])(?=[^.:\/@_\-\s])/) { "\($0.1)\(Self.breakPoint)" } }
+    fileprivate static let breakPoint = "\u{200B}"
 }
 
 /// The filled button in the accent colour.

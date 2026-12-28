@@ -228,6 +228,15 @@ struct ConnectTools {
         return nil
     }
 
+    /// The settings of a listed server have the step to accept another certificate.
+    var isInSettings: Bool { address.map { listed(at: $0) != nil } ?? false }
+
+    /// That step for an address with a login here but no server in the list. Nil if the settings have it.
+    func certificateCheck() -> CertificateCheck? {
+        guard case .certificateChanged = step, let address, !isInSettings else { return nil }
+        return CertificateCheck(app: app, tools: tools, address: address)
+    }
+
     // MARK: List
 
     private func readList() throws(ServerListError) {

@@ -45,6 +45,23 @@ struct ConfirmChangeTests {
         #expect(sheet.confirm() == nil)
     }
 
+    @Test func onlyOneOfTwoAnswersRuns() async throws {
+        let screen = Screen()
+        var others = 0
+        var warning = screen.ask()
+        warning.alternative = .init(title: "Only here") { others += 1 }
+        screen.warning = warning
+        let sheet = try screen.sheet()
+
+        let other = sheet.confirmAlternative()
+        #expect(sheet.confirm() == nil)
+        await other?.value
+        #expect(sheet.confirmAlternative() == nil)
+        #expect(others == 1)
+        #expect(screen.performed == 0)
+        #expect(screen.warning == nil)
+    }
+
     @Test func nothingRunsAfterCancel() async throws {
         let screen = Screen()
         let warning = screen.ask()

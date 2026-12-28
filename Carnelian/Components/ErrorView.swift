@@ -76,16 +76,26 @@ struct ErrorText {
 }
 
 /// An error in place of a screen's content.
-struct ErrorView: View {
+struct ErrorView<More: View>: View {
     private let text: ErrorText
+    private let advice: LocalizedStringResource
     private let signIn: (() -> Void)?
     private let retry: () -> Void
+    private let more: More
 
-    /// With `signIn`, that is the main button and trying again the quiet one.
-    init(error: APIError, signIn: (() -> Void)? = nil, retry: @escaping () -> Void) {
+    /// With `signIn`, that is the main button and trying again the quiet one. `more` stands below the buttons.
+    init(
+        error: APIError,
+        advice: LocalizedStringResource? = nil,
+        signIn: (() -> Void)? = nil,
+        retry: @escaping () -> Void,
+        @ViewBuilder more: () -> More
+    ) {
         text = ErrorText(error)
+        self.advice = advice ?? text.advice
         self.signIn = signIn
         self.retry = retry
+        self.more = more()
     }
 
     var body: some View {
@@ -99,7 +109,7 @@ struct ErrorView: View {
                     Text(plain: text.title)
                         .font(.title2.bold())
                         .accessibilityAddTraits(.isHeader)
-                    Text(plain: text.advice)
+                    Text(plain: advice)
                 }
                 if let quote = text.quote {
                     Card {
@@ -136,6 +146,7 @@ struct ErrorView: View {
                     .buttonStyle(FilledButtonStyle())
                     .padding(.top, 8)
                 }
+                more
             }
             .multilineTextAlignment(.center)
             .foregroundStyle(Theme.ink)
@@ -152,12 +163,28 @@ struct ErrorView: View {
             Text(plain: heading)
                 .font(.subheadline)
                 .foregroundStyle(Theme.secondaryInk)
-            // Without a break point after each colon the lines split in the middle of a byte.
-            Text(verbatim: value.replacingOccurrences(of: ":", with: ":\u{200B}"))
-                .font(.footnote.monospaced())
+            FingerprintText(value)
         }
         .padding(14)
         .accessibilityElement(children: .combine)
+    }
+}
+
+extension ErrorView where More == EmptyView {
+    init(error: APIError, signIn: (() -> Void)? = nil, retry: @escaping () -> Void) {
+        self.init(error: error, signIn: signIn, retry: retry) {}
+    }
+}
+
+struct FingerprintText: View {
+    let value: String
+
+    init(_ value: String) { self.value = value }
+
+    var body: some View {
+        // Without a break point after each colon the lines split in the middle of a byte.
+        Text(verbatim: value.replacingOccurrences(of: ":", with: ":\u{200B}"))
+            .font(.footnote.monospaced())
     }
 }
 

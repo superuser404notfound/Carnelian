@@ -11,6 +11,7 @@ nonisolated protocol Notifying: Sendable {
     func add(_ request: UNNotificationRequest) async throws
     /// Also takes away those already shown.
     func remove(_ identifiers: [String])
+    func pending() async -> [String]
 }
 
 nonisolated struct SystemNotifications: Notifying {
@@ -24,6 +25,8 @@ nonisolated struct SystemNotifications: Notifying {
         UNUserNotificationCenter.current().removePendingNotificationRequests(withIdentifiers: identifiers)
         UNUserNotificationCenter.current().removeDeliveredNotifications(withIdentifiers: identifiers)
     }
+
+    func pending() async -> [String] { await UNUserNotificationCenter.current().pendingNotificationRequests().map(\.identifier) }
 }
 
 /// Reminders before a login expires, seven days and one day ahead. They show on the lock screen, so they never say
@@ -67,6 +70,11 @@ nonisolated struct TokenExpiry: Sendable {
             SafeLog.event("reminder not scheduled", code: (error as NSError).code)
             return false
         }
+    }
+
+    func isScheduled(for address: ServerAddress) async -> Bool {
+        let pending = await notifications.pending()
+        return Self.leads.contains { pending.contains(Self.identifier(address, $0)) }
     }
 
     func removeReminders(for address: ServerAddress) {

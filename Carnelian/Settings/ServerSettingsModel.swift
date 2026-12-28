@@ -1,0 +1,173 @@
+import Foundation
+import NetBirdKit
+import Observation
+
+/// The settings of one server, for one showing of the screen.
+@Observable final class ServerSettingsModel {
+    enum Problem: Equatable {
+        case notRenamed
+        case readOnlyNotChanged
+        case notRemoved
+        case signOut(SignOutProblem)
+    }
+
+    var name: String
+    private(set) var problem: Problem?
+    /// Nil until it was read.
+    private(set) var login: LoginState?
+    private(set) var reminder = ConnectModel.Reminder.none
+
+    @ObservationIgnored private let app: AppModel
+    @ObservationIgnored private let tools: ConnectTools
+    @ObservationIgnored private let opened: ServerRecord
+
+    init(app: AppModel, tools: ConnectTools, server: ServerRecord) {
+        self.app = app
+        self.tools = tools
+        opened = server
+        name = server.name
+    }
+
+    /// As the list has it now, nil once it is gone. After a merge with a server from another device it has another ID.
+    var server: ServerRecord? {
+        let list = app.servers.servers
+        return list.first { $0.id == opened.id } ?? list.first { $0.address == opened.address }
+    }
+
+    // MARK: Name
+
+    private var newName: String { name.trimmingCharacters(in: .whitespacesAndNewlines) }
+    var canRename: Bool { !newName.isEmpty && newName != server?.name }
+
+    func rename() {
+        guard canRename, let server else { return }
+        do throws(ServerListError) {
+            try app.rename(server, to: newName)
+            name = newName
+            problem = nil
+        } catch {
+            problem = .notRenamed
+        }
+    }
+
+    // MARK: Read-only
+
+    var isReadOnly: Bool {
+        get { server.map(app.isReadOnly) ?? true }
+        set {
+            guard let server else { return }
+            do throws(CertificatePinError) {
+                try app.setReadOnly(newValue, for: server)
+                if problem == .readOnlyNotChanged { problem = nil }
+            } catch {
+                problem = .readOnlyNotChanged
+            }
+        }
+    }
+
+    // MARK: Login
+
+    func loadLogin() async {
+        guard let server else { return }
+        let login = await app.loginState(of: server)
+        var reminder = ConnectModel.Reminder.none
+        if case .signedIn(_, let expiresAt?) = login, !tools.expiry.reminders(before: expiresAt).isEmpty {
+            reminder = await tools.expiry.isScheduled(for: server.address) ? .scheduled : .offered
+        }
+        (self.login, self.reminder) = (login, reminder)
+    }
+
+    func remind() async {
+        guard let server, case .signedIn(_, let expiresAt?) = login else { return }
+        reminder = await tools.expiry.schedule(for: server.address, on: expiresAt) ? .scheduled : .refused
+    }
+
+    /// The first answer is the one that leaves nothing behind.
+    func signOutWarning() -> ChangeWarning {
+        let name = server?.name ?? opened.name
+        let title = LocalizedStringResource("Sign out of \(name)?", comment: "Title of a question. The placeholder is the name of a server.")
+        guard case .signedIn(isOwnToken: true, _) = login else {
+            return ChangeWarning(
+                title: title,
+                consequence: LocalizedStringResource("This device forgets the login for \(name). The access token stays valid on the server until it expires or you delete it in the NetBird dashboard.", comment: "Text of the question before signing out. The placeholder is the name of a server."),
+                selfLockout: nil,
+                actionTitle: LocalizedStringResource("Sign out", comment: "Button that deletes the login for a server on this device."),
+                perform: { [self] in await signOut(deletingToken: false) }
+            )
+        }
+        return ChangeWarning(
+            title: title,
+            consequence: LocalizedStringResource("This device forgets the login for \(name). Carnelian made its own access token for it. If you keep the token, it stays valid on the server until it expires.", comment: "Text of the question before signing out, when the app can delete its access token on the server too. The placeholder is the name of a server."),
+            selfLockout: nil,
+            actionTitle: LocalizedStringResource("Sign out and delete the token", comment: "Button that deletes the login on this device and the app's access token on the server."),
+            perform: { [self] in await signOut(deletingToken: true) },
+            alternative: .init(
+                title: LocalizedStringResource("Sign out and keep the token", comment: "Button that deletes the login on this device but leaves the app's access token on the server.")
+            ) { [self] in await signOut(deletingToken: false) }
+        )
+    }
+
+    private func signOut(deletingToken: Bool) async {
+        guard let server else { return }
+        do throws(SignOutProblem) {
+            try await app.signOut(of: server, deletingToken: deletingToken)
+            problem = nil
+        } catch {
+            problem = .signOut(error)
+        }
+        await loadLogin()
+    }
+
+    // MARK: Certificate
+
+    /// Whether the user confirmed a certificate for this server. If the keychain does not say, the step says so.
+    var hasConfirmedCertificate: Bool {
+        guard let server else { return false }
+        do {
+            return try tools.pins.fingerprint(for: server.address) != nil
+        } catch {
+            return true
+        }
+    }
+
+    func certificateCheck() -> CertificateCheck {
+        CertificateCheck(app: app, tools: tools, address: (server ?? opened).address)
+    }
+
+    // MARK: Removing
+
+    func removeWarning() -> ChangeWarning {
+        let name = server?.name ?? opened.name
+        let title = LocalizedStringResource("Remove \(name)?", comment: "Title of a question. The placeholder is the name of a server.")
+        let here = LocalizedStringResource("Remove from this device", comment: "Button that removes a server from the list on this device only.")
+        guard app.servers.isSyncOn else {
+            return ChangeWarning(
+                title: title,
+                consequence: LocalizedStringResource("This device forgets \(name) with its login and its settings. Nothing changes on the server, and the access token stays valid there.", comment: "Text of the question before removing a server. The placeholder is its name."),
+                selfLockout: nil,
+                actionTitle: here,
+                perform: { [self] in remove(everywhere: false) }
+            )
+        }
+        return ChangeWarning(
+            title: title,
+            consequence: LocalizedStringResource("This device forgets \(name) with its login and its settings. If you remove it from all devices, your other devices forget it too. Nothing changes on the server, and the access tokens stay valid there.", comment: "Text of the question before removing a server, while the list syncs through iCloud. The placeholder is its name."),
+            selfLockout: nil,
+            actionTitle: here,
+            perform: { [self] in remove(everywhere: false) },
+            alternative: .init(
+                title: LocalizedStringResource("Remove from all devices", comment: "Button that removes a server from the list on every device of the user.")
+            ) { [self] in remove(everywhere: true) }
+        )
+    }
+
+    private func remove(everywhere: Bool) {
+        guard let server else { return }
+        do throws(ServerListError) {
+            try app.remove(server, everywhere: everywhere)
+            problem = nil
+        } catch {
+            problem = .notRemoved
+        }
+    }
+}

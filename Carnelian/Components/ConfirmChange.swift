@@ -8,6 +8,13 @@ struct ChangeWarning: Identifiable {
     let actionTitle: LocalizedStringResource
     let perform: () async -> Void
     let run = ChangeRun()
+    /// A second way to answer the same question. Only one of them ever runs.
+    var alternative: Alternative?
+
+    struct Alternative {
+        let title: LocalizedStringResource
+        let perform: () async -> Void
+    }
 }
 
 /// What has happened to one warning. It belongs to the warning, not to the sheet: a rebuilt view gets a
@@ -51,9 +58,14 @@ final class ChangeSheet {
     // The action sits right above Cancel and moves under the finger while the sheet slides down, so a
     // tap can still arrive after the user backed out.
     @discardableResult
-    func confirm() -> Task<Void, Never>? {
+    func confirm() -> Task<Void, Never>? { start(warning.perform) }
+
+    @discardableResult
+    func confirmAlternative() -> Task<Void, Never>? { warning.alternative.flatMap { start($0.perform) } }
+
+    private func start(_ perform: @escaping () async -> Void) -> Task<Void, Never>? {
         guard !isLeaving, item.wrappedValue?.id == warning.id else { return nil }
-        return warning.run.start(warning.perform, then: close)
+        return warning.run.start(perform, then: close)
     }
 
     func cancel() {
@@ -146,6 +158,10 @@ struct ConfirmChangeSheet: View {
                 }
                 VStack(spacing: 8) {
                     actionButton
+                    if let alternative = sheet.warning.alternative {
+                        PlainButton(alternative.title) { sheet.confirmAlternative() }
+                            .disabled(sheet.isRunning)
+                    }
                     cancelButton
                 }
                 .padding(.top, 8)

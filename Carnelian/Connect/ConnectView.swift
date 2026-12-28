@@ -5,6 +5,8 @@ import SwiftUI
 struct ConnectView: View {
     @Bindable var model: ConnectModel
     @State private var isHelpShown = false
+    @State private var certificateCheck: CertificateCheck?
+    @State private var isCertificateReplaced = false
     @Environment(\.dismiss) private var dismiss
     @Environment(\.scenePhase) private var scenePhase
 
@@ -51,7 +53,7 @@ struct ConnectView: View {
 
     @ViewBuilder private var content: some View {
         if case .certificateChanged(let confirmed, let shown) = model.step {
-            ErrorView(error: .certificateChanged(old: confirmed, new: shown), retry: checkAgain)
+            certificateChanged(confirmed, shown)
         } else {
             ScrollView {
                 VStack(alignment: .leading, spacing: 16) {
@@ -99,7 +101,7 @@ struct ConnectView: View {
 
     @ViewBuilder private var addressStep: some View {
         if let server = model.server {
-            Heading(LocalizedStringResource("Sign in to \(server.name)", comment: "Title of the first step for a server that is in the list already. The placeholder is its name."))
+            Heading(LocalizedStringResource("Sign in to \(server.name.withBreakPoints)", comment: "Title of the first step for a server that is in the list already. The placeholder is its name."))
         } else {
             Heading(LocalizedStringResource("Add a server", comment: "Title of the first step, and the button that leads to it."))
         }
@@ -119,9 +121,9 @@ struct ConnectView: View {
                     .submitLabel(.continue)
                     .onSubmit { Task { await model.checkAddress() } }
                 }
-            } else {
+            } else if let server = model.server {
                 Card {
-                    Text(verbatim: model.addressText)
+                    Text(name: server.address.origin)
                         .padding(14)
                 }
                 Text("Carnelian contacts this server only after you continue.", comment: "Below the address of a server that is in the list but has no login here.")
@@ -148,9 +150,7 @@ struct ConnectView: View {
         Text("This device does not know the server’s certificate. That is normal for one you made yourself. But someone could also be pretending to be your server, so compare the fingerprint.", comment: "Text above the details of an unknown certificate.")
         Card {
             Detail(LocalizedStringResource("SHA-256 fingerprint", comment: "Heading above a certificate's fingerprint.")) {
-                // Without a break point after each colon the lines split in the middle of a byte.
-                Text(verbatim: summary.sha256.replacingOccurrences(of: ":", with: ":\u{200B}"))
-                    .font(.footnote.monospaced())
+                FingerprintText(summary.sha256)
             }
             Theme.separator.frame(height: 1)
             Detail(LocalizedStringResource("Issued to", comment: "Heading above the name in a certificate.")) { Text(verbatim: summary.subject) }
@@ -163,17 +163,7 @@ struct ConnectView: View {
                 }
             }
         }
-        Text("This command shows the fingerprint on your server. Put in the name of your certificate file:", comment: "Text above a command line for the user's own server.")
-        Card {
-            // On one line, because a wrapped one gets a hyphen that is not part of the command.
-            ScrollView(.horizontal) {
-                Text(verbatim: "openssl x509 -in server.crt -noout -fingerprint -sha256")
-                    .font(.footnote.monospaced())
-                    .textSelection(.enabled)
-                    .fixedSize()
-                    .padding(14)
-            }
-        }
+        FingerprintCommand()
         problem
         WorkButton(LocalizedStringResource("Same fingerprint, trust it", comment: "Button that accepts a certificate after the user compared its fingerprint."), isWorking: model.isWorking) {
             await model.confirmCertificate()
@@ -191,6 +181,27 @@ struct ConnectView: View {
         Text("Or give the server a publicly trusted certificate, for example from Let’s Encrypt. Then there is nothing to install.", comment: "Text below the steps to install a certificate.")
         problem
         WorkButton(LocalizedStringResource("Check again", comment: "Button that looks at the server's certificate once more."), isWorking: model.isWorking) { await lookAgain() }
+    }
+
+    /// A listed server has the step to accept the new certificate in its settings. This one has no settings.
+    private func certificateChanged(_ confirmed: String, _ shown: String) -> some View {
+        ErrorView(
+            error: .certificateChanged(old: confirmed, new: shown),
+            advice: model.isInSettings ? nil : LocalizedStringResource("This is not the certificate you confirmed. Someone may be trying to read the connection. Do not continue unless you know it was replaced.", comment: "Warning text under the changed certificate title, for a server that is not in the list."),
+            retry: checkAgain
+        ) {
+            if let check = model.certificateCheck() {
+                PlainButton(LocalizedStringResource("I replaced the certificate", comment: "Button below a certificate warning. Leads to a page that compares both certificates and asks.")) {
+                    certificateCheck = check
+                }
+            }
+        }
+        .sheet(item: $certificateCheck) {
+            if isCertificateReplaced { checkAgain() }
+        } content: { check in
+            NavigationStack { CertificateCheckView(check: check, isSheet: true) }
+                .onChange(of: check.state) { isCertificateReplaced = check.state == .replaced }
+        }
     }
 
     private func checkAgain() { Task { await lookAgain() } }
@@ -322,7 +333,7 @@ struct ConnectView: View {
     }
 
     private var doneButton: some View {
-        WorkButton(LocalizedStringResource("Done", comment: "Button that closes the last step.")) { dismiss() }
+        WorkButton(LocalizedStringResource("Done", comment: "Button that closes a page.")) { dismiss() }
     }
 
     @ViewBuilder private var problem: some View {
@@ -348,9 +359,7 @@ private struct ExpiryStep: View {
         Card {
             ForEach(tokens) { token in
                 if token != tokens.first { Theme.separator.frame(height: 1) }
-                Button { chosen = token.id } label: { row(token) }
-                    .buttonStyle(.plain)
-                    .accessibilityAddTraits(token.id == chosen ? .isSelected : [])
+                ChoiceRow(isChosen: token.id == chosen) { chosen = token.id } content: { row(token) }
             }
         }
         if let problem = model.problem { ConnectProblemView(problem) }
@@ -363,32 +372,21 @@ private struct ExpiryStep: View {
         .disabled(model.isWorking)
     }
 
-    private func row(_ token: TokenSummary) -> some View {
-        HStack(alignment: .firstTextBaseline, spacing: 12) {
-            Image(systemName: token.id == chosen ? "checkmark.circle.fill" : "circle")
-                .foregroundStyle(token.id == chosen ? Theme.accent : Theme.secondaryInk)
-                .accessibilityHidden(true)
-            VStack(alignment: .leading, spacing: 4) {
-                Text(verbatim: token.name)
-                    .font(.body.weight(.medium))
-                Group {
-                    if let end = token.expiresAt {
-                        Text(plain: LocalizedStringResource("Expires on \(end.formatted(date: .abbreviated, time: .omitted))", comment: "Below the name of an access token. The placeholder is a date."))
-                    }
-                    if let used = token.lastUsed {
-                        Text(plain: LocalizedStringResource("Last used on \(used.formatted(date: .abbreviated, time: .shortened))", comment: "Below the name of an access token. The placeholder is a date with the time."))
-                    } else {
-                        Text("Never used", comment: "Below the name of an access token.")
-                    }
-                }
-                .font(.subheadline)
-                .foregroundStyle(Theme.secondaryInk)
+    @ViewBuilder private func row(_ token: TokenSummary) -> some View {
+        Text(verbatim: token.name)
+            .font(.body.weight(.medium))
+        Group {
+            if let end = token.expiresAt {
+                Text(plain: LocalizedStringResource("Expires on \(end.formatted(date: .abbreviated, time: .omitted))", comment: "Below the name of an access token. The placeholder is a date."))
+            }
+            if let used = token.lastUsed {
+                Text(plain: LocalizedStringResource("Last used on \(used.formatted(date: .abbreviated, time: .shortened))", comment: "Below the name of an access token. The placeholder is a date with the time."))
+            } else {
+                Text("Never used", comment: "Below the name of an access token.")
             }
         }
-        .multilineTextAlignment(.leading)
-        .padding(14)
-        .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
-        .contentShape(.rect)
+        .font(.subheadline)
+        .foregroundStyle(Theme.secondaryInk)
     }
 }
 
@@ -420,90 +418,13 @@ struct TokenHelpView: View {
             .navigationBarTitleDisplayMode(.inline)
             .solidTopBar()
             .toolbar {
-                ToolbarItem(placement: .confirmationAction) {
-                    Button(action: dismiss.callAsFunction) {
-                        Text("Done", comment: "Button that closes the last step.")
-                    }
-                }
+                DoneButton(action: dismiss.callAsFunction)
             }
         }
     }
 }
 
 // MARK: Parts
-
-private extension View {
-    /// Without it, large text scrolls through behind the button in the bar.
-    func solidTopBar() -> some View {
-        toolbarBackground(Theme.background, for: .navigationBar)
-            .toolbarBackgroundVisibility(.visible, for: .navigationBar)
-    }
-}
-
-private struct Heading: View {
-    let text: LocalizedStringResource
-
-    init(_ text: LocalizedStringResource) { self.text = text }
-
-    var body: some View {
-        Text(plain: text)
-            .font(.title2.bold())
-            .accessibilityAddTraits(.isHeader)
-    }
-}
-
-private struct Field<Content: View>: View {
-    let label: LocalizedStringResource
-    let content: Content
-    @FocusState private var isFocused: Bool
-
-    init(_ label: LocalizedStringResource, @ViewBuilder content: () -> Content) {
-        self.label = label
-        self.content = content()
-    }
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 6) {
-            Text(plain: label)
-                .font(.subheadline)
-                .foregroundStyle(Theme.secondaryInk)
-                // The field says the same.
-                .accessibilityHidden(true)
-            content
-                // A field with a prompt of its own does not tell VoiceOver its label.
-                .accessibilityLabel(Text(plain: label))
-                .focused($isFocused)
-                .padding(14)
-                .frame(minHeight: 44)
-                // The field alone takes taps only on its line of text.
-                .contentShape(.rect)
-                .onTapGesture { isFocused = true }
-                .background(Theme.card, in: .rect(cornerRadius: Theme.cardRadius))
-                .overlay { RoundedRectangle(cornerRadius: Theme.cardRadius).strokeBorder(Theme.separator) }
-        }
-    }
-}
-
-private struct Detail<Content: View>: View {
-    let heading: LocalizedStringResource
-    let content: Content
-
-    init(_ heading: LocalizedStringResource, @ViewBuilder content: () -> Content) {
-        self.heading = heading
-        self.content = content()
-    }
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 4) {
-            Text(plain: heading)
-                .font(.subheadline)
-                .foregroundStyle(Theme.secondaryInk)
-            content
-        }
-        .padding(14)
-        .accessibilityElement(children: .combine)
-    }
-}
 
 private struct Steps: View {
     let texts: [LocalizedStringResource]
@@ -561,34 +482,5 @@ private struct Choice: View {
             .contentShape(.rect)
         }
         .buttonStyle(.plain)
-    }
-}
-
-private struct WorkButton: View {
-    let title: LocalizedStringResource
-    let isWorking: Bool
-    let action: () async -> Void
-
-    init(_ title: LocalizedStringResource, isWorking: Bool = false, action: @escaping () async -> Void) {
-        self.title = title
-        self.isWorking = isWorking
-        self.action = action
-    }
-
-    var body: some View {
-        Button {
-            Task { await action() }
-        } label: {
-            HStack(spacing: 10) {
-                if isWorking {
-                    ProgressView()
-                        .tint(Theme.onAccent)
-                }
-                Text(plain: title)
-            }
-        }
-        .buttonStyle(FilledButtonStyle())
-        .disabled(isWorking)
-        .padding(.top, 8)
     }
 }

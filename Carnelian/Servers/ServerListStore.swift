@@ -6,7 +6,8 @@ import Security
 nonisolated enum ServerListError: Error, Equatable {
     case keychain(OSStatus)
     case login(CredentialError)
-    /// The certificate confirmed for a removed server is still stored. Everything else is done.
+    /// The certificate confirmed for a removed server or its read-only switch is still stored. Everything else is
+    /// done.
     case pin(CertificatePinError)
     /// Other devices cannot be told while sync is off. Nothing was removed.
     case syncIsOff
@@ -36,6 +37,7 @@ nonisolated enum ServerListError: Error, Equatable {
     /// items are missing, and an empty list does not mean that there are none.
     private(set) var isSyncSwitchDamaged = false
     private var syncOn = false
+    let readOnly: ReadOnlyServers
 
     @ObservationIgnored private let credentials: any CredentialStoring
     @ObservationIgnored private let keychain: any KeychainAccess
@@ -50,6 +52,7 @@ nonisolated enum ServerListError: Error, Equatable {
         self.credentials = credentials
         self.keychain = keychain
         pins = CertificatePins(keychain: keychain)
+        readOnly = ReadOnlyServers(keychain: keychain)
         self.defaults = defaults
         syncOn = (try? readSync()) ?? false
     }
@@ -60,14 +63,20 @@ nonisolated enum ServerListError: Error, Equatable {
         set {
             guard newValue != syncOn else { return }
             do throws(ServerListError) {
-                if newValue { try shareLocalServers() } else { try copySyncedServers() }
-                try writeSync(newValue)
-                syncOn = newValue
-                try reload()
+                try setSync(newValue)
             } catch {
                 log("sync switch incomplete", error)
             }
         }
+    }
+
+    /// Writes the switch even if the value looks the same, which repairs a damaged one. With `false` the list stays
+    /// as it is, so servers that exist only as synced items stay out of it.
+    func setSync(_ isOn: Bool) throws(ServerListError) {
+        if isOn { try shareLocalServers() } else { try copySyncedServers() }
+        try writeSync(isOn)
+        syncOn = isOn
+        try reload()
     }
 
     /// Throws if the keychain cannot be read, and leaves the list as it was. An empty list means no servers.
@@ -142,7 +151,7 @@ nonisolated enum ServerListError: Error, Equatable {
         for address in unused {
             if let problem = deleteLogin(address) { throw problem }
         }
-        let pinProblem = unused.compactMap(deletePin).first
+        let pinProblem = unused.compactMap(deleteSettings).first
 
         hidden = hidden.union(ids)
         // Before the items, otherwise an interruption would look like a server that vanished.
@@ -310,7 +319,7 @@ nonisolated enum ServerListError: Error, Equatable {
         for id in removed.map(\.uuidString) {
             guard let addresses = stored.seen[id]?.addresses.subtracting(stillUsed) else { continue }
             let left = addresses.filter { address in
-                let failures = [deleteLogin(address), deletePin(address)].compactMap(\.self)
+                let failures = [deleteLogin(address), deleteSettings(address)].compactMap(\.self)
                 problems += failures
                 return !failures.isEmpty
             }
@@ -327,9 +336,11 @@ nonisolated enum ServerListError: Error, Equatable {
         }
     }
 
-    private func deletePin(_ address: ServerAddress) -> ServerListError? {
+    /// What was set for the address on this device.
+    private func deleteSettings(_ address: ServerAddress) -> ServerListError? {
         do throws(CertificatePinError) {
             try pins.remove(for: address)
+            try readOnly.set(false, for: address)
             return nil
         } catch {
             return .pin(error)

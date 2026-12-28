@@ -4,6 +4,20 @@
     "“%@”" : {
       "comment" : "Quotation marks around a message from the server."
     },
+    "%lld more" : {
+      "comment" : "Last row of a shortened list. The placeholder is the number of entries that are left out."
+    },
+    "%lld of %lld online" : {
+      "comment" : "Next to 'Peers' in the menu. Two numbers, for example 11 of 14 online.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$lld of %2$lld online"
+          }
+        }
+      }
+    },
     "1 to 365 days. After that you sign in again." : {
       "comment" : "Hint below the number of days an access token lasts."
     },
@@ -19,8 +33,17 @@
     "Access token" : {
       "comment" : "Label of the token field."
     },
+    "Account" : {
+      "comment" : "Heading in the menu, as in the NetBird dashboard. Do not translate."
+    },
     "Add a server" : {
       "comment" : "Title of the first step, and the button that leads to it."
+    },
+    "After 1 minute" : {
+      "comment" : "Choice for when the app locks in the background."
+    },
+    "After 5 minutes" : {
+      "comment" : "Choice for when the app locks in the background."
     },
     "After you sign in, Carnelian creates an access token for itself. Only this token is saved, and only on this device. The browser login is thrown away." : {
       "comment" : "Text of the step before the login page opens."
@@ -31,6 +54,12 @@
     "Another app uses the ports 53000 and 54000 on this device. Close other apps and try again, or use an access token." : {
       "comment" : "Error advice when both ports are in use."
     },
+    "App settings" : {
+      "comment" : "Title of the app's own settings, and the button that opens them. Not NetBird's settings."
+    },
+    "At once" : {
+      "comment" : "Choice for when the app locks in the background."
+    },
     "Back" : {
       "comment" : "Button to the previous step while connecting to a server."
     },
@@ -39,6 +68,9 @@
     },
     "Carnelian can remind you before that. For this, iOS asks whether the app may send notifications." : {
       "comment" : "Text above the button 'Remind me'. 'Before that' refers to the expiry date above."
+    },
+    "Carnelian cannot read whether your server list syncs through iCloud. Servers that are only in iCloud are missing until you turn it on. Nothing was deleted." : {
+      "comment" : "Text when the app cannot read whether the list of servers syncs through iCloud."
     },
     "Carnelian contacts this server only after you continue." : {
       "comment" : "Below the address of a server that is in the list but has no login here."
@@ -61,14 +93,32 @@
     "Carnelian never sends a login without encryption. Leave out http:// or write https:// instead." : {
       "comment" : "Error advice for an address that starts with http://."
     },
+    "Carnelian now accepts only the new certificate." : {
+      "comment" : "Result after the user confirmed a replaced certificate."
+    },
+    "Carnelian then changes nothing in this network, it only shows it. This counts for this device. Signing in and out can still create or delete the app’s own access token." : {
+      "comment" : "Note below the switch for read-only mode."
+    },
+    "Carnelian then sends your login to whoever has this certificate, and no longer accepts the old one. If you did not replace it yourself, someone may be trying to read the connection." : {
+      "comment" : "Text of the question before a confirmed certificate is replaced."
+    },
+    "Certificate" : {
+      "comment" : "Heading above the row that leads to a server's confirmed TLS certificate."
+    },
     "Certificate not accepted" : {
       "comment" : "Error title. The device does not trust the server's TLS certificate."
     },
     "Certificate warning" : {
       "comment" : "Error title. The server's TLS certificate differs from the one the user confirmed earlier."
     },
+    "Changes" : {
+      "comment" : "Heading above the read-only switch of a server."
+    },
     "Check again" : {
       "comment" : "Button that looks at the server's certificate once more."
+    },
+    "Check for a replaced certificate" : {
+      "comment" : "Row in the settings of a server. Leads to a page that compares the confirmed certificate with the current one."
     },
     "Check the address and whether this device needs the VPN to reach the server." : {
       "comment" : "Error advice when the server does not answer."
@@ -79,11 +129,11 @@
     "Choose a server" : {
       "comment" : "Title above the list of saved servers."
     },
+    "Choose again whether to sync" : {
+      "comment" : "Title when the app cannot read whether the list of servers syncs through iCloud."
+    },
     "Confirmed fingerprint" : {
       "comment" : "Heading above the SHA-256 fingerprint of the certificate the user accepted earlier."
-    },
-    "Connected to %@" : {
-      "comment" : "Title once the server answered. The placeholder is its name."
     },
     "Connecting to %@…" : {
       "comment" : "Next to a spinner. The placeholder is the name of a server."
@@ -94,6 +144,9 @@
     "Copy the token right away, the dashboard shows it only once. Then paste it here." : {
       "comment" : "Step 4 of creating an access token."
     },
+    "Counts from the moment you leave the app. While it is locked, your logins are not in memory." : {
+      "comment" : "Note below the choices for the lock."
+    },
     "Create an access token" : {
       "comment" : "Title of the help about access tokens."
     },
@@ -101,7 +154,7 @@
       "comment" : "Label of a number field."
     },
     "Done" : {
-      "comment" : "Button that closes the last step."
+      "comment" : "Button that closes a page."
     },
     "Enter 1 to 365 days" : {
       "comment" : "Error title. The server creates access tokens for 1 to 365 days only."
@@ -124,11 +177,20 @@
     "Go to Settings > General > About > Certificate Trust Settings and switch on full trust for it." : {
       "comment" : "Step 3 of installing a certificate. Use Apple's names from the iOS Settings app."
     },
+    "Groups" : {
+      "comment" : "Menu row, as in the NetBird dashboard. Do not translate."
+    },
     "How do I create a token?" : {
       "comment" : "Button that opens the help about access tokens."
     },
     "How do you want to sign in?" : {
       "comment" : "Title of the step with the ways to sign in."
+    },
+    "I replaced the certificate" : {
+      "comment" : "Button below a certificate warning. Leads to a page that compares both certificates and asks."
+    },
+    "If you replaced the certificate of this server, you can confirm the new one here. Carnelian first asks the server which certificate it shows. No login is sent." : {
+      "comment" : "Text of the page for a replaced certificate."
     },
     "Install the certificate first" : {
       "comment" : "Title of the help for a certificate that iOS does not accept."
@@ -154,11 +216,35 @@
     "It was removed or has another address now, so nothing was saved. The token named “%@” is still on the server. Delete it in the NetBird dashboard." : {
       "comment" : "Error advice below 'This server is no longer in your list'. The placeholder is the name of an access token."
     },
+    "Keep it off" : {
+      "comment" : "Button that leaves the list of servers on this device only."
+    },
     "Last used on %@" : {
       "comment" : "Below the name of an access token. The placeholder is a date with the time."
     },
+    "Lock the app" : {
+      "comment" : "Heading above the choices for how long the app may be in the background before it locks."
+    },
+    "Login" : {
+      "comment" : "Heading above the state of the login for a server."
+    },
+    "Login expired" : {
+      "comment" : "State of a peer that has to sign in to the network again."
+    },
     "Login not accepted" : {
       "comment" : "Error title. The server refused the access token."
+    },
+    "Look at the certificate" : {
+      "comment" : "Button that asks the server for its current certificate."
+    },
+    "Name" : {
+      "comment" : "Label of the field with a server's name."
+    },
+    "Needs attention" : {
+      "comment" : "Heading in the menu above things that wait for a decision."
+    },
+    "Networking" : {
+      "comment" : "Heading in the menu, as in the NetBird dashboard. Do not translate."
     },
     "Never used" : {
       "comment" : "Below the name of an access token."
@@ -171,6 +257,9 @@
     },
     "No login page" : {
       "comment" : "Error title. The server has no login page the app can use."
+    },
+    "No peer selected" : {
+      "comment" : "On the iPad, next to the list of peers, before one is chosen. 'Peer' is a NetBird term."
     },
     "No servers yet" : {
       "comment" : "Title of the first screen while no server is saved."
@@ -223,14 +312,32 @@
     "Or give the server a publicly trusted certificate, for example from Let’s Encrypt. Then there is nothing to install." : {
       "comment" : "Text below the steps to install a certificate."
     },
+    "Other servers" : {
+      "comment" : "Button below an error. Opens the list of saved servers, where one can also add one."
+    },
     "Paste a token that you created in the NetBird dashboard." : {
       "comment" : "Text below 'With an access token'."
     },
     "Paste an access token" : {
       "comment" : "Title of the step with the token field."
     },
+    "Peers" : {
+      "comment" : "NetBird term, the devices in the network. Do not translate."
+    },
+    "Peers not loaded" : {
+      "comment" : "Title of a notice in the menu. The reason follows. 'Peers' is a NetBird term."
+    },
+    "Policies" : {
+      "comment" : "NetBird term, the access rules. Do not translate."
+    },
+    "Read-only mode" : {
+      "comment" : "Name of the switch that keeps the app from changing anything on a server, and the note in the menu while it is on."
+    },
     "Read-only mode is on" : {
       "comment" : "Error title. The user switched this server to read-only in the app."
+    },
+    "Read-only mode was not changed" : {
+      "comment" : "Error title. The keychain did not store the switch."
     },
     "Redirect refused" : {
       "comment" : "Error title. The server redirected to another address."
@@ -241,11 +348,32 @@
     "Remind me" : {
       "comment" : "Button that turns on reminders before a login expires."
     },
+    "Remind me before it expires" : {
+      "comment" : "Button that turns on reminders for a login."
+    },
+    "Remove %@?" : {
+      "comment" : "Title of a question. The placeholder is the name of a server."
+    },
+    "Remove from all devices" : {
+      "comment" : "Button that removes a server from the list on every device of the user."
+    },
+    "Remove from this device" : {
+      "comment" : "Button that removes a server from the list on this device only."
+    },
+    "Remove this server" : {
+      "comment" : "Button that asks before it removes a server from the list."
+    },
+    "Replaced certificate" : {
+      "comment" : "Title of the page that compares a server's confirmed certificate with the current one."
+    },
     "Result unknown" : {
       "comment" : "Error title. A change was sent, but no answer came back."
     },
     "Same fingerprint, trust it" : {
       "comment" : "Button that accepts a certificate after the user compared its fingerprint."
+    },
+    "Save the name" : {
+      "comment" : "Button below the field with a server's name."
     },
     "Saved data not readable" : {
       "comment" : "Error title. The device's keychain did not hand out the saved servers, or one login."
@@ -259,14 +387,29 @@
     "Server error" : {
       "comment" : "Error title. The server failed."
     },
+    "Server list in iCloud" : {
+      "comment" : "Heading above the switch that syncs the list of servers."
+    },
     "Server not reachable" : {
       "comment" : "Error title. No answer from the server."
+    },
+    "Servers" : {
+      "comment" : "Heading above the list of saved servers in the app settings."
+    },
+    "Settings of this server" : {
+      "comment" : "Button below an error. Leads to the page where one can sign in again, rename or remove the server."
+    },
+    "Setup Keys" : {
+      "comment" : "NetBird term, keys that add devices to the network. Do not translate."
     },
     "SHA-256 fingerprint" : {
       "comment" : "Heading above a certificate's fingerprint."
     },
     "Sign in" : {
       "comment" : "Button that signs in to a server."
+    },
+    "Sign in again" : {
+      "comment" : "Button that replaces the login for a server with a new one."
     },
     "Sign in once on the login page of your server. Carnelian then creates its own access token." : {
       "comment" : "Text below 'With the browser'."
@@ -277,6 +420,18 @@
     "Sign in with the browser" : {
       "comment" : "Title of the step before the login page opens."
     },
+    "Sign out" : {
+      "comment" : "Button that deletes the login for a server on this device."
+    },
+    "Sign out and delete the token" : {
+      "comment" : "Button that deletes the login on this device and the app's access token on the server."
+    },
+    "Sign out and keep the token" : {
+      "comment" : "Button that deletes the login on this device but leaves the app's access token on the server."
+    },
+    "Sign out of %@?" : {
+      "comment" : "Title of a question. The placeholder is the name of a server."
+    },
     "Signing in with the browser is not possible here. It needs NetBird’s built-in login and the address the server itself uses." : {
       "comment" : "Note when a server offers no browser login the app can use."
     },
@@ -285,6 +440,12 @@
     },
     "Skip" : {
       "comment" : "Button that goes on without choosing a token."
+    },
+    "Switches to another server" : {
+      "comment" : "VoiceOver hint on the name of the open server at the top of the menu."
+    },
+    "Sync the server list" : {
+      "comment" : "Switch in the app settings."
     },
     "The app waits five minutes for the login page. Try again." : {
       "comment" : "Error advice after five minutes without a login."
@@ -304,11 +465,23 @@
     "The login was not saved" : {
       "comment" : "Error title. The server accepted the login, but the device did not store it."
     },
+    "The name was not saved" : {
+      "comment" : "Error title after renaming a server."
+    },
     "The new access token did not work" : {
       "comment" : "Error title after a browser login."
     },
     "The server did not accept this login. It may have expired or been revoked. Check it in the NetBird dashboard." : {
       "comment" : "Error advice for a refused access token. The app keeps the login, so do not say it was removed."
+    },
+    "The server did not answer, so the token may be deleted or not. Try again, or sign out and keep the token." : {
+      "comment" : "Error advice when the answer to deleting an access token got lost."
+    },
+    "The server did not delete it. You are still signed in. Try again, or sign out and keep the token." : {
+      "comment" : "Error advice when the server did not delete an access token."
+    },
+    "The server does not accept this login any more, so it cannot delete the token with it. It may have expired. You can still sign out and keep the token." : {
+      "comment" : "Error advice when an access token cannot delete itself because the server refuses it."
     },
     "The server does not say which token you pasted. Carnelian asks only to remind you before it expires." : {
       "comment" : "Text above the list of the user's access tokens."
@@ -322,6 +495,9 @@
     "The server is not in your list yet" : {
       "comment" : "Error title. The login was stored, but not the entry in the list of servers."
     },
+    "The server is not reachable. You are still signed in. Try again, or sign out and keep the token." : {
+      "comment" : "Error advice when the server cannot be reached to delete an access token."
+    },
     "The server pointed to another address, and the app does not follow that. Enter the address the server really uses." : {
       "comment" : "Error advice for a refused redirect."
     },
@@ -330,6 +506,15 @@
     },
     "The server refused this" : {
       "comment" : "Error title. The server rejected the request."
+    },
+    "The server shows a certificate that this device accepts. There is nothing to do." : {
+      "comment" : "Result on the page for a replaced certificate."
+    },
+    "The server shows another certificate than the one you confirmed. Go on only if you replaced it yourself. Compare the new fingerprint with the one on your server." : {
+      "comment" : "Text above the old and the new fingerprint of a certificate."
+    },
+    "The server was not removed" : {
+      "comment" : "Error title. The server is still in the list."
     },
     "The sign-in did not finish" : {
       "comment" : "Error title. The browser did not come back to the app as expected."
@@ -340,6 +525,9 @@
     "The token named “%@” is still on the server. Delete it in the NetBird dashboard, then try again." : {
       "comment" : "Error advice when the app could not delete an access token it created. The placeholder is its name."
     },
+    "The token was not deleted" : {
+      "comment" : "Error title. The server did not delete the app's access token, and the login is still on this device."
+    },
     "This command shows the fingerprint on your server. Put in the name of your certificate file:" : {
       "comment" : "Text above a command line for the user's own server."
     },
@@ -348,6 +536,15 @@
     },
     "This device did not accept the server’s certificate, so no connection was made. It may be self-signed, expired or issued for another name." : {
       "comment" : "Error advice for a TLS certificate the device does not trust."
+    },
+    "This device did not delete everything. Try again." : {
+      "comment" : "Error advice after removing a server failed."
+    },
+    "This device did not hand out or delete the login. Try again." : {
+      "comment" : "Error advice after signing out failed because of the device's keychain."
+    },
+    "This device did not hand out or store the confirmed certificate. Nothing was changed. Try again." : {
+      "comment" : "Error advice on the page for a replaced certificate."
     },
     "This device did not hand out the login or the confirmed certificate for %@. Nothing was deleted. Try again." : {
       "comment" : "Error advice when the device's keychain refuses one login. The placeholder is the name of a server."
@@ -358,11 +555,29 @@
     "This device did not hand out your saved servers. Nothing was deleted. If trying again does not help, restart the device." : {
       "comment" : "Error advice when the device's keychain does not hand out the list of servers."
     },
+    "This device did not save your choice. Try again." : {
+      "comment" : "Notice when the keychain did not store a switch."
+    },
     "This device did not store it. Try again." : {
       "comment" : "Error advice when the device did not store a login."
     },
+    "This device does not hand out the login at the moment." : {
+      "comment" : "State of a login that the keychain does not give to the app."
+    },
     "This device does not know the server’s certificate. That is normal for one you made yourself. But someone could also be pretending to be your server, so compare the fingerprint." : {
       "comment" : "Text above the details of an unknown certificate."
+    },
+    "This device forgets %@ with its login and its settings. If you remove it from all devices, your other devices forget it too. Nothing changes on the server, and the access tokens stay valid there." : {
+      "comment" : "Text of the question before removing a server, while the list syncs through iCloud. The placeholder is its name."
+    },
+    "This device forgets %@ with its login and its settings. Nothing changes on the server, and the access token stays valid there." : {
+      "comment" : "Text of the question before removing a server. The placeholder is its name."
+    },
+    "This device forgets the login for %@. Carnelian made its own access token for it. If you keep the token, it stays valid on the server until it expires." : {
+      "comment" : "Text of the question before signing out, when the app can delete its access token on the server too. The placeholder is the name of a server."
+    },
+    "This device forgets the login for %@. The access token stays valid on the server until it expires or you delete it in the NetBird dashboard." : {
+      "comment" : "Text of the question before signing out. The placeholder is the name of a server."
     },
     "This device has no login for %@." : {
       "comment" : "The placeholder is the name of a server."
@@ -382,8 +597,14 @@
     "This is not an answer NetBird would send. A proxy or a sign-in page may be in the way. Check the address." : {
       "comment" : "Error advice for an unreadable answer."
     },
+    "This is not the certificate you confirmed. Someone may be trying to read the connection. Do not continue unless you know it was replaced." : {
+      "comment" : "Warning text under the changed certificate title, for a server that is not in the list."
+    },
     "This is not the certificate you confirmed. Someone may be trying to read the connection. Do not continue unless you know it was replaced. If you replaced it yourself, confirm the new one in the settings of this server in the app." : {
       "comment" : "Warning text under the changed certificate title."
+    },
+    "This login expired on %@." : {
+      "comment" : "The placeholder is a date in the past."
     },
     "This login expires on %@." : {
       "comment" : "The placeholder is a date."
@@ -403,11 +624,23 @@
     "This server version cannot do this. Update NetBird on the server, or use the web dashboard." : {
       "comment" : "Error advice for a function the server does not have."
     },
+    "Trust the new certificate" : {
+      "comment" : "Button that replaces the confirmed certificate."
+    },
+    "Trust the new certificate?" : {
+      "comment" : "Title of a question."
+    },
+    "Trust the new certificate…" : {
+      "comment" : "Button that asks before it replaces a confirmed certificate."
+    },
     "Try again" : {
       "comment" : "Button under an error. Repeats the request that failed."
     },
     "Try again, or use an access token." : {
       "comment" : "Error advice after a browser login that did not finish."
+    },
+    "Turn iCloud sync on" : {
+      "comment" : "Button that syncs the list of servers through iCloud."
     },
     "Under Access Tokens, create a token just for this app. Give it a number of days until it expires." : {
       "comment" : "Step 3 of creating an access token. 'Access Tokens' is the name in the NetBird dashboard, keep it in English."
@@ -424,6 +657,9 @@
     "Use an access token instead" : {
       "comment" : "Button to the other way to sign in."
     },
+    "Users" : {
+      "comment" : "Menu row, as in the NetBird dashboard. Do not translate."
+    },
     "Valid until" : {
       "comment" : "Heading above the date a certificate ends."
     },
@@ -436,6 +672,12 @@
     "With an access token" : {
       "comment" : "A way to sign in."
     },
+    "With an access token that Carnelian made for itself." : {
+      "comment" : "Below the expiry date of a login."
+    },
+    "With an access token that you pasted." : {
+      "comment" : "Below the expiry date of a login."
+    },
     "With the browser" : {
       "comment" : "A way to sign in."
     },
@@ -445,6 +687,9 @@
     "You are signed in" : {
       "comment" : "Title of the last step."
     },
+    "You are still signed in" : {
+      "comment" : "Error title after signing out failed."
+    },
     "You will get a reminder in time." : {
       "comment" : "Text after the reminders were set."
     },
@@ -453,6 +698,12 @@
     },
     "Your NetBird user may not do this. Ask an admin of your network." : {
       "comment" : "Error advice for a missing permission."
+    },
+    "Your NetBird user may not see anything that Carnelian can show." : {
+      "comment" : "In place of the menu rows, when the user's role gives no access."
+    },
+    "Your other devices get the name and the address of each server through iCloud Keychain. Logins never leave this device." : {
+      "comment" : "Note below the switch that syncs the list of servers."
     }
   },
   "version" : "1.0"

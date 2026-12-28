@@ -271,6 +271,8 @@ nonisolated final class FakeNotifications: Notifying, @unchecked Sendable {
         }
     }
 
+    func pending() async -> [String] { requests.map(\.identifier) }
+
     func remove(_ identifiers: [String]) { lock.withLock { pending.removeAll { identifiers.contains($0.identifier) } } }
 }
 

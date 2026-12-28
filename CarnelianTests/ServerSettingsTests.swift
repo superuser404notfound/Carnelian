@@ -1,0 +1,564 @@
+import Foundation
+import NetBirdKit
+import Security
+import Testing
+@testable import Carnelian
+
+private let own = StoredLogin(secret: "nbp_own", tokenID: "token-one", expiresAt: Date(timeIntervalSinceNow: 90 * 86400))
+private let deletion = "DELETE /api/users/user-one/tokens/token-one"
+
+/// A server that is open, with requests that reach a `FakeServer`.
+private final class Scene {
+    let base: ConnectScene
+    let home: ServerRecord
+    lazy var model = AppModel(
+        servers: base.app.list,
+        credentials: base.app.credentials,
+        authenticator: base.app.authenticator,
+        transport: { [base] address throws(CertificatePinError) in
+            base.server.transport(for: address, pin: try base.pins.fingerprint(for: address))
+        },
+        defaults: base.app.defaults
+    )
+    lazy var tools = ConnectTools(
+        credentials: base.app.credentials,
+        pins: base.pins,
+        transport: { [base] in base.server.transport(for: $0, pin: $1) },
+        certificate: { @MainActor _ in testCertificate },
+        expiry: TokenExpiry(notifications: base.notifications)
+    )
+
+    init(login: StoredLogin = own, others: [ServerRecord] = []) throws {
+        home = try server("home", at: "nas.local")
+        base = try ConnectScene(servers: [home] + others)
+        base.app.credentials.put(login, for: home.address)
+        base.server.answer(deletion)
+    }
+
+    func open() async {
+        await model.unlock()
+        if case .chooseServer = model.phase { await model.select(home) }
+        #expect(model.phase.text == "ready home user-one")
+    }
+
+    func settings(of server: ServerRecord? = nil) -> ServerSettingsModel { ServerSettingsModel(app: model, tools: tools, server: server ?? home) }
+
+    var session: ServerSession? {
+        if case .ready(let session) = model.phase { session } else { nil }
+    }
+
+    var login: StoredLogin? { base.app.credentials.login(for: home.address) }
+}
+
+// MARK: Read-only
+
+@Suite(.timeLimit(.minutes(1)))
+struct ReadOnlyTests {
+    @Test func theSwitchReachesTheRunningSession() async throws {
+        let scene = try Scene()
+        await scene.open()
+        let client = try #require(scene.session?.client)
+        #expect(scene.session?.isReadOnly == false)
+        _ = try await client.write(.delete, "/api/users/user-one/tokens/token-one", body: nil)
+
+        try scene.model.setReadOnly(true, for: scene.home)
+        let before = scene.base.server.sent.count
+        await #expect(throws: APIError.readOnly) { try await client.write(.delete, "/api/peers/a", body: nil) }
+        #expect(scene.base.server.sent.count == before)
+        #expect(scene.session?.isReadOnly == true)
+        #expect(scene.model.isReadOnly(scene.home))
+        _ = try await client.get("/api/users/current")
+
+        try scene.model.setReadOnly(false, for: scene.home)
+        _ = try await client.write(.delete, "/api/users/user-one/tokens/token-one", body: nil)
+        #expect(scene.session?.isReadOnly == false)
+    }
+
+    @Test func theSwitchStaysWithTheSessionAcrossLocksAndRenames() async throws {
+        let scene = try Scene()
+        try scene.model.setReadOnly(true, for: scene.home)
+        await scene.open()
+        #expect(scene.session?.isReadOnly == true)
+        try scene.model.rename(scene.home, to: "Cellar")
+        #expect(scene.session?.server.name == "Cellar")
+        #expect(scene.session?.isReadOnly == true)
+        scene.model.lock()
+        await scene.model.unlock()
+        #expect(scene.session?.isReadOnly == true)
+    }
+
+    @Test func itBelongsToOneAddressAndSurvivesARelaunch() throws {
+        let keychain = FakeKeychain()
+        let (one, two) = (try ServerAddress(parsing: "nas.local"), try ServerAddress(parsing: "nas.local:8443"))
+        try ReadOnlyServers(keychain: keychain).set(true, for: one)
+        let later = ReadOnlyServers(keychain: keychain)
+        #expect(later.isOn(for: one))
+        #expect(!later.isOn(for: two))
+        #expect(keychain.items.allSatisfy { $0[kSecAttrSynchronizable as String] as? Bool == false })
+    }
+
+    /// Taking that for "off" would allow changes the user has forbidden.
+    @Test func whatCannotBeReadIsReadOnly() throws {
+        let keychain = FakeKeychain(failure: errSecInteractionNotAllowed)
+        let switches = ReadOnlyServers(keychain: keychain)
+        let address = try ServerAddress(parsing: "nas.local")
+        #expect(switches.isOn(for: address))
+        keychain.work()
+        #expect(!switches.isOn(for: address))
+    }
+
+    @Test func aFailedSwitchChangesNothing() async throws {
+        let scene = try Scene()
+        await scene.open()
+        scene.base.app.breakKeychain()
+        #expect(throws: CertificatePinError.self) { try scene.model.setReadOnly(true, for: scene.home) }
+        #expect(scene.session?.isReadOnly == false)
+        #expect(!scene.model.isReadOnly(scene.home))
+    }
+
+    @Test(arguments: [true, false]) func aRemovedServerLeavesNoSwitch(_ everywhere: Bool) async throws {
+        let scene = try Scene()
+        await scene.open()
+        try scene.model.setReadOnly(true, for: scene.home)
+        try scene.model.remove(scene.home, everywhere: everywhere)
+        #expect(!ReadOnlyServers(keychain: scene.base.app.keychain).isOn(for: scene.home.address))
+        #expect(!scene.model.isReadOnly(scene.home))
+    }
+
+    @Test func readOnlyTakesAwayEveryRightButReading() async throws {
+        let scene = try Scene()
+        scene.base.server.answer("GET /api/users/current", 200, """
+            {"id":"user-one","permissions":{"modules":{"peers":{"read":true,"update":true}}}}
+            """)
+        await scene.open()
+        #expect(scene.session?.allows(.update, .peers) == true)
+        #expect(scene.session?.allows(.delete, .peers) == false)
+        try scene.model.setReadOnly(true, for: scene.home)
+        #expect(scene.session?.allows(.update, .peers) == false)
+        #expect(scene.session?.allows(.read, .peers) == true)
+    }
+}
+
+// MARK: Sign out
+
+@Suite(.timeLimit(.minutes(1)))
+struct SignOutTests {
+    @Test func signingOutOnlyHereAsksTheServerNothing() async throws {
+        let scene = try Scene()
+        await scene.open()
+        let before = scene.base.server.sent.count
+        try await scene.model.signOut(of: scene.home, deletingToken: false)
+        #expect(scene.login == nil)
+        #expect(scene.model.phase.text == "signedOut home")
+        #expect(scene.base.server.sent.count == before)
+        #expect(scene.model.servers.servers == [scene.home])
+    }
+
+    @Test func theOwnTokenGoesFirst() async throws {
+        let scene = try Scene()
+        await scene.open()
+        try await scene.model.signOut(of: scene.home, deletingToken: true)
+        #expect(scene.base.server.sent.last?.line == deletion)
+        #expect(scene.base.server.sent.last?.authorization == "Token nbp_own")
+        #expect(scene.login == nil)
+        #expect(scene.model.phase.text == "signedOut home")
+    }
+
+    @Test func aPastedTokenIsNeverDeleted() async throws {
+        let scene = try Scene(login: secret)
+        await scene.open()
+        await #expect(throws: SignOutProblem.storage) { try await scene.model.signOut(of: scene.home, deletingToken: true) }
+        #expect(!scene.base.server.lines.contains { $0.hasPrefix("DELETE") })
+        #expect(scene.login == secret)
+    }
+
+    /// Without the login nobody could try again, so it stays until the user decides.
+    @Test(arguments: [401, 403, 404, 500]) func aRefusedDeletionKeepsTheLogin(_ status: Int) async throws {
+        let scene = try Scene()
+        await scene.open()
+        scene.base.server.answer(deletion, status)
+        await #expect(throws: SignOutProblem.self) { try await scene.model.signOut(of: scene.home, deletingToken: true) }
+        #expect(scene.login == own)
+        #expect(scene.model.phase.text == "ready home user-one")
+        #expect(scene.base.server.lines.filter { $0 == deletion }.count == 1)
+    }
+
+    @Test func aRefusedLoginIsNotTakenForADeletedToken() async throws {
+        let scene = try Scene()
+        await scene.open()
+        scene.base.server.revoke("nbp_own")
+        await #expect(throws: SignOutProblem.tokenNotDeleted(.unauthorized)) {
+            try await scene.model.signOut(of: scene.home, deletingToken: true)
+        }
+        #expect(scene.login == own)
+    }
+
+    @Test func aLostAnswerIsCheckedNotRepeated() async throws {
+        let scene = try Scene()
+        await scene.open()
+        scene.base.server.fail(deletion, URLError(.timedOut))
+        // Still there.
+        await #expect(throws: SignOutProblem.tokenNotDeleted(nil)) {
+            try await scene.model.signOut(of: scene.home, deletingToken: true)
+        }
+        #expect(scene.base.server.lines.filter { $0 == deletion }.count == 1)
+        #expect(scene.base.server.lines.last == "GET /api/users/current")
+        #expect(scene.login == own)
+    }
+
+    @Test func aLostAnswerAfterTheDeletionIsADeletion() async throws {
+        let scene = try Scene()
+        await scene.open()
+        let gate = Gate()
+        gate.close()
+        scene.base.server.answer(deletion, 502)
+        scene.base.server.hold(deletion, at: gate)
+        let model = scene.model
+        let home = scene.home
+        let signOut = Task { try await model.signOut(of: home, deletingToken: true) }
+        await gate.waitForArrival()
+        scene.base.server.revoke("nbp_own")
+        gate.open()
+        try await signOut.value
+        #expect(scene.login == nil)
+    }
+
+    /// Half a change is worse than a finished one.
+    @Test func aLockDoesNotStopIt() async throws {
+        let scene = try Scene()
+        await scene.open()
+        let gate = Gate()
+        gate.close()
+        scene.base.server.hold(deletion, at: gate)
+        let model = scene.model
+        let home = scene.home
+        let signOut = Task { try await model.signOut(of: home, deletingToken: true) }
+        await gate.waitForArrival()
+        model.lock()
+        gate.open()
+        try await signOut.value
+        #expect(scene.login == nil)
+        #expect(model.phase.text == "locked")
+        await model.unlock()
+        #expect(model.phase.text == "signedOut home")
+    }
+
+    @Test func anotherOpenServerStaysOpen() async throws {
+        let office = try server("office", at: "office.local")
+        let scene = try Scene(others: [office])
+        await scene.open()
+        try await scene.model.signOut(of: office, deletingToken: false)
+        #expect(scene.model.phase.text == "ready home user-one")
+        #expect(scene.base.app.credentials.login(for: office.address) == nil)
+    }
+
+    @Test func theSettingsKnowTheLogin() async throws {
+        let scene = try Scene()
+        #expect(await scene.model.loginState(of: scene.home) == .unreadable)
+        await scene.open()
+        #expect(await scene.model.loginState(of: scene.home) == .signedIn(isOwnToken: true, expiresAt: own.expiresAt))
+        scene.base.app.credentials.fail(.failed(errSecIO))
+        #expect(await scene.model.loginState(of: scene.home) == .unreadable)
+        scene.base.app.credentials.fail(nil)
+        scene.base.app.credentials.put(nil, for: scene.home.address)
+        #expect(await scene.model.loginState(of: scene.home) == .signedOut)
+    }
+}
+
+// MARK: The screen of one server
+
+@Suite(.timeLimit(.minutes(1)))
+struct ServerSettingsTests {
+    @Test func theTokenIsOfferedOnlyIfTheAppMadeIt() async throws {
+        for (login, isOffered) in [(own, true), (secret, false)] {
+            let scene = try Scene(login: login)
+            await scene.open()
+            let settings = scene.settings()
+            await settings.loadLogin()
+            let warning = settings.signOutWarning()
+            #expect((warning.alternative != nil) == isOffered)
+            #expect(String(localized: warning.consequence).contains("home"))
+        }
+    }
+
+    @Test func eachQuestionIsANewOne() async throws {
+        let scene = try Scene()
+        await scene.open()
+        let settings = scene.settings()
+        #expect(settings.signOutWarning().id != settings.signOutWarning().id)
+        #expect(settings.removeWarning().id != settings.removeWarning().id)
+    }
+
+    @Test func allDevicesOnlyWhileSyncIsOn() async throws {
+        let scene = try Scene()
+        await scene.open()
+        #expect(scene.settings().removeWarning().alternative != nil)
+        scene.base.app.list.isSyncOn = false
+        #expect(scene.settings().removeWarning().alternative == nil)
+    }
+
+    @Test func removingHereKeepsTheOtherDevices() async throws {
+        let scene = try Scene()
+        await scene.open()
+        let settings = scene.settings()
+        await settings.removeWarning().perform()
+        #expect(settings.server == nil)
+        #expect(settings.problem == nil)
+        #expect(scene.model.phase.text == "noServer")
+        #expect(scene.login == nil)
+        #expect(scene.base.app.keychain.items.contains { $0[kSecAttrSynchronizable as String] as? Bool == true })
+    }
+
+    @Test func removingEverywhereLeavesNoSyncedServer() async throws {
+        let scene = try Scene()
+        await scene.open()
+        let settings = scene.settings()
+        let everywhere = try #require(settings.removeWarning().alternative)
+        await everywhere.perform()
+        #expect(settings.server == nil)
+        #expect(!scene.base.app.keychain.items.contains {
+            $0[kSecAttrSynchronizable as String] as? Bool == true && $0[kSecAttrService as String] as? String == "de.superuser404.Carnelian.servers"
+        })
+    }
+
+    @Test func aFailedRemovalIsSaid() async throws {
+        let scene = try Scene()
+        await scene.open()
+        let settings = scene.settings()
+        scene.base.app.breakKeychain()
+        await settings.removeWarning().perform()
+        #expect(settings.problem == .notRemoved)
+        #expect(settings.server == scene.home)
+        #expect(scene.model.phase.text == "ready home user-one")
+    }
+
+    @Test func renaming() async throws {
+        let scene = try Scene()
+        await scene.open()
+        let settings = scene.settings()
+        #expect(settings.name == "home")
+        #expect(!settings.canRename)
+        settings.name = "  "
+        #expect(!settings.canRename)
+        settings.name = " Cellar "
+        #expect(settings.canRename)
+        settings.rename()
+        #expect(settings.name == "Cellar")
+        #expect(!settings.canRename)
+        #expect(scene.model.phase.text == "ready Cellar user-one")
+        #expect(scene.model.servers.servers.map(\.address) == [scene.home.address])
+    }
+
+    /// The page can be older than the list.
+    @Test func renamingKeepsAnAddressThatChangedMeanwhile() async throws {
+        let scene = try Scene()
+        await scene.open()
+        let settings = scene.settings()
+        let moved = ServerRecord(id: scene.home.id, name: "home", address: try ServerAddress(parsing: "new.local"))
+        try scene.base.app.list.update(moved)
+        settings.name = "Cellar"
+        settings.rename()
+        #expect(scene.model.servers.servers == [ServerRecord(id: moved.id, name: "Cellar", address: moved.address)])
+    }
+
+    @Test func aFailedRenameKeepsTheName() async throws {
+        let scene = try Scene()
+        await scene.open()
+        let settings = scene.settings()
+        settings.name = "Cellar"
+        scene.base.app.keychain.fail { call, _ in call == .update ? errSecIO : nil }
+        settings.rename()
+        #expect(settings.problem == .notRenamed)
+        #expect(settings.name == "Cellar")
+        #expect(scene.model.servers.servers.map(\.name) == ["home"])
+    }
+
+    @Test func aFailedSignOutIsSaid() async throws {
+        let scene = try Scene()
+        await scene.open()
+        scene.base.server.answer(deletion, 403)
+        let settings = scene.settings()
+        await settings.loadLogin()
+        await settings.signOutWarning().perform()
+        #expect(settings.problem == .signOut(.tokenNotDeleted(.forbidden)))
+        #expect(settings.login == .signedIn(isOwnToken: true, expiresAt: own.expiresAt))
+
+        let onlyHere = try #require(settings.signOutWarning().alternative)
+        await onlyHere.perform()
+        #expect(settings.problem == nil)
+        #expect(settings.login == .signedOut)
+    }
+
+    @Test func theReminderCanBeSetLater() async throws {
+        let scene = try Scene()
+        await scene.open()
+        let settings = scene.settings()
+        await settings.loadLogin()
+        #expect(settings.reminder == .offered)
+        await settings.remind()
+        #expect(settings.reminder == .scheduled)
+        #expect(scene.base.notifications.requests.count == 2)
+
+        let later = scene.settings()
+        await later.loadLogin()
+        #expect(later.reminder == .scheduled)
+    }
+
+    @Test func withoutAnExpiryThereIsNoReminder() async throws {
+        let scene = try Scene(login: secret)
+        await scene.open()
+        let settings = scene.settings()
+        await settings.loadLogin()
+        #expect(settings.reminder == .none)
+    }
+}
+
+// MARK: Sync switch
+
+@Suite(.timeLimit(.minutes(1)))
+struct SyncRepairTests {
+    @Test(arguments: [true, false]) func aDamagedSwitchIsWrittenAnew(_ isOn: Bool) throws {
+        let app = try TestApp()
+        app.setSyncSwitch("???")
+        try app.arrives(try server("home"))
+        app.model.reload()
+        #expect(app.model.phase.text == "storageUnreadable")
+        #expect(app.list.isSyncSwitchDamaged)
+
+        try app.model.setSync(isOn)
+        #expect(!app.list.isSyncSwitchDamaged)
+        #expect(app.list.isSyncOn == isOn)
+        #expect(app.model.phase.text == (isOn ? "locked" : "noServer"))
+        #expect(app.keychain.items.contains { $0[kSecValueData as String] as? Data == Data((isOn ? "on" : "off").utf8) })
+    }
+
+    @Test func aRefusingKeychainLeavesItDamaged() throws {
+        let app = try TestApp()
+        app.setSyncSwitch("???")
+        app.model.reload()
+        app.keychain.fail { call, _ in call == .update ? errSecIO : nil }
+        #expect(throws: ServerListError.self) { try app.model.setSync(true) }
+        #expect(app.list.isSyncSwitchDamaged)
+        #expect(app.model.phase.text == "storageUnreadable")
+    }
+
+    @Test func listedServersStayOpen() async throws {
+        let home = try server("home")
+        let app = try TestApp([home])
+        app.setSyncSwitch("on")
+        await app.model.unlock()
+        try app.model.setSync(false)
+        #expect(app.model.phase.text == "ready home user-one")
+        #expect(app.list.servers == [home])
+        try app.model.setSync(true)
+        #expect(app.model.phase.text == "ready home user-one")
+    }
+}
+
+// MARK: Replaced certificate
+
+@Suite(.timeLimit(.minutes(1)))
+struct ReplacedCertificateTests {
+    private let old = Array(repeating: "AB", count: 32).joined(separator: ":")
+    private let new = testCertificate.sha256
+
+    private func scene() async throws -> Scene {
+        let scene = try Scene()
+        try scene.base.pins.confirm(old, for: scene.home.address)
+        scene.base.server.show(old)
+        await scene.open()
+        return scene
+    }
+
+    @Test func bothFingerprintsShowAndNothingChanges() async throws {
+        let scene = try await scene()
+        scene.base.server.show(new)
+        await scene.model.select(scene.home)
+        #expect(scene.model.phase.text.hasPrefix("failed home certificateChanged"))
+
+        let check = scene.settings().certificateCheck()
+        #expect(check.state == .waiting)
+        await check.look()
+        #expect(check.state == .changed(confirmed: old, shown: new))
+        #expect(try scene.base.pins.fingerprint(for: scene.home.address) == Fingerprint.normal(old))
+        // The login went nowhere.
+        #expect(scene.base.server.sent.last { $0.authorization != nil }?.pin.map(Fingerprint.display) == old)
+    }
+
+    @Test func acceptingItOpensTheServerAgain() async throws {
+        let scene = try await scene()
+        scene.base.server.show(new)
+        await scene.model.select(scene.home)
+        let check = scene.settings().certificateCheck()
+        await check.look()
+        await check.replace()
+        #expect(check.state == .replaced)
+        #expect(try scene.base.pins.fingerprint(for: scene.home.address) == Fingerprint.normal(new))
+        #expect(scene.model.phase.text == "ready home user-one")
+    }
+
+    @Test func theSameCertificateNeedsNothing() async throws {
+        let scene = try await scene()
+        let check = scene.settings().certificateCheck()
+        await check.look()
+        #expect(check.state == .unchanged)
+        await check.replace()
+        #expect(try scene.base.pins.fingerprint(for: scene.home.address) == Fingerprint.normal(old))
+    }
+
+    @Test func aPinThatChangedMeanwhileIsNotReplaced() async throws {
+        let scene = try await scene()
+        scene.base.server.show(new)
+        let check = scene.settings().certificateCheck()
+        await check.look()
+        let third = Array(repeating: "CD", count: 32).joined(separator: ":")
+        try scene.base.pins.confirm(third, for: scene.home.address)
+        await check.replace()
+        #expect(check.state == .changed(confirmed: third, shown: new))
+        #expect(try scene.base.pins.fingerprint(for: scene.home.address) == Fingerprint.normal(third))
+    }
+
+    @Test func whatCannotBeCheckedIsNotReplaced() async throws {
+        let scene = try await scene()
+        scene.base.server.fail("GET /api/instance", URLError(.timedOut))
+        let check = scene.settings().certificateCheck()
+        await check.look()
+        #expect(check.state == .failed(.unreachable))
+        scene.base.app.breakKeychain()
+        await check.look()
+        #expect(check.state == .storage)
+    }
+
+    /// There are no settings for a server that is not in the list.
+    @Test func aLoginWithoutAServerCanReplaceItInTheConnectFlow() async throws {
+        let scene = try ConnectScene()
+        scene.app.credentials.put(secret, for: scene.address)
+        try scene.pins.confirm(old, for: scene.address)
+        scene.server.show(new)
+        let model = scene.connect()
+        await model.checkAddress()
+        #expect(model.step == .certificateChanged(confirmed: old, shown: new))
+        #expect(!model.isInSettings)
+
+        let check = try #require(model.certificateCheck())
+        await check.look()
+        await check.replace()
+        #expect(check.state == .replaced)
+        model.back()
+        await model.checkAddress()
+        #expect(model.step == .method(browserAvailable: false))
+    }
+
+    @Test func aListedServerHasItInItsSettings() async throws {
+        let home = try server("home", at: "nas.local")
+        let scene = try ConnectScene(servers: [home])
+        try scene.pins.confirm(old, for: scene.address)
+        scene.server.show(new)
+        await scene.app.model.unlock()
+        let model = scene.connect(to: home)
+        await model.checkAddress()
+        #expect(model.step == .certificateChanged(confirmed: old, shown: new))
+        #expect(model.isInSettings)
+        #expect(model.certificateCheck() == nil)
+    }
+}

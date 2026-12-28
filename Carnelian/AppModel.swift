@@ -2,12 +2,54 @@ import Foundation
 import LocalAuthentication
 import NetBirdKit
 import Observation
+import Security
 
 /// An open connection. It exists only while the app is unlocked, so never keep a copy outside of a view.
-struct ServerSession {
-    let server: ServerRecord
+struct ServerSession: Identifiable {
+    /// Stays the same while the connection does, also when the server gets another name.
+    let id = UUID()
+    fileprivate(set) var server: ServerRecord
+    /// Refuses every change by itself while the server is read-only.
     let client: APIClient
     let user: CurrentUser
+    /// For the screens. Use `allows(_:_:)` to decide what to offer.
+    fileprivate(set) var isReadOnly: Bool
+
+    fileprivate init(server: ServerRecord, client: APIClient, user: CurrentUser, isReadOnly: Bool) {
+        self.server = server
+        self.client = client
+        self.user = user
+        self.isReadOnly = isReadOnly
+    }
+
+    fileprivate func renamed(_ server: ServerRecord) -> Self {
+        var session = self
+        session.server = server
+        return session
+    }
+
+    func allows(_ operation: Permissions.Operation, _ area: Area) -> Bool {
+        (operation == .read || !isReadOnly) && user.permissions.allows(operation, area.module)
+    }
+}
+
+/// What this device holds for a server.
+enum LoginState: Equatable {
+    case signedOut
+    /// Also while the app is locked.
+    case unreadable
+    /// Only the app's own token may be deleted on the server.
+    case signedIn(isOwnToken: Bool, expiresAt: Date?)
+}
+
+/// Why somebody is still signed in after wanting to sign out.
+enum SignOutProblem: Error, Equatable {
+    /// Nil if the server gave no answer, but still accepts the token.
+    case tokenNotDeleted(APIError?)
+    /// The token may be gone or not.
+    case noAnswer
+    /// The keychain did not hand out or delete the login.
+    case storage
 }
 
 /// Holds something that a lock has to take away.
@@ -39,6 +81,15 @@ protocol LockObserving: AnyObject {
 
         var isLocked: Bool {
             if case .locked = self { true } else { false }
+        }
+
+        /// The open server, or the one that could not be opened.
+        var server: ServerRecord? {
+            switch self {
+            case .noServer, .locked, .storageUnreadable, .chooseServer: nil
+            case .signedOut(let server), .connecting(let server), .failed(let server, _), .loginUnreadable(let server): server
+            case .ready(let session): session.server
+            }
         }
     }
 
@@ -182,6 +233,7 @@ protocol LockObserving: AnyObject {
 
         let login = await load(for: address, context: context)
         guard let server = server(of: mine) else { return }
+        let readOnly = servers.readOnly
         let client: APIClient
         switch login {
         case .success(nil):
@@ -190,7 +242,8 @@ protocol LockObserving: AnyObject {
         case .success(let login?):
             do {
                 client = APIClient(
-                    address: address, credential: Credential.token(login.secret), isReadOnly: false, transport: try transport(address)
+                    address: address, credential: Credential.token(login.secret),
+                    isReadOnly: readOnly.isOn(for: address), transport: try transport(address)
                 )
             } catch .notAFingerprint {
                 // A damaged pin confirms nothing.
@@ -222,7 +275,7 @@ protocol LockObserving: AnyObject {
         switch answer {
         case .success(let raw):
             if let user = CurrentUser(raw: raw) {
-                phase = .ready(ServerSession(server: server, client: client, user: user))
+                phase = .ready(ServerSession(server: server, client: client, user: user, isReadOnly: readOnly.isOn(for: address)))
             } else {
                 phase = .failed(server, .unexpectedResponse)
             }
@@ -331,8 +384,112 @@ protocol LockObserving: AnyObject {
         case .connecting: .connecting(server)
         case .loginUnreadable: .loginUnreadable(server)
         case .failed(_, let error): .failed(server, error)
-        case .ready(let session): .ready(ServerSession(server: server, client: session.client, user: session.user))
+        case .ready(let session): .ready(session.renamed(server))
         case .noServer, .locked, .storageUnreadable, .chooseServer: phase
+        }
+    }
+
+    // MARK: Changing servers
+
+    func rename(_ server: ServerRecord, to name: String) throws(ServerListError) {
+        defer { serversChanged() }
+        do throws(ServerListError) {
+            // The caller's record can be older than the list, and this must not bring back an earlier address.
+            try servers.reload()
+            guard var current = servers.servers.first(where: { $0.id == server.id }) else { throw .keychain(errSecItemNotFound) }
+            current.name = name
+            try servers.update(current)
+        } catch {
+            try? servers.reload()
+            throw error
+        }
+    }
+
+    /// Throws only if the server is still in the list. What else is left to do, the next reload finishes.
+    func remove(_ server: ServerRecord, everywhere: Bool) throws(ServerListError) {
+        defer { serversChanged() }
+        do throws(ServerListError) {
+            try servers.remove(server, everywhere: everywhere)
+        } catch {
+            guard !servers.servers.contains(where: { $0.id == server.id }) else { throw error }
+            SafeLog.event("server removed with leftovers")
+        }
+    }
+
+    /// Also repairs a damaged switch.
+    func setSync(_ isOn: Bool) throws(ServerListError) {
+        defer { serversChanged() }
+        try servers.setSync(isOn)
+    }
+
+    /// Goes up when a read-only switch changes. The switches are not observable themselves.
+    private var readOnlyChanges = 0
+
+    func isReadOnly(_ server: ServerRecord) -> Bool {
+        _ = readOnlyChanges
+        return servers.readOnly.isOn(for: server.address)
+    }
+
+    /// Counts at once, also for the open session and everybody who holds its client.
+    func setReadOnly(_ isOn: Bool, for server: ServerRecord) throws(CertificatePinError) {
+        try servers.readOnly.set(isOn, for: server.address)
+        readOnlyChanges += 1
+        if case .ready(var session) = phase, session.server.address == server.address {
+            session.isReadOnly = isOn
+            phase = .ready(session)
+        }
+    }
+
+    /// Connects again if this is the open server, or the one that could not be opened.
+    func reopen(_ address: ServerAddress) async {
+        guard let server = phase.server, server.address == address else { return }
+        await select(server)
+    }
+
+    // MARK: Login
+
+    func loginState(of server: ServerRecord) async -> LoginState {
+        guard let context = appLock.openContext else { return .unreadable }
+        return switch await load(for: server.address, context: context) {
+        case .success(nil): .signedOut
+        case .success(let login?): .signedIn(isOwnToken: login.tokenID != nil, expiresAt: login.expiresAt)
+        case .failure: .unreadable
+        }
+    }
+
+    /// With `deletingToken`, the token goes first and the login stays if that fails, because nobody else could delete
+    /// it. Read-only mode does not stop this: it is the app's own token, and the user asked for it.
+    func signOut(of server: ServerRecord, deletingToken: Bool) async throws(SignOutProblem) {
+        let address = server.address
+        if deletingToken { try await deleteOwnToken(at: address) }
+        do {
+            try credentials.delete(for: address)
+        } catch {
+            throw .storage
+        }
+        guard let open = phase.server, open.address == address else { return }
+        endAttempt()
+        phase = .signedOut(open)
+    }
+
+    private func deleteOwnToken(at address: ServerAddress) async throws(SignOutProblem) {
+        guard let login = await openLogin(for: address), login.tokenID != nil, let transport = try? transport(address)
+        else { throw .storage }
+        do throws(APIError) {
+            try await TokenIssuer(transport: transport).deleteOwnToken(login, address: address)
+        } catch .outcomeUnknown {
+            let client = APIClient(address: address, credential: Credential.token(login.secret), isReadOnly: true, transport: transport)
+            do throws(APIError) {
+                _ = try await client.get("/api/users/current")
+            } catch .unauthorized {
+                // The deletion without an answer did work.
+                return
+            } catch {
+                throw .noAnswer
+            }
+            throw .tokenNotDeleted(nil)
+        } catch {
+            throw .tokenNotDeleted(error)
         }
     }
 
