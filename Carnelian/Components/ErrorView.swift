@@ -23,7 +23,7 @@ struct ErrorText {
             symbol = "lock.slash"
         case .certificateChanged(let old, let new):
             title = LocalizedStringResource("Certificate warning", comment: "Error title. The server's TLS certificate differs from the one the user confirmed earlier.")
-            advice = LocalizedStringResource("This is not the certificate you confirmed. Someone may be trying to read the connection. Do not continue unless you know it was replaced.", comment: "Warning text under the changed certificate title.")
+            advice = LocalizedStringResource("This is not the certificate you confirmed. Someone may be trying to read the connection. Do not continue unless you know it was replaced. If you replaced it yourself, confirm the new one in the settings of this server in the app.", comment: "Warning text under the changed certificate title.")
             symbol = "exclamationmark.triangle.fill"
             fingerprints = (old, new)
         case .unauthorized:
@@ -93,14 +93,15 @@ struct ErrorView: View {
                         .font(.largeTitle)
                         .foregroundStyle(Theme.accent)
                         .accessibilityHidden(true)
-                    Text(text.title)
+                    Text(plain: text.title)
                         .font(.title2.bold())
                         .accessibilityAddTraits(.isHeader)
-                    Text(text.advice)
+                    Text(plain: text.advice)
                 }
                 if let quote = text.quote {
                     Card {
                         Text(verbatim: quote)
+                            .multilineTextAlignment(.leading)
                             .padding(14)
                     }
                 }
@@ -119,7 +120,7 @@ struct ErrorView: View {
                     .multilineTextAlignment(.leading)
                 }
                 Button(action: retry) {
-                    Text(text.retryTitle)
+                    Text(plain: text.retryTitle)
                 }
                 .buttonStyle(FilledButtonStyle())
                 .padding(.top, 8)
@@ -136,7 +137,7 @@ struct ErrorView: View {
 
     private func fingerprint(_ heading: LocalizedStringResource, _ value: String) -> some View {
         VStack(alignment: .leading, spacing: 4) {
-            Text(heading)
+            Text(plain: heading)
                 .font(.subheadline)
                 .foregroundStyle(Theme.secondaryInk)
             // Without a break point after each colon the lines split in the middle of a byte.

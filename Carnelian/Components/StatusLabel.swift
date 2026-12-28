@@ -30,7 +30,7 @@ struct StatusLabel: View {
             Image(systemName: symbol)
                 .imageScale(.small)
                 .accessibilityHidden(true)
-            Text(text)
+            Text(plain: text)
         }
         .font(.subheadline)
         .foregroundStyle(tone.color)
@@ -38,9 +38,10 @@ struct StatusLabel: View {
     }
 }
 
+#if DEBUG
 extension LocalizedStringResource {
     /// Text for previews. A literal would end up in the string catalog.
-    static func sample(_ text: String) -> Self {
+    static func previewSample(_ text: String) -> Self {
         Self(stringLiteral: text)
     }
 }
@@ -49,9 +50,9 @@ private struct StatusLabelSample: View {
     var body: some View {
         Card {
             VStack(alignment: .leading, spacing: 12) {
-                StatusLabel(.sample("Online"), symbol: "circle.fill", tone: .positive)
-                StatusLabel(.sample("2 h ago"), symbol: "circle", tone: .neutral)
-                StatusLabel(.sample("Login expired"), symbol: "exclamationmark.triangle.fill", tone: .attention)
+                StatusLabel(.previewSample("Online"), symbol: "circle.fill", tone: .positive)
+                StatusLabel(.previewSample("2 h ago"), symbol: "circle", tone: .neutral)
+                StatusLabel(.previewSample("Login expired"), symbol: "exclamationmark.triangle.fill", tone: .attention)
             }
             .padding(14)
         }
@@ -64,3 +65,4 @@ private struct StatusLabelSample: View {
 #Preview("Light") { StatusLabelSample() }
 #Preview("Dark") { StatusLabelSample().preferredColorScheme(.dark) }
 #Preview("Largest text") { StatusLabelSample().dynamicTypeSize(.accessibility5) }
+#endif

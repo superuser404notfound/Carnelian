@@ -15,6 +15,14 @@ enum Theme {
     static let cardRadius: CGFloat = 18
 }
 
+extension Text {
+    /// A resource with every argument taken literally. `Text(resource)` reads Markdown and links in the
+    /// arguments too, and names come from the server.
+    init(plain resource: LocalizedStringResource) {
+        self.init(verbatim: String(localized: resource))
+    }
+}
+
 /// The filled button in the accent colour.
 struct FilledButtonStyle: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {

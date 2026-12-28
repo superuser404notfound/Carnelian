@@ -62,5 +62,8 @@ struct ErrorTextTests {
         #expect(text.fingerprints?.confirmed == "AA:BB")
         #expect(text.fingerprints?.shown == "CC:DD")
         #expect(ErrorText(.certificateRejected).fingerprints == nil)
+        #expect(String(localized: text.advice).hasSuffix(
+            "If you replaced it yourself, confirm the new one in the settings of this server in the app."
+        ))
     }
 }

@@ -7,27 +7,112 @@ struct ChangeWarning: Identifiable {
     let selfLockout: LocalizedStringResource?
     let actionTitle: LocalizedStringResource
     let perform: () async -> Void
+    let run = ChangeRun()
 }
 
-/// Runs a confirmed change once, however often the button is tapped.
+/// What has happened to one warning. It belongs to the warning, not to the sheet: a rebuilt view gets a
+/// new sheet, which must not run the change a second time.
 @Observable
 final class ChangeRun {
-    let warning: ChangeWarning
     private(set) var isRunning = false
+    private(set) var isFinished = false
+    private var isDismissed = false
 
-    init(_ warning: ChangeWarning) {
-        self.warning = warning
+    func dismiss() {
+        isDismissed = true
     }
 
-    /// Returns nil when the change was already started. `isRunning` stays true afterwards, because the
-    /// button can still be tapped while the sheet slides away.
-    @discardableResult
-    func start(then done: @escaping () -> Void) -> Task<Void, Never>? {
-        guard !isRunning else { return nil }
+    /// Returns nil when the change already started or the user backed out of it.
+    func start(_ perform: @escaping () async -> Void, then done: @escaping () -> Void) -> Task<Void, Never>? {
+        guard !isRunning, !isDismissed else { return nil }
         isRunning = true
         return Task {
-            await warning.perform()
+            await perform()
+            isFinished = true
             done()
+        }
+    }
+}
+
+/// One presentation of a warning.
+@Observable
+final class ChangeSheet {
+    let warning: ChangeWarning
+    /// The sheet is on its way out. It goes back to false when a swipe is let go.
+    var isLeaving = false
+    private let item: Binding<ChangeWarning?>
+    var isRunning: Bool { warning.run.isRunning }
+
+    init(warning: ChangeWarning, item: Binding<ChangeWarning?>) {
+        self.warning = warning
+        self.item = item
+    }
+
+    // The action sits right above Cancel and moves under the finger while the sheet slides down, so a
+    // tap can still arrive after the user backed out.
+    @discardableResult
+    func confirm() -> Task<Void, Never>? {
+        guard !isLeaving, item.wrappedValue?.id == warning.id else { return nil }
+        return warning.run.start(warning.perform, then: close)
+    }
+
+    func cancel() {
+        guard !isRunning else { return }
+        warning.run.dismiss()
+        close()
+    }
+
+    func close() {
+        // The change may have asked for the next confirmation already.
+        if item.wrappedValue?.id == warning.id { item.wrappedValue = nil }
+    }
+}
+
+extension Binding where Value == ChangeWarning? {
+    /// For `sheet(item:)`, which writes nil when the user swipes the sheet away.
+    var dismissingChanges: Binding<ChangeWarning?> {
+        Binding {
+            wrappedValue
+        } set: { new in
+            if new == nil { wrappedValue?.run.dismiss() }
+            wrappedValue = new
+        }
+    }
+}
+
+/// Reports the start of a dismissal. SwiftUI's `onDisappear` comes only once the sheet is gone.
+private struct DismissalObserver: UIViewControllerRepresentable {
+    let isLeaving: (Bool) -> Void
+
+    func makeUIViewController(context: Context) -> Controller {
+        Controller(isLeaving: isLeaving)
+    }
+
+    func updateUIViewController(_ controller: Controller, context: Context) {}
+
+    final class Controller: UIViewController {
+        private let isLeaving: (Bool) -> Void
+
+        init(isLeaving: @escaping (Bool) -> Void) {
+            self.isLeaving = isLeaving
+            super.init(nibName: nil, bundle: nil)
+        }
+
+        @available(*, unavailable)
+        required init?(coder: NSCoder) {
+            fatalError("init(coder:) is not used")
+        }
+
+        override func viewWillAppear(_ animated: Bool) {
+            super.viewWillAppear(animated)
+            isLeaving(false)
+        }
+
+        override func viewWillDisappear(_ animated: Bool) {
+            super.viewWillDisappear(animated)
+            // Also called when something covers the sheet, which is not a dismissal.
+            let chain = sequence(first: self as UIViewController, next: \.parent)
+            if chain.contains(where: \.isBeingDismissed) { isLeaving(true) }
         }
     }
 }
@@ -35,33 +120,28 @@ final class ChangeRun {
 extension View {
     /// A sheet, not an alert, because the consequences do not fit into an alert at large text sizes.
     func confirmChange(item: Binding<ChangeWarning?>) -> some View {
-        sheet(item: item) { warning in
-            ConfirmChangeSheet(run: ChangeRun(warning)) {
-                // The change may have asked for the next confirmation already.
-                if item.wrappedValue?.id == warning.id { item.wrappedValue = nil }
-            }
+        sheet(item: item.dismissingChanges) { warning in
+            ConfirmChangeSheet(sheet: ChangeSheet(warning: warning, item: item))
         }
     }
 }
 
 struct ConfirmChangeSheet: View {
-    @State private var run: ChangeRun
-    private let close: () -> Void
+    @State private var sheet: ChangeSheet
     @Environment(\.dynamicTypeSize) private var typeSize
 
-    init(run: ChangeRun, close: @escaping () -> Void) {
-        _run = State(initialValue: run)
-        self.close = close
+    init(sheet: ChangeSheet) {
+        _sheet = State(initialValue: sheet)
     }
 
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 16) {
-                Text(run.warning.title)
+                Text(plain: sheet.warning.title)
                     .font(.title2.bold())
                     .accessibilityAddTraits(.isHeader)
-                Text(run.warning.consequence)
-                if let selfLockout = run.warning.selfLockout {
+                Text(plain: sheet.warning.consequence)
+                if let selfLockout = sheet.warning.selfLockout {
                     lockoutNotice(selfLockout)
                 }
                 VStack(spacing: 8) {
@@ -77,7 +157,14 @@ struct ConfirmChangeSheet: View {
         .scrollBounceBehavior(.basedOnSize)
         .presentationDetents(typeSize.isAccessibilitySize ? [.large] : [.medium, .large])
         .presentationBackground(Theme.background)
-        .interactiveDismissDisabled(run.isRunning)
+        .interactiveDismissDisabled(sheet.isRunning)
+        .background {
+            DismissalObserver { sheet.isLeaving = $0 }
+        }
+        // A sheet rebuilt during the run has nobody else to close it.
+        .onChange(of: sheet.warning.run.isFinished, initial: true) { _, finished in
+            if finished { sheet.close() }
+        }
     }
 
     private func lockoutNotice(_ text: LocalizedStringResource) -> some View {
@@ -89,7 +176,7 @@ struct ConfirmChangeSheet: View {
             Image(systemName: "exclamationmark.triangle.fill")
                 .foregroundStyle(Theme.accent)
                 .accessibilityLabel(Text("Warning", comment: "VoiceOver label of the warning symbol in a confirmation."))
-            Text(text)
+            Text(plain: text)
         }
         .padding(14)
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -102,41 +189,42 @@ struct ConfirmChangeSheet: View {
 
     private var actionButton: some View {
         Button(role: .destructive) {
-            run.start(then: close)
+            sheet.confirm()
         } label: {
             HStack(spacing: 10) {
-                if run.isRunning {
+                if sheet.isRunning {
                     ProgressView()
                         .tint(Theme.onAccent)
                 }
-                Text(run.warning.actionTitle)
+                Text(plain: sheet.warning.actionTitle)
             }
         }
         .buttonStyle(FilledButtonStyle())
-        .disabled(run.isRunning)
+        .disabled(sheet.isRunning)
     }
 
     private var cancelButton: some View {
-        Button(role: .cancel, action: close) {
+        Button(role: .cancel, action: sheet.cancel) {
             Text("Cancel", comment: "Button that closes a confirmation without changing anything.")
-                .foregroundStyle(run.isRunning ? Theme.secondaryInk : Theme.accent)
+                .foregroundStyle(sheet.isRunning ? Theme.secondaryInk : Theme.accent)
                 .frame(maxWidth: .infinity, minHeight: 44)
                 .contentShape(.rect)
         }
         .buttonStyle(.plain)
-        .disabled(run.isRunning)
+        .disabled(sheet.isRunning)
     }
 }
 
+#if DEBUG
 private struct ConfirmChangeSample: View {
     @State private var warning: ChangeWarning?
 
     private var sample: ChangeWarning {
         ChangeWarning(
-            title: .sample("Delete peer?"),
-            consequence: .sample("nas-basement is in 2 groups used by 3 policies. Other policies may still allow access."),
-            selfLockout: .sample("This looks like the device you are using. You may lose access to the server."),
-            actionTitle: .sample("Delete peer"),
+            title: .previewSample("Delete peer?"),
+            consequence: .previewSample("nas-basement is in 2 groups used by 3 policies. Other policies may still allow access."),
+            selfLockout: .previewSample("This looks like the device you are using. You may lose access to the server."),
+            actionTitle: .previewSample("Delete peer"),
             perform: { try? await Task.sleep(for: .seconds(2)) }
         )
     }
@@ -152,3 +240,4 @@ private struct ConfirmChangeSample: View {
 #Preview("Light") { ConfirmChangeSample() }
 #Preview("Dark") { ConfirmChangeSample().preferredColorScheme(.dark) }
 #Preview("Largest text") { ConfirmChangeSample().dynamicTypeSize(.accessibility5) }
+#endif

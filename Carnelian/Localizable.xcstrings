@@ -82,7 +82,7 @@
     "This is not an answer NetBird would send. A proxy or a sign-in page may be in the way. Check the address." : {
       "comment" : "Error advice for an unreadable answer."
     },
-    "This is not the certificate you confirmed. Someone may be trying to read the connection. Do not continue unless you know it was replaced." : {
+    "This is not the certificate you confirmed. Someone may be trying to read the connection. Do not continue unless you know it was replaced. If you replaced it yourself, confirm the new one in the settings of this server in the app." : {
       "comment" : "Warning text under the changed certificate title."
     },
     "This server version cannot do this. Update NetBird on the server, or use the web dashboard." : {

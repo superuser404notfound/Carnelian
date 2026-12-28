@@ -22,6 +22,7 @@
 		9111D817F35420F5D69C6CDA /* SafeLog.swift in Sources */ = {isa = PBXBuildFile; fileRef = A93F15CA7816FCDD8FB25F2F /* SafeLog.swift */; };
 		9134CFDD0FA6191FBD1D6731 /* ErrorView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6A314595E758039909954772 /* ErrorView.swift */; };
 		B2CC2EFD955B9F2B02B1C690 /* FakeKeychain.swift in Sources */ = {isa = PBXBuildFile; fileRef = E5D9C5E3C8CFB2F9CC064D42 /* FakeKeychain.swift */; };
+		B5E2AB7674B1EA8680EE6CA0 /* PlainTextTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 790090D71624DA1AB919B86D /* PlainTextTests.swift */; };
 		C1F90DDE252C005F503696AC /* Card.swift in Sources */ = {isa = PBXBuildFile; fileRef = FE6FAD5B2FDDA3206FB10A72 /* Card.swift */; };
 		D37380260A608F2CC24873A7 /* ConfirmChangeTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7A4C9D5D250F13E79BB35929 /* ConfirmChangeTests.swift */; };
 		DCDDA1A89DD9C7B0CFDE861B /* Localizable.xcstrings in Resources */ = {isa = PBXBuildFile; fileRef = D7C6AB48C953CC372F4E12BC /* Localizable.xcstrings */; };
@@ -51,6 +52,7 @@
 		4870B9AD2B11AF0344A1C6DC /* NetBirdKit */ = {isa = PBXFileReference; lastKnownFileType = folder; name = NetBirdKit; path = Packages/NetBirdKit; sourceTree = SOURCE_ROOT; };
 		6A314595E758039909954772 /* ErrorView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ErrorView.swift; sourceTree = "<group>"; };
 		71C964E58DC25383B7B5D486 /* ServerListStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ServerListStore.swift; sourceTree = "<group>"; };
+		790090D71624DA1AB919B86D /* PlainTextTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PlainTextTests.swift; sourceTree = "<group>"; };
 		7A4C9D5D250F13E79BB35929 /* ConfirmChangeTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ConfirmChangeTests.swift; sourceTree = "<group>"; };
 		7B23B50A4ECC1532C50733B2 /* CertificatePinsTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CertificatePinsTests.swift; sourceTree = "<group>"; };
 		86E040A25940478A9424EF61 /* CarnelianApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CarnelianApp.swift; sourceTree = "<group>"; };
@@ -141,6 +143,7 @@
 				1EF66877634A955AB7A7E874 /* CredentialStoreTests.swift */,
 				918931B19F65BE639508F029 /* ErrorTextTests.swift */,
 				E5D9C5E3C8CFB2F9CC064D42 /* FakeKeychain.swift */,
+				790090D71624DA1AB919B86D /* PlainTextTests.swift */,
 				A898DD43EB31B957FD08DBAB /* ServerListStoreTests.swift */,
 				34E16A1E5F9202C6D22D1700 /* TestServerTests.swift */,
 			);
@@ -271,6 +274,7 @@
 				374B904524CFB8DBF86AAD39 /* CredentialStoreTests.swift in Sources */,
 				843860500023422D77F10AF4 /* ErrorTextTests.swift in Sources */,
 				B2CC2EFD955B9F2B02B1C690 /* FakeKeychain.swift in Sources */,
+				B5E2AB7674B1EA8680EE6CA0 /* PlainTextTests.swift in Sources */,
 				7611BCC02B20B337A6158D5B /* ServerListStoreTests.swift in Sources */,
 				4362557C76F5B40007FA43F2 /* TestServerTests.swift in Sources */,
 			);
