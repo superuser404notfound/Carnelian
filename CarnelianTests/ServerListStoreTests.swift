@@ -1333,3 +1333,68 @@ private nonisolated struct TestKeychain: KeychainAccess {
         ]).status
     }
 }
+
+// MARK: - An address that changed elsewhere
+
+@Test func aServerThatMovedElsewhereSaysWhereItWas() throws {
+    let device = try Device()
+    let home = try record("Home", "a.example.com")
+    try device.signIn(home)
+    #expect(device.store.earlierAddress(of: home) == nil)
+
+    let moved = try record("Home", "b.example.com", id: home.id)
+    try device.arrives(moved)
+    try device.store.reload()
+    #expect(device.store.earlierAddress(of: moved) == home.address)
+
+    // A second move still names the one the user knows, also after a relaunch.
+    let again = try record("Home", "c.example.com", id: home.id)
+    try device.arrives(again)
+    device.relaunch()
+    try device.store.reload()
+    #expect(device.store.earlierAddress(of: again) == home.address)
+
+    device.store.confirmAddress(of: again)
+    #expect(device.store.earlierAddress(of: again) == nil)
+    device.relaunch()
+    try device.store.reload()
+    #expect(device.store.earlierAddress(of: again) == nil)
+}
+
+@Test func aServerThatMovedBackSaysNothing() throws {
+    let device = try Device()
+    let home = try record("Home", "a.example.com")
+    try device.signIn(home)
+    try device.arrives(record("Home", "b.example.com", id: home.id))
+    try device.store.reload()
+    try device.arrives(home)
+    try device.store.reload()
+    #expect(device.store.earlierAddress(of: home) == nil)
+}
+
+/// Moved by the user on this very device, or only renamed elsewhere.
+@Test func ownChangesAndNamesSayNothing() throws {
+    let device = try Device()
+    let home = try record("Home", "a.example.com")
+    try device.signIn(home)
+    let moved = try record("Home", "b.example.com", id: home.id)
+    try device.store.update(moved)
+    #expect(device.store.earlierAddress(of: moved) == nil)
+    let renamed = try record("Office", "b.example.com", id: home.id)
+    try device.arrives(renamed)
+    try device.store.reload()
+    #expect(device.store.earlierAddress(of: renamed) == nil)
+}
+
+/// Entries from before this was noted.
+@Test func anOldEntryStillCounts() throws {
+    let device = try Device()
+    let home = try record("Home", "a.example.com")
+    try device.signIn(home)
+    let index = try #require(device.keychain.items.firstIndex { $0[kSecAttrService as String] as? String == seenService })
+    let data = try #require(device.keychain.items[index][kSecValueData as String] as? Data)
+    #expect(!String(decoding: data, as: UTF8.self).contains("previous"))
+    try device.arrives(record("Home", "b.example.com", id: home.id))
+    try device.store.reload()
+    #expect(device.store.servers.first.flatMap(device.store.earlierAddress) == home.address)
+}

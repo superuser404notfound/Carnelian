@@ -33,6 +33,7 @@ nonisolated enum ServerListError: Error, Equatable {
 /// iOS does not tell when a synced item arrives. Call `reload()` on launch and on every return to the app.
 @Observable final class ServerListStore {
     private(set) var servers: [ServerRecord] = []
+    private var earlierAddresses: [String: ServerAddress] = [:]
     /// The stored sync switch says neither on nor off. It counts as off, so servers that exist only as synced
     /// items are missing, and an empty list does not mean that there are none.
     private(set) var isSyncSwitchDamaged = false
@@ -122,6 +123,7 @@ nonisolated enum ServerListError: Error, Equatable {
         // Twins move along, otherwise the one left behind would show up as a second server.
         guard try write(server.name, server.address, to: current.ids, stored) else { throw .keychain(errSecItemNotFound) }
         try reload()
+        if current.record.address != server.address { confirmAddress(of: server) }
     }
 
     /// Deletes the login and the confirmed certificate on this device in both cases.
@@ -172,6 +174,22 @@ nonisolated enum ServerListError: Error, Equatable {
             used.formUnion(stored.seen[item.id.uuidString]?.addresses ?? [])
         }
         return used
+    }
+
+    /// The address this server had when the user last signed in or saw it here. Nil if it is still the same.
+    func earlierAddress(of server: ServerRecord) -> ServerAddress? { earlierAddresses[server.id.uuidString] }
+
+    /// The user signed in at the new address, or chose it here.
+    func confirmAddress(of server: ServerRecord) {
+        guard earlierAddresses[server.id.uuidString] != nil else { return }
+        do {
+            var seen = try readSeen()
+            seen[server.id.uuidString]?.earlier = nil
+            try writeSeen(seen)
+            earlierAddresses[server.id.uuidString] = nil
+        } catch {
+            SafeLog.event("new address not noted")
+        }
     }
 
     // MARK: Switching sync
@@ -240,12 +258,13 @@ nonisolated enum ServerListError: Error, Equatable {
 
         for server in servers {
             let id = server.id.uuidString
-            stored.seen[id, default: Seen(server)].addresses.insert(server.address)
+            stored.seen[id, default: Seen(server)].show(at: server.address)
             // While there is a local item, this has to stay what the synced one was, to notice local changes.
             if !stored.items.contains(where: { $0.id == server.id && !$0.isSynced }) { stored.seen[id]?.record = server }
         }
         for id in hidden { stored.seen[id.uuidString] = nil }
         if stored.seen != before { try writeSeen(stored.seen) }
+        earlierAddresses = stored.seen.compactMapValues(\.earlier)
         problems += deleteLeftovers(except: usedAddresses(stored))
         return problems
     }
@@ -426,6 +445,10 @@ nonisolated enum ServerListError: Error, Equatable {
         var record: ServerRecord
         /// All addresses it had here, each may have a login and a pin.
         var addresses: Set<ServerAddress>
+        /// Where the list showed it last. Nil in entries from before this was noted.
+        var shown: ServerAddress?
+        /// Where the user knows it from, if it moved without them on this device.
+        var earlier: ServerAddress?
 
         init(_ record: ServerRecord) {
             self.record = record
@@ -435,6 +458,14 @@ nonisolated enum ServerListError: Error, Equatable {
         mutating func see(_ record: ServerRecord) {
             self.record = record
             addresses.insert(record.address)
+        }
+
+        mutating func show(at address: ServerAddress) {
+            let last = shown ?? record.address
+            if last != address { earlier = earlier ?? last }
+            if earlier == address { earlier = nil }
+            shown = address
+            addresses.insert(address)
         }
     }
 
