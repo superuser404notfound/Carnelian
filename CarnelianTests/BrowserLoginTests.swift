@@ -691,6 +691,20 @@ struct BrowserLoginTests {
         #expect(scene.server.lines.filter { $0 == oldDeletion }.count == 1)
     }
 
+    /// "Not found" can also mean that it belongs to somebody else, and the look at it got no real answer.
+    @Test func aForgedRequestForACertificateDoesNotHideTheOldToken() async throws {
+        let (scene, home) = try await signedIn(with: earlier)
+        scene.server.answer(oldDeletion, 404)
+        scene.server.fail("GET /api/users/current", APIError.clientCertificateRequired, after: oldDeletion)
+        let model = await scene.connectToBrowserStep(to: home)
+        scene.app.transport.gate.close()
+        let login = Task { await model.signInWithBrowser() }
+        await wait { scene.server.lines.contains(oldDeletion) && model.oldTokenMayRemain }
+        #expect(model.oldTokenMayRemain)
+        scene.app.transport.gate.open()
+        await login.value
+    }
+
     @Test func theOldTokenDoesNotHoldUpTheNewLogin() async throws {
         let (scene, home) = try await signedIn(with: earlier)
         let gate = Gate()

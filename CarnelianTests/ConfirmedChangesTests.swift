@@ -1,5 +1,6 @@
 import Foundation
 import NetBirdKit
+import Synchronization
 import Testing
 @testable import Carnelian
 
@@ -176,18 +177,31 @@ struct ConfirmedChangesTests {
         #expect(server.lines.last == "POST /api/users/user-one/tokens")
     }
 
-    /// Neither the check nor the deletion got a real answer, so nobody knows whether the token is gone.
+    /// The check fails, the deletion gets no answer, and then somebody in between asks for a certificate. That is no
+    /// proof that the token is gone.
     @Test func aForgedRequestForACertificateLeavesTheTokenNamed() async throws {
-        let scene = try ConnectScene()
-        let model = await scene.connectToBrowserStep()
-        let deletion = "DELETE /api/users/user-one/tokens/token-one"
-        scene.server.fail(deletion, URLError(.networkConnectionLost))
-        scene.server.fail("GET /api/users/current", APIError.clientCertificateRequired, after: "POST /api/users/user-one/tokens")
-        await model.signInWithBrowser()
-        guard case .token(.leftBehind) = model.problem else {
-            Issue.record("Nobody hears of the token: \(String(describing: model.problem))")
-            return
+        let server = FakeServer()
+        let address = try ServerAddress(parsing: "nas.local")
+        server.answer("GET /api/users/current", 200, userOne)
+        server.answer("POST /api/users/user-one/tokens", 200, #"{"plain_token":"nbp_own","personal_access_token":{"id":"token-one"}}"#)
+        let issuer = TokenIssuer(transport: Forged(real: server.transport(for: address, pin: nil)))
+        await #expect(throws: TokenIssueError.leftBehind(name: issuer.name)) {
+            try await issuer.createToken(with: .bearer("jwt"), days: 90, address: address)
         }
-        #expect(scene.saved == nil)
+    }
+}
+
+private nonisolated final class Forged: HTTPTransport {
+    let real: any HTTPTransport
+    private let wasDeletionSent = Mutex(false)
+    init(real: any HTTPTransport) { self.real = real }
+
+    func send(_ request: URLRequest) async throws -> (Data, HTTPURLResponse) {
+        if request.httpMethod == "DELETE" {
+            wasDeletionSent.withLock { $0 = true }
+            throw URLError(.networkConnectionLost)
+        }
+        guard request.value(forHTTPHeaderField: "Authorization") == "Token nbp_own" else { return try await real.send(request) }
+        throw wasDeletionSent.withLock { $0 } ? APIError.clientCertificateRequired : APIError.unreachable
     }
 }
