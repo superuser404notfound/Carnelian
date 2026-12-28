@@ -1,5 +1,6 @@
 import Foundation
 import NetBirdKit
+import Observation
 import Security
 import Testing
 @testable import Carnelian
@@ -548,10 +549,9 @@ struct ConnectTokenTests {
         let model = await scene.connectToTokenStep()
         model.tokenText = "nbp_pasted"
         await model.signInWithToken()
-        let tap = Task { await model.finish(choosing: nil) }
-        while !model.isWorking { await Task.yield() }
-        model.leave()
-        await tap.value
+        // Queued the moment the work is announced, so it always runs before the work itself.
+        withObservationTracking { _ = model.isWorking } onChange: { Task { @MainActor in model.leave() } }
+        await model.finish(choosing: nil)
         #expect(scene.app.credentials.saveCount == 0)
         #expect(scene.app.list.servers.isEmpty)
     }
