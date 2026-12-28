@@ -38,17 +38,6 @@ targets:
     platform: iOS
     sources:
       - path: Carnelian
-    # Only what has no build setting. Xcode merges it with the generated keys below.
-    info:
-      path: Carnelian/Info.plist
-      properties:
-        CFBundleShortVersionString: $(MARKETING_VERSION)
-        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
-        CFBundleURLTypes:
-          # Ends the login page of the server, see BrowserLogin.callbackScheme.
-          - CFBundleURLName: de.superuser404.Carnelian.login
-            CFBundleURLSchemes: [de.superuser404.carnelian]
-            CFBundleTypeRole: Editor
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: de.superuser404.Carnelian
