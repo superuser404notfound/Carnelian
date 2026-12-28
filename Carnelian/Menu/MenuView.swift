@@ -9,6 +9,7 @@ struct MenuView: View {
     @State private var peers: PeerStore
     @State private var area: Area?
     @State private var peerID: Peer.ID?
+    @State private var filter = PeerFilter()
     /// The column to show where only one fits.
     @State private var column = NavigationSplitViewColumn.sidebar
     // Out here, because a column reports its own width.
@@ -26,7 +27,7 @@ struct MenuView: View {
         NavigationSplitView(preferredCompactColumn: $column) {
             MenuList(
                 session: session, peers: peers, selected: width == .compact ? nil : area,
-                openServers: openServers, open: open, openPeer: open(peer:)
+                openServers: openServers, open: open, openExpired: openExpired
             )
             .navigationSplitViewColumnWidth(min: 280, ideal: 320, max: 380)
             .navigationBarTitleDisplayMode(.inline)
@@ -36,7 +37,7 @@ struct MenuView: View {
             Group {
                 switch area {
                 case .peers?:
-                    PeersView(peers: peers, selected: peerID, open: open(peer:))
+                    PeersView(peers: peers, filter: $filter, selected: width == .compact ? nil : peerID, open: open(peer:))
                 case .users?, .groups?, .policies?, .setupKeys?, nil:
                     MessageView(symbol: "hand.raised", title: Self.nothingToShow)
                 }
@@ -45,9 +46,16 @@ struct MenuView: View {
             .background(Theme.background)
             .navigationSplitViewColumnWidth(min: 320, ideal: 370)
         } detail: {
-            PeerView(peer: peers.list?.items.first { $0.id == peerID })
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
-                .background(Theme.background)
+            Group {
+                if let peerID {
+                    PeerView(id: peerID, peers: peers, session: session, isAlone: width == .compact, close: closePeer)
+                        .id(peerID)
+                } else {
+                    MessageView(symbol: "display", title: LocalizedStringResource("No peer selected", comment: "On the iPad, next to the list of peers, before one is chosen. 'Peer' is a NetBird term."))
+                }
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .background(Theme.background)
         }
         .navigationSplitViewStyle(.balanced)
         .tint(Theme.accent)
@@ -59,7 +67,20 @@ struct MenuView: View {
 
     private func open(_ area: Area) {
         self.area = area
+        filter = PeerFilter()
         column = .content
+    }
+
+    /// The list of the peers that have to sign in again, with one of them open next to it.
+    private func openExpired(_ id: Peer.ID?) {
+        open(.peers)
+        filter.status = .loginExpired
+        if let id { open(peer: id) }
+    }
+
+    private func closePeer() {
+        peerID = nil
+        if column == .detail { column = .content }
     }
 
     private func open(peer id: Peer.ID) {
@@ -92,7 +113,7 @@ private struct MenuList: View {
     let selected: Area?
     let openServers: () -> Void
     let open: (Area) -> Void
-    let openPeer: (Peer.ID) -> Void
+    let openExpired: (Peer.ID?) -> Void
 
     private static let attentionLimit = 3
 
@@ -103,7 +124,8 @@ private struct MenuList: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 20) {
                 header
-                if let problem = peers.problem { loadingFailed(ErrorText(problem)) }
+                // Without the peers nobody knows what needs attention, so an absent block would say too much.
+                if let problem = peers.problem { PeersNotLoaded(problem: problem) }
                 if !attention.isEmpty { attentionBlock }
                 ForEach(sections) { section in
                     if let title = section.title {
@@ -153,23 +175,13 @@ private struct MenuList: View {
         .padding(.horizontal, 14)
     }
 
-    /// Without the peers nobody knows what needs attention, so an absent block would say too much.
-    private func loadingFailed(_ text: ErrorText) -> some View {
-        Notice {
-            Text("Peers not loaded", comment: "Title of a notice in the menu. The reason follows. 'Peers' is a NetBird term.")
-                .font(.headline)
-            Text(plain: text.advice)
-            if let quote = text.quote { Text(verbatim: quote) }
-        }
-    }
-
     private var attentionBlock: some View {
         SettingsSection(title: LocalizedStringResource("Needs attention", comment: "Heading in the menu above things that wait for a decision.")) {
             Card {
                 let items = attention
                 ForEach(items.prefix(Self.attentionLimit)) { item in
                     if item != items.first { RowSeparator() }
-                    Button { openPeer(item.peerID) } label: {
+                    Button { openExpired(item.peerID) } label: {
                         NavigationRow(
                             symbol: "exclamationmark.triangle",
                             title: Text(name: item.name),
@@ -180,7 +192,7 @@ private struct MenuList: View {
                 }
                 if items.count > Self.attentionLimit {
                     RowSeparator()
-                    ActionRow(LocalizedStringResource("\(items.count - Self.attentionLimit) more", comment: "Last row of a shortened list. The placeholder is the number of entries that are left out.")) { open(.peers) }
+                    ActionRow(LocalizedStringResource("\(items.count - Self.attentionLimit) more", comment: "Last row of a shortened list. The placeholder is the number of entries that are left out.")) { openExpired(nil) }
                 }
             }
         }

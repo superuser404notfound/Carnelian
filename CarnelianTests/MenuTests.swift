@@ -4,8 +4,6 @@ import Synchronization
 import Testing
 @testable import Carnelian
 
-private nonisolated func json(_ text: String) throws -> JSONValue { try JSONDecoder().decode(JSONValue.self, from: Data(text.utf8)) }
-
 private func permissions(_ text: String?) throws -> Permissions {
     let user = CurrentUser(raw: try json(#"{"id":"u"\#(text.map { #","permissions":\#($0)"# } ?? "")}"#))
     return try #require(user).permissions
@@ -123,7 +121,7 @@ struct PeerStoreTests {
         }
         #expect(wasCancelled.withLock { $0 })
         gate.open()
-        await load.value
+        _ = await load.value
         #expect(store.list == nil)
         #expect(store.problem == nil)
         #expect(!store.isLoading)
@@ -189,7 +187,7 @@ struct PeerStoreTests {
         await store.load()
         #expect(store.list?.items.isEmpty == true)
         gate.open()
-        await first.value
+        _ = await first.value
         #expect(store.list?.items.isEmpty == true)
     }
 
@@ -199,7 +197,7 @@ struct PeerStoreTests {
         server.answer("GET /api/peers", 200, one)
         let load = Task { await store.load() }
         load.cancel()
-        await load.value
+        _ = await load.value
         #expect(store.problem == nil)
         #expect(store.list?.items.count == 2)
     }

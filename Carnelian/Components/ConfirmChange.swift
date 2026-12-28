@@ -1,6 +1,7 @@
 import SwiftUI
 
-/// A change the user has to confirm before it is sent.
+/// A change the user has to confirm before it is sent. Make a new one for every question: it remembers that it ran or
+/// was cancelled, and does nothing a second time.
 struct ChangeWarning: Identifiable {
     let id = UUID()
     let title, consequence: LocalizedStringResource
