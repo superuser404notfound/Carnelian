@@ -9,6 +9,8 @@ struct PeersView: View {
     var isCovered = false
     let open: (Peer.ID) -> Void
     @Environment(\.dynamicTypeSize) private var typeSize
+    /// Like the list on an upright iPad. Every iPhone is wider.
+    @State private var isNarrow = false
 
     var body: some View {
         Group {
@@ -20,6 +22,8 @@ struct PeersView: View {
                 ProgressView()
             }
         }
+        .frame(maxWidth: .infinity)
+        .onGeometryChange(for: Bool.self) { $0.size.width < 360 } action: { isNarrow = $0 }
         .navigationTitle(Text(plain: Area.peers.title))
         .navigationBarTitleDisplayMode(.inline)
         .solidTopBar()
@@ -28,10 +32,10 @@ struct PeersView: View {
     private func page(_ model: PeerListModel) -> some View {
         let visible = model.visible
         return Page {
-            // The long one would shrink to fit.
+            // The long one would shrink to fit, or end in "...".
             SearchField(
-                typeSize.isAccessibilitySize
-                    ? LocalizedStringResource("Search", comment: "In the search field above a list, when the text is very large.")
+                typeSize.isAccessibilitySize || isNarrow
+                    ? LocalizedStringResource("Search", comment: "In the search field above a list, when there is little room.")
                     : LocalizedStringResource("Search name, address or DNS", comment: "In the search field above the list of peers."),
                 text: $filter.text
             )

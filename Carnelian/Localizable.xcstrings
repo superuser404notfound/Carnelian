@@ -697,7 +697,7 @@
       "comment" : "Error title. The device's keychain did not hand out the saved servers, or one login."
     },
     "Search" : {
-      "comment" : "In the search field above a list, when the text is very large."
+      "comment" : "In the search field above a list, when there is little room."
     },
     "Search name, address or DNS" : {
       "comment" : "In the search field above the list of peers."

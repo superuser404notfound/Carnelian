@@ -47,7 +47,8 @@ struct MenuView: View {
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .background(Theme.background)
-            .navigationSplitViewColumnWidth(min: 320, ideal: 370)
+            // With a minimum of 300 or more an upright iPad mini folds the list away too, and only "No peer selected" stays.
+            .navigationSplitViewColumnWidth(min: 280, ideal: 370)
         } detail: {
             Group {
                 if let peerID {

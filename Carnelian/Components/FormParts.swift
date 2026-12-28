@@ -131,18 +131,14 @@ struct NavigationRow: View {
     var body: some View {
         RowLabel {
             HStack(spacing: 12) {
-                if let symbol {
-                    Image(systemName: symbol)
-                        .symbolRenderingMode(.monochrome)
-                        .foregroundStyle(Theme.accent)
-                        .frame(minWidth: 26)
-                        .accessibilityHidden(true)
-                }
+                if !typeSize.isAccessibilitySize { icon }
                 // Side by side, a large text would leave no room for the other one.
                 let layout = typeSize.isAccessibilitySize
                     ? AnyLayout(VStackLayout(alignment: .leading, spacing: 4))
                     : AnyLayout(HStackLayout(alignment: .firstTextBaseline, spacing: 8))
                 layout {
+                    // Beside a large text it left so little room in an iPad's menu that "Peers" broke in two.
+                    if typeSize.isAccessibilitySize { icon }
                     VStack(alignment: .leading, spacing: 2) {
                         title
                             .foregroundStyle(isSelected ? Theme.accent : Theme.ink)
@@ -162,6 +158,16 @@ struct NavigationRow: View {
         }
         .background(isSelected ? Theme.soft : .clear)
         .accessibilityElement(children: .combine)
+    }
+
+    @ViewBuilder private var icon: some View {
+        if let symbol {
+            Image(systemName: symbol)
+                .symbolRenderingMode(.monochrome)
+                .foregroundStyle(Theme.accent)
+                .frame(minWidth: 26)
+                .accessibilityHidden(true)
+        }
     }
 }
 
