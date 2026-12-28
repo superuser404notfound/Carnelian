@@ -131,6 +131,25 @@ private struct Expired: CredentialProviding {
     #expect(await transport.requests.isEmpty)
 }
 
+/// Waits until its task is cancelled, and still hands out the token.
+private struct Slow: CredentialProviding {
+    func credential() async throws(APIError) -> Credential {
+        while !Task.isCancelled { await Task.yield() }
+        return .token("abc")
+    }
+}
+
+/// A read that only gets its turn after the session has ended must not send the token any more.
+@Test(arguments: [true, false]) func aCancelledReadSendsNothing(_ isSlow: Bool) async throws {
+    let transport = RecordingTransport(.status(200, "[]"))
+    let api = try client(transport, credential: isSlow ? Slow() : Credential.token("abc"))
+    let read = Task { await failure { () throws(APIError) in try await api.get("/api/peers") } }
+    read.cancel()
+
+    #expect(await read.value == .unreachable)
+    #expect(await transport.requests.isEmpty)
+}
+
 @Test(arguments: methods)
 func readOnlySendsNothing(_ method: WriteMethod) async throws {
     let transport = RecordingTransport(.status(200, "{}"))

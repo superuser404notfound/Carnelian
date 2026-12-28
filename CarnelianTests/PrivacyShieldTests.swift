@@ -4,6 +4,12 @@ import Testing
 import UIKit
 @testable import Carnelian
 
+/// Takes what is typed, like a text field, but without a keyboard. Building the system's one for the first time blocks
+/// the main thread in UIKit, 17 s on a fresh simulator and more than a minute on a busy Mac.
+private final class Typing: UIView {
+    override var canBecomeFirstResponder: Bool { true }
+}
+
 /// The shield in the scene the tests run in, driven by the notifications iOS sends.
 @Suite(.timeLimit(.minutes(1)))
 struct PrivacyShieldTests {
@@ -51,13 +57,14 @@ struct PrivacyShieldTests {
         #expect(cover.rootViewController?.view.accessibilityViewIsModal == true)
     }
 
-    /// iOS draws the keyboard above every window, with suggestions for what was typed.
+    /// iOS draws the keyboard above every window, with suggestions for what was typed. It belongs to the key window and
+    /// its first responder, so these two decide.
     @Test func takesTheKeyboardAwayAndGivesItBack() async throws {
         await app.model.unlock()
         let cover = try connect()
         post(UIScene.didActivateNotification)
         let content = UIWindow(windowScene: scene)
-        let field = UITextField()
+        let field = Typing()
         content.rootViewController = UIViewController()
         content.rootViewController?.view.addSubview(field)
         content.makeKeyAndVisible()

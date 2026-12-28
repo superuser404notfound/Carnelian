@@ -205,6 +205,22 @@ struct PeerStoreTests {
     }
 }
 
+struct SessionReadsTests {
+    /// The end of the session comes after the read was asked for, but before it got its turn.
+    @Test func aQueuedReadDoesNotStartAfterTheEnd() async {
+        let reads = SessionReads()
+        let hasStarted = Mutex(false)
+        // The main actor takes them in this order, and the read itself queues up behind both.
+        let answer = Task {
+            await reads.run { () async throws(APIError) in hasStarted.withLock { $0 = true } }
+        }
+        let end = Task { reads.end() }
+        await end.value
+        #expect(await answer.value == nil)
+        #expect(!hasStarted.withLock { $0 })
+    }
+}
+
 struct BreakPointTests {
     @Test func addressesBreakAfterTheirParts() {
         let text = "https://nb.example.com:8443".withBreakPoints

@@ -14,6 +14,8 @@ final class SessionReads {
     ) async -> Result<Value, APIError>? {
         guard !isOver else { return nil }
         let task = Task { () -> Result<Value, APIError> in
+            // The session may have ended while this waited for its turn.
+            guard !Task.isCancelled else { return .failure(.unreachable) }
             do throws(APIError) {
                 return .success(try await read())
             } catch {

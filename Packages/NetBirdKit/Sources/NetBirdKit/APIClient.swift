@@ -27,7 +27,8 @@ public struct APIClient: Sendable {
         self.transport = transport
     }
 
-    /// A cancelled call throws `.unreachable`, so check `Task.isCancelled` before showing it.
+    /// Sends nothing once its task is cancelled. A cancelled call throws `.unreachable`, so check `Task.isCancelled`
+    /// before showing it.
     public func get(_ path: String) async throws(APIError) -> JSONValue {
         try await send("GET", path, body: nil, isWrite: false)
     }
@@ -52,6 +53,8 @@ public struct APIClient: Sendable {
     ) async throws(APIError) -> JSONValue {
         var request = try request(method, path, body: body)
         let authorization = try await credential.credential().authorization
+        // Whoever cancels a read wants no request any more, so the token must not leave with one.
+        if !isWrite, Task.isCancelled { throw .unreachable }
         request.setValue(authorization, forHTTPHeaderField: "Authorization")
 
         let data: Data
