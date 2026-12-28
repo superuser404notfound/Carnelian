@@ -245,6 +245,9 @@
     "Carnelian now accepts only the new certificate." : {
       "comment" : "Result after the user confirmed a replaced certificate."
     },
+    "Carnelian sends a change only within 45 seconds after you confirm it. The time was over, so it sent nothing more." : {
+      "comment" : "Error advice after a change took too long, for example because the app was in the background."
+    },
     "Carnelian then changes nothing in this network, it only shows it. This counts for this device. Signing in and out can still create or delete the app’s own access token." : {
       "comment" : "Note below the switch for read-only mode."
     },
@@ -711,6 +714,9 @@
     "Server address" : {
       "comment" : "Label of the address field."
     },
+    "Server closed the connection" : {
+      "comment" : "Error title. The server, or something in front of it, wants a certificate from the device (mutual TLS)."
+    },
     "Server error" : {
       "comment" : "Error title. The server failed."
     },
@@ -800,6 +806,9 @@
     },
     "System" : {
       "comment" : "Label of a peer's operating system."
+    },
+    "That took too long" : {
+      "comment" : "Error title. A confirmed change took too long, so the app sent nothing more of it."
     },
     "The address changes from %@ to %@. Devices that use the old address no longer reach this peer." : {
       "comment" : "In the question before a peer is saved. The placeholders are IP addresses.",
@@ -901,6 +910,9 @@
     },
     "The server was not removed" : {
       "comment" : "Error title. The server is still in the list."
+    },
+    "The server, or a proxy in front of it, asked this device for a certificate of its own. Carnelian has none. This says nothing about your login." : {
+      "comment" : "Error advice when a server asks the device for a client certificate."
     },
     "The sign-in did not finish" : {
       "comment" : "Error title. The browser did not come back to the app as expected."

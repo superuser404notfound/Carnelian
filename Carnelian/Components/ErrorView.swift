@@ -30,6 +30,10 @@ struct ErrorText {
             title = LocalizedStringResource("Login not accepted", comment: "Error title. The server refused the access token.")
             advice = LocalizedStringResource("The server did not accept this login. It may have expired or been revoked. Check it in the NetBird dashboard.", comment: "Error advice for a refused access token. The app keeps the login, so do not say it was removed.")
             symbol = "person.badge.key"
+        case .clientCertificateRequired:
+            title = LocalizedStringResource("Server closed the connection", comment: "Error title. The server, or something in front of it, wants a certificate from the device (mutual TLS).")
+            advice = LocalizedStringResource("The server, or a proxy in front of it, asked this device for a certificate of its own. Carnelian has none. This says nothing about your login.", comment: "Error advice when a server asks the device for a client certificate.")
+            symbol = "lock.slash"
         case .forbidden:
             title = LocalizedStringResource("Not permitted", comment: "Error title. The user's role does not allow this.")
             advice = LocalizedStringResource("Your NetBird user may not do this. Ask an admin of your network.", comment: "Error advice for a missing permission.")
@@ -63,6 +67,10 @@ struct ErrorText {
             advice = LocalizedStringResource("The connection dropped while saving. This is what the server has now.", comment: "Error advice after a lost answer to a change. The current data is shown with it.")
             symbol = "questionmark.circle"
             retryTitle = LocalizedStringResource("Reload", comment: "Button under an error. Loads the current data again, never repeats a change.")
+        case .deadlinePassed:
+            title = LocalizedStringResource("That took too long", comment: "Error title. A confirmed change took too long, so the app sent nothing more of it.")
+            advice = LocalizedStringResource("Carnelian sends a change only within 45 seconds after you confirm it. The time was over, so it sent nothing more.", comment: "Error advice after a change took too long, for example because the app was in the background.")
+            symbol = "clock"
         }
     }
 

@@ -1,5 +1,5 @@
 import Foundation
-import NetBirdKit
+@testable import NetBirdKit
 import Synchronization
 import Testing
 
@@ -62,12 +62,58 @@ private let methods: [WriteMethod] = [.post, .put, .delete]
     #expect(answer == .array([]))
     #expect(request.value(forHTTPHeaderField: "Authorization") == "Token abc")
     #expect(request.value(forHTTPHeaderField: "Accept") == "application/json")
-    #expect(request.value(forHTTPHeaderField: "User-Agent")?.wholeMatch(of: /Carnelian(\/[0-9.]+)?/) != nil)
+    // This test runs outside of an app, so there is no version. `UserAgentTests` of the app requires one.
+    #expect(request.value(forHTTPHeaderField: "User-Agent")?.hasPrefix("Carnelian") == true)
+    #expect(APIClient.userAgent(version: "1.2") == "Carnelian/1.2")
     #expect(request.value(forHTTPHeaderField: "Content-Type") == nil)
     #expect(request.url?.absoluteString == "https://nb.example.com:8443/api/peers")
     #expect(request.httpMethod == "GET")
     #expect(request.httpBody == nil)
     #expect(request.timeoutInterval == 20)
+}
+
+// MARK: - Deadline
+
+/// Moves only when a test says so.
+private final class TestClock: Sendable {
+    private let state = Mutex(ContinuousClock.now)
+    var deadline: WriteDeadline { WriteDeadline(state.withLock { $0 } + .seconds(45)) { [self] in state.withLock { $0 } } }
+    func wait(_ duration: Duration) { state.withLock { $0 += duration } }
+}
+
+@Test func nothingIsSentPastTheDeadline() async throws {
+    let clock = TestClock()
+    let transport = RecordingTransport(.status(200, "{}"))
+    let plain = try client(transport)
+    let limited = plain.limited(by: clock.deadline)
+    clock.wait(.seconds(44))
+    _ = try await limited.write(.put, "/api/peers/p1", body: .object([:]))
+    #expect(await transport.requests.count == 1)
+
+    clock.wait(.seconds(1))
+    for method in methods {
+        #expect(await failure { () async throws(APIError) in try await limited.write(method, "/api/peers/p1", body: nil) } == .deadlinePassed)
+    }
+    #expect(await failure { () async throws(APIError) in try await limited.get("/api/peers/p1") } == .deadlinePassed)
+    #expect(await transport.requests.count == 1)
+    // The reads of the screens do not belong to the change.
+    _ = try await plain.get("/api/peers")
+    #expect(await transport.requests.count == 2)
+}
+
+@Test func theDeadlineIsLookedAtAgainAfterWaitingForTheLogin() async throws {
+    struct Slow: CredentialProviding {
+        let clock: TestClock
+        func credential() async throws(APIError) -> Credential {
+            clock.wait(.seconds(60))
+            return .token("abc")
+        }
+    }
+    let clock = TestClock()
+    let transport = RecordingTransport(.status(200, "{}"))
+    let limited = try client(transport, credential: Slow(clock: clock)).limited(by: clock.deadline)
+    #expect(await failure { () async throws(APIError) in try await limited.write(.delete, "/api/peers/p1", body: nil) } == .deadlinePassed)
+    #expect(await transport.requests.isEmpty)
 }
 
 @Test func bearerHeader() async throws {

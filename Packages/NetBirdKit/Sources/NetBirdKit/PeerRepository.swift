@@ -4,7 +4,7 @@ public enum SaveOutcome<M: Sendable>: Sendable {
     case conflict([FieldConflict])
     /// `current` is what the server had right after, nil when it could not be asked.
     case outcomeUnknown(current: M?)
-    /// The server got the change and refused it, `.rejected` or `.serverFailure`. It may have taken a part all the same.
+    /// The server got the change and refused it. It may have taken a part all the same.
     case refused(APIError)
 }
 
@@ -16,7 +16,7 @@ public struct GroupChangeResult: Equatable, Sendable {
     /// Sent, but neither the answer nor a look afterwards came back. The server may have done it or not.
     public let unknown: [String]
 
-    /// Why the rest was not tried: the login, the connection or the certificate. Nil when it ran through,
+    /// Why the rest was not tried: the login, the connection, the certificate or the deadline. Nil when it ran through,
     /// also when a failed join kept the peer in its old groups.
     public let stoppedBy: APIError?
 
@@ -33,6 +33,11 @@ public struct PeerRepository: Sendable {
 
     public init(client: APIClient) {
         self.client = client
+    }
+
+    /// For one confirmed change.
+    public func limited(by deadline: WriteDeadline) -> PeerRepository {
+        PeerRepository(client: client.limited(by: deadline))
     }
 
     public func peers() async throws(APIError) -> ModelList<Peer> {
@@ -107,7 +112,12 @@ public struct PeerRepository: Sendable {
             switch error {
             case .outcomeUnknown: break
             case .rejected, .serverFailure: return .refused(error)
-            default: throw error
+            // Every answer the server or a proxy can give. NetBird 0.86.0 saves an address before it looks at the rest.
+            case .unauthorized, .forbidden, .notFound, .unsupportedByServer, .redirectRefused, .unexpectedResponse:
+                guard body["ip"] != nil || body["ipv6"] != nil else { throw error }
+                return .refused(error)
+            case .unreachable, .certificateRejected, .certificateChanged, .clientCertificateRequired, .readOnly, .deadlinePassed:
+                throw error
             }
         }
         return .outcomeUnknown(current: try? await peer(id: original.id))
@@ -167,7 +177,7 @@ public struct PeerRepository: Sendable {
     /// The next group would fail the same way.
     private static func stops(_ error: APIError) -> Bool {
         switch error {
-        case .unauthorized, .unreachable, .certificateChanged, .certificateRejected: true
+        case .unauthorized, .unreachable, .certificateChanged, .certificateRejected, .clientCertificateRequired, .deadlinePassed: true
         default: false
         }
     }

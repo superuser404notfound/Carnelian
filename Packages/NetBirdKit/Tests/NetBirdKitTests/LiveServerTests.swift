@@ -23,7 +23,7 @@ func liveTestsRefuseOtherServers(_ url: String) {
     #expect(throws: (any Error).self) { try testServerAddress(url) }
 }
 
-@Suite(.serialized, .enabled(if: environmentFile != nil))
+@Suite(.serialized, .enabled(if: environmentFile != nil, "They change the disposable server. Set CARNELIAN_TESTSERVER, see the top of this file."))
 struct LiveServerTests {
     private let client: APIClient
     private let peers: PeerRepository

@@ -1,5 +1,6 @@
 import Foundation
 import NetBirdKit
+import Synchronization
 import Testing
 
 /// Answers in the given order, so a request too many fails the test.
@@ -14,12 +15,17 @@ private actor ScriptedTransport: HTTPTransport {
     private(set) var requests: [URLRequest] = []
     private var answers: [Answer]
 
-    init(_ answers: [Answer]) {
+    /// Told the number of each request while it is under way.
+    private let onRequest: @Sendable (Int) -> Void
+
+    init(_ answers: [Answer], onRequest: @escaping @Sendable (Int) -> Void = { _ in }) {
         self.answers = answers
+        self.onRequest = onRequest
     }
 
     func send(_ request: URLRequest) async throws -> (Data, HTTPURLResponse) {
         requests.append(request)
+        onRequest(requests.count)
         guard !answers.isEmpty else {
             Issue.record("Unexpected \(request.httpMethod ?? "") \(request.url?.path() ?? "")")
             throw URLError(.cannotConnectToHost)
@@ -301,6 +307,73 @@ func anErrorMeansThatNothingWasChanged(_ answers: [Int], _ error: APIError) asyn
     let transport = ScriptedTransport(answers.map { $0 == 200 ? .ok(peerText()) : .status($0) })
     let (peers, original) = (try repository(transport), try original())
     #expect(await failure { () throws(APIError) in try await peers.save(original, edits: rename, overwrite: false) } == error)
+}
+
+/// NetBird saves an address before it looks at the rest, so any refusal of a change with one leaves a doubt.
+@Test(arguments: ["ip", "ipv6"], [
+    (401, APIError.unauthorized), (403, .forbidden), (404, .notFound), (405, .unsupportedByServer), (307, .redirectRefused),
+    (422, .rejected(message: "")), (500, .serverFailure(status: 500)),
+])
+func aRefusedAddressMayBeSaved(_ field: String, _ refusal: (status: Int, error: APIError)) async throws {
+    let transport = ScriptedTransport([.ok(peerText()), .status(refusal.status)])
+    let edits = [field: JSONValue.string(field == "ip" ? "100.64.0.9" : "fd00::9")]
+    let outcome = try await repository(transport).save(original(), edits: edits, overwrite: false)
+    guard case .refused(refusal.error) = outcome else { Issue.record("\(outcome)"); return }
+}
+
+@Test(arguments: [APIError.unreachable, .certificateRejected, .certificateChanged(old: "AA", new: "BB")])
+func anAddressThatWasNeverSentIsNotSaved(_ error: APIError) async throws {
+    let transport = ScriptedTransport([.ok(peerText()), .refused(error)])
+    let (peers, original) = (try repository(transport), try original())
+    #expect(await failure { () throws(APIError) in
+        try await peers.save(original, edits: ["ip": .string("100.64.0.9")], overwrite: false)
+    } == error)
+}
+
+// MARK: - Deadline
+
+/// Passes the deadline while the given request is under way, like an app that iOS stops and continues hours later.
+private func interrupted(_ answers: [ScriptedTransport.Answer], at request: Int) throws -> (ScriptedTransport, PeerRepository) {
+    let hours = Mutex(0)
+    let start = ContinuousClock.now
+    let transport = ScriptedTransport(answers) { if $0 == request { hours.withLock { $0 = 5 } } }
+    let deadline = WriteDeadline(start + .seconds(45)) { start + .seconds(3600 * hours.withLock { $0 }) }
+    return (transport, try repository(transport).limited(by: deadline))
+}
+
+@Test func aLateGroupStepIsNotSent() async throws {
+    let (transport, peers) = try interrupted([.ok(groupText("g1", [])), .ok(groupText("g1", ["p1"]))], at: 2)
+    #expect(try await peers.setGroups(peerID: "p1", from: ["g0"], to: ["g1", "g2"])
+        == GroupChangeResult(changed: ["g1"], failed: ["g2", "g0"], stoppedBy: .deadlinePassed))
+    #expect(await transport.log == ["GET /api/groups/g1", "PUT /api/groups/g1"])
+}
+
+@Test func aGroupLoadedInTimeIsNotWrittenTooLate() async throws {
+    let (transport, peers) = try interrupted([.ok(groupText("g1", []))], at: 1)
+    #expect(try await peers.setGroups(peerID: "p1", from: [], to: ["g1"])
+        == GroupChangeResult(changed: [], failed: ["g1"], stoppedBy: .deadlinePassed))
+    #expect(await transport.log == ["GET /api/groups/g1"])
+}
+
+@Test func aGroupChangeThatWasSentIsNeverCalledFailed() async throws {
+    let (transport, peers) = try interrupted([.ok(groupText("g1", [])), .failure(.networkConnectionLost)], at: 2)
+    #expect(try await peers.setGroups(peerID: "p1", from: [], to: ["g1", "g2"])
+        == GroupChangeResult(changed: [], failed: ["g2"], unknown: ["g1"], stoppedBy: .deadlinePassed))
+    #expect(await transport.requests.count == 2)
+}
+
+@Test func aPeerLoadedInTimeIsNotWrittenTooLate() async throws {
+    let (transport, peers) = try interrupted([.ok(peerText())], at: 1)
+    let original = try original()
+    #expect(await failure { () throws(APIError) in try await peers.save(original, edits: rename, overwrite: false) } == .deadlinePassed)
+    #expect(await transport.log == ["GET /api/peers/p1"])
+}
+
+@Test func aSaveThatWasSentIsUnknownNotFailed() async throws {
+    let (transport, peers) = try interrupted([.ok(peerText()), .failure(.networkConnectionLost)], at: 2)
+    let outcome = try await peers.save(original(), edits: rename, overwrite: false)
+    guard case .outcomeUnknown(current: nil) = outcome else { Issue.record("\(outcome)"); return }
+    #expect(await transport.requests.count == 2)
 }
 
 @Test func readOnlyModeSendsNothing() async throws {

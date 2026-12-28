@@ -13,6 +13,7 @@ public struct APIClient: Sendable {
     private let readOnly: @Sendable () -> Bool
     var isReadOnly: Bool { readOnly() }
     private let transport: any HTTPTransport
+    private var deadline = WriteDeadline.none
 
     /// `isReadOnly` is asked again before every change, so a switch also counts for a client that is in use already.
     public init(
@@ -25,6 +26,14 @@ public struct APIClient: Sendable {
         self.credential = credential
         readOnly = isReadOnly
         self.transport = transport
+    }
+
+    /// The same client for one confirmed change. Past the deadline it sends nothing more, no reads either, and throws
+    /// `.deadlinePassed`.
+    public func limited(by deadline: WriteDeadline) -> APIClient {
+        var client = self
+        client.deadline = deadline
+        return client
     }
 
     /// Sends nothing once its task is cancelled. A cancelled call throws `.unreachable`, so check `Task.isCancelled`
@@ -51,10 +60,13 @@ public struct APIClient: Sendable {
         body: JSONValue?,
         isWrite: Bool
     ) async throws(APIError) -> JSONValue {
+        if deadline.isOver { throw .deadlinePassed }
         var request = try request(method, path, body: body)
         let authorization = try await credential.credential().authorization
         // Whoever cancels a read wants no request any more, so the token must not leave with one.
         if !isWrite, Task.isCancelled { throw .unreachable }
+        // The login can take its time.
+        if deadline.isOver { throw .deadlinePassed }
         request.setValue(authorization, forHTTPHeaderField: "Authorization")
 
         let data: Data
@@ -97,10 +109,9 @@ public struct APIClient: Sendable {
     }
 
     /// Only the app and its version. The system's default would add OS details.
-    private static let userAgent: String = {
-        let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String
-        return version.map { "Carnelian/\($0)" } ?? "Carnelian"
-    }()
+    private static let userAgent = userAgent(version: Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String)
+
+    static func userAgent(version: String?) -> String { version.map { "Carnelian/\($0)" } ?? "Carnelian" }
 
     /// True only for failures that prove the server never got the request.
     private static func neverArrived(_ error: any Error) -> Bool {

@@ -196,9 +196,10 @@ struct TransportTests {
     }
 
     // The trusted half needs a trusted root. The check against the test server covers it on the simulator.
-    @Test func pinDoesNotReplaceANormalCheck() {
+    @Test func onlyThePinnedCertificatePasses() {
         #expect(certificateVerdict(isSystemTrusted: true, presented: "aa", pinned: nil) == .systemTrusted)
-        #expect(certificateVerdict(isSystemTrusted: true, presented: "aa", pinned: "bb") == .systemTrusted)
+        #expect(certificateVerdict(isSystemTrusted: true, presented: "aa", pinned: "bb")
+            == .refused(.certificateChanged(old: "BB", new: "AA")))
         #expect(certificateVerdict(isSystemTrusted: false, presented: "aa", pinned: "AA") == .pinned)
         #expect(certificateVerdict(isSystemTrusted: false, presented: "aa", pinned: nil) == .refused(.certificateRejected))
         #expect(certificateVerdict(isSystemTrusted: false, presented: "aa", pinned: "bb")
@@ -206,6 +207,21 @@ struct TransportTests {
         // Refused as well, but without a certificate there is nothing to say about one.
         #expect(certificateVerdict(isSystemTrusted: false, presented: nil, pinned: "bb") == .refused(.unreachable))
         #expect(certificateVerdict(isSystemTrusted: false, presented: nil, pinned: nil) == .refused(.unreachable))
+    }
+
+    // The evaluation can ask the issuer over the network, unencrypted.
+    @Test func aPinnedServerIsNeverCheckedByTheSystem() {
+        var checks = 0
+        func isTrusted() -> Bool {
+            checks += 1
+            return true
+        }
+        _ = certificateVerdict(isSystemTrusted: isTrusted(), presented: "aa", pinned: "AA")
+        _ = certificateVerdict(isSystemTrusted: isTrusted(), presented: "aa", pinned: "bb")
+        _ = certificateVerdict(isSystemTrusted: isTrusted(), presented: nil, pinned: "bb")
+        #expect(checks == 0)
+        _ = certificateVerdict(isSystemTrusted: isTrusted(), presented: "aa", pinned: nil)
+        #expect(checks == 1)
     }
 
     @Test func requestsAtTheSameTimeAllLearnTheReason() async throws {
@@ -291,7 +307,7 @@ struct TransportTests {
         let server = try await TLSTestServer(certificate, asksForClientCertificate: true, newestTLS: version)
         let api = try client(port: server.port, pin: certificate)
 
-        #expect(await refusal { try await api.get("/api/peers") } == .unauthorized)
+        #expect(await refusal { try await api.get("/api/peers") } == .clientCertificateRequired)
         #expect(await refusal { try await api.write(.post, "/api/groups", body: .object([:])) } == write)
         #expect(server.clientCertificates == 0)
         #expect(server.requests.isEmpty)

@@ -40,7 +40,7 @@ private nonisolated enum TestServer {
     }
 }
 
-@Suite(.enabled(if: TestServer.isAvailable), .timeLimit(.minutes(1)))
+@Suite(.enabled(if: TestServer.isAvailable, "They need the disposable server and its values, see the top of this file."), .timeLimit(.minutes(1)))
 struct TestServerTests {
     @Test func showsItsCertificate() async throws {
         let summary = try await presentedCertificate(at: try TestServer.address())
@@ -55,11 +55,11 @@ struct TestServerTests {
         #expect(await TestServer.failure(try TestServer.client(pin: try TestServer.fingerprint())) == nil)
     }
 
-    @Test(.enabled(if: !TestServer.isTrusted)) func unpinnedIsRejected() async throws {
+    @Test(.enabled(if: !TestServer.isTrusted, "Only without CARNELIAN_TEST_TRUSTED=1.")) func unpinnedIsRejected() async throws {
         #expect(await TestServer.failure(try TestServer.client(pin: nil)) == .certificateRejected)
     }
 
-    @Test(.enabled(if: !TestServer.isTrusted)) func wrongPinSaysChanged() async throws {
+    @Test(.enabled(if: !TestServer.isTrusted, "Only without CARNELIAN_TEST_TRUSTED=1.")) func wrongPinSaysChanged() async throws {
         let client = try TestServer.client(pin: TestServer.wrongPin)
         let expected = APIError.certificateChanged(old: TestServer.wrongPin, new: try TestServer.fingerprint())
 
@@ -70,8 +70,13 @@ struct TestServerTests {
         }
     }
 
-    @Test(.enabled(if: TestServer.isTrusted), arguments: [nil, TestServer.wrongPin])
-    func trustedWorksWhateverThePin(_ pin: String?) async throws {
-        #expect(await TestServer.failure(try TestServer.client(pin: pin)) == nil)
+    @Test(.enabled(if: TestServer.isTrusted, "Only with CARNELIAN_TEST_TRUSTED=1.")) func trustedNeedsNoPin() async throws {
+        #expect(await TestServer.failure(try TestServer.client(pin: nil)) == nil)
+    }
+
+    @Test(.enabled(if: TestServer.isTrusted, "Only with CARNELIAN_TEST_TRUSTED=1.")) func trustedDoesNotPassAnotherPin() async throws {
+        let expected = APIError.certificateChanged(old: TestServer.wrongPin, new: try TestServer.fingerprint())
+        #expect(await TestServer.failure(try TestServer.client(pin: TestServer.wrongPin)) == expected)
+        #expect(await TestServer.failure(try TestServer.client(pin: try TestServer.fingerprint())) == nil)
     }
 }

@@ -65,7 +65,7 @@ public final class URLSessionTransport: HTTPTransport {
             .networkConnectionLost, .secureConnectionFailed, .clientCertificateRequired, .clientCertificateRejected,
         ]
         if request.httpMethod == "GET", let code, hungUp.contains(code), rules.serverAskedForClientCertificate {
-            return .unauthorized
+            return .clientCertificateRequired
         }
         return nil
     }
@@ -92,11 +92,14 @@ enum CertificateVerdict: Equatable {
 }
 
 /// A pinned certificate may be expired or carry another name: the user confirmed exactly this one for exactly this address.
-/// A trusted one passes despite another pin, so a server can move from a self-signed to a real certificate.
-func certificateVerdict(isSystemTrusted: Bool, presented: String?, pinned: String?) -> CertificateVerdict {
-    if isSystemTrusted { return .systemTrusted }
+/// While there is a pin, no other certificate passes, also none that the system trusts: many companies can issue one for
+/// any name. The system is asked only without a pin, because it may turn to the issuer over the network.
+func certificateVerdict(isSystemTrusted: @autoclosure () -> Bool, presented: String?, pinned: String?) -> CertificateVerdict {
+    guard let pinned else {
+        if isSystemTrusted() { return .systemTrusted }
+        return .refused(presented == nil ? .unreachable : .certificateRejected)
+    }
     guard let presented else { return .refused(.unreachable) }
-    guard let pinned else { return .refused(.certificateRejected) }
     if Fingerprint.normal(presented) == Fingerprint.normal(pinned) { return .pinned }
     return .refused(.certificateChanged(old: Fingerprint.display(pinned), new: Fingerprint.display(presented)))
 }

@@ -9,6 +9,7 @@ struct ErrorTextTests {
         .unreachable, .certificateRejected, .certificateChanged(old: "AA:BB", new: "CC:DD"), .unauthorized, .forbidden,
         .notFound, .unsupportedByServer, .rejected(message: "name already taken"), .serverFailure(status: 502),
         .unexpectedResponse, .redirectRefused, .readOnly, .outcomeUnknown,
+        .clientCertificateRequired, .deadlinePassed,
     ]
 
     @Test(arguments: everyError)
