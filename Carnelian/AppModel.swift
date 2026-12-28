@@ -112,18 +112,19 @@ protocol LockObserving: AnyObject {
     var isUnlocking: Bool { appLock.state == .unlocking }
     var unlockProblem: UnlockProblem? { appLock.problem }
 
-    var lockDelay: LockDelay {
-        get { appLock.delay }
-        set {
-            newValue.store(in: defaults)
-            appLock.delay = newValue
-        }
+    var lockDelay: LockDelay { appLock.delay }
+
+    /// After an error the old one still counts.
+    func setLockDelay(_ delay: LockDelay) throws(CertificatePinError) {
+        try lockDelays.write(delay)
+        appLock.delay = delay
     }
 
     private let appLock: AppLock
     @ObservationIgnored private let credentials: any CredentialStoring
     @ObservationIgnored private let transport: TransportFactory
     @ObservationIgnored private let defaults: UserDefaults
+    @ObservationIgnored private let lockDelays: LockDelayStore
 
     /// Goes up with every lock and every new connection. Whoever waited and finds another number is too late.
     @ObservationIgnored private var attempt = 0
@@ -141,13 +142,15 @@ protocol LockObserving: AnyObject {
         authenticator: any Authenticating = DeviceAuthenticator(),
         transport: @escaping TransportFactory = AppModel.pinnedTransport,
         defaults: UserDefaults = .standard,
+        keychain: any KeychainAccess = SystemKeychain(),
         now: @escaping () -> ContinuousClock.Instant = { .now }
     ) {
         self.servers = servers
         self.credentials = credentials
         self.transport = transport
         self.defaults = defaults
-        appLock = AppLock(delay: .stored(in: defaults), authenticator: authenticator, now: now)
+        lockDelays = LockDelayStore(keychain: keychain)
+        appLock = AppLock(delay: lockDelays.read(), authenticator: authenticator, now: now)
         appLock.onLock = { [unowned self] in closeSession() }
         reload()
     }
@@ -186,7 +189,7 @@ protocol LockObserving: AnyObject {
 
     /// Has to run before any content shows again.
     func decideLock() {
-        appLock.delay = .stored(in: defaults)
+        appLock.delay = lockDelays.read()
         appLock.willEnterForeground()
     }
 

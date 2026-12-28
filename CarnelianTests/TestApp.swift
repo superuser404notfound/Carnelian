@@ -156,7 +156,7 @@ final class TestApp {
         list = ServerListStore(credentials: credentials, keychain: keychain, defaults: defaults)
         for server in servers + signedOut { try list.add(server) }
         for server in servers { credentials.put(secret, for: server.address) }
-        if let delay { delay.store(in: defaults) }
+        if let delay { try LockDelayStore(keychain: keychain).write(delay) }
     }
 
     isolated deinit { defaults.removePersistentDomain(forName: suite) }
@@ -168,6 +168,7 @@ final class TestApp {
             authenticator: authenticator,
             transport: { [transport] _ in transport },
             defaults: defaults,
+            keychain: keychain,
             now: { [unowned self] in clock }
         )
     }

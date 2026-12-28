@@ -10,6 +10,7 @@ struct AppSettingsView: View {
     /// The pages on top of the first one.
     @State private var path: [ServerRecord]
     @State private var isSyncRefused = false
+    @State private var isDelayRefused = false
     @Environment(\.dismiss) private var dismiss
 
     init(model: AppModel, tools: ConnectTools, server: ServerRecord?, connect: @escaping (ServerRecord?) -> Void) {
@@ -47,9 +48,10 @@ struct AppSettingsView: View {
             Card {
                 ForEach(LockDelay.allCases, id: \.self) { delay in
                     if delay != LockDelay.allCases.first { RowSeparator() }
-                    ChoiceRow(isChosen: model.lockDelay == delay) { model.lockDelay = delay } content: { Text(plain: delay.title) }
+                    ChoiceRow(isChosen: model.lockDelay == delay) { setLockDelay(delay) } content: { Text(plain: delay.title) }
                 }
             }
+            if isDelayRefused { SyncRepair.refusal }
         }
     }
 
@@ -77,6 +79,15 @@ struct AppSettingsView: View {
                 }
                 if isSyncRefused { SyncRepair.refusal }
             }
+        }
+    }
+
+    private func setLockDelay(_ delay: LockDelay) {
+        do {
+            try model.setLockDelay(delay)
+            isDelayRefused = false
+        } catch {
+            isDelayRefused = true
         }
     }
 

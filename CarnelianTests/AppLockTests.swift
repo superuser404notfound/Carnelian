@@ -212,33 +212,64 @@ struct AppLockTests {
 }
 
 @Suite struct LockDelayTests {
+    private func stored(_ app: TestApp) -> LockDelay { LockDelayStore(keychain: app.keychain).read() }
+
     @Test func isRememberedAndDefaultsToAMinute() throws {
         let app = try TestApp()
-        #expect(LockDelay.stored(in: app.defaults) == .oneMinute)
+        #expect(stored(app) == .oneMinute)
         for delay in LockDelay.allCases {
-            app.model.lockDelay = delay
-            #expect(LockDelay.stored(in: app.defaults) == delay)
+            try app.model.setLockDelay(delay)
+            #expect(stored(app) == delay)
             #expect(app.makeModel().lockDelay == delay)
         }
+        let item = try #require(app.keychain.items.first { ($0[kSecAttrService as String] as? String)?.hasSuffix("lock-delay") == true })
+        #expect(item[kSecAttrSynchronizable as String] as? Bool == false)
+        #expect(item[kSecAttrAccessible as String] as? String == kSecAttrAccessibleWhenUnlockedThisDeviceOnly as String)
+    }
+
+    /// The settings go with the app, the keychain stays.
+    @Test func itSurvivesAReinstall() throws {
+        let app = try TestApp()
+        try app.model.setLockDelay(.atOnce)
+        app.defaults.removePersistentDomain(forName: app.suite)
+        #expect(app.makeModel().lockDelay == .atOnce)
     }
 
     @Test(arguments: ["7", "-1", "soon", ""]) func unknownCountsAsAtOnce(_ value: String) throws {
         let app = try TestApp()
-        if let number = Int(value) {
-            app.defaults.set(number, forKey: LockDelay.key)
-        } else {
-            app.defaults.set(value, forKey: LockDelay.key)
-        }
-        #expect(LockDelay.stored(in: app.defaults) == .atOnce)
+        try app.model.setLockDelay(.fiveMinutes)
+        app.keychain.replaceData(with: Data(value.utf8), account: "delay")
+        #expect(stored(app) == .atOnce)
+        #expect(app.makeModel().lockDelay == .atOnce)
+    }
+
+    @Test func unreadableCountsAsAtOnce() async throws {
+        let app = try TestApp([server("home")], delay: .fiveMinutes)
+        await app.model.unlock()
+        app.model.didEnterBackground()
+        app.breakKeychain()
+        app.model.decideLock()
+        #expect(app.model.phase.text == "locked")
+        #expect(app.model.lockDelay == .atOnce)
+        app.keychain.work()
+        #expect(app.makeModel().lockDelay == .fiveMinutes)
+    }
+
+    @Test func whatIsNotStoredDoesNotCount() throws {
+        let app = try TestApp()
+        #expect(app.model.lockDelay == .oneMinute)
+        app.breakKeychain()
+        #expect(throws: CertificatePinError.self) { try app.model.setLockDelay(.fiveMinutes) }
+        #expect(app.model.lockDelay == .oneMinute)
     }
 
     @Test func aNewDelayCountsAtOnce() async throws {
         let app = try TestApp([server("home")])
         await app.model.unlock()
-        app.model.lockDelay = .fiveMinutes
+        try app.model.setLockDelay(.fiveMinutes)
         app.goAway(for: .seconds(299))
         #expect(app.model.phase.text == "ready home user-one")
-        app.model.lockDelay = .atOnce
+        try app.model.setLockDelay(.atOnce)
         app.model.didEnterBackground()
         #expect(app.model.phase.text == "locked")
     }
@@ -247,7 +278,7 @@ struct AppLockTests {
         let app = try TestApp([server("home")], delay: .fiveMinutes)
         await app.model.unlock()
         app.model.didEnterBackground()
-        LockDelay.oneMinute.store(in: app.defaults)
+        try LockDelayStore(keychain: app.keychain).write(.oneMinute)
         app.wait(.seconds(60))
         app.model.decideLock()
         #expect(app.model.phase.text == "locked")
@@ -292,6 +323,33 @@ struct AppModelTests {
         #expect(app.model.phase.text == "locked")
         #expect(isInvalidated(try #require(app.authenticator.contexts.first)))
         #expect(!holdsSession(app.model))
+    }
+
+    /// The client holds the transport and the login together. Once the transport is gone, nobody has that client any more,
+    /// also not in a closure or a task, where `holdsSession` cannot look.
+    @Test func lockLeavesNobodyWithTheLogin() async throws {
+        nonisolated final class Marked: HTTPTransport {
+            let inner: FakeTransport
+            init(_ inner: FakeTransport) { self.inner = inner }
+            func send(_ request: URLRequest) async throws -> (Data, HTTPURLResponse) { try await inner.send(request) }
+        }
+        let app = try TestApp([server("home")])
+        weak var transport: Marked?
+        let model = AppModel(
+            servers: app.list, credentials: app.credentials, authenticator: app.authenticator,
+            transport: { [inner = app.transport] _ in
+                let new = Marked(inner)
+                transport = new
+                return new
+            },
+            defaults: app.defaults, keychain: app.keychain
+        )
+        await model.unlock()
+        #expect(model.phase.text == "ready home user-one")
+        #expect(transport != nil)
+        model.lock()
+        await wait { transport == nil }
+        #expect(transport == nil)
     }
 
     /// Looks through everything the model stores, because a copy outside of `phase` would be missed.
@@ -631,7 +689,10 @@ struct AppModelTests {
     @Test func anUnreadableListLeavesAnOpenSession() async throws {
         let app = try TestApp([server("home")])
         await app.model.unlock()
-        app.breakKeychain()
+        // Not the lock delay, which would lock at once.
+        app.keychain.fail { _, query in
+            (query[kSecAttrService as String] as? String)?.hasSuffix("lock-delay") == true ? nil : errSecInteractionNotAllowed
+        }
         app.goAway(for: .seconds(1))
         #expect(app.model.phase.text == "ready home user-one")
         app.goAway(for: .seconds(60))
@@ -763,7 +824,7 @@ struct AppModelTests {
         let app = try TestApp([server("home")])
         let model = AppModel(
             servers: app.list, credentials: app.credentials, authenticator: app.authenticator,
-            transport: { _ throws(CertificatePinError) in throw error }, defaults: app.defaults
+            transport: { _ throws(CertificatePinError) in throw error }, defaults: app.defaults, keychain: app.keychain
         )
         await model.unlock()
         #expect(model.phase.text == expected)

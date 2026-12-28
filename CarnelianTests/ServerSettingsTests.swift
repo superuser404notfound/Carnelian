@@ -18,7 +18,7 @@ private final class Scene {
         transport: { [base] address throws(CertificatePinError) in
             base.server.transport(for: address, pin: try base.pins.fingerprint(for: address))
         },
-        defaults: base.app.defaults
+        defaults: base.app.defaults, keychain: base.app.keychain
     )
     lazy var tools = ConnectTools(
         credentials: base.app.credentials,

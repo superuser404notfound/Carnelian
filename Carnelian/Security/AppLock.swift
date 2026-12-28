@@ -7,18 +7,37 @@ enum LockDelay: Int, CaseIterable {
     case atOnce = 0
     case oneMinute = 60
     case fiveMinutes = 300
+}
 
-    static let key = "lockDelay"
+/// In the keychain, because the settings go when the app is deleted, and "At once" would come back as one minute.
+struct LockDelayStore {
+    let keychain: any KeychainAccess
 
-    /// A value this version does not know counts as the strictest one.
-    static func stored(in defaults: UserDefaults) -> LockDelay {
-        guard let value = defaults.object(forKey: key) else { return .oneMinute }
-        return (value as? Int).flatMap(LockDelay.init) ?? .atOnce
+    /// The shortest one if the keychain does not say.
+    func read() -> LockDelay {
+        let one = [kSecReturnData as String: true, kSecMatchLimit as String: kSecMatchLimitOne] as [String: Any]
+        let (status, data) = keychain.read(Self.query.merging(one) { $1 })
+        if status == errSecItemNotFound { return .oneMinute }
+        guard status == errSecSuccess, let data, let seconds = Int(String(decoding: data, as: UTF8.self)) else { return .atOnce }
+        return LockDelay(rawValue: seconds) ?? .atOnce
     }
 
-    func store(in defaults: UserDefaults) {
-        defaults.set(rawValue, forKey: Self.key)
+    func write(_ delay: LockDelay) throws(CertificatePinError) {
+        let data = [kSecValueData as String: Data(String(delay.rawValue).utf8)]
+        var status = keychain.update(Self.query, with: data)
+        if status == errSecItemNotFound {
+            let access = [kSecAttrAccessible as String: kSecAttrAccessibleWhenUnlockedThisDeviceOnly]
+            status = keychain.add(Self.query.merging(data) { $1 }.merging(access) { $1 })
+        }
+        guard status == errSecSuccess else { throw .keychain(status) }
     }
+
+    private static let query: [String: Any] = [
+        kSecClass as String: kSecClassGenericPassword,
+        kSecAttrService as String: "de.superuser404.Carnelian.lock-delay",
+        kSecAttrAccount as String: "delay",
+        kSecAttrSynchronizable as String: false,
+    ]
 }
 
 enum AuthenticationOutcome {
