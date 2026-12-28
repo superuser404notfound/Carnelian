@@ -62,9 +62,15 @@ struct TokenIssuer {
             _ = try await tokensPath(client(.token(secret), address))
         } catch let problem {
             // The new token has just failed, the browser login has just worked.
+            var isAnswerLost = false
             for login in [login, .token(secret)] {
                 do throws(APIError) {
                     try await deleteToken(id, with: login, address: address)
+                } catch .outcomeUnknown {
+                    isAnswerLost = true
+                    continue
+                } catch .unauthorized where isAnswerLost && problem != .unauthorized {
+                    // The deletion without an answer did work.
                 } catch {
                     continue
                 }

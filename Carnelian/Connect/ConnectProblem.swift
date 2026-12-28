@@ -42,6 +42,9 @@ struct ConnectProblemText {
             case .timedOut:
                 title = LocalizedStringResource("The sign-in took too long", comment: "Error title. The user did not finish on the login page.")
                 advice = LocalizedStringResource("The app waits five minutes for the login page. Try again.", comment: "Error advice after five minutes without a login.")
+            case .lockedTooLong:
+                title = LocalizedStringResource("The app was locked for too long", comment: "Error title. The app was locked while a browser login was not finished yet.")
+                advice = LocalizedStringResource("Carnelian keeps an unfinished login for five minutes at most while it is locked. This one was thrown away, so sign in again.", comment: "Error advice after the app dropped an unfinished browser login.")
             case .portsInUse:
                 title = LocalizedStringResource("The browser cannot return to the app", comment: "Error title. Both network ports the login needs are in use on this device.")
                 advice = LocalizedStringResource("Another app uses the ports 53000 and 54000 on this device. Close other apps and try again, or use an access token.", comment: "Error advice when both ports are in use.")

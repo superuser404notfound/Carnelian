@@ -284,6 +284,7 @@ final class ConnectScene {
     let address: ServerAddress
     var hasPasscode = true
     var timeout = Duration.seconds(20)
+    var lockLimit = Duration.seconds(300)
     private(set) var certificateLooks = 0
     let certificateGate = Gate()
 
@@ -312,6 +313,7 @@ final class ConnectScene {
                 sheet: sheet,
                 ports: ports,
                 loginTimeout: timeout,
+                lockLimit: lockLimit,
                 expiry: expiry
             ),
             server: known

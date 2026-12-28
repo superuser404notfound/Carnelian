@@ -480,6 +480,35 @@ struct BrowserLoginTests {
         #expect(scene.server.sent.last?.authorization == "Token nbp_own")
     }
 
+    /// The server deleted it, only the answer got lost.
+    @Test func aDeletionWithoutAnAnswerIsCheckedByTheSecondTry() async throws {
+        let scene = try offering()
+        let isGone = Mutex(false)
+        let server = scene.server
+        let issuer = TokenIssuer(transport: Faulty(server: server, address: scene.address) { request in
+            if request.httpMethod == "DELETE" {
+                server.revoke("nbp_own")
+                isGone.withLock { $0 = true }
+                return true
+            }
+            // Fails the check only.
+            return request.isOwn && !isGone.withLock { $0 }
+        })
+        await #expect(throws: TokenIssueError.refused(.unreachable)) {
+            try await issuer.createToken(with: .bearer("the-jwt"), days: 90, address: scene.address)
+        }
+    }
+
+    /// Then the refusal says nothing about the deletion.
+    @Test func aTokenThatWasNeverAcceptedMayRemain() async throws {
+        let scene = try offering()
+        scene.server.revoke("nbp_own")
+        let issuer = TokenIssuer(transport: Faulty(server: scene.server, address: scene.address) { $0.httpMethod == "DELETE" })
+        await #expect(throws: TokenIssueError.leftBehind(name: issuer.name)) {
+            try await issuer.createToken(with: .bearer("the-jwt"), days: 90, address: scene.address)
+        }
+    }
+
     @Test func aTokenThatNobodyCanDeleteIsNamed() async throws {
         let scene = try offering()
         let issuer = TokenIssuer(transport: Faulty(server: scene.server, address: scene.address) { $0.isOwn || $0.httpMethod == "DELETE" })
@@ -575,6 +604,56 @@ struct BrowserLoginTests {
         #expect(scene.server.lines.contains(creation))
     }
 
+    /// The answer of the browser cannot be used twice, so it is no use to wait longer.
+    @Test func aLongLockDropsTheWaitingLogin() async throws {
+        let home = try server("home")
+        let scene = try ConnectScene(servers: [home])
+        scene.lockLimit = .milliseconds(300)
+        await scene.app.model.unlock()
+        let model = await scene.connectToBrowserStep()
+        let gate = Gate()
+        gate.close()
+        scene.server.hold("POST /oauth2/token", at: gate)
+        let login = Task { await model.signInWithBrowser() }
+        await gate.waitForArrival()
+        scene.app.model.lock()
+        gate.open()
+        await wait { !model.isWorking }
+        #expect(scene.app.model.phase.text == "locked")
+        #expect(model.problem == .browser(.lockedTooLong))
+        #expect(model.step == .browser)
+
+        await scene.app.model.unlock()
+        await login.value
+        #expect(!scene.server.lines.contains(creation))
+        #expect(scene.saved == nil)
+    }
+
+    @Test func theLimitCountsFromTheLatestLock() async throws {
+        let home = try server("home")
+        let scene = try ConnectScene(servers: [home])
+        scene.lockLimit = .milliseconds(500)
+        await scene.app.model.unlock()
+        let gate = Gate()
+        gate.close()
+        scene.sheet.act = { sheet, url async throws(LoginSheetError) in
+            await gate.pass()
+            return try await sheet.follow(url)
+        }
+        let model = await scene.connectToBrowserStep()
+        let login = Task { await model.signInWithBrowser() }
+        await gate.waitForArrival()
+        scene.app.model.lock()
+        try await Task.sleep(for: .milliseconds(600))
+        await scene.app.model.unlock()
+        scene.app.model.lock()
+        gate.open()
+        await wait { scene.sheet.isDone }
+        await scene.app.model.unlock()
+        await login.value
+        #expect(model.step == .done)
+    }
+
     // MARK: The token before
 
     private let earlier = StoredLogin(secret: "nbp_earlier", tokenID: "token-old", expiresAt: nil)
@@ -610,6 +689,34 @@ struct BrowserLoginTests {
         #expect(model.oldTokenMayRemain)
         #expect(scene.saved?.secret == "nbp_own")
         #expect(scene.server.lines.filter { $0 == oldDeletion }.count == 1)
+    }
+
+    @Test func theOldTokenDoesNotHoldUpTheNewLogin() async throws {
+        let (scene, home) = try await signedIn(with: earlier)
+        let gate = Gate()
+        gate.close()
+        scene.server.answer(oldDeletion, 500)
+        scene.server.hold(oldDeletion, at: gate)
+        let model = await scene.connectToBrowserStep(to: home)
+        let login = Task { await model.signInWithBrowser() }
+        await gate.waitForArrival()
+        #expect(model.step == .done)
+        #expect(scene.app.model.phase.text == "ready home user-one")
+        #expect(!model.oldTokenMayRemain)
+        gate.open()
+        await login.value
+        #expect(model.oldTokenMayRemain)
+    }
+
+    /// Nobody knows whether the app made it, so nobody can delete it.
+    @Test func anOldLoginThatCannotBeReadIsMentioned() async throws {
+        let (scene, home) = try await signedIn(with: earlier)
+        scene.app.credentials.fail(.failed(errSecIO))
+        let model = await scene.connectToBrowserStep(to: home)
+        await model.signInWithBrowser()
+        #expect(model.step == .done)
+        #expect(model.oldTokenMayRemain)
+        #expect(!scene.server.lines.contains { $0.hasPrefix("DELETE") })
     }
 
     /// The server says "not found" for a revoked token and for one of another user. Only the second still works.

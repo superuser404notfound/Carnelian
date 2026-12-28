@@ -19,13 +19,16 @@ struct ConnectView: View {
                 }
         }
         // A swipe would throw away what was typed or a login that is under way.
-        .interactiveDismissDisabled(model.isWorking || ![.address, .done].contains(model.step))
+        .interactiveDismissDisabled(model.step != .done && (model.isWorking || model.step != .address))
         .onChange(of: scenePhase) { if scenePhase == .active { model.checkPasscode() } }
         .onChange(of: model.problem) {
             guard let problem = model.problem else { return }
             let text = ConnectProblemText(problem)
             let parts = [String(localized: text.title), text.advice.map { String(localized: $0) }, text.quote].compactMap(\.self)
             AccessibilityNotification.Announcement(parts.joined(separator: " ")).post()
+        }
+        .onChange(of: model.oldTokenMayRemain) {
+            if model.oldTokenMayRemain { AccessibilityNotification.Announcement(String(localized: Self.oldTokenNotice)).post() }
         }
         .sheet(isPresented: $isHelpShown) { TokenHelpView() }
     }
@@ -287,6 +290,9 @@ struct ConnectView: View {
 
     // MARK: Done
 
+    /// It can appear a moment after the step.
+    private static let oldTokenNotice = LocalizedStringResource("An older Carnelian token may still exist on the server. You can delete it in the NetBird dashboard.", comment: "Notice on the last step after signing in again. The app could not delete the access token it used before.")
+
     @ViewBuilder private var doneStep: some View {
         Heading(LocalizedStringResource("You are signed in", comment: "Title of the last step."))
         if let expiresAt = model.expiresAt {
@@ -296,7 +302,7 @@ struct ConnectView: View {
         }
         if model.oldTokenMayRemain {
             Notice {
-                Text("An older Carnelian token may still exist on the server. You can delete it in the NetBird dashboard.", comment: "Notice on the last step after signing in again. The app could not delete the access token it used before.")
+                Text(Self.oldTokenNotice)
             }
         }
         switch model.reminder {

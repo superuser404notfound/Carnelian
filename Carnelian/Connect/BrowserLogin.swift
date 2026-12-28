@@ -6,6 +6,8 @@ enum BrowserLoginError: Error, Equatable {
     /// The user closed the sheet.
     case cancelled
     case timedOut
+    /// The app was locked for so long that the login was dropped.
+    case lockedTooLong
     /// Other apps use both ports the server knows.
     case portsInUse
     /// There is no login page, or it is not on the server the user entered.
@@ -30,8 +32,8 @@ struct BrowserLogin {
     let sheet: any LoginSheet
     var ports = Self.ports
     var timeout = Duration.seconds(300)
-    /// The login is not used before this returns.
-    var untilUnlocked: () async -> Void = {}
+    /// The login is not used before this returns, and thrown away if the answer is false.
+    var untilUnlocked: () async -> Bool = { true }
     var listen: (_ ports: [UInt16], _ state: String) async -> RedirectListener? = {
         await RedirectListener(ports: $0, state: $1, scheme: Self.callbackScheme)
     }
@@ -69,16 +71,20 @@ struct BrowserLogin {
         listener.close()
         switch listener.redirect {
         case .code(let code):
-            await untilUnlocked()
-            guard !Task.isCancelled else { throw .cancelled }
+            try await waitForUnlock()
             let login = try await exchange(code, verifier, redirectURI, at: endpoints.token, of: address)
             // The lock may have closed again in the meantime.
-            await untilUnlocked()
-            guard !Task.isCancelled else { throw .cancelled }
+            try await waitForUnlock()
             return login
         case .refused(let message): throw .refused(message: message)
         case nil: throw .failed
         }
+    }
+
+    private func waitForUnlock() async throws(BrowserLoginError) {
+        let isInTime = await untilUnlocked()
+        guard !Task.isCancelled else { throw .cancelled }
+        guard isInTime else { throw .lockedTooLong }
     }
 
     private func wait(for page: URL, _ listener: RedirectListener) async throws(BrowserLoginError) -> URL {

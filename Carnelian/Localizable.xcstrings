@@ -49,6 +49,9 @@
     "Carnelian is locked" : {
       "comment" : "Title of the lock screen. Carnelian is the app's name."
     },
+    "Carnelian keeps an unfinished login for five minutes at most while it is locked. This one was thrown away, so sign in again." : {
+      "comment" : "Error advice after the app dropped an unfinished browser login."
+    },
     "Carnelian keeps server logins only on a device that has one. Set a passcode in the Settings app, then come back." : {
       "comment" : "Error advice below 'This device has no passcode'."
     },
@@ -285,6 +288,9 @@
     },
     "The app waits five minutes for the login page. Try again." : {
       "comment" : "Error advice after five minutes without a login."
+    },
+    "The app was locked for too long" : {
+      "comment" : "Error title. The app was locked while a browser login was not finished yet."
     },
     "The browser cannot return to the app" : {
       "comment" : "Error title. Both network ports the login needs are in use on this device."

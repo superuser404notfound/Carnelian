@@ -15,6 +15,8 @@ struct ConnectTools {
     var sheet: any LoginSheet = SystemLoginSheet()
     var ports = BrowserLogin.ports
     var loginTimeout = Duration.seconds(300)
+    /// How long a browser login may wait in memory while the app is locked.
+    var lockLimit = Duration.seconds(300)
     var expiry = TokenExpiry()
 }
 
@@ -93,6 +95,7 @@ struct ConnectTools {
     @ObservationIgnored private var target: ServerRecord?
     @ObservationIgnored private var browserAvailable = false
     @ObservationIgnored private var hasLeft = false
+    @ObservationIgnored private var lockedAt = ContinuousClock.now
     /// Goes up when the work is stopped. Whoever waited and finds another number is too late.
     @ObservationIgnored private var attempt = 0
     @ObservationIgnored private var work: Task<Void, Never>?
@@ -333,10 +336,24 @@ struct ConnectTools {
     private func browserLogin(_ transport: any HTTPTransport) -> BrowserLogin {
         BrowserLogin(
             transport: transport, sheet: tools.sheet, ports: tools.ports, timeout: tools.loginTimeout,
-            untilUnlocked: { [app] in
-                for await isLocked in Observations({ app.phase.isLocked }) where !isLocked { return }
-            }
+            untilUnlocked: { [unowned self] in await waitForUnlock() }
         )
+    }
+
+    /// False if the app was locked for too long.
+    private func waitForUnlock() async -> Bool {
+        guard app.phase.isLocked else { return true }
+        let end = lockedAt + tools.lockLimit
+        let unlock = Task { [app] in
+            for await isLocked in Observations({ app.phase.isLocked }) where !isLocked { return }
+        }
+        let clock = Task {
+            if (try? await Task.sleep(until: end, clock: .continuous)) != nil { unlock.cancel() }
+        }
+        await withTaskCancellationHandler { await unlock.value } onCancel: { unlock.cancel() }
+        clock.cancel()
+        // The clock is asked again, because no timer fires while the app sleeps.
+        return !app.phase.isLocked && .now < end
     }
 
     // MARK: Saving
@@ -357,9 +374,12 @@ struct ConnectTools {
     private func save(_ login: StoredLogin, for address: ServerAddress, from issuer: TokenIssuer? = nil) async {
         isCommitting = true
         defer { isCommitting = false }
+        oldTokenMayRemain = false
         let old = await app.openLogin(for: address)
         var hadLogin = old != nil
         if !hadLogin { hadLogin = await hasLogin(for: address) }
+        // Nobody can tell whether it was a token of the app.
+        let isOldUnreadable = hadLogin && old == nil
 
         let pin: String?
         do {
@@ -382,12 +402,17 @@ struct ConnectTools {
         }
 
         expiresAt = login.expiresAt
+        // The new login works already, so the old token goes last.
+        func cleanUp() async {
+            if isOldUnreadable { oldTokenMayRemain = true }
+            await deleteToken(of: old, replacedBy: login, at: address, pin ?? mine)
+        }
         guard let record = listed(at: address) ?? newRecord(for: address) else {
             if hadLogin {
                 // The login from before is gone already, and the new one works.
-                await deleteToken(of: old, replacedBy: login, at: address, pin ?? mine)
                 isListingLeft = true
-                return problem = .notListed
+                problem = .notListed
+                return await cleanUp()
             }
             do {
                 try tools.credentials.delete(for: address)
@@ -397,8 +422,8 @@ struct ConnectTools {
             if pin == nil { removePin(address) }
             return await giveUp(login, address, issuer)
         }
-        await deleteToken(of: old, replacedBy: login, at: address, pin ?? mine)
         await open(record)
+        await cleanUp()
     }
 
     /// Once more, without another login.
@@ -510,6 +535,8 @@ struct ConnectTools {
     }
 
     func appDidLock() {
+        // Told on every return to the app, also while it is locked already.
+        if !app.phase.isLocked { lockedAt = .now }
         tokenText = ""
         guard !isCommitting else { return }
         switch step {
