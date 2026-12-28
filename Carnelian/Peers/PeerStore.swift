@@ -11,29 +11,30 @@ import Observation
     private(set) var isLoading = false
 
     @ObservationIgnored let repository: PeerRepository
+    @ObservationIgnored private let reads: SessionReads
+    @ObservationIgnored private let isAllowed: Bool
     @ObservationIgnored private var attempt = 0
 
-    init(repository: PeerRepository) { self.repository = repository }
+    init(session: ServerSession) {
+        repository = PeerRepository(client: session.client)
+        reads = session.reads
+        isAllowed = session.allows(.read, .peers)
+    }
 
-    /// Always asks the server again. If two loads overlap, the later one counts.
+    /// Always asks the server again, if the user may see peers. If two loads overlap, the later one counts, and none
+    /// goes on after the session.
     func load() async {
+        guard isAllowed else { return }
         attempt += 1
         let mine = attempt
         isLoading = true
-        // In a task of its own: SwiftUI cancels a pull when the view is drawn anew, which would look like a lost
-        // connection.
-        let answer = await Task { [repository] () -> Result<ModelList<Peer>, APIError> in
-            do throws(APIError) {
-                return .success(try await repository.peers())
-            } catch {
-                return .failure(error)
-            }
-        }.value
+        let answer = await reads.run { [repository] () async throws(APIError) in try await repository.peers() }
         guard mine == attempt else { return }
         isLoading = false
         switch answer {
         case .success(let new): (list, problem) = (new, nil)
         case .failure(let error): problem = error
+        case nil: break
         }
     }
 }

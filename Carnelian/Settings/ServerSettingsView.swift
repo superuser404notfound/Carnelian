@@ -24,6 +24,7 @@ struct ServerSettingsView: View {
                         .foregroundStyle(Theme.secondaryInk)
                 }
                 if let problem = model.problem { ServerProblemView(problem: problem) }
+                if model.mayHaveOldToken { oldToken }
                 name
                 readOnly
                 login(server)
@@ -37,14 +38,22 @@ struct ServerSettingsView: View {
         .navigationBarTitleDisplayMode(.inline)
         .solidTopBar()
         .confirmChange(item: $warning)
-        // Also after another server has taken over the address, or the user signed in from here.
-        .task(id: model.server?.address) { await model.loadLogin() }
+        .task { await model.followLogin() }
         // Leaving while the question is still on screen would leave it without its page.
         .onChange(of: model.server == nil && warning == nil) { if model.server == nil { dismiss() } }
         .onChange(of: model.problem) {
             guard let problem = model.problem else { return }
             let text = ServerProblemView.text(problem)
             AccessibilityNotification.Announcement([text.title, text.advice].map { String(localized: $0) }.joined(separator: " ")).post()
+        }
+    }
+
+    private var oldToken: some View {
+        VStack(spacing: 8) {
+            Notice {
+                Text(ConnectView.oldTokenNotice)
+            }
+            PlainButton(LocalizedStringResource("Do not show this again", comment: "Button below the notice about an older access token in the settings of a server."), action: model.confirmOldTokenNotice)
         }
     }
 

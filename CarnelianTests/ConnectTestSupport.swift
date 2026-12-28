@@ -37,7 +37,7 @@ nonisolated final class FakeServer: Sendable {
             "GET /api/users/current": (200, userOne),
         ]
         var failures: [String: any Error] = [:]
-        var gates: [String: Gate] = [:]
+        var gates: [String: (gate: Gate, onCancel: @Sendable () -> Void)] = [:]
         var revoked: Set<String> = []
         var sent: [Sent] = []
     }
@@ -49,7 +49,9 @@ nonisolated final class FakeServer: Sendable {
     func show(_ certificate: String?) { state.withLock { $0.certificate = certificate } }
     func answer(_ line: String, _ status: Int = 200, _ body: String = "{}") { state.withLock { $0.answers[line] = (status, body) } }
     /// The answer waits until the gate opens.
-    func hold(_ line: String, at gate: Gate) { state.withLock { $0.gates[line] = gate } }
+    func hold(_ line: String, at gate: Gate, onCancel: @escaping @Sendable () -> Void = {}) {
+        state.withLock { $0.gates[line] = (gate, onCancel) }
+    }
     func revoke(_ token: String) { state.withLock { _ = $0.revoked.insert("Token \(token)") } }
     func fail(_ line: String, _ error: any Error) { state.withLock { $0.failures[line] = error } }
 
@@ -94,7 +96,9 @@ nonisolated final class FakeServer: Sendable {
                 if state.revoked.contains(request.value(forHTTPHeaderField: "Authorization") ?? "") { return (status: 401, body: "{}") }
                 return state.answers[line] ?? (404, #"{"message":"not found"}"#)
             }
-            if let gate = server.state.withLock({ $0.gates[line] }) { await gate.pass() }
+            if let (gate, onCancel) = server.state.withLock({ $0.gates[line] }) {
+                await withTaskCancellationHandler { await gate.pass() } onCancel: { onCancel() }
+            }
             return (Data(answer.body.utf8), HTTPURLResponse(url: url, statusCode: answer.status, httpVersion: nil, headerFields: nil)!)
         }
     }

@@ -701,11 +701,39 @@ struct BrowserLoginTests {
         let login = Task { await model.signInWithBrowser() }
         await gate.waitForArrival()
         #expect(model.step == .done)
-        #expect(scene.app.model.phase.text == "ready home user-one")
+        await wait { scene.app.model.phase.text == "ready home user-one" }
         #expect(!model.oldTokenMayRemain)
+        // Closing the page now loses nothing.
+        #expect(scene.app.model.mayHaveOldToken(at: scene.address))
         gate.open()
         await login.value
         #expect(model.oldTokenMayRemain)
+        #expect(scene.app.model.mayHaveOldToken(at: scene.address))
+    }
+
+    @Test func aSlowConnectionDoesNotHoldUpTheCleanUp() async throws {
+        let (scene, home) = try await signedIn(with: earlier)
+        scene.server.answer(oldDeletion)
+        let model = await scene.connectToBrowserStep(to: home)
+        scene.app.transport.gate.close()
+        let login = Task { await model.signInWithBrowser() }
+        await wait { scene.server.lines.contains(oldDeletion) }
+        #expect(scene.app.model.phase.text == "connecting home")
+        await wait { !scene.app.model.mayHaveOldToken(at: scene.address) }
+        scene.app.transport.gate.open()
+        await login.value
+        #expect(scene.app.model.phase.text == "ready home user-one")
+    }
+
+    /// The one from before is still there, whatever happens to the next.
+    @Test func aCleanUpThatWorksKeepsAnEarlierNote() async throws {
+        let (scene, home) = try await signedIn(with: earlier)
+        scene.app.model.noteOldToken(true, at: scene.address)
+        scene.server.answer(oldDeletion)
+        let model = await scene.connectToBrowserStep(to: home)
+        await model.signInWithBrowser()
+        #expect(!model.oldTokenMayRemain)
+        #expect(scene.app.model.mayHaveOldToken(at: scene.address))
     }
 
     /// Nobody knows whether the app made it, so nobody can delete it.

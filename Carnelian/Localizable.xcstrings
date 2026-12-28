@@ -49,7 +49,7 @@
       "comment" : "Text of the step before the login page opens."
     },
     "An older Carnelian token may still exist on the server. You can delete it in the NetBird dashboard." : {
-      "comment" : "Notice on the last step after signing in again. The app could not delete the access token it used before."
+      "comment" : "Notice after signing in again, also in the settings of the server. The app could not delete the access token it used before."
     },
     "Another app uses the ports 53000 and 54000 on this device. Close other apps and try again, or use an access token." : {
       "comment" : "Error advice when both ports are in use."
@@ -71,6 +71,9 @@
     },
     "Carnelian cannot read whether your server list syncs through iCloud. Servers that are only in iCloud are missing until you turn it on. Nothing was deleted." : {
       "comment" : "Text when the app cannot read whether the list of servers syncs through iCloud."
+    },
+    "Carnelian cannot tell any more which certificate you confirmed. Remove this server and add it again." : {
+      "comment" : "Error advice below 'Stored certificate damaged'."
     },
     "Carnelian contacts this server only after you continue." : {
       "comment" : "Below the address of a server that is in the list but has no login here."
@@ -152,6 +155,9 @@
     },
     "Days until the token expires" : {
       "comment" : "Label of a number field."
+    },
+    "Do not show this again" : {
+      "comment" : "Button below the notice about an older access token in the settings of a server."
     },
     "Done" : {
       "comment" : "Button that closes a page."
@@ -441,6 +447,9 @@
     "Skip" : {
       "comment" : "Button that goes on without choosing a token."
     },
+    "Stored certificate damaged" : {
+      "comment" : "Error title. The fingerprint the device stored for a server cannot be used."
+    },
     "Switches to another server" : {
       "comment" : "VoiceOver hint on the name of the open server at the top of the menu."
     },
@@ -458,6 +467,9 @@
     },
     "The browser will warn you about the certificate" : {
       "comment" : "Title of a notice before the login page opens."
+    },
+    "The certificate has just changed" : {
+      "comment" : "Error title. The server shows another certificate than the one the user confirmed a moment ago."
     },
     "The connection dropped while saving. This is what the server has now." : {
       "comment" : "Error advice after a lost answer to a change. The current data is shown with it."
@@ -602,6 +614,9 @@
     },
     "This is not the certificate you confirmed. Someone may be trying to read the connection. Do not continue unless you know it was replaced. If you replaced it yourself, confirm the new one in the settings of this server in the app." : {
       "comment" : "Warning text under the changed certificate title."
+    },
+    "This is not the one you confirmed a moment ago. Someone may be trying to read the connection. Go on only if you replaced it yourself, and compare the fingerprint again." : {
+      "comment" : "Error advice below 'The certificate has just changed'. The details of the new certificate are on the same page."
     },
     "This login expired on %@." : {
       "comment" : "The placeholder is a date in the past."

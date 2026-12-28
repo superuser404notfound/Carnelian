@@ -90,8 +90,8 @@ struct ReadOnlyTests {
     @Test func itBelongsToOneAddressAndSurvivesARelaunch() throws {
         let keychain = FakeKeychain()
         let (one, two) = (try ServerAddress(parsing: "nas.local"), try ServerAddress(parsing: "nas.local:8443"))
-        try ReadOnlyServers(keychain: keychain).set(true, for: one)
-        let later = ReadOnlyServers(keychain: keychain)
+        try ServerFlags(.readOnly, keychain: keychain).set(true, for: one)
+        let later = ServerFlags(.readOnly, keychain: keychain)
         #expect(later.isOn(for: one))
         #expect(!later.isOn(for: two))
         #expect(keychain.items.allSatisfy { $0[kSecAttrSynchronizable as String] as? Bool == false })
@@ -100,7 +100,7 @@ struct ReadOnlyTests {
     /// Taking that for "off" would allow changes the user has forbidden.
     @Test func whatCannotBeReadIsReadOnly() throws {
         let keychain = FakeKeychain(failure: errSecInteractionNotAllowed)
-        let switches = ReadOnlyServers(keychain: keychain)
+        let switches = ServerFlags(.readOnly, keychain: keychain)
         let address = try ServerAddress(parsing: "nas.local")
         #expect(switches.isOn(for: address))
         keychain.work()
@@ -121,7 +121,7 @@ struct ReadOnlyTests {
         await scene.open()
         try scene.model.setReadOnly(true, for: scene.home)
         try scene.model.remove(scene.home, everywhere: everywhere)
-        #expect(!ReadOnlyServers(keychain: scene.base.app.keychain).isOn(for: scene.home.address))
+        #expect(!ServerFlags(.readOnly, keychain: scene.base.app.keychain).isOn(for: scene.home.address))
         #expect(!scene.model.isReadOnly(scene.home))
     }
 
@@ -389,6 +389,66 @@ struct ServerSettingsTests {
         #expect(settings.login == .signedOut)
     }
 
+    /// The sign-out may finish during a lock, but the login cannot be read then.
+    @Test func afterALockTheLoginIsReadAgain() async throws {
+        let scene = try Scene()
+        await scene.open()
+        let gate = Gate()
+        gate.close()
+        scene.base.server.answer(deletion, 403)
+        scene.base.server.hold(deletion, at: gate)
+        let settings = scene.settings()
+        let page = Task { await settings.followLogin() }
+        await wait { settings.login != nil }
+        let signOut = Task { await settings.signOutWarning().perform() }
+        await gate.waitForArrival()
+        scene.model.lock()
+        gate.open()
+        await signOut.value
+        #expect(settings.login == .unreadable)
+
+        await scene.model.unlock()
+        await wait { settings.login == .signedIn(isOwnToken: true, expiresAt: own.expiresAt) }
+        #expect(settings.signOutWarning().alternative != nil)
+        page.cancel()
+        await page.value
+    }
+
+    /// Without places to wrap, a long name gets a hyphen that is not part of it.
+    @Test func questionsCanWrapAName() async throws {
+        let long = try server("nb.example.com", at: "nb.example.com")
+        let scene = try Scene(others: [long])
+        await scene.open()
+        for warning in [scene.settings(of: long).signOutWarning(), scene.settings(of: long).removeWarning()] {
+            #expect(String(localized: warning.title).contains(long.name.withBreakPoints))
+            #expect(String(localized: warning.consequence).contains(long.name.withBreakPoints))
+        }
+    }
+
+    @Test func aNoteAboutAnOldTokenStaysUntilItIsRead() async throws {
+        let scene = try Scene()
+        await scene.open()
+        #expect(!scene.settings().mayHaveOldToken)
+        scene.model.noteOldToken(true, at: scene.home.address)
+        #expect(scene.settings().mayHaveOldToken)
+        #expect(ServerFlags(.oldToken, keychain: scene.base.app.keychain).isOn(for: scene.home.address))
+        // Nothing but the address it belongs to.
+        let note = try #require(scene.base.app.keychain.items.first { ($0[kSecAttrService as String] as? String)?.hasSuffix("old-tokens") == true })
+        #expect(note[kSecValueData as String] as? Data == Data())
+        #expect(note[kSecAttrAccount as String] as? String == scene.home.address.origin)
+        scene.settings().confirmOldTokenNotice()
+        #expect(!scene.settings().mayHaveOldToken)
+        #expect(!ServerFlags(.oldToken, keychain: scene.base.app.keychain).isOn(for: scene.home.address))
+    }
+
+    @Test(arguments: [true, false]) func aNoteGoesWithItsServer(_ everywhere: Bool) async throws {
+        let scene = try Scene()
+        await scene.open()
+        scene.model.noteOldToken(true, at: scene.home.address)
+        try scene.model.remove(scene.home, everywhere: everywhere)
+        #expect(!ServerFlags(.oldToken, keychain: scene.base.app.keychain).isOn(for: scene.home.address))
+    }
+
     @Test func theReminderCanBeSetLater() async throws {
         let scene = try Scene()
         await scene.open()
@@ -527,6 +587,71 @@ struct ReplacedCertificateTests {
         scene.base.app.breakKeychain()
         await check.look()
         #expect(check.state == .storage)
+    }
+
+    @Test func aLockStopsTheLook() async throws {
+        let scene = try await scene()
+        let gate = Gate()
+        gate.close()
+        scene.base.server.hold("GET /api/instance", at: gate)
+        scene.base.server.show(new)
+        try scene.base.pins.confirm(new, for: scene.home.address)
+        let check = scene.settings().certificateCheck()
+        let look = Task { await check.look() }
+        await gate.waitForArrival()
+        scene.model.lock()
+        #expect(check.state == .waiting)
+        gate.open()
+        await look.value
+        #expect(check.state == .waiting)
+        let before = scene.base.server.sent.count
+        await check.look()
+        #expect(check.state == .waiting)
+        #expect(scene.base.server.sent.count == before)
+    }
+
+    @Test func aDamagedPinIsNotTriedAgain() async throws {
+        let scene = try await scene()
+        for item in scene.base.app.keychain.items where (item[kSecAttrService as String] as? String)?.hasSuffix("certificate-pins") == true {
+            scene.base.app.keychain.replaceData(with: Data("no fingerprint".utf8), account: item[kSecAttrAccount as String] as? String)
+        }
+        let settings = scene.settings()
+        #expect(settings.hasConfirmedCertificate)
+        let check = settings.certificateCheck()
+        await check.look()
+        #expect(check.state == .damaged)
+        // The way out the page names.
+        try scene.model.remove(scene.home, everywhere: false)
+        #expect(try scene.base.pins.fingerprint(for: scene.home.address) == nil)
+    }
+
+    /// Confirmed a moment ago and saved nowhere, so there is nothing to replace.
+    @Test func aCertificateThatChangesInTheConnectFlowIsShownLikeAFirstOne() async throws {
+        let scene = try ConnectScene()
+        scene.server.show(new)
+        let model = scene.connect()
+        await model.checkAddress()
+        await model.confirmCertificate()
+        #expect(model.step == .method(browserAvailable: false))
+
+        scene.server.show(old)
+        model.back()
+        await model.checkAddress()
+        #expect(model.step == .certificate(testCertificate))
+        #expect(model.problem == .certificateReplaced)
+        #expect(!model.isPinned)
+        scene.server.show(new)
+        await model.confirmCertificate()
+        #expect(model.step == .method(browserAvailable: false))
+
+        model.chooseToken()
+        model.tokenText = "nbp_pasted"
+        scene.server.show(old)
+        await model.signInWithToken()
+        #expect(model.step == .certificate(testCertificate))
+        #expect(model.problem == .certificateReplaced)
+        #expect(model.tokenText.isEmpty)
+        #expect(!scene.server.sent.contains { $0.authorization != nil })
     }
 
     /// There are no settings for a server that is not in the list.

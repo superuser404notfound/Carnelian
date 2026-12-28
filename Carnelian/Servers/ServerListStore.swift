@@ -6,8 +6,8 @@ import Security
 nonisolated enum ServerListError: Error, Equatable {
     case keychain(OSStatus)
     case login(CredentialError)
-    /// The certificate confirmed for a removed server or its read-only switch is still stored. Everything else is
-    /// done.
+    /// The certificate confirmed for a removed server or one of its switches is still stored. Everything else is
+    /// done, and the next reload tries again.
     case pin(CertificatePinError)
     /// Other devices cannot be told while sync is off. Nothing was removed.
     case syncIsOff
@@ -37,7 +37,7 @@ nonisolated enum ServerListError: Error, Equatable {
     /// items are missing, and an empty list does not mean that there are none.
     private(set) var isSyncSwitchDamaged = false
     private var syncOn = false
-    let readOnly: ReadOnlyServers
+    let readOnly, oldTokens: ServerFlags
 
     @ObservationIgnored private let credentials: any CredentialStoring
     @ObservationIgnored private let keychain: any KeychainAccess
@@ -52,7 +52,8 @@ nonisolated enum ServerListError: Error, Equatable {
         self.credentials = credentials
         self.keychain = keychain
         pins = CertificatePins(keychain: keychain)
-        readOnly = ReadOnlyServers(keychain: keychain)
+        readOnly = ServerFlags(.readOnly, keychain: keychain)
+        oldTokens = ServerFlags(.oldToken, keychain: keychain)
         self.defaults = defaults
         syncOn = (try? readSync()) ?? false
     }
@@ -151,7 +152,9 @@ nonisolated enum ServerListError: Error, Equatable {
         for address in unused {
             if let problem = deleteLogin(address) { throw problem }
         }
-        let pinProblem = unused.compactMap(deleteSettings).first
+        // Noted first, because nothing else remembers the addresses of a server that is only hidden here.
+        try writeLeftovers(readLeftovers().union(unused))
+        let pinProblem = deleteLeftovers(except: usedAddresses(stored, without: ids)).first
 
         hidden = hidden.union(ids)
         // Before the items, otherwise an interruption would look like a server that vanished.
@@ -243,6 +246,7 @@ nonisolated enum ServerListError: Error, Equatable {
         }
         for id in hidden { stored.seen[id.uuidString] = nil }
         if stored.seen != before { try writeSeen(stored.seen) }
+        problems += deleteLeftovers(except: usedAddresses(stored))
         return problems
     }
 
@@ -341,9 +345,60 @@ nonisolated enum ServerListError: Error, Equatable {
         do throws(CertificatePinError) {
             try pins.remove(for: address)
             try readOnly.set(false, for: address)
+            try oldTokens.set(false, for: address)
             return nil
         } catch {
             return .pin(error)
+        }
+    }
+
+    // MARK: Leftovers of servers that were removed only here
+
+    /// Addresses whose certificate and switches still have to go.
+    private static let leftoverQuery: [String: Any] = [
+        kSecClass as String: kSecClassGenericPassword,
+        kSecAttrService as String: "de.superuser404.Carnelian.leftover-settings",
+        kSecAttrAccount as String: "all",
+        kSecAttrSynchronizable as String: false,
+    ]
+
+    private func readLeftovers() throws(ServerListError) -> Set<ServerAddress> {
+        let (status, data) = keychain.read(Self.leftoverQuery.merging([
+            kSecReturnData as String: true, kSecMatchLimit as String: kSecMatchLimitOne,
+        ]) { $1 })
+        if status == errSecItemNotFound { return [] }
+        guard status == errSecSuccess else { throw .keychain(status) }
+        // Damaged data must not stop a server from being removed.
+        return data.flatMap { try? JSONDecoder().decode(Set<ServerAddress>.self, from: $0) } ?? []
+    }
+
+    private func writeLeftovers(_ addresses: Set<ServerAddress>) throws(ServerListError) {
+        var status = keychain.delete(Self.leftoverQuery)
+        if status == errSecItemNotFound { status = errSecSuccess }
+        if status == errSecSuccess, !addresses.isEmpty {
+            status = keychain.add(Self.leftoverQuery.merging([
+                kSecValueData as String: try encoded(addresses),
+                kSecAttrAccessible as String: kSecAttrAccessibleWhenUnlockedThisDeviceOnly,
+            ]) { $1 })
+        }
+        guard status == errSecSuccess else { throw .keychain(status) }
+    }
+
+    /// What has a server again by now belongs to that one.
+    private func deleteLeftovers(except used: Set<ServerAddress>) -> [ServerListError] {
+        do throws(ServerListError) {
+            let before = try readLeftovers()
+            guard !before.isEmpty else { return [] }
+            var problems: [ServerListError] = []
+            let left = before.subtracting(used).filter { address in
+                guard let problem = deleteSettings(address) else { return false }
+                problems.append(problem)
+                return true
+            }
+            if left != before { try writeLeftovers(left) }
+            return problems
+        } catch {
+            return [error]
         }
     }
 

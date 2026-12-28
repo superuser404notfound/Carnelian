@@ -37,6 +37,9 @@ struct ConnectProblemText {
             title = text.title
             advice = text.advice
             quote = text.quote
+        case .certificateReplaced:
+            title = LocalizedStringResource("The certificate has just changed", comment: "Error title. The server shows another certificate than the one the user confirmed a moment ago.")
+            advice = LocalizedStringResource("This is not the one you confirmed a moment ago. Someone may be trying to read the connection. Go on only if you replaced it yourself, and compare the fingerprint again.", comment: "Error advice below 'The certificate has just changed'. The details of the new certificate are on the same page.")
         case .browser(let error):
             switch error {
             case .timedOut:

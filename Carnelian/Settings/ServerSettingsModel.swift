@@ -20,6 +20,8 @@ import Observation
     @ObservationIgnored private let app: AppModel
     @ObservationIgnored private let tools: ConnectTools
     @ObservationIgnored private let opened: ServerRecord
+    /// The latest one counts if two overlap.
+    @ObservationIgnored private var loads = 0
 
     init(app: AppModel, tools: ConnectTools, server: ServerRecord) {
         self.app = app
@@ -33,6 +35,8 @@ import Observation
         let list = app.servers.servers
         return list.first { $0.id == opened.id } ?? list.first { $0.address == opened.address }
     }
+
+    private var nameInText: String { (server?.name ?? opened.name).withBreakPoints }
 
     // MARK: Name
 
@@ -67,13 +71,27 @@ import Observation
 
     // MARK: Login
 
+    /// For as long as the page is there. A locked app cannot read the login, and after a merge the server can have
+    /// another address.
+    func followLogin() async {
+        var last: (ServerAddress?, Bool)?
+        for await (address, isLocked) in Observations({ [self] in (server?.address, app.phase.isLocked) }) {
+            if let last, last == (address, isLocked) { continue }
+            last = (address, isLocked)
+            await loadLogin()
+        }
+    }
+
     func loadLogin() async {
         guard let server else { return }
+        loads += 1
+        let mine = loads
         let login = await app.loginState(of: server)
         var reminder = ConnectModel.Reminder.none
         if case .signedIn(_, let expiresAt?) = login, !tools.expiry.reminders(before: expiresAt).isEmpty {
             reminder = await tools.expiry.isScheduled(for: server.address) ? .scheduled : .offered
         }
+        guard mine == loads else { return }
         (self.login, self.reminder) = (login, reminder)
     }
 
@@ -82,9 +100,15 @@ import Observation
         reminder = await tools.expiry.schedule(for: server.address, on: expiresAt) ? .scheduled : .refused
     }
 
+    var mayHaveOldToken: Bool { server.map { app.mayHaveOldToken(at: $0.address) } ?? false }
+
+    func confirmOldTokenNotice() {
+        if let server { app.noteOldToken(false, at: server.address) }
+    }
+
     /// The first answer is the one that leaves nothing behind.
     func signOutWarning() -> ChangeWarning {
-        let name = server?.name ?? opened.name
+        let name = nameInText
         let title = LocalizedStringResource("Sign out of \(name)?", comment: "Title of a question. The placeholder is the name of a server.")
         guard case .signedIn(isOwnToken: true, _) = login else {
             return ChangeWarning(
@@ -137,7 +161,7 @@ import Observation
     // MARK: Removing
 
     func removeWarning() -> ChangeWarning {
-        let name = server?.name ?? opened.name
+        let name = nameInText
         let title = LocalizedStringResource("Remove \(name)?", comment: "Title of a question. The placeholder is the name of a server.")
         let here = LocalizedStringResource("Remove from this device", comment: "Button that removes a server from the list on this device only.")
         guard app.servers.isSyncOn else {

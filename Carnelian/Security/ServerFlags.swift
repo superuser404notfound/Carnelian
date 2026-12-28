@@ -3,27 +3,36 @@ import NetBirdKit
 import Security
 import Synchronization
 
-/// The servers this device may only look at. One item per address, and no item means off.
+/// A switch per server on this device. One item per address without any content, and no item means off.
 ///
 /// In the keychain like the certificates: UserDefaults go when the app is deleted, which would silently allow changes
 /// again, and they are a plain file that must not hold addresses.
-nonisolated final class ReadOnlyServers: Sendable {
+nonisolated final class ServerFlags: Sendable {
+    enum Kind: String {
+        /// The servers this device may only look at.
+        case readOnly = "read-only-servers"
+        /// An access token of the app may still exist there, and the user has not confirmed reading that yet.
+        case oldToken = "old-tokens"
+    }
+
+    private let kind: Kind
     private let keychain: any KeychainAccess
     /// In memory too, because a change with several steps has to finish after the device was locked.
     private let known = Mutex<[ServerAddress: Bool]>([:])
 
-    init(keychain: any KeychainAccess = SystemKeychain()) {
+    init(_ kind: Kind, keychain: any KeychainAccess = SystemKeychain()) {
+        self.kind = kind
         self.keychain = keychain
     }
 
-    /// Also true if the keychain does not say.
+    /// If the keychain does not say, the server is read-only.
     func isOn(for address: ServerAddress) -> Bool {
         known.withLock { known in
             if let isOn = known[address] { return isOn }
             switch keychain.read(query(for: address)).status {
             case errSecSuccess: known[address] = true
             case errSecItemNotFound: known[address] = false
-            default: return true
+            default: return kind == .readOnly
             }
             return known[address] == true
         }
@@ -47,7 +56,7 @@ nonisolated final class ReadOnlyServers: Sendable {
     private func query(for address: ServerAddress) -> [String: Any] {
         [
             kSecClass as String: kSecClassGenericPassword,
-            kSecAttrService as String: "de.superuser404.Carnelian.read-only-servers",
+            kSecAttrService as String: "de.superuser404.Carnelian.\(kind.rawValue)",
             kSecAttrAccount as String: address.origin,
             kSecAttrSynchronizable as String: false,
         ]

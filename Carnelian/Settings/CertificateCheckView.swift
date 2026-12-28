@@ -36,6 +36,12 @@ struct CertificateCheckView: View {
                     Text(plain: text.advice)
                 }
                 lookButton(text.retryTitle)
+            case .damaged:
+                Notice {
+                    Text("Stored certificate damaged", comment: "Error title. The fingerprint the device stored for a server cannot be used.")
+                        .font(.headline)
+                    Text("Carnelian cannot tell any more which certificate you confirmed. Remove this server and add it again.", comment: "Error advice below 'Stored certificate damaged'.")
+                }
             case .storage:
                 Notice {
                     Text("Saved data not readable", comment: "Error title. The device's keychain did not hand out the saved servers, or one login.")

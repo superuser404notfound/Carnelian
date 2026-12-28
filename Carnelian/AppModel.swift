@@ -14,6 +14,8 @@ struct ServerSession: Identifiable {
     let user: CurrentUser
     /// For the screens. Use `allows(_:_:)` to decide what to offer.
     fileprivate(set) var isReadOnly: Bool
+    /// Every screen has to read through this, so nothing goes on after a lock or a switch.
+    let reads = SessionReads()
 
     fileprivate init(server: ServerRecord, client: APIClient, user: CurrentUser, isReadOnly: Bool) {
         self.server = server
@@ -95,7 +97,14 @@ protocol LockObserving: AnyObject {
 
     typealias TransportFactory = @MainActor (ServerAddress) throws(CertificatePinError) -> any HTTPTransport
 
-    private(set) var phase = Phase.storageUnreadable
+    private(set) var phase = Phase.storageUnreadable {
+        didSet {
+            // Here, so that no way out of a session can forget it.
+            guard case .ready(let old) = oldValue else { return }
+            if case .ready(let new) = phase, new.id == old.id { return }
+            old.reads.end()
+        }
+    }
 
     /// Call `serversChanged()` after changing something here.
     let servers: ServerListStore
@@ -422,22 +431,37 @@ protocol LockObserving: AnyObject {
         try servers.setSync(isOn)
     }
 
-    /// Goes up when a read-only switch changes. The switches are not observable themselves.
-    private var readOnlyChanges = 0
+    /// Goes up when a switch of a server changes. The switches are not observable themselves.
+    private var flagChanges = 0
 
     func isReadOnly(_ server: ServerRecord) -> Bool {
-        _ = readOnlyChanges
+        _ = flagChanges
         return servers.readOnly.isOn(for: server.address)
     }
 
     /// Counts at once, also for the open session and everybody who holds its client.
     func setReadOnly(_ isOn: Bool, for server: ServerRecord) throws(CertificatePinError) {
         try servers.readOnly.set(isOn, for: server.address)
-        readOnlyChanges += 1
+        flagChanges += 1
         if case .ready(var session) = phase, session.server.address == server.address {
             session.isReadOnly = isOn
             phase = .ready(session)
         }
+    }
+
+    /// Whether an access token the app used before may still exist on the server. Stays until the user has read it.
+    func mayHaveOldToken(at address: ServerAddress) -> Bool {
+        _ = flagChanges
+        return servers.oldTokens.isOn(for: address)
+    }
+
+    func noteOldToken(_ mayRemain: Bool, at address: ServerAddress) {
+        do {
+            try servers.oldTokens.set(mayRemain, for: address)
+        } catch {
+            SafeLog.event("note about an old token not stored")
+        }
+        flagChanges += 1
     }
 
     /// Connects again if this is the open server, or the one that could not be opened.

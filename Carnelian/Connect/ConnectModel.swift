@@ -47,6 +47,8 @@ struct ConnectTools {
         case storage
         case notAToken
         case api(APIError)
+        /// Another certificate than the one confirmed a moment ago. Nothing was saved, so it is shown like a first one.
+        case certificateReplaced
         case browser(BrowserLoginError)
         case token(TokenIssueError)
         /// The login was accepted but not saved. The name is that of a new token that is still on the server.
@@ -152,9 +154,10 @@ struct ConnectTools {
 
     /// Nothing in here carries a login.
     private func inspect(_ address: ServerAddress, _ mine: Int) async {
-        let pin: String?
+        let stored, pin: String?
         do {
-            pin = try await fingerprint(for: address)
+            stored = try await countingPin(for: address)
+            pin = stored ?? confirmedPin(for: address)
         } catch {
             guard mine == attempt else { return }
             // Taking this for "no pin yet" would offer a changed certificate as if it were the first one.
@@ -186,6 +189,11 @@ struct ConnectTools {
                 step = .certificateHelp
             case .certificateRejected where pin == nil && summary != nil:
                 step = .certificate(summary!)
+            case .certificateChanged where stored == nil && summary != nil:
+                confirmed = nil
+                isPinned = false
+                step = .certificate(summary!)
+                problem = .certificateReplaced
             case .certificateChanged(let old, let new):
                 step = .certificateChanged(confirmed: old, shown: new)
             case let error:
@@ -212,8 +220,11 @@ struct ConnectTools {
 
     /// What a connection has to be checked against. A pin that counts comes before what was confirmed here.
     private func fingerprint(for address: ServerAddress) async throws -> String? {
-        if let pin = try await countingPin(for: address) { return pin }
-        return confirmed?.address == address ? confirmed?.fingerprint : nil
+        try await countingPin(for: address) ?? confirmedPin(for: address)
+    }
+
+    private func confirmedPin(for address: ServerAddress) -> String? {
+        confirmed?.address == address ? confirmed?.fingerprint : nil
     }
 
     /// A stored pin counts only for a server in the list or an address with a login here. Any other one is left over
@@ -281,7 +292,7 @@ struct ConnectTools {
                 tokens = answer.map(TokenSummary.list) ?? []
             } catch {
                 guard mine == attempt else { return }
-                return problem = problem(for: error)
+                return await report(error, for: address, mine)
             }
             guard mine == attempt else { return }
             tokenText = ""
@@ -325,7 +336,7 @@ struct ConnectTools {
                 browser = try await browserLogin(transport).signIn(address: address)
             } catch {
                 guard mine == attempt, error as? BrowserLoginError != .cancelled else { return }
-                return problem = problem(for: error)
+                return await report(error, for: address, mine)
             }
             guard mine == attempt else { return }
 
@@ -397,7 +408,7 @@ struct ConnectTools {
             return await giveUp(login, address, issuer)
         }
         guard !isTargetGone(from: address) else { return await giveUp(login, address, issuer, isServerGone: true) }
-        let mine = confirmed?.address == address ? confirmed?.fingerprint : nil
+        let mine = confirmedPin(for: address)
         // The server that accepted the login showed another certificate than the one that counts by now.
         if let pin, let mine, pin != mine { return await giveUp(login, address, issuer) }
         do {
@@ -411,10 +422,15 @@ struct ConnectTools {
         }
 
         expiresAt = login.expiresAt
-        // The new login works already, so the old token goes last.
+        // Only once the new login is safe.
         func cleanUp() async {
+            guard isOldUnreadable || (old?.tokenID != nil && old?.secret != login.secret) else { return }
+            // Noted before the attempt, so it is not lost if iOS ends the app in between.
+            let wasNoted = app.mayHaveOldToken(at: address)
+            app.noteOldToken(true, at: address)
             if isOldUnreadable { oldTokenMayRemain = true }
             await deleteToken(of: old, replacedBy: login, at: address, pin ?? mine)
+            if !oldTokenMayRemain, !wasNoted { app.noteOldToken(false, at: address) }
         }
         guard let record = listed(at: address) ?? newRecord(for: address) else {
             if hadLogin {
@@ -431,8 +447,9 @@ struct ConnectTools {
             if pin == nil { removePin(address) }
             return await giveUp(login, address, issuer)
         }
-        await open(record)
+        let connection = open(record)
         await cleanUp()
+        await connection.value
     }
 
     /// Once more, without another login.
@@ -442,7 +459,7 @@ struct ConnectTools {
             isCommitting = true
             defer { isCommitting = false }
             guard let record = listed(at: address) ?? newRecord(for: address) else { return problem = .notListed }
-            await open(record)
+            await open(record).value
         }
     }
 
@@ -451,13 +468,14 @@ struct ConnectTools {
         try? app.servers.add(ServerRecord(id: UUID(), name: address.host, address: address), keepingName: true)
     }
 
-    private func open(_ record: ServerRecord) async {
+    /// The connection can take a while, and nothing has to wait for it.
+    private func open(_ record: ServerRecord) -> Task<Void, Never> {
         isListingLeft = false
         reminder = expiresAt.map { tools.expiry.reminders(before: $0).isEmpty } == false ? .offered : .none
         problem = nil
         step = .done
         app.serversChanged()
-        await app.select(record)
+        return Task { [app] in await app.select(record) }
     }
 
     /// Only a token the app made itself. A pasted one may be in use elsewhere, also when it is the same one again.
@@ -587,6 +605,16 @@ struct ConnectTools {
 
     private func transport(for address: ServerAddress) async throws -> any HTTPTransport {
         tools.transport(address, try await fingerprint(for: address))
+    }
+
+    private func report(_ error: any Error, for address: ServerAddress, _ mine: Int) async {
+        let problem = problem(for: error)
+        // Confirmed only here, so the way on is to look at the new one, not the warning for a saved server.
+        if case .api(.certificateChanged) = problem, confirmedPin(for: address) != nil {
+            tokenText = ""
+            return await inspect(address, mine)
+        }
+        self.problem = problem
     }
 
     private func problem(for error: any Error) -> Problem {

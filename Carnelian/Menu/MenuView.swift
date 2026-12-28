@@ -18,7 +18,7 @@ struct MenuView: View {
         self.session = session
         self.openServers = openServers
         self.openSettings = openSettings
-        _peers = State(initialValue: PeerStore(repository: PeerRepository(client: session.client)))
+        _peers = State(initialValue: PeerStore(session: session))
         _area = State(initialValue: visibleAreas(for: session.user.permissions).first?.areas.first)
     }
 
@@ -52,9 +52,7 @@ struct MenuView: View {
         .navigationSplitViewStyle(.balanced)
         .tint(Theme.accent)
         // Not on the menu itself, it would load again on every way back to it.
-        .task {
-            if session.allows(.read, .peers) { await peers.load() }
-        }
+        .task { await peers.load() }
     }
 
     static let nothingToShow = LocalizedStringResource("Your NetBird user may not see anything that Carnelian can show.", comment: "In place of the menu rows, when the user's role gives no access.")

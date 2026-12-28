@@ -302,7 +302,8 @@ struct ConnectView: View {
     // MARK: Done
 
     /// It can appear a moment after the step.
-    private static let oldTokenNotice = LocalizedStringResource("An older Carnelian token may still exist on the server. You can delete it in the NetBird dashboard.", comment: "Notice on the last step after signing in again. The app could not delete the access token it used before.")
+    /// The settings of the server keep it until the user has confirmed it there.
+    static let oldTokenNotice = LocalizedStringResource("An older Carnelian token may still exist on the server. You can delete it in the NetBird dashboard.", comment: "Notice after signing in again, also in the settings of the server. The app could not delete the access token it used before.")
 
     @ViewBuilder private var doneStep: some View {
         Heading(LocalizedStringResource("You are signed in", comment: "Title of the last step."))

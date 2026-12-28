@@ -1035,6 +1035,45 @@ private nonisolated struct FixedRandom: RandomNumberGenerator {
     #expect(try await !device.hasLogin(home.address))
 }
 
+/// Nothing else remembers the address of a server that is only hidden here.
+@Test func aLeftoverPinGoesWithTheNextReload() throws {
+    let device = try Device()
+    let home = try record("Home", "nb.example.com")
+    try device.store.add(home)
+    try device.pin(home.address)
+    try device.store.readOnly.set(true, for: home.address)
+    device.keychain.fail { call, query in
+        call == .delete && query[kSecAttrService as String] as? String == pinService ? errSecIO : nil
+    }
+    #expect(throws: ServerListError.self) { try device.store.remove(home, everywhere: false) }
+    device.relaunch()
+    try device.store.reload()
+    #expect(try device.hasPin(home.address))
+
+    device.keychain.work()
+    device.relaunch()
+    try device.store.reload()
+    #expect(try !device.hasPin(home.address))
+    #expect(!device.store.readOnly.isOn(for: home.address))
+    #expect(!device.keychain.items.contains { $0[kSecAttrService as String] as? String == "de.superuser404.Carnelian.leftover-settings" })
+}
+
+@Test func aLeftoverPinStaysIfTheServerIsBack() throws {
+    let device = try Device()
+    let home = try record("Home", "nb.example.com")
+    try device.store.add(home)
+    try device.pin(home.address)
+    device.keychain.fail { call, query in
+        call == .delete && query[kSecAttrService as String] as? String == pinService ? errSecIO : nil
+    }
+    #expect(throws: ServerListError.self) { try device.store.remove(home, everywhere: false) }
+    device.keychain.work()
+    try device.store.add(home)
+    try device.pin(home.address)
+    try device.store.reload()
+    #expect(try device.hasPin(home.address))
+}
+
 @Test func removeHereTakesThePinAlong() throws {
     let device = try Device()
     let (home, other) = (try record("Home", "nb.example.com"), try record("Other", "other.example.com"))
@@ -1203,6 +1242,31 @@ private nonisolated struct FixedRandom: RandomNumberGenerator {
     #expect(!text.contains("Home"))
 }
 
+/// The real keychain under other service names, so what a run of the app left there does not count.
+private nonisolated struct TestKeychain: KeychainAccess {
+    private let real = SystemKeychain()
+
+    private func renamed(_ query: [String: Any]) -> [String: Any] {
+        query.merging([kSecAttrService as String: "test.\(query[kSecAttrService as String] as? String ?? "")"]) { $1 }
+    }
+
+    func add(_ item: [String: Any]) -> OSStatus { real.add(renamed(item)) }
+    func update(_ query: [String: Any], with changes: [String: Any]) -> OSStatus { real.update(renamed(query), with: changes) }
+    func read(_ query: [String: Any]) -> (status: OSStatus, data: Data?) { real.read(renamed(query)) }
+    func readAll(_ query: [String: Any]) -> (status: OSStatus, items: [[String: Any]]) { real.readAll(renamed(query)) }
+    func delete(_ query: [String: Any]) -> OSStatus { real.delete(renamed(query)) }
+
+    /// Also what a test that was stopped left behind.
+    func clear() {
+        for name in [service, markService, pinService, switchService, seenService] {
+            _ = delete([
+                kSecClass as String: kSecClassGenericPassword, kSecAttrService as String: name,
+                kSecAttrSynchronizable as String: kSecAttrSynchronizableAny,
+            ])
+        }
+    }
+}
+
 /// The real keychain, with its own settings. The simulator has no iCloud, so nothing leaves it.
 @Suite(.serialized) struct SystemServerListTests {
     @Test func systemKeychainKeepsServers() throws {
@@ -1210,24 +1274,16 @@ private nonisolated struct FixedRandom: RandomNumberGenerator {
         let defaults = try #require(UserDefaults(suiteName: suite))
         defaults.removePersistentDomain(forName: suite)
         defer { defaults.removePersistentDomain(forName: suite) }
-        let make = { ServerListStore(credentials: CredentialStore(), keychain: SystemKeychain(), defaults: defaults) }
+        let keychain = TestKeychain()
+        keychain.clear()
+        defer { keychain.clear() }
+        let make = { ServerListStore(credentials: CredentialStore(keychain: keychain), keychain: keychain, defaults: defaults) }
         let home = try record("Home", "server-test.invalid")
         let store = make()
         let mark: [String: Any] = [
             kSecClass as String: kSecClassGenericPassword, kSecAttrService as String: markService,
             kSecAttrAccount as String: home.id.uuidString, kSecAttrSynchronizable as String: true,
         ]
-        let syncSwitch: [String: Any] = [
-            kSecClass as String: kSecClassGenericPassword, kSecAttrService as String: switchService,
-            kSecAttrAccount as String: "sync", kSecAttrSynchronizable as String: false,
-        ]
-        defer {
-            store.isSyncOn = true
-            try? store.remove(home, everywhere: true)
-            _ = SystemKeychain().delete(syncSwitch)
-            _ = SystemKeychain().delete(mark)
-        }
-
         try store.add(home)
         #expect(stored(home, synced: true) == errSecSuccess)
         #expect(stored(home, synced: false) == errSecItemNotFound)
@@ -1252,10 +1308,10 @@ private nonisolated struct FixedRandom: RandomNumberGenerator {
         #expect(store.servers.isEmpty)
         #expect(stored(home, synced: true) == errSecSuccess)
         try store.add(home)
-        try CertificatePins().confirm(String(repeating: "ab", count: 32), for: home.address)
+        try CertificatePins(keychain: keychain).confirm(String(repeating: "ab", count: 32), for: home.address)
 
         // Gone without a mark, as after signing out of iCloud.
-        #expect(SystemKeychain().delete([
+        #expect(keychain.delete([
             kSecClass as String: kSecClassGenericPassword, kSecAttrService as String: service,
             kSecAttrAccount as String: home.id.uuidString, kSecAttrSynchronizable as String: true,
         ]) == errSecSuccess)
@@ -1264,14 +1320,14 @@ private nonisolated struct FixedRandom: RandomNumberGenerator {
         #expect(stored(home, synced: false) == errSecSuccess)
 
         try store.remove(home, everywhere: true)
-        #expect(SystemKeychain().read(mark).status == errSecSuccess)
+        #expect(keychain.read(mark).status == errSecSuccess)
         #expect(stored(home, synced: false) == errSecItemNotFound)
-        #expect(try CertificatePins().fingerprint(for: home.address) == nil)
+        #expect(try CertificatePins(keychain: keychain).fingerprint(for: home.address) == nil)
         #expect(store.servers.isEmpty)
     }
 
     private func stored(_ record: ServerRecord, synced: Bool) -> OSStatus {
-        SystemKeychain().read([
+        TestKeychain().read([
             kSecClass as String: kSecClassGenericPassword, kSecAttrService as String: service,
             kSecAttrAccount as String: record.id.uuidString, kSecAttrSynchronizable as String: synced,
         ]).status
