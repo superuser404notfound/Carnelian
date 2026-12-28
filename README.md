@@ -2,11 +2,18 @@
 
 A native iPhone and iPad app to manage a self-hosted [NetBird](https://github.com/netbirdio/netbird) network.
 
-**Status:** planning. There is no code and nothing to install yet. The name may still change.
+**Status:** in development, nothing to install yet. Connecting to a server and managing peers works in the simulator against NetBird 0.86.0. Users, groups, setup keys and policies are next. After that I'll open a TestFlight beta.
 
 ## Why
 
 I'm on my phone more often than on my laptop, and I didn't enjoy using the NetBird dashboard in a mobile browser. I looked for an app that does the same job and didn't find one, so I'm building it.
+
+## What works today
+
+- Sign in with your browser or paste an access token. After a browser login the app creates its own token (90 days unless you change it) and drops the browser login.
+- Several servers, each with its own name and a read-only switch.
+- Peers: search, filter, details, edit, delete. Before a risky change the app names the groups and policies it touches.
+- If somebody else changed the same peer in the meantime, you see both values and pick one.
 
 ## The plan
 
@@ -18,19 +25,54 @@ The app follows the structure of the web dashboard, so you should find things wh
 
 Self-hosted servers come first. Features that only exist in NetBird Cloud are not part of the first version.
 
+The app will be free. If you want to support it, there will be an optional donation as an in-app purchase through Apple.
+
 Carnelian is not a VPN client. To connect your device, use the official NetBird app.
 
 ## Security
 
-An app like this holds the keys to a whole network. These are the rules it will be built on:
+An app like this holds the keys to a whole network, so these rules come first:
 
-- Credentials stay in the keychain of the device, without iCloud sync, and open only with Face ID, Touch ID or the device passcode.
-- HTTPS only. A self-signed certificate has to be confirmed once by its fingerprint, and the app stops if it changes.
+- Credentials stay in the keychain of the device and open only with Face ID, Touch ID or the device passcode. They never go to iCloud.
+- The server list (name and address, nothing else) can sync through your iCloud keychain, so a new device already knows your servers. You sign in again on each device. The sync can be switched off.
+- HTTPS only, and no switch that turns certificate checks off.
 - No server of mine in between, no analytics, no ads. The app talks to your NetBird server and, if you use an external one, to your login provider.
 - Tokens, names and IP addresses stay out of the logs.
-- A read-only mode per server, and a clear confirmation before anything that can cut off access.
+- A read-only mode per server, and a clear question before anything that can cut off access.
 
 Found a problem? See [SECURITY.md](SECURITY.md).
+
+### Self-signed certificates
+
+If your server uses a self-signed certificate, the app shows its fingerprint once and asks you to confirm it. If the certificate changes later, the app stops and asks again.
+
+iOS allows this only for private IP addresses, `localhost`, `.local` names and names without a dot. For public IP addresses, public-looking names and addresses in the NetBird range (`100.64.0.0/10`), install your certificate on the device in the iOS settings instead.
+
+### Removing a server
+
+"Remove from this device" deletes the login and hides the server here. Your other devices keep it. "Remove from all devices" takes it off the synced list as well, and your other devices delete their login for it the next time they sync. Access tokens stay valid on the server either way, delete them there if you no longer need them.
+
+## Build it
+
+I build it with Xcode 27, older versions are untested. You also need [XcodeGen](https://github.com/yonaskolb/XcodeGen). The app runs on iOS and iPadOS 26 or newer.
+
+```bash
+brew install xcodegen
+Scripts/generate-project.sh
+open Carnelian.xcodeproj
+```
+
+`project.yml` is the source of the Xcode project. Change settings there and generate again.
+
+The code that talks to NetBird is its own Swift package in `Packages/NetBirdKit`. Its tests run on the Mac without a simulator:
+
+```bash
+swift test --package-path Packages/NetBirdKit
+```
+
+The app tests run in Xcode with the `CarnelianTests` scheme on any iOS simulator.
+
+To try the app against a real NetBird, `Scripts/testserver/up.sh` starts a throwaway server with two peers in Docker on `https://localhost:8443` and prints a token. `Scripts/testserver/down.sh` removes it again.
 
 ## License
 
