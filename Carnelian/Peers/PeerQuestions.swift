@@ -50,7 +50,7 @@ enum PeerQuestions {
             sentences.append(LocalizedStringResource("Carnelian could not read the groups, so it cannot say which groups and policies this peer is in.", comment: "In the question before a peer is deleted."))
         }
         return ChangeWarning(
-            title: LocalizedStringResource("Delete \(name)?", comment: "Title of a question. The placeholder is the name of a peer or a group."),
+            title: LocalizedStringResource("Delete \(name)?", comment: "Title of a question. The placeholder is the name of a peer, a user or a group."),
             consequence: LocalizedStringResource(paragraphs: sentences),
             selfLockout: isThisDevice(peer, ownAddresses) ? lockout : nil,
             actionTitle: LocalizedStringResource("Delete peer", comment: "Button that removes a peer from the network. 'Peer' is a NetBird term."),
@@ -109,7 +109,7 @@ enum PeerQuestions {
         }
         let mayLoseConnection = !risks.addresses.isEmpty || risks.switchesOnLoginExpiration || !risks.leaves.isEmpty
         return ChangeWarning(
-            title: LocalizedStringResource("Save the changes to \(peer.displayName.withBreakPoints)?", comment: "Title of a question. The placeholder is the name of a peer or a group."),
+            title: LocalizedStringResource("Save the changes to \(peer.displayName.withBreakPoints)?", comment: "Title of a question. The placeholder is the name of a peer, a user or a group."),
             consequence: LocalizedStringResource(paragraphs: sentences),
             selfLockout: mayLoseConnection && isThisDevice ? lockout : nil,
             actionTitle: LocalizedStringResource("Save changes", comment: "Button that sends confirmed changes to the server."),
@@ -141,6 +141,11 @@ enum PeerQuestions {
     /// A guess: another VPN can use the same address.
     static func isThisDevice(_ peer: Peer, _ ownAddresses: Set<String>) -> Bool {
         !ownAddresses.isDisjoint(with: [peer.ip, peer.ipv6].compactMap(\.self).compactMap(DeviceAddresses.normalized))
+    }
+
+    /// For several peers at once.
+    static var lockoutOfOne: LocalizedStringResource {
+        LocalizedStringResource("One of these peers seems to be the device you are using. You may lose the connection to this server.", comment: "Warning in the question before peers leave a group, or before their user is blocked or deleted. The address of one of them is also an address of this iPhone or iPad.")
     }
 
     private static var lockout: LocalizedStringResource {

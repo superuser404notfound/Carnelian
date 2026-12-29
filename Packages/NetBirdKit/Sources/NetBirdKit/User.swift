@@ -26,6 +26,8 @@ public struct User: RawModel {
     /// Waits for approval. Only this field tells.
     public var isPending: Bool? { raw["pending_approval"]?.bool }
     public var isCurrent: Bool? { raw["is_current"]?.bool }
+    /// False if the server left out something that saving would reset then.
+    public var isEditable: Bool { RequestShape.user.isComplete(raw) }
     /// NetBird 0.86.0 leaves this at never with its built-in login.
     public var lastLogin: Date? { raw["last_login"]?.date }
     public var issued: String? { raw["issued"]?.string }

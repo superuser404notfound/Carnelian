@@ -64,7 +64,7 @@ struct GroupView: View {
     /// The advice for a refused form would not fit here.
     private static func reason(_ problem: APIError) -> LocalizedStringResource {
         let text = ErrorText(problem)
-        return text.quote == nil ? text.advice : LocalizedStringResource("The server gave this reason:", comment: "Below 'The group was not deleted'. The server's own words follow.")
+        return text.quote == nil ? text.advice : LocalizedStringResource("The server gave this reason:", comment: "Below a title such as 'The group was not deleted'. The server's own words follow.")
     }
 
     private func page(_ group: NetBirdGroup, _ rights: GroupRights) -> some View {
@@ -101,7 +101,7 @@ struct GroupView: View {
             if model.offersEditing(rights) {
                 ToolbarItem(placement: .primaryAction) {
                     Button { Task { await model.edit() } } label: {
-                        Text("Edit", comment: "Button that opens the form for a peer or a group.")
+                        Text("Edit", comment: "Button that opens the form for a peer, a user or a group.")
                     }
                     .disabled(model.isPreparing)
                 }

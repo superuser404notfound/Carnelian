@@ -890,10 +890,11 @@ struct PeerDeleteTests {
         #expect(PeerQuestions.names((1...9).map(String.init)) == "1, 2, 3, 4, 5, …")
     }
 
-    /// Even if the list cannot be loaded, or an older answer still has the peer.
+    /// Even if the list cannot be loaded. `RecordStoreTests` has the older answer that still has the peer.
     @Test func aDeletedPeerLeavesTheList() async throws {
         let scene = try await PeerScene()
         scene.server.answer("DELETE /api/peers/p1")
+        scene.server.answer("GET /api/peers", 500, onceSent: "DELETE /api/peers/p1")
         let (warning, page, store) = try await question(scene)
         #expect(!page.isDeleted)
         await warning.perform()
@@ -901,10 +902,7 @@ struct PeerDeleteTests {
         #expect(page.peer == nil)
         #expect(scene.server.lines.count { $0 == "GET /api/peers" } == 2)
         #expect(store.list?.items.isEmpty == true)
-
-        scene.server.answer("GET /api/peers", 500)
-        await store.load()
-        #expect(store.list?.items.isEmpty == true)
+        #expect(store.problem != nil)
     }
 
     @Test func aRefusedDeletionKeepsThePeer() async throws {

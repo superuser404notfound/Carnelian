@@ -20,8 +20,9 @@ import Observation
     @ObservationIgnored private var hasLoaded = false
     /// Loads that a later one overtook. They wait for its result.
     @ObservationIgnored private var overtaken: [CheckedContinuation<Bool, Never>] = []
-    /// Deleted here. An answer from before may still have them.
-    @ObservationIgnored private var forgotten: Set<Model.ID> = []
+    /// Deleted here, with the latest attempt at that time. Its answer may still have them. A later one is right even if it
+    /// has them again: a deleted user who signs in once more gets the same ID.
+    @ObservationIgnored private var forgotten: [Model.ID: Int] = [:]
 
     /// `load` asks the server for the whole list.
     init(session: ServerSession, area: Area, load: @escaping @Sendable () async throws(APIError) -> ModelList<Model>) {
@@ -50,7 +51,7 @@ import Observation
         }
         switch answer {
         case .success(let new):
-            (list, problem) = (new.without(forgotten), nil)
+            (list, problem) = (new.without(Set(forgotten.filter { $0.value >= mine }.keys)), nil)
             version += 1
             hasLoaded = true
         case .failure(let error): problem = error
@@ -66,7 +67,7 @@ import Observation
 
     /// After a confirmed deletion, so the entry goes even if the next load fails.
     func forget(_ id: Model.ID) {
-        forgotten.insert(id)
+        forgotten[id] = attempt
         list = list?.without([id])
     }
 }

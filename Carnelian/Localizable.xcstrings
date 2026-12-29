@@ -8,8 +8,20 @@
       "comment" : "A text that is finished already. Do not translate.",
       "shouldTranslate" : false
     },
+    "%@ becomes the owner of this network, and you become an admin. Only the new owner can give the role back to you." : {
+      "comment" : "In the question before a user is saved. The user of the app gives the role Owner to them. The placeholder is their name."
+    },
+    "%@ can no longer use this network." : {
+      "comment" : "In the question before a user is blocked or deleted. The placeholder is their name."
+    },
+    "%@ can no longer use this network. Their access tokens stop working." : {
+      "comment" : "In the question before a service user is deleted. The placeholder is their name."
+    },
     "%@ can no longer use this network. To come back, it has to be added again." : {
       "comment" : "Text of the question before a peer is deleted. The placeholder is its name."
+    },
+    "%@ can use this network again. Someone has to sign in on their peers again before these can connect." : {
+      "comment" : "Text of the question before a user is unblocked. The placeholder is their name."
     },
     "%lld active policies use this group: %@. Other policies may still allow access." : {
       "comment" : "In the question before peers leave a group. The first placeholder is a number, the second the names of the policies.",
@@ -94,6 +106,29 @@
         }
       }
     },
+    "%lld peers are deleted too: %@." : {
+      "comment" : "In the question before a user is deleted. The first placeholder is a number, the second the names of their peers.",
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%1$lld peer is deleted too: %2$@."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%1$lld peers are deleted too: %2$@."
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "%lld peers are in this group. They stay in the network." : {
       "comment" : "In the question before a group is deleted. The placeholder is a number.",
       "localizations" : {
@@ -110,6 +145,29 @@
                 "stringUnit" : {
                   "state" : "translated",
                   "value" : "%lld peers are in this group. They stay in the network."
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "%lld peers can no longer connect: %@." : {
+      "comment" : "In the question before a user is blocked. The first placeholder is a number, the second the names of their peers.",
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%1$lld peer can no longer connect: %2$@."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%1$lld peers can no longer connect: %2$@."
                 }
               }
             }
@@ -213,7 +271,7 @@
       "comment" : "Hint below the number of days an access token lasts."
     },
     "A change was interrupted" : {
-      "comment" : "Title of a note after unlocking the app. A change to a peer or a user did not go through to its end."
+      "comment" : "Title of a note after unlocking the app. A change to a peer did not go through to its end."
     },
     "A group needs a name." : {
       "comment" : "Below the empty name field of a group."
@@ -233,11 +291,17 @@
     "Account" : {
       "comment" : "Heading in the menu, as in the NetBird dashboard. Do not translate."
     },
+    "Active" : {
+      "comment" : "State of a user, and the filter for it."
+    },
     "Add a server" : {
       "comment" : "Title of the first step, and the button that leads to it."
     },
     "Address" : {
       "comment" : "Label of a peer's address in the NetBird network."
+    },
+    "Admin" : {
+      "comment" : "Role of a NetBird user, as in the dashboard. Do not translate."
     },
     "After 1 minute" : {
       "comment" : "Choice for when the app locks in the background."
@@ -248,11 +312,17 @@
     "After it was offline for too long, this peer may need a new sign-in before it can connect." : {
       "comment" : "In the question before a peer is saved. 'Login expires when inactive' was switched on."
     },
+    "After unblocking, someone has to sign in again on each of their peers." : {
+      "comment" : "In the question before a user is blocked, after the number of their peers."
+    },
     "After you sign in, Carnelian creates an access token for itself. Only this token is saved, and only on this device. The browser login is thrown away." : {
       "comment" : "Text of the step before the login page opens."
     },
     "All" : {
-      "comment" : "Filter that shows every peer. Not the NetBird group of the same name."
+      "comment" : "Filter that shows every peer or every user. Not the NetBird group of the same name."
+    },
+    "An action was interrupted" : {
+      "comment" : "Title of a note after unlocking the app. It is not known whether a change to a user or a repeated invitation went through."
     },
     "An older Carnelian token may still exist on the server. You can delete it in the NetBird dashboard." : {
       "comment" : "Notice after signing in again, also in the settings of the server. The app could not delete the access token it used before."
@@ -266,11 +336,29 @@
     "App settings" : {
       "comment" : "Title of the app's own settings, and the button that opens them. Not NetBird's settings."
     },
+    "Approve" : {
+      "comment" : "Button that lets a user in who waits for approval."
+    },
     "At once" : {
       "comment" : "Choice for when the app locks in the background."
     },
+    "Auditor" : {
+      "comment" : "Role of a NetBird user, as in the dashboard. Do not translate."
+    },
+    "Auto-assigned groups" : {
+      "comment" : "Heading above the groups that the peers of a user join by themselves, as in the NetBird dashboard."
+    },
     "Back" : {
       "comment" : "Button to the previous step while connecting to a server."
+    },
+    "Block %@?" : {
+      "comment" : "Title of a question. The placeholder is the name of a user."
+    },
+    "Block user" : {
+      "comment" : "Button that takes away a user's access. 'User' is a NetBird term."
+    },
+    "Blocked" : {
+      "comment" : "State of a user without access, and the filter for it."
     },
     "Can reach" : {
       "comment" : "Heading above the peers that a peer may connect to."
@@ -317,11 +405,11 @@
     "Carnelian closed the page before you could see the result. Your change to a peer was saved completely." : {
       "comment" : "Note after unlocking the app."
     },
-    "Carnelian closed the page before you could see the result. Your change to a user may be saved or not. Look for that user in the list and check the role, the groups and the status." : {
-      "comment" : "Note after unlocking the app. 'User' is a NetBird term."
+    "Carnelian closed the page before you could see the result. Your change to a user, or the invitation you sent again, may have gone through or not. Look for that user in the list and check the role, the groups and the status." : {
+      "comment" : "Note after unlocking the app. One text for both. 'User' is a NetBird term."
     },
-    "Carnelian closed the page before you could see the result. Your change to a user was saved." : {
-      "comment" : "Note after unlocking the app. 'User' is a NetBird term."
+    "Carnelian closed the page before you could see the result. Your change to a user, or the invitation you sent again, went through." : {
+      "comment" : "Note after unlocking the app. One text for both. 'User' is a NetBird term."
     },
     "Carnelian closed the page before you could see the result. Your new or changed group is on the server." : {
       "comment" : "Note after unlocking the app. 'Group' is a NetBird term."
@@ -348,6 +436,29 @@
                 "stringUnit" : {
                   "state" : "translated",
                   "value" : "Carnelian could not fully read %lld entries, so they may use this group."
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "Carnelian could not fully read %lld peers, so they may belong to this user." : {
+      "comment" : "In the question before a user is blocked or deleted. The placeholder is a number.",
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Carnelian could not fully read %lld peer, so it may belong to this user."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Carnelian could not fully read %lld peers, so they may belong to this user."
                 }
               }
             }
@@ -387,6 +498,12 @@
     "Carnelian could not load the peer again, so this page may show old values." : {
       "comment" : "Last sentence of a notice after a change to a peer."
     },
+    "Carnelian could not load the peers again, so this may be out of date." : {
+      "comment" : "In the question before a user is blocked or deleted, after the number of their peers."
+    },
+    "Carnelian could not load the user again, so this page may show old values." : {
+      "comment" : "Notice on the page of a user, after a change that was saved or saved in part."
+    },
     "Carnelian could not read all groups completely, so it does not change the groups of this peer. Close this page and try again, or use the NetBird dashboard." : {
       "comment" : "In place of the groups in the form for a peer."
     },
@@ -422,14 +539,58 @@
     "Carnelian could not read the groups, so it cannot say which groups and policies this peer is in." : {
       "comment" : "In the question before a peer is deleted."
     },
+    "Carnelian could not read the groups, so you cannot change the auto-assigned ones here. They stay as they are." : {
+      "comment" : "In place of the groups in the form for a user."
+    },
     "Carnelian could not read the peers of this network, so you cannot add any here." : {
       "comment" : "In the form for a group, above the peers that are in it already."
+    },
+    "Carnelian could not read the peers, so it does not know how many are deleted too." : {
+      "comment" : "In the question before a user is deleted."
+    },
+    "Carnelian could not read the peers, so it does not know how many can no longer connect." : {
+      "comment" : "In the question before a user is blocked."
+    },
+    "Carnelian could not read the peers." : {
+      "comment" : "In place of the peers on the page of a user."
     },
     "Carnelian could not read the policies, so it cannot say which ones this affects." : {
       "comment" : "In a question before a change to a peer or a group."
     },
+    "Carnelian could not read these groups." : {
+      "comment" : "In place of the auto-assigned groups of a user."
+    },
     "Carnelian could not read these, so they may use this group: %@." : {
       "comment" : "On the page of a group, below 'Used by'. The placeholder is one or more of Policies, Setup Keys and Users."
+    },
+    "Carnelian does not find %lld groups of this user in the list and leaves them as they are. The server may refuse every change to the user because of that." : {
+      "comment" : "Notice in the form for a user. The placeholder is a number of auto-assigned groups.",
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Carnelian does not find %lld group of this user in the list and leaves it as it is. The server may refuse every change to the user because of that."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Carnelian does not find %lld groups of this user in the list and leaves them as they are. The server may refuse every change to the user because of that."
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "Carnelian does not find every group in the list and shows an ID for it." : {
+      "comment" : "Note below the auto-assigned groups of a user."
+    },
+    "Carnelian does not find this user" : {
+      "comment" : "In place of a user's page, when the server sent entries that the app could not read."
     },
     "Carnelian does not know when this login expires, so it cannot remind you." : {
       "comment" : "Text of the last step without an expiry date."
@@ -501,7 +662,7 @@
       "comment" : "Title when the app cannot read whether the list of servers syncs through iCloud."
     },
     "Choose which value to keep, then save again." : {
-      "comment" : "Text of a notice. Two people edited the same peer or group."
+      "comment" : "Text of a notice. Two people edited the same peer, user or group."
     },
     "Clear the search" : {
       "comment" : "VoiceOver label of the button that empties a search field."
@@ -540,13 +701,16 @@
       "comment" : "Label of a number field."
     },
     "Delete %@?" : {
-      "comment" : "Title of a question. The placeholder is the name of a peer or a group."
+      "comment" : "Title of a question. The placeholder is the name of a peer, a user or a group."
     },
     "Delete group" : {
       "comment" : "Button that deletes a group. 'Group' is a NetBird term."
     },
     "Delete peer" : {
       "comment" : "Button that removes a peer from the network. 'Peer' is a NetBird term."
+    },
+    "Delete user" : {
+      "comment" : "Button that deletes a user. 'User' is a NetBird term."
     },
     "Deleting was interrupted" : {
       "comment" : "Title of a note after unlocking the app. It is not known whether a peer, a user or a group was deleted."
@@ -564,13 +728,19 @@
       "comment" : "Button that closes a page."
     },
     "Edit" : {
-      "comment" : "Button that opens the form for a peer or a group."
+      "comment" : "Button that opens the form for a peer, a user or a group."
     },
     "Edit group" : {
       "comment" : "Title of the form for a group. 'Group' is a NetBird term."
     },
     "Edit peer" : {
       "comment" : "Title of the form for a peer. 'Peer' is a NetBird term."
+    },
+    "Edit user" : {
+      "comment" : "Title of the form for a user. 'User' is a NetBird term."
+    },
+    "Email" : {
+      "comment" : "Label of the email address of a user."
     },
     "Empty" : {
       "comment" : "In place of a value that is not there."
@@ -589,6 +759,9 @@
     },
     "Every peer is in the group All." : {
       "comment" : "Note below the groups in the form for a peer, and below the peers on the page of the group All. 'All' is the name of a NetBird group, do not translate it."
+    },
+    "Every role" : {
+      "comment" : "Choice in the filter that shows the users with any role."
     },
     "Expires on %@" : {
       "comment" : "Below the name of an access token. The placeholder is a date."
@@ -632,6 +805,9 @@
     "If something still uses the group, for example a route, the server refuses and keeps it." : {
       "comment" : "In the question before a group is deleted."
     },
+    "If their login still works, they may come back as a new user." : {
+      "comment" : "In the question before a user is deleted."
+    },
     "If you remove it from all devices, your other devices forget it too. The access tokens of your other devices stay valid on the server." : {
       "comment" : "In the question before removing a server, while the list syncs through iCloud."
     },
@@ -640,6 +816,12 @@
     },
     "Install the certificate first" : {
       "comment" : "Title of the help for a certificate that iOS does not accept."
+    },
+    "Invitation sent again" : {
+      "comment" : "Title of a notice on the page of an invited user."
+    },
+    "Invited" : {
+      "comment" : "State of a user who has not signed in yet, and the filter for it."
     },
     "iOS does not trust this server’s certificate. At this address an app cannot change that, only you can." : {
       "comment" : "Text above the steps to install a certificate."
@@ -732,7 +914,7 @@
       "comment" : "Label of the version of a peer's operating system kernel."
     },
     "Last login" : {
-      "comment" : "Label of the time a peer last signed in."
+      "comment" : "Label of the time a peer or a user last signed in."
     },
     "Last seen" : {
       "comment" : "Label of the time a peer was last online."
@@ -776,6 +958,9 @@
     "NetBird version" : {
       "comment" : "Label of the version of the NetBird client on a peer."
     },
+    "Network Admin" : {
+      "comment" : "Role of a NetBird user, as in the dashboard. Do not translate."
+    },
     "Networking" : {
       "comment" : "Heading in the menu, as in the NetBird dashboard. Do not translate."
     },
@@ -784,6 +969,32 @@
     },
     "New group" : {
       "comment" : "Title of the form for a new group, and the button that opens it. 'Group' is a NetBird term."
+    },
+    "New peers of this user join these groups by themselves." : {
+      "comment" : "Note below the auto-assigned groups in the form for a user."
+    },
+    "New peers of this user no longer join %lld groups: %@." : {
+      "comment" : "In the question before a user is saved. The first placeholder is a number, the second the names of the groups.",
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "New peers of this user no longer join %1$lld group: %2$@."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "New peers of this user no longer join %1$lld groups: %2$@."
+                }
+              }
+            }
+          }
+        }
+      }
     },
     "No access token was created" : {
       "comment" : "Error title after a browser login. The step to paste a token follows."
@@ -806,6 +1017,9 @@
     "No other peer" : {
       "comment" : "In place of a list. A peer may not connect to any other peer."
     },
+    "No peer belongs to this user." : {
+      "comment" : "On the page of a user and in the question before they are blocked or deleted."
+    },
     "No peer is in this group." : {
       "comment" : "On the page of a group and in the question before it is deleted."
     },
@@ -823,6 +1037,15 @@
     },
     "No servers yet" : {
       "comment" : "Title of the first screen while no server is saved."
+    },
+    "No user matches" : {
+      "comment" : "In place of the list of users, when the search or the filter finds none."
+    },
+    "No user selected" : {
+      "comment" : "On the iPad, next to the list of users, before one is chosen. 'User' is a NetBird term."
+    },
+    "None" : {
+      "comment" : "In place of the groups of a user who has no auto-assigned ones."
     },
     "Not all groups were changed" : {
       "comment" : "Title of a notice after changing the groups of a peer."
@@ -873,7 +1096,7 @@
       "comment" : "Step 1 of creating an access token, when the user confirmed the server's certificate by its fingerprint in this app. The browser does not know that."
     },
     "One of these peers seems to be the device you are using. You may lose the connection to this server." : {
-      "comment" : "Warning in the question before peers leave a group. The address of one of them is also an address of this iPhone or iPad."
+      "comment" : "Warning in the question before peers leave a group, or before their user is blocked or deleted. The address of one of them is also an address of this iPhone or iPad."
     },
     "One of your server logins expires in one day. Open Carnelian and sign in again." : {
       "comment" : "Text of a notification one day before an access token expires. It must not name the server."
@@ -888,7 +1111,7 @@
       "comment" : "Error title. The user typed an address with http."
     },
     "Only some of your changes were saved" : {
-      "comment" : "Title of a notice after a change to a group."
+      "comment" : "Title of a notice after a change to a user or a group."
     },
     "Only this was saved: %@" : {
       "comment" : "Title of a notice after a change to a peer. The placeholder is one or more new values, like an IP address or 'SSH access: Off'."
@@ -914,6 +1137,9 @@
     "Other servers" : {
       "comment" : "Button below an error. Opens the list of saved servers, where one can also add one."
     },
+    "Owner" : {
+      "comment" : "Role of a NetBird user, as in the dashboard. Do not translate."
+    },
     "Paste a token that you created in the NetBird dashboard." : {
       "comment" : "Text below 'With an access token'."
     },
@@ -922,6 +1148,9 @@
     },
     "Peers" : {
       "comment" : "NetBird term, the devices in the network. Do not translate."
+    },
+    "Peers and users not loaded" : {
+      "comment" : "Title of a notice in the menu. The reason follows. 'Peers' and 'users' are NetBird terms."
     },
     "Peers not loaded" : {
       "comment" : "Title of a notice in the menu. The reason follows. 'Peers' is a NetBird term."
@@ -940,6 +1169,12 @@
     },
     "Redirect refused" : {
       "comment" : "Error title. The server redirected to another address."
+    },
+    "Reject" : {
+      "comment" : "Button that deletes a user who waits for approval."
+    },
+    "Reject %@?" : {
+      "comment" : "Title of a question. The placeholder is the name of a user who waits for approval."
     },
     "Reload" : {
       "comment" : "Button under an error. Loads the current data again, never repeats a change."
@@ -971,8 +1206,25 @@
     "Replaced certificate" : {
       "comment" : "Title of the page that compares a server's confirmed certificate with the current one."
     },
+    "Resend the invitation" : {
+      "comment" : "Button on the page of a user who was invited and has not signed in yet."
+    },
     "Result unknown" : {
       "comment" : "Error title. A change was sent, but no answer came back."
+    },
+    "Role" : {
+      "comment" : "Label of a user's role, and the filter for it."
+    },
+    "Role User" : {
+      "comment" : "Role of a NetBird user, as in the dashboard. Do not translate.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "User"
+          }
+        }
+      }
     },
     "Same fingerprint, trust it" : {
       "comment" : "Button that accepts a certificate after the user compared its fingerprint."
@@ -984,7 +1236,7 @@
       "comment" : "Button that sends confirmed changes to the server."
     },
     "Save the changes to %@?" : {
-      "comment" : "Title of a question. The placeholder is the name of a peer or a group."
+      "comment" : "Title of a question. The placeholder is the name of a peer, a user or a group."
     },
     "Save the name" : {
       "comment" : "Button below the field with a server's name."
@@ -1003,6 +1255,9 @@
     },
     "Search name or address" : {
       "comment" : "In the search field above the peers in the form for a group."
+    },
+    "Search name or email" : {
+      "comment" : "In the search field above the list of users."
     },
     "Search name, address or DNS" : {
       "comment" : "In the search field above the list of peers."
@@ -1031,6 +1286,9 @@
     "Servers" : {
       "comment" : "Heading above the list of saved servers in the app settings."
     },
+    "Service Users" : {
+      "comment" : "The list of users for programs, as in the NetBird dashboard. Do not translate."
+    },
     "Settings" : {
       "comment" : "Heading above the settings of a peer."
     },
@@ -1047,6 +1305,9 @@
       "comment" : "Button that clears the search."
     },
     "Show all peers" : {
+      "comment" : "Button that clears the search and the filter."
+    },
+    "Show all users" : {
       "comment" : "Button that clears the search and the filter."
     },
     "Show the peers" : {
@@ -1094,8 +1355,17 @@
     "Someone deleted it, or your NetBird user may not see it any more." : {
       "comment" : "In place of the page of a peer or a group."
     },
+    "Someone deleted them, or the server sent them in a way that Carnelian cannot read." : {
+      "comment" : "In place of the page of a user."
+    },
+    "Someone deleted them, or your NetBird user may not see them any more." : {
+      "comment" : "In place of the page of a user."
+    },
     "Someone else changed this peer" : {
       "comment" : "Title of a notice. Two people edited the same peer."
+    },
+    "Someone else changed this user" : {
+      "comment" : "Title of a notice. Two people edited the same user."
     },
     "Someone else renamed this group" : {
       "comment" : "Title of a notice. Two people changed the name of the same group."
@@ -1148,10 +1418,10 @@
       "comment" : "Warning title. The server shows another certificate than the one the user confirmed a moment ago."
     },
     "The change may not have been saved completely." : {
-      "comment" : "Title of a notice after a change to a peer or a group."
+      "comment" : "Title of a notice after a change to a peer, a user or a group."
     },
     "The change was saved" : {
-      "comment" : "Title of a note after unlocking the app. A change to a peer or a user worked while the app was locked."
+      "comment" : "Title of a note after a change to a peer or a user worked."
     },
     "The connection dropped before the server answered, so the change may have worked or not." : {
       "comment" : "Notice after a change to a peer without an answer."
@@ -1183,6 +1453,9 @@
     "The group was saved" : {
       "comment" : "Title of a note after unlocking the app. A new group or a change to one was saved while the app was locked. 'Group' is a NetBird term."
     },
+    "The invitation was not sent" : {
+      "comment" : "Error title. The reason follows."
+    },
     "The login was not saved" : {
       "comment" : "Error title. The server accepted the login, but the device did not store it."
     },
@@ -1204,6 +1477,18 @@
     "The peer was not deleted" : {
       "comment" : "Error title. The reason follows."
     },
+    "The peers they already have leave these groups too." : {
+      "comment" : "In the question before a user is saved, after the auto-assigned groups that are removed."
+    },
+    "The peers they already have may leave these groups too. Carnelian could not read how the account is set." : {
+      "comment" : "In the question before a user is saved, after the auto-assigned groups that are removed."
+    },
+    "The peers they already have stay in these groups." : {
+      "comment" : "In the question before a user is saved, after the auto-assigned groups that are removed."
+    },
+    "The server answered in a way Carnelian does not expect. Someone else may have changed this user meanwhile." : {
+      "comment" : "Reason why a change to a user did not work."
+    },
     "The server created a token named “%@”, but the time was over before Carnelian could use it. Delete it in the NetBird dashboard, then try again." : {
       "comment" : "Error advice below 'That took too long', after a browser login. The placeholder is the name of an access token."
     },
@@ -1219,11 +1504,17 @@
     "The server did not confirm %@, and Carnelian could not find out whether it is there. Pull down to load the list again." : {
       "comment" : "Notice above the list of groups. The placeholder is the name of a new group."
     },
+    "The server did not confirm it, so the invitation may have been sent again or not." : {
+      "comment" : "Notice on the page of an invited user."
+    },
     "The server did not confirm the change, so it may have worked or not. Carnelian could not load the group again, so this page may show old values." : {
       "comment" : "Notice on the page of a group after a change or a deletion."
     },
+    "The server did not confirm the change, so it may have worked or not. Carnelian could not load the user again, so this page may show old values." : {
+      "comment" : "Notice on the page of a user after a change or a deletion."
+    },
     "The server did not confirm the change. This page shows what it has now." : {
-      "comment" : "Notice on the page of a group after a change or a deletion."
+      "comment" : "Notice on the page of a user or a group after a change or a deletion."
     },
     "The server did not confirm the new group, and Carnelian could not find out whether it is there. If you save again, Carnelian checks the list first." : {
       "comment" : "Notice in the form for a new group."
@@ -1240,11 +1531,17 @@
     "The server did not delete the access token that Carnelian made for itself." : {
       "comment" : "Reason why a server was not removed."
     },
+    "The server did not find the user, although they are still in the list. Try again." : {
+      "comment" : "Below a title such as 'The user was not blocked'."
+    },
     "The server did not send everything about this group, so Carnelian cannot change it safely. Use the NetBird dashboard." : {
       "comment" : "Notice on the page of a group that can only be shown."
     },
     "The server did not send everything about this peer, so Carnelian cannot change it safely. Use the NetBird dashboard." : {
       "comment" : "Notice on the page of a peer that can only be shown."
+    },
+    "The server did not send everything about this user, so Carnelian cannot change them safely. Use the NetBird dashboard." : {
+      "comment" : "Notice on the page of a user that can only be shown."
     },
     "The server does not accept this login any more, so Carnelian cannot delete its access token with it. It may have expired." : {
       "comment" : "Reason why a server was not removed. An access token cannot delete itself because the server refuses it."
@@ -1261,8 +1558,11 @@
     "The server failed with status %lld. Try again later, or check the server’s logs." : {
       "comment" : "Error advice. The number is an HTTP status code such as 502."
     },
+    "The server found no account to invite, although the user is still in the list. NetBird’s built-in login sends no invitations." : {
+      "comment" : "Below 'The invitation was not sent'."
+    },
     "The server gave this reason:" : {
-      "comment" : "Below 'The group was not deleted'. The server's own words follow."
+      "comment" : "Below a title such as 'The group was not deleted'. The server's own words follow."
     },
     "The server has no such entry. It may have been deleted. Go back and load the list again." : {
       "comment" : "Error advice for a missing entry."
@@ -1285,11 +1585,17 @@
     "The server refused this" : {
       "comment" : "Error title. The server rejected the request."
     },
+    "The server says that it sent the invitation again." : {
+      "comment" : "Notice on the page of an invited user."
+    },
     "The server shows a certificate that this device accepts. There is nothing to do." : {
       "comment" : "Result on the page for a replaced certificate."
     },
     "The server shows another certificate than the one you confirmed. Go on only if you replaced it yourself. Compare the new fingerprint with the one on your server." : {
       "comment" : "Text above the old and the new fingerprint of a certificate."
+    },
+    "The server shows no users." : {
+      "comment" : "In place of the list of users."
     },
     "The server was not removed" : {
       "comment" : "Error title. The server is still in the list."
@@ -1318,14 +1624,41 @@
     "The user was deleted" : {
       "comment" : "Title of a note after unlocking the app. Deleting a user worked while the app was locked. 'User' is a NetBird term."
     },
+    "The user was not approved" : {
+      "comment" : "Error title. The reason follows."
+    },
+    "The user was not blocked" : {
+      "comment" : "Error title. The reason follows."
+    },
+    "The user was not deleted" : {
+      "comment" : "Error title. The reason follows."
+    },
+    "The user was not rejected" : {
+      "comment" : "Error title. The reason follows."
+    },
+    "The user was not unblocked" : {
+      "comment" : "Error title. The reason follows."
+    },
+    "Their role changes from %@ to %@, so they may see and change less in NetBird than before." : {
+      "comment" : "In the question before a user is saved. The placeholders are roles, for example Admin and Auditor."
+    },
     "There are no groups in this network yet." : {
       "comment" : "In place of the list of groups. 'Group' is a NetBird term."
     },
     "There are no peers in this network yet." : {
       "comment" : "In place of the list of peers. 'Peer' is a NetBird term."
     },
+    "There are no service users in this network yet." : {
+      "comment" : "In place of the list of service users. They are for programs, not for people."
+    },
+    "There is no group to choose." : {
+      "comment" : "In the form for a user, in place of the groups. The group All cannot be chosen there."
+    },
     "This command shows the fingerprint on your server. Put in the name of your certificate file:" : {
       "comment" : "Text above a command line for the user's own server."
+    },
+    "This deletes the user. If their login still works, they may come back and wait for approval again." : {
+      "comment" : "Text of the question before a user who waits for approval is rejected."
     },
     "This device also forgets the login for the earlier address %@. The access token of that login stays valid there until it expires or you delete it in the NetBird dashboard." : {
       "comment" : "In the question before removing a server whose address has changed. The placeholder is the address it had before."
@@ -1442,7 +1775,7 @@
       "comment" : "The placeholder is a date."
     },
     "This page shows what the server has now." : {
-      "comment" : "Notice on the page of a group, after a change that was only saved in part."
+      "comment" : "Notice on the page of a user or a group, after a change that was only saved in part."
     },
     "This peer did not join: %@." : {
       "comment" : "Notice after changing the groups of a peer. The placeholder is one or more names of groups."
@@ -1477,6 +1810,18 @@
     "This token cannot be used here" : {
       "comment" : "Error title. The server knows the pasted access token but does not say whose it is."
     },
+    "This user has changed meanwhile. The page shows how they are now." : {
+      "comment" : "Only spoken by VoiceOver, when a button is gone after a tap on it."
+    },
+    "This user has the auto-assigned group All, and Carnelian leaves it as it is. The server may refuse every change to the user because of it." : {
+      "comment" : "Notice in the form for a user. 'All' is the name of a NetBird group, do not translate it."
+    },
+    "This user is gone" : {
+      "comment" : "In place of a user's page. They are not on the server any more."
+    },
+    "This worked" : {
+      "comment" : "Title of a note after unlocking the app. A change to a user or a repeated invitation went through while the app was locked."
+    },
     "Trust the new certificate" : {
       "comment" : "Button that replaces the confirmed certificate."
     },
@@ -1498,6 +1843,12 @@
     "Turn iCloud sync on" : {
       "comment" : "Button that syncs the list of servers through iCloud."
     },
+    "Unblock %@?" : {
+      "comment" : "Title of a question. The placeholder is the name of a user."
+    },
+    "Unblock user" : {
+      "comment" : "Button that gives a blocked user their access back. 'User' is a NetBird term."
+    },
     "Under Access Tokens, create a token just for this app. Give it a number of days until it expires, for example 90." : {
       "comment" : "Step 3 of creating an access token. 'Access Tokens' is the name in the NetBird dashboard, keep it in English."
     },
@@ -1505,7 +1856,7 @@
       "comment" : "Error title. The answer could not be read."
     },
     "Unknown" : {
-      "comment" : "State of a peer when the server does not say whether it is online."
+      "comment" : "State of a peer or a user when the server does not tell it."
     },
     "Unlock" : {
       "comment" : "Button on the lock screen. Asks for Face ID, Touch ID or the passcode."
@@ -1531,8 +1882,14 @@
     "Users" : {
       "comment" : "Menu row, as in the NetBird dashboard. Do not translate."
     },
+    "Users not loaded" : {
+      "comment" : "Title of a notice. The reason follows. 'Users' is a NetBird term."
+    },
     "Valid until" : {
       "comment" : "Heading above the date a certificate ends."
+    },
+    "Waiting for approval" : {
+      "comment" : "State of a user who needs somebody to let them in, and the filter for it."
     },
     "Warning" : {
       "comment" : "VoiceOver label of the warning symbol in a confirmation."
@@ -1574,6 +1931,9 @@
     },
     "You can still remove %@ from this device. If the token was not deleted, it stays valid on the server until it expires or you delete it in the NetBird dashboard." : {
       "comment" : "Text of the question whether to remove a server although the app's access token could not be deleted. The placeholder is the name of the server."
+    },
+    "You cannot change your own role." : {
+      "comment" : "Note below the role in the form for the own user."
     },
     "You will get a reminder in time." : {
       "comment" : "Text after the reminders were set."

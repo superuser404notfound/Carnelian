@@ -22,7 +22,7 @@ struct AreaTests {
     private func areas(_ text: String?) throws -> [Area] { visibleAreas(for: try permissions(text)).flatMap(\.areas) }
 
     @Test func onlyBuiltAreasShow() throws {
-        #expect(try areas(all) == [.peers, .groups])
+        #expect(try areas(all) == [.peers, .users, .groups])
     }
 
     @Test func orderFollowsTheWeb() {
@@ -33,14 +33,14 @@ struct AreaTests {
         #expect(try areas(#"{"modules":{"peers":{"create":true,"read":false,"update":true,"delete":true}}}"#).isEmpty)
     }
 
-    @Test(arguments: [#"{"modules":{}}"#, "{}", #"{"modules":{"users":{"read":true}}}"#])
+    @Test(arguments: [#"{"modules":{}}"#, "{}", #"{"modules":{"policies":{"read":true}}}"#])
     func aMissingModuleIsNotPermitted(_ text: String) throws {
         #expect(try areas(text).isEmpty)
     }
 
     /// An older server. It may still say no to a request.
     @Test func withoutAnyPermissionsTheAreasAreReadOnly() throws {
-        #expect(try areas(nil) == [.peers, .groups])
+        #expect(try areas(nil) == [.peers, .users, .groups])
         #expect(try !permissions(nil).allows(.update, Area.peers.module))
     }
 
@@ -51,22 +51,32 @@ struct AreaTests {
 
 struct NeedsAttentionTests {
     @Test func expiredLoginsNeedAttention() throws {
-        let items = NeedsAttention.items(peers: try peers(
+        let items = NeedsAttention.expired(try peers(
             #""name":"laptop","login_expiration_enabled":true,"login_expired":true"#,
             #""name":"router","login_expiration_enabled":false,"login_expired":true"#,
             #""name":"phone","login_expiration_enabled":true,"login_expired":false"#
         ))
         #expect(items.map(\.name) == ["laptop"])
-        #expect(items.map(\.peerID) == ["p0"])
+        #expect(items.map(\.target) == [.peer("p0")])
+    }
+
+    /// Only this field counts. The status can say "active", and somebody who is blocked waits for nothing.
+    @Test func pendingUsersNeedAttention() throws {
+        let users = try ModelList<User>(raw: json("[\(userText("a", name: "Zoe", isPending: true)),\(userText("b", isBlocked: true)),\(userText("c", name: "Ann", status: "blocked", isPending: true, isBlocked: true)),\(userText("d", status: "invited"))]"))
+        let items = NeedsAttention.waiting(users.items)
+        #expect(items.map(\.name) == ["Ann", "Zoe"])
+        #expect(items.map(\.target) == [.user("c"), .user("a")])
     }
 
     @Test func nothingToDoShowsNoBlock() throws {
-        #expect(NeedsAttention.items(peers: []).isEmpty)
-        #expect(NeedsAttention.items(peers: try peers(#""name":"laptop""#)).isEmpty)
+        #expect(NeedsAttention.expired([]).isEmpty)
+        #expect(NeedsAttention.waiting([]).isEmpty)
+        #expect(NeedsAttention.waiting([try user()]).isEmpty)
+        #expect(NeedsAttention.expired(try peers(#""name":"laptop""#)).isEmpty)
     }
 
     @Test func aPeerWithoutANameShowsItsID() throws {
-        let items = NeedsAttention.items(peers: try peers(#""login_expiration_enabled":true,"login_expired":true"#))
+        let items = NeedsAttention.expired(try peers(#""login_expiration_enabled":true,"login_expired":true"#))
         #expect(items.map(\.name) == ["p0"])
     }
 }

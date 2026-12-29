@@ -226,7 +226,7 @@ struct ConflictSection: View {
     let keepsMine: Bool?
     let choose: (Bool) -> Void
 
-    static let advice = LocalizedStringResource("Choose which value to keep, then save again.", comment: "Text of a notice. Two people edited the same peer or group.")
+    static let advice = LocalizedStringResource("Choose which value to keep, then save again.", comment: "Text of a notice. Two people edited the same peer, user or group.")
 
     var body: some View {
         SettingsSection(title: title) {

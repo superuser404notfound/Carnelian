@@ -189,6 +189,9 @@ struct RecordStoreTests {
         #expect(await late.value)
         #expect(store.list?.items.map(\.id) == ["b"])
         #expect(store.list?.skipped == 1)
+        // A deleted user who signs in again has the same ID, so a list asked for later counts.
+        await store.load()
+        #expect(store.list?.items.map(\.id) == ["a", "b"])
     }
 
     /// SwiftUI cancels a pull when the view is drawn anew. That is not a lost connection.

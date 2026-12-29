@@ -7,6 +7,7 @@ struct MenuView: View {
     let openServers, openSettings: () -> Void
 
     @State private var peers: PeerStore
+    @State private var users: UserStore
     @State private var groups: GroupStore
     @State private var area: Area?
     /// Stays while another area is open.
@@ -14,6 +15,7 @@ struct MenuView: View {
     /// What was opened from the page of the selection, so the way back leads there.
     @State private var path: [MenuSelection] = []
     @State private var filter = PeerFilter()
+    @State private var userFilter = UserFilter()
     @State private var detailPage = DetailPage()
     /// The column to show where only one fits.
     @State private var column = NavigationSplitViewColumn.sidebar
@@ -25,6 +27,7 @@ struct MenuView: View {
         self.openServers = openServers
         self.openSettings = openSettings
         _peers = State(initialValue: PeerStore(session: session))
+        _users = State(initialValue: UserStore(session: session))
         _groups = State(initialValue: GroupStore(session: session))
         _area = State(initialValue: visibleAreas(for: session.user.permissions).first?.areas.first)
     }
@@ -32,8 +35,8 @@ struct MenuView: View {
     var body: some View {
         NavigationSplitView(preferredCompactColumn: $column) {
             MenuList(
-                session: session, peers: peers, groups: groups, selected: width == .compact ? nil : area,
-                openServers: openServers, open: open, openExpired: openExpired
+                session: session, peers: peers, users: users, groups: groups, selected: width == .compact ? nil : area,
+                openServers: openServers, open: open, openExpired: openExpired, openWaiting: openWaiting
             )
             .navigationSplitViewColumnWidth(min: 280, ideal: 320, max: 380)
             .navigationBarTitleDisplayMode(.inline)
@@ -47,11 +50,16 @@ struct MenuView: View {
                         peers: peers, filter: $filter, selected: width == .compact ? nil : selectedPeer,
                         isCovered: width == .compact && column != .content, open: open(peer:)
                     )
+                case .users?:
+                    UsersView(
+                        users: users, filter: $userFilter, selected: width == .compact ? nil : selectedUser,
+                        isCovered: width == .compact && column != .content, open: open(user:)
+                    )
                 case .groups?:
                     GroupsView(
                         groups: groups, peers: peers, session: session, selected: width == .compact ? nil : selectedGroup, open: open(group:)
                     )
-                case .users?, .policies?, .setupKeys?, nil:
+                case .policies?, .setupKeys?, nil:
                     MessageView(symbol: "hand.raised", title: Self.nothingToShow)
                 }
             }
@@ -73,6 +81,7 @@ struct MenuView: View {
         // Not on the menu itself, it would load again on every way back to it.
         .task {
             await peers.load()
+            await users.load()
             await groups.load()
         }
     }
@@ -83,6 +92,10 @@ struct MenuView: View {
         if case .peer(let id)? = selection { id } else { nil }
     }
 
+    private var selectedUser: User.ID? {
+        if case .user(let id)? = selection { id } else { nil }
+    }
+
     private var selectedGroup: NetBirdGroup.ID? {
         if case .group(let id)? = selection { id } else { nil }
     }
@@ -90,8 +103,10 @@ struct MenuView: View {
     /// Next to a list stands only what belongs to it.
     @ViewBuilder private var detail: some View {
         switch (area, selection) {
-        case (.peers?, .peer?), (.groups?, .group?):
+        case (.peers?, .peer?), (.users?, .user?), (.groups?, .group?):
             if let selection { page(selection, isAlone: width == .compact) }
+        case (.users?, _):
+            MessageView(symbol: Area.users.symbol, title: LocalizedStringResource("No user selected", comment: "On the iPad, next to the list of users, before one is chosen. 'User' is a NetBird term."))
         case (.groups?, _):
             MessageView(symbol: Area.groups.symbol, title: LocalizedStringResource("No group selected", comment: "On the iPad, next to the list of groups, before one is chosen. 'Group' is a NetBird term."))
         default:
@@ -109,18 +124,29 @@ struct MenuView: View {
             GroupView(id: id, groups: groups, peers: peers, session: session, isAlone: isAlone, openPeer: { path.append(.peer($0)) }, close: closeDetail)
                 .id(id)
                 .background(Theme.background)
-        case .user:
-            EmptyView()
+        case .user(let id):
+            UserView(id: id, users: users, peers: peers, groups: groups, session: session, isAlone: isAlone, openPeer: { path.append(.peer($0)) }, close: closeDetail)
+                .id(id)
+                .background(Theme.background)
         }
     }
 
     private func open(_ area: Area) {
         self.area = area
         filter = PeerFilter()
+        userFilter = UserFilter()
         path = []
         column = .content
         // A change to a peer can change its groups.
         if area == .groups { Task { await groups.load() } }
+        if area == .users { Task { await users.load() } }
+    }
+
+    /// The list of the users who wait for approval, with one of them open next to it.
+    private func openWaiting(_ id: User.ID?) {
+        open(.users)
+        userFilter.status = .pending
+        if let id { open(user: id) }
     }
 
     /// The list of the peers that have to sign in again, with one of them open next to it.
@@ -143,6 +169,12 @@ struct MenuView: View {
     private func open(peer id: Peer.ID) {
         area = .peers
         selection = .peer(id)
+        path = []
+        column = .detail
+    }
+
+    private func open(user id: User.ID) {
+        selection = .user(id)
         path = []
         column = .detail
     }
@@ -202,24 +234,27 @@ struct SettingsButton: ToolbarContent {
 private struct MenuList: View {
     let session: ServerSession
     let peers: PeerStore
+    let users: UserStore
     let groups: GroupStore
     let selected: Area?
     let openServers: () -> Void
     let open: (Area) -> Void
     let openExpired: (Peer.ID?) -> Void
+    let openWaiting: (User.ID?) -> Void
 
     private static let attentionLimit = 3
 
     private var sections: [AreaSection] { visibleAreas(for: session.user.permissions) }
-    private var attention: [AttentionItem] { NeedsAttention.items(peers: peers.list?.items ?? []) }
+    private var expired: [AttentionItem] { NeedsAttention.expired(peers.list?.items ?? []) }
+    private var waiting: [AttentionItem] { NeedsAttention.waiting(users.list?.items ?? []) }
 
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 20) {
                 header
-                // Without the peers nobody knows what needs attention, so an absent block would say too much.
-                if let problem = peers.problem { NotLoaded(PeersView.notLoaded, problem: problem) }
-                if !attention.isEmpty { attentionBlock }
+                // Without them nobody knows what needs attention, so an absent block would say too much.
+                notLoaded
+                if !waiting.isEmpty || !expired.isEmpty { attentionBlock }
                 ForEach(sections) { section in
                     if let title = section.title {
                         SettingsSection(title: title) { rows(section.areas) }
@@ -235,9 +270,20 @@ private struct MenuList: View {
         }
         .refreshable {
             await peers.load()
+            await users.load()
             await groups.load()
         }
         .background(Theme.background)
+    }
+
+    /// Usually both fail for the same reason, and that is said once.
+    @ViewBuilder private var notLoaded: some View {
+        if let problem = peers.problem, problem == users.problem {
+            NotLoaded(LocalizedStringResource("Peers and users not loaded", comment: "Title of a notice in the menu. The reason follows. 'Peers' and 'users' are NetBird terms."), problem: problem)
+        } else {
+            if let problem = peers.problem { NotLoaded(PeersView.notLoaded, problem: problem) }
+            if let problem = users.problem { NotLoaded(UsersView.notLoaded, problem: problem) }
+        }
     }
 
     private var header: some View {
@@ -274,23 +320,33 @@ private struct MenuList: View {
     private var attentionBlock: some View {
         SettingsSection(title: LocalizedStringResource("Needs attention", comment: "Heading in the menu above things that wait for a decision.")) {
             Card {
-                let items = attention
-                ForEach(items.prefix(Self.attentionLimit)) { item in
-                    if item != items.first { RowSeparator() }
-                    Button { openExpired(item.peerID) } label: {
-                        NavigationRow(
-                            symbol: "exclamationmark.triangle",
-                            title: Text(name: item.name),
-                            subtitle: Text("Login expired", comment: "State of a peer that has to sign in to the network again.")
-                        )
-                    }
-                    .buttonStyle(.plain)
-                }
-                if items.count > Self.attentionLimit {
-                    RowSeparator()
-                    ActionRow(LocalizedStringResource("\(items.count - Self.attentionLimit) more", comment: "Last row of a shortened list. The placeholder is the number of entries that are left out.")) { openExpired(nil) }
-                }
+                attentionRows(waiting, symbol: "hourglass", subtitle: UserFilter.Status.pending.title, openAll: { openWaiting(nil) })
+                if !waiting.isEmpty, !expired.isEmpty { RowSeparator() }
+                attentionRows(expired, symbol: "exclamationmark.triangle", subtitle: PeerFilter.Status.loginExpired.title, openAll: { openExpired(nil) })
             }
+        }
+    }
+
+    /// Each kind is shortened by itself, because its last row leads to its own list.
+    @ViewBuilder private func attentionRows(_ items: [AttentionItem], symbol: String, subtitle: LocalizedStringResource, openAll: @escaping () -> Void) -> some View {
+        ForEach(items.prefix(Self.attentionLimit)) { item in
+            if item != items.first { RowSeparator() }
+            Button { open(item) } label: {
+                NavigationRow(symbol: symbol, title: Text(name: item.name), subtitle: Text(plain: subtitle))
+            }
+            .buttonStyle(.plain)
+        }
+        if items.count > Self.attentionLimit {
+            RowSeparator()
+            ActionRow(LocalizedStringResource("\(items.count - Self.attentionLimit) more", comment: "Last row of a shortened list. The placeholder is the number of entries that are left out."), action: openAll)
+        }
+    }
+
+    private func open(_ item: AttentionItem) {
+        switch item.target {
+        case .user(let id): openWaiting(id)
+        case .peer(let id): openExpired(id)
+        case .group: break
         }
     }
 
@@ -309,6 +365,7 @@ private struct MenuList: View {
 
     private func count(_ area: Area) -> Text? {
         // An old number could be wrong, and only the list says that it is old.
+        if area == .users, users.problem == nil, let list = users.list { return Text(verbatim: UserListModel(list: list).count(of: .people).formatted()) }
         if area == .groups, groups.problem == nil, let list = groups.list?.items { return Text(verbatim: list.count.formatted()) }
         guard area == .peers, let list = peers.list?.items else { return nil }
         let online = list.count { $0.isConnected == true }

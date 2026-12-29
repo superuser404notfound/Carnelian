@@ -19,6 +19,16 @@ private func everyPrint(of value: Any) -> String {
 
 // MARK: - Models
 
+@Test func onlyAWholeUserIsEditable() throws {
+    let whole = try #require(User(raw: json(#"{"id":"u","role":"user","auto_groups":[],"is_blocked":false}"#)))
+    #expect(whole.isEditable)
+    for field in ["role", "auto_groups", "is_blocked"] {
+        guard case .object(var raw) = whole.raw else { return }
+        raw[field] = nil
+        #expect(try #require(User(raw: .object(raw))).isEditable == false)
+    }
+}
+
 @Test func readsTheRecordedUsers() throws {
     let list: ModelList<User> = try fixture("users")
     #expect(list.skipped == 0)

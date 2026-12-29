@@ -1,0 +1,414 @@
+import Foundation
+import NetBirdKit
+import SwiftUI
+import Testing
+@testable import Carnelian
+
+@Suite(.timeLimit(.minutes(1)))
+struct UserEditTests {
+    private let put = "PUT /api/users/u-kim"
+
+    /// Kim, still in the group lab.
+    private func kim(_ role: String, _ groups: [String] = ["g-lab"]) -> String { userText(role: role, groups: groups) }
+
+    // MARK: Questions
+
+    @Test func aLowerRoleAsks() async throws {
+        let scene = try await UserScene()
+        scene.show(meText, kim("admin"))
+        let (form, _) = try await scene.form()
+        for role in ["network_admin", "auditor", "user"] {
+            form.role = role
+            let warning = try #require(form.warning())
+            #expect(text(warning.title) == "Save the changes to Kim?")
+            #expect(text(warning.consequence) == "Their role changes from Admin to \(text(UserRole.title(role))), so they may see and change less in NetBird than before.")
+        }
+        form.role = "admin"
+        #expect(form.warning() == nil)
+        #expect(!form.canSave)
+    }
+
+    @Test func aHigherRoleDoesNotAsk() async throws {
+        let scene = try await UserScene()
+        let (form, _) = try await scene.form()
+        form.role = "admin"
+        form.autoGroupIDs = ["g-lab", "g-servers"]
+        #expect(form.warning() == nil)
+        #expect(form.canSave)
+    }
+
+    @Test func givingAwayOwnershipAsks() async throws {
+        let scene = try await UserScene()
+        scene.show(meText, kim("admin"))
+        let (form, _) = try await scene.form()
+        #expect(form.roles.first == "owner")
+        form.role = "owner"
+        #expect(text(try #require(form.warning()).consequence) == "Kim becomes the owner of this network, and you become an admin. Only the new owner can give the role back to you.")
+        #expect(scene.writes.isEmpty)
+    }
+
+    enum Setting: CaseIterable { case moves, stays, unreadable, forbidden }
+
+    @Test(arguments: Setting.allCases) func removingGroupsAsks(_ setting: Setting) async throws {
+        let scene = try await UserScene(readsAccount: setting != .forbidden)
+        scene.account(movesPeers: setting == .moves)
+        if setting == .unreadable { scene.server.answer("GET /api/accounts", 500) }
+        let (form, _) = try await scene.form()
+        #expect(scene.server.lines.contains("GET /api/accounts") == (setting != .forbidden))
+        form.autoGroupIDs = ["g-servers"]
+        let end = switch setting {
+        case .moves: "The peers they already have leave these groups too."
+        case .stays: "The peers they already have stay in these groups."
+        case .unreadable, .forbidden: "The peers they already have may leave these groups too. Carnelian could not read how the account is set."
+        }
+        #expect(text(try #require(form.warning()).consequence) == "New peers of this user no longer join 1 group: lab.\n\n\(end)")
+        form.autoGroupIDs = ["g-lab", "g-servers"]
+        #expect(form.warning() == nil)
+    }
+
+    // MARK: What the form offers
+
+    @Test func anUnknownRoleStays() async throws {
+        let scene = try await UserScene()
+        scene.show(meText, kim("king"))
+        let (form, _) = try await scene.form()
+        #expect(form.roles == ["king", "owner", "admin", "network_admin", "auditor", "user"])
+        #expect(!form.hasChanges)
+        scene.server.answer(put, 200, kim("king", ["g-lab", "g-servers"]))
+        form.autoGroupIDs = ["g-lab", "g-servers"]
+        await form.save()
+        #expect(try scene.body(put) == json(#"{"role":"king","auto_groups":["g-lab","g-servers"],"is_blocked":false}"#))
+        #expect(form.report?.isDone == true)
+    }
+
+    @Test func theOwnRoleIsNotOffered() async throws {
+        let scene = try await UserScene()
+        let (form, _) = try await scene.form("user-one")
+        #expect(form.roles.isEmpty)
+        #expect(form.isOwnUser)
+        form.role = "user"
+        #expect(!form.hasChanges)
+        // Without the own entry nobody knows whether it is the own role.
+        scene.show(userText(groups: ["g-lab"]))
+        #expect(try await scene.form().0.roles.isEmpty)
+        #expect(try await !scene.form().0.isOwnUser)
+    }
+
+    /// The server would refuse All, so nobody can choose it. What is there already stays.
+    @Test func allAndUnknownGroupsStay() async throws {
+        let scene = try await UserScene()
+        scene.show(meText, kim("user", ["g-All", "g-lab", "g-old"]))
+        let (form, _) = try await scene.form()
+        #expect(form.groups?.map(\.id) == ["g-lab", "g-servers"])
+        #expect(form.keepsAll)
+        #expect(form.unknownGroupCount == 1)
+        scene.server.answer(put, 200, kim("user", ["g-All", "g-servers", "g-old"]))
+        form.autoGroupIDs.subtract(["g-lab"])
+        form.autoGroupIDs.insert("g-servers")
+        await form.save()
+        #expect(try scene.body(put)["auto_groups"] == .array(["g-All", "g-old", "g-servers"].map(JSONValue.string)))
+    }
+
+    @Test func withoutTheGroupsOnlyTheRoleCanBeChanged() async throws {
+        let scene = try await UserScene()
+        scene.server.answer("GET /api/groups", 500)
+        let (form, _) = try await scene.form()
+        #expect(form.groups == nil)
+        #expect(form.groupsProblem == .serverFailure(status: 500))
+        // The role can still be changed, and the groups go back as they are.
+        scene.server.answer(put, 200, kim("auditor"))
+        form.role = "auditor"
+        await form.save()
+        #expect(try scene.body(put)["auto_groups"] == .array([.string("g-lab")]))
+    }
+
+    @Test func aWaitingUserHasNoForm() async throws {
+        let scene = try await UserScene()
+        scene.show(meText, userText(isPending: true))
+        let page = scene.page()
+        await page.edit()
+        #expect(page.editing == nil)
+    }
+
+    // MARK: Saving
+
+    @Test func savingLoadsUsersAndPeersAgain() async throws {
+        let scene = try await UserScene()
+        let (form, page) = try await scene.form()
+        scene.server.answer(put, 200, kim("auditor"))
+        form.role = "auditor"
+        let before = scene.server.lines.count { $0 == "GET /api/peers" }
+        await form.save()
+        #expect(form.report == UserSaveReport(result: .saved, isReloaded: true))
+        #expect(scene.server.lines.count { $0 == "GET /api/peers" } == before + 1)
+        page.finishEditing()
+        #expect(page.report == nil)
+        await form.save()
+        #expect(scene.writes.count == 1)
+    }
+
+    @Test func aRefusalKeepsTheForm() async throws {
+        let scene = try await UserScene()
+        let (form, page) = try await scene.form()
+        scene.server.answer(put, 422, #"{"message":"invalid user role"}"#)
+        form.role = "auditor"
+        for attempt in 1...2 {
+            await form.save()
+            #expect(form.problem == .rejected(message: "invalid user role"))
+            #expect(form.saved == .nothing)
+            #expect(text(form.noticeTitle) == "Nothing was saved")
+            #expect(form.report == nil)
+            #expect(form.canSave)
+            #expect((form.attemptCount, form.noticeCount) == (attempt, attempt))
+        }
+        page.finishEditing()
+        #expect(page.report == nil)
+    }
+
+    /// `save` loads the user before it writes. If that fails, nothing was changed.
+    @Test func aFailedLookBeforeTheWriteSavedNothing() async throws {
+        let scene = try await UserScene()
+        let (form, _) = try await scene.form()
+        scene.server.answer("GET /api/users", 500)
+        form.role = "auditor"
+        await form.save()
+        #expect(scene.writes.isEmpty)
+        #expect(form.saved == .nothing)
+        #expect(form.problem == .serverFailure(status: 500))
+    }
+
+    /// The server can fail after it saved.
+    @Test func aFailureThatSavedEverythingEndsTheForm() async throws {
+        let scene = try await UserScene()
+        let (form, _) = try await scene.form()
+        scene.server.answer(put, 500)
+        scene.show(meText, kim("auditor"), onceSent: put)
+        form.role = "auditor"
+        await form.save()
+        #expect(form.report?.isDone == true)
+        #expect(form.problem == nil)
+    }
+
+    @Test(arguments: [true, false]) func aLostAnswerIsNotCalledSaved(_ isReloaded: Bool) async throws {
+        let scene = try await UserScene()
+        let (form, page) = try await scene.form()
+        scene.server.fail(put, URLError(.networkConnectionLost))
+        if !isReloaded { scene.server.answer("GET /api/users", 500, onceSent: put) }
+        form.role = "auditor"
+        await form.save()
+        #expect(form.report?.isDone == false)
+        page.finishEditing()
+        let report = try #require(page.report)
+        #expect(report == UserSaveReport(result: .unknown, isReloaded: isReloaded))
+        #expect(report.sentences.map(text).contains { $0.contains("old values") } == !isReloaded)
+        #expect(!report.sentences.map(text).joined().contains("saved"))
+        #expect(scene.writes.count == 1)
+        guard !isReloaded else { return }
+        // No form with values that may be old.
+        await page.edit()
+        #expect(page.editing == nil)
+        #expect(page.report != nil)
+        scene.show(meText, kim("auditor"))
+        await page.edit()
+        #expect(page.editing?.role == "auditor")
+        #expect(page.report == nil)
+    }
+
+    /// Refused, and then the list is away. Nobody has seen what the server has.
+    private func saveIntoTheUnknown(_ scene: UserScene, _ form: UserEditModel, _ change: (UserEditModel) -> Void) async {
+        scene.server.answer(put, 422, #"{"message":"no"}"#)
+        scene.server.answer("GET /api/users", 500, onceSent: put)
+        change(form)
+        await form.save()
+        #expect(form.saved == .unknown)
+        #expect(text(form.noticeTitle) == "The change may not have been saved completely.")
+    }
+
+    /// The first role was saved after all, the second one was not. What is on the server has to be said, also after Cancel.
+    @Test(arguments: [true, false]) func anEarlierSaveIsNotForgotten(_ isListBack: Bool) async throws {
+        let scene = try await UserScene()
+        let (form, page) = try await scene.form()
+        await saveIntoTheUnknown(scene, form) { $0.role = "auditor" }
+
+        scene.show(meText, kim("auditor"))
+        scene.server.fail(put, URLError(.cannotConnectToHost))
+        if !isListBack { scene.server.answer("GET /api/users", 500, onceSent: put) }
+        form.role = "admin"
+        await form.save()
+        #expect(scene.writes.count == 2)
+        #expect(form.problem == .unreachable)
+        #expect(text(form.noticeTitle) == "Only some of your changes were saved")
+
+        page.finishEditing()
+        let report = try #require(page.report)
+        #expect(report == UserSaveReport(result: .inPart, isReloaded: isListBack))
+        #expect(report.sentences.map(text).contains { $0.contains("old values") } == !isListBack)
+    }
+
+    /// Saved, taken back without a clear answer, and then an attempt that never arrives.
+    @Test func aRoleThatWasTakenBackDoesNotStayOnThePage() async throws {
+        let scene = try await UserScene()
+        let (form, page) = try await scene.form()
+        await saveIntoTheUnknown(scene, form) { $0.role = "auditor" }
+        // Found out, but the new groups are refused.
+        scene.show(meText, kim("auditor"))
+        scene.server.answer(put, 422, #"{"message":"no"}"#)
+        form.autoGroupIDs = ["g-lab", "g-servers"]
+        await form.save()
+        #expect(form.saved == .some)
+        #expect(page.user?.role == "auditor")
+
+        await saveIntoTheUnknown(scene, form) {
+            $0.role = "user"
+            $0.autoGroupIDs = ["g-lab"]
+        }
+        scene.show(meText, kim("user"))
+        scene.server.fail(put, URLError(.cannotConnectToHost))
+        form.role = "admin"
+        await form.save()
+        #expect(form.problem == .unreachable)
+        #expect(form.saved == .nothing)
+        #expect(text(form.noticeTitle) == "Nothing was saved")
+        #expect(page.user?.role == "user")
+        page.finishEditing()
+        #expect(page.report == nil)
+    }
+
+    /// The role was saved after all, so going back takes it away again. The user was not asked about that.
+    @Test func whatIsAChangeOnlyNowIsAsked() async throws {
+        let scene = try await UserScene()
+        let (form, _) = try await scene.form()
+        await saveIntoTheUnknown(scene, form) { $0.role = "admin" }
+        scene.show(meText, kim("admin"))
+        form.role = "user"
+        #expect(form.warning() == nil)
+        #expect(form.canSave)
+        await form.save()
+        #expect(scene.writes.count == 1)
+        #expect(form.problem == nil)
+        #expect(text(form.noticeTitle) == "Only some of your changes were saved")
+        #expect(form.warning() != nil)
+        scene.server.answer(put, 200, kim("user"))
+        await form.save()
+        #expect(scene.writes.count == 2)
+        #expect(form.report?.isDone == true)
+    }
+
+    enum Blur: CaseIterable { case fieldsMissing, entryMissing }
+
+    /// The list came, but it does not say what the user has now.
+    @Test(arguments: Blur.allCases) func aListThatCannotTellIsNoNo(_ blur: Blur) async throws {
+        let scene = try await UserScene()
+        let (form, _) = try await scene.form()
+        scene.server.answer(put, 422, #"{"message":"no"}"#)
+        switch blur {
+        case .fieldsMissing: scene.show(meText, #"{"id":"u-kim","name":"Kim"}"#, onceSent: put)
+        case .entryMissing: scene.show(meText, "5", onceSent: put)
+        }
+        form.role = "auditor"
+        await form.save()
+        #expect(form.saved == .unknown)
+        #expect(form.closingReport == UserSaveReport(result: .unknown, isReloaded: true))
+        // The next attempt looks again, and it was saved.
+        scene.show(meText, kim("auditor"))
+        await form.save()
+        #expect(scene.writes.count == 1)
+        #expect(form.report?.isDone == true)
+    }
+
+    /// Deleted by somebody else, so nothing of the change is left.
+    @Test func aUserWhoIsGoneHasNothingSaved() async throws {
+        let scene = try await UserScene()
+        let (form, page) = try await scene.form()
+        await saveIntoTheUnknown(scene, form) { $0.role = "auditor" }
+        scene.show(meText)
+        await form.save()
+        #expect(scene.writes.count == 1)
+        #expect(form.problem == .notFound)
+        #expect(form.saved == .nothing)
+        #expect(page.user == nil)
+    }
+
+    // MARK: Conflicts
+
+    @Test(arguments: [true, false]) func whatSomebodyElseChangedIsAsked(_ keepsOwn: Bool) async throws {
+        let scene = try await UserScene()
+        let (form, _) = try await scene.form()
+        scene.show(meText, kim("admin", ["g-servers"]))
+        form.role = "auditor"
+        form.autoGroupIDs = []
+        await form.save()
+        #expect(form.conflicts.map(\.field) == ["auto_groups", "role"])
+        #expect(form.hasNotice)
+        #expect(!form.canSave)
+        #expect(scene.writes.isEmpty)
+        form.keepsOwn = ["role": keepsOwn]
+        #expect(!form.canSave)
+        form.keepsOwn = ["role": keepsOwn, "auto_groups": keepsOwn]
+        #expect(form.canSave)
+        form.resolve()
+        #expect(form.role == (keepsOwn ? "auditor" : "admin"))
+        #expect(form.autoGroupIDs == (keepsOwn ? [] : ["g-servers"]))
+        // Compared with what is there now, so it asks about the group of the other person.
+        #expect(form.warning().map { text($0.consequence) }?.contains("servers") == (keepsOwn ? true : nil))
+        scene.server.answer(put, 200, kim("auditor", []))
+        await form.save()
+        #expect(scene.writes.count == (keepsOwn ? 1 : 0))
+        #expect(form.report?.isDone == true)
+    }
+
+    @Test func aConflictStillSaysWhatWasSaved() async throws {
+        let scene = try await UserScene()
+        let (form, _) = try await scene.form()
+        await saveIntoTheUnknown(scene, form) { $0.role = "auditor" }
+        scene.show(meText, kim("auditor"))
+        scene.server.answer(put, 422, #"{"message":"no"}"#)
+        form.autoGroupIDs = ["g-lab", "g-servers"]
+        await form.save()
+        #expect(form.saved == .some)
+        scene.show(meText, kim("admin"))
+        form.role = "network_admin"
+        await form.save()
+        #expect(form.conflicts.map(\.field) == ["role"])
+        #expect(text(form.noticeTitle) == "Only some of your changes were saved")
+    }
+
+    /// Several attempts, and only the first was saved. Nobody may take that for somebody else's change.
+    @Test func theOwnEarlierChangeIsNoConflict() async throws {
+        let scene = try await UserScene()
+        let (form, _) = try await scene.form()
+        await saveIntoTheUnknown(scene, form) { $0.role = "auditor" }
+        // The look before the next attempt fails too.
+        form.role = "admin"
+        await form.save()
+        #expect(form.saved == .unknown)
+        #expect(scene.writes.count == 1)
+        scene.show(meText, kim("auditor"))
+        scene.server.answer(put, 200, kim("admin"))
+        await form.save()
+        #expect(form.conflicts.isEmpty)
+        #expect(form.report?.isDone == true)
+    }
+
+    // MARK: The form itself
+
+    /// The notice is at the top, and "Save" can be tapped from anywhere in the form.
+    @Test func aFailedSaveShowsItsNotice() async throws {
+        let scene = try await UserScene()
+        scene.server.answer(put, 422, #"{"message":"no"}"#)
+        let (form, _) = try await scene.form()
+        form.role = "auditor"
+        let window = try show(UserEditView(model: form) {}.dynamicTypeSize(.accessibility5), height: 400)
+        defer { window.isHidden = true }
+        func fields() -> UIScrollView? { scrollView(in: window) { $0.bounds.height > 0 && $0.contentSize.height > $0.bounds.height } }
+        await wait(atMost: .seconds(15)) { fields() != nil }
+        let page = try #require(fields())
+        for _ in 0..<50 where page.contentOffset.y <= 0 {
+            page.contentOffset.y = page.contentSize.height - page.bounds.height
+            try await Task.sleep(for: .milliseconds(100))
+        }
+        #expect(page.contentOffset.y > 0)
+        await form.save()
+        await wait(atMost: .seconds(15)) { page.contentOffset.y <= -page.adjustedContentInset.top }
+    }
+}

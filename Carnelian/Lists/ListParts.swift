@@ -43,6 +43,60 @@ struct FilterChip<Content: View>: View {
     }
 }
 
+/// The states a list can be filtered by, with their numbers. `more` are filters of another kind, behind them.
+struct StatusFilterBar<Status: Hashable & Sendable, More: View>: View {
+    let all: LocalizedStringResource
+    let statuses: [Status]
+    @Binding var chosen: Status?
+    /// On the iPhone the list already exists behind the menu, and stays behind an open page.
+    let isCovered: Bool
+    let title: (Status) -> LocalizedStringResource
+    /// Nil stands for all.
+    let count: (Status?) -> Int
+    @ViewBuilder let more: More
+    @State private var position = ScrollPosition()
+
+    private static func position(of status: Status?) -> ScrollPosition {
+        // "All" is the start of the bar.
+        guard let status else { return ScrollPosition(edge: .leading) }
+        return ScrollPosition(id: status, anchor: .leading)
+    }
+
+    var body: some View {
+        ScrollView(.horizontal) {
+            HStack(spacing: 8) {
+                chip(all, nil)
+                ForEach(statuses, id: \.self) { status in chip(title(status), status).id(status) }
+                more
+            }
+            .scrollTargetLayout()
+        }
+        .scrollIndicators(.hidden)
+        .scrollClipDisabled()
+        .scrollPosition($position)
+        // The menu can choose a filter that would be off the screen at the start of the bar. SwiftUI loses the scroll
+        // while the list is covered, and still in the moment it comes back.
+        .task(id: isCovered) {
+            try? await Task.sleep(for: .milliseconds(1))
+            if !isCovered, !Task.isCancelled { position = Self.position(of: chosen) }
+        }
+        .onChange(of: chosen) {
+            if !isCovered { withAnimation { position = Self.position(of: chosen) } }
+        }
+    }
+
+    private func chip(_ title: LocalizedStringResource, _ status: Status?) -> some View {
+        Button { chosen = status } label: {
+            FilterChip(isOn: chosen == status) {
+                Text(plain: title)
+                Text(verbatim: count(status).formatted())
+            }
+        }
+        .buttonStyle(.plain)
+        .accessibilityAddTraits(chosen == status ? .isSelected : [])
+    }
+}
+
 /// The search above a list.
 struct SearchField: View {
     let prompt: LocalizedStringResource

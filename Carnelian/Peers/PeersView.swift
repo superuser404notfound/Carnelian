@@ -140,7 +140,7 @@ struct PeerStatusLabel: View {
             switch peer.isConnected {
             case true?: StatusLabel(PeerFilter.Status.online.title, symbol: "circle.fill", tone: .positive)
             case false?: offline
-            case nil: StatusLabel(LocalizedStringResource("Unknown", comment: "State of a peer when the server does not say whether it is online."), symbol: "questionmark.circle", tone: .neutral)
+            case nil: StatusLabel(LocalizedStringResource("Unknown", comment: "State of a peer or a user when the server does not tell it."), symbol: "questionmark.circle", tone: .neutral)
             }
         }
     }
@@ -176,46 +176,12 @@ struct PeerFilterBar: View {
     let model: PeerListModel
     @Binding var filter: PeerFilter
     var isCovered = false
-    @State private var position = ScrollPosition()
-
-    private static func position(of status: PeerFilter.Status?) -> ScrollPosition {
-        // "All" is the start of the bar.
-        guard let status else { return ScrollPosition(edge: .leading) }
-        return ScrollPosition(id: status, anchor: .leading)
-    }
 
     var body: some View {
-        ScrollView(.horizontal) {
-            HStack(spacing: 8) {
-                chip(LocalizedStringResource("All", comment: "Filter that shows every peer. Not the NetBird group of the same name."), nil)
-                ForEach(PeerFilter.Status.allCases, id: \.self) { status in chip(status.title, status).id(status) }
-                groups
-            }
-            .scrollTargetLayout()
-        }
-        .scrollIndicators(.hidden)
-        .scrollClipDisabled()
-        .scrollPosition($position)
-        // The menu can choose a filter that would be off the screen at the start of the bar. SwiftUI loses the scroll
-        // while the list is covered, and still in the moment it comes back.
-        .task(id: isCovered) {
-            try? await Task.sleep(for: .milliseconds(1))
-            if !isCovered, !Task.isCancelled { position = Self.position(of: filter.status) }
-        }
-        .onChange(of: filter.status) {
-            if !isCovered { withAnimation { position = Self.position(of: filter.status) } }
-        }
-    }
-
-    private func chip(_ title: LocalizedStringResource, _ status: PeerFilter.Status?) -> some View {
-        Button { filter.status = status } label: {
-            FilterChip(isOn: filter.status == status) {
-                Text(plain: title)
-                Text(verbatim: model.count(status).formatted())
-            }
-        }
-        .buttonStyle(.plain)
-        .accessibilityAddTraits(filter.status == status ? .isSelected : [])
+        StatusFilterBar(
+            all: LocalizedStringResource("All", comment: "Filter that shows every peer or every user. Not the NetBird group of the same name."),
+            statuses: PeerFilter.Status.allCases, chosen: $filter.status, isCovered: isCovered, title: \.title, count: model.count
+        ) { groups }
     }
 
     @ViewBuilder private var groups: some View {

@@ -94,7 +94,7 @@ struct PeerView: View {
             if rights.changesPeers && peer.isEditable || rights.changesGroups {
                 ToolbarItem(placement: .primaryAction) {
                     Button { Task { await model.edit() } } label: {
-                        Text("Edit", comment: "Button that opens the form for a peer or a group.")
+                        Text("Edit", comment: "Button that opens the form for a peer, a user or a group.")
                     }
                     .disabled(model.isPreparing)
                 }
@@ -171,7 +171,7 @@ struct PeerView: View {
             Row(LocalizedStringResource("NetBird app version", comment: "Label of the version of the NetBird app with a user interface on a peer."), peer.uiVersion),
             Row(LocalizedStringResource("Serial number", comment: "Label of the serial number of a device."), peer.serialNumber),
             Row(LocalizedStringResource("User", comment: "Label of the NetBird user a peer belongs to."), model.userName ?? peer.userID),
-            Row(LocalizedStringResource("Last login", comment: "Label of the time a peer last signed in."), peer.lastLogin),
+            Row(LocalizedStringResource("Last login", comment: "Label of the time a peer or a user last signed in."), peer.lastLogin),
         ])
     }
 

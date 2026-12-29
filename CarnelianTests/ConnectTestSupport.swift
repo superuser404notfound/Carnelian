@@ -40,6 +40,7 @@ nonisolated final class FakeServer: Sendable {
             "GET /api/users/current": (200, userOne),
         ]
         var failures: [String: (error: any Error, after: String?)] = [:]
+        var later: [String: (line: String, status: Int, body: String)] = [:]
         var gates: [String: (gate: Gate, onCancel: @Sendable () -> Void)] = [:]
         var revoked: Set<String> = []
         var sent: [Sent] = []
@@ -51,6 +52,10 @@ nonisolated final class FakeServer: Sendable {
     var lines: [String] { sent.map(\.line) }
     func show(_ certificate: String, isTrusted: Bool = false) { state.withLock { ($0.certificate, $0.isTrusted) = (certificate, isTrusted) } }
     func answer(_ line: String, _ status: Int = 200, _ body: String = "{}") { state.withLock { $0.answers[line] = (status, body) } }
+    /// The answer to `line` from the moment `other` arrives, whatever comes of that one.
+    func answer(_ line: String, _ status: Int = 200, _ body: String = "{}", onceSent other: String) {
+        state.withLock { $0.later[other] = (line, status, body) }
+    }
     /// The answer waits until the gate opens.
     func hold(_ line: String, at gate: Gate, onCancel: @escaping @Sendable () -> Void = {}) {
         state.withLock { $0.gates[line] = (gate, onCancel) }
@@ -94,6 +99,7 @@ nonisolated final class FakeServer: Sendable {
                     body: request.httpBody.map { String(decoding: $0, as: UTF8.self) } ?? "",
                     pin: pin
                 ))
+                if let next = state.later.removeValue(forKey: line) { state.answers[next.line] = (next.status, next.body) }
                 if let failure = state.failures[line], failure.after.map({ other in state.sent.contains { $0.line == other } }) ?? true {
                     throw failure.error
                 }

@@ -19,7 +19,7 @@ enum GroupQuestions {
         }
         sentences.append(LocalizedStringResource("If something still uses the group, for example a route, the server refuses and keeps it.", comment: "In the question before a group is deleted."))
         return ChangeWarning(
-            title: LocalizedStringResource("Delete \(name)?", comment: "Title of a question. The placeholder is the name of a peer or a group."),
+            title: LocalizedStringResource("Delete \(name)?", comment: "Title of a question. The placeholder is the name of a peer, a user or a group."),
             consequence: LocalizedStringResource(paragraphs: sentences),
             selfLockout: nil,
             actionTitle: LocalizedStringResource("Delete group", comment: "Button that deletes a group. 'Group' is a NetBird term."),
@@ -39,9 +39,9 @@ enum GroupQuestions {
             LocalizedStringResource("\(count) active policies use this group: \(names). Other policies may still allow access.", comment: "In the question before peers leave a group. The first placeholder is a number, the second the names of the policies.")
         }
         return ChangeWarning(
-            title: LocalizedStringResource("Save the changes to \(group.displayName.withBreakPoints)?", comment: "Title of a question. The placeholder is the name of a peer or a group."),
+            title: LocalizedStringResource("Save the changes to \(group.displayName.withBreakPoints)?", comment: "Title of a question. The placeholder is the name of a peer, a user or a group."),
             consequence: LocalizedStringResource(paragraphs: sentences),
-            selfLockout: isThisDevice ? LocalizedStringResource("One of these peers seems to be the device you are using. You may lose the connection to this server.", comment: "Warning in the question before peers leave a group. The address of one of them is also an address of this iPhone or iPad.") : nil,
+            selfLockout: isThisDevice ? PeerQuestions.lockoutOfOne : nil,
             actionTitle: LocalizedStringResource("Save changes", comment: "Button that sends confirmed changes to the server."),
             perform: perform
         )
