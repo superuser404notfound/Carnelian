@@ -2,6 +2,7 @@ import Foundation
 import NetBirdKit
 import Synchronization
 import Testing
+import UIKit
 @testable import Carnelian
 
 @Suite(.timeLimit(.minutes(1)))
@@ -140,6 +141,113 @@ struct ConfirmedChangesTests {
         #expect(scene.app.changes.note == ConfirmedChanges.Note(change: .peerDeletion, isDone: works))
         #expect(scene.app.background.began == 1)
         #expect(scene.app.background.open.isEmpty)
+    }
+
+    // MARK: The end comes in the background, the lock only on the return
+
+    /// The app as iOS drives it, with the default delay of one minute.
+    private final class Trip {
+        private let center = NotificationCenter()
+        private let scene: PeerScene
+        private let window: UIWindowScene
+        private let shield: PrivacyShield
+
+        init(_ scene: PeerScene) throws {
+            self.scene = scene
+            window = try #require(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first)
+            shield = PrivacyShield(model: scene.model, center: center)
+            center.post(name: UIScene.willConnectNotification, object: window)
+            center.post(name: UIScene.didActivateNotification, object: window)
+        }
+
+        isolated deinit { center.post(name: UIScene.didDisconnectNotification, object: window) }
+
+        func cover() { center.post(name: UIScene.willDeactivateNotification, object: window) }
+        func uncover() { center.post(name: UIScene.didActivateNotification, object: window) }
+
+        func leave() {
+            cover()
+            center.post(name: UIApplication.didEnterBackgroundNotification, object: nil)
+        }
+
+        func comeBack(after duration: Duration) {
+            scene.app.wait(duration)
+            center.post(name: UIApplication.willEnterForegroundNotification, object: nil)
+            uncover()
+        }
+    }
+
+    @Test func aSaveThatEndedInTheBackgroundIsNotedIfTheReturnLocks() async throws {
+        let scene = try await PeerScene()
+        let form = try await editing(scene)
+        let trip = try Trip(scene)
+        await save(form, scene, until: "PUT /api/peers/p1") { trip.leave() }
+        #expect(form.report?.isEmpty == true)
+        #expect(!scene.model.phase.isLocked)
+        #expect(scene.app.changes.note == nil)
+        scene.app.authenticator.outcome = .cancelled
+        trip.comeBack(after: .seconds(60))
+        #expect(scene.model.phase.isLocked)
+        #expect(scene.app.changes.note == ConfirmedChanges.Note(change: .peer, isDone: true))
+    }
+
+    /// The page is still there and shows it. A lock later on is none of its business.
+    @Test func aSaveThatEndedInTheBackgroundNeedsNoNoteOnAnOpenPage() async throws {
+        let scene = try await PeerScene()
+        let form = try await editing(scene)
+        let trip = try Trip(scene)
+        await save(form, scene, until: "PUT /api/peers/p1") { trip.leave() }
+        trip.comeBack(after: .seconds(30))
+        #expect(!scene.model.phase.isLocked)
+        #expect(scene.app.changes.note == nil)
+        scene.app.authenticator.outcome = .cancelled
+        trip.leave()
+        trip.comeBack(after: .seconds(60))
+        #expect(scene.model.phase.isLocked)
+        #expect(scene.app.changes.note == nil)
+    }
+
+    @Test func aSaveThatEndedInFrontNeedsNoNoteAfterALock() async throws {
+        let scene = try await PeerScene()
+        let form = try await editing(scene)
+        let trip = try Trip(scene)
+        await form.save()
+        scene.app.authenticator.outcome = .cancelled
+        trip.leave()
+        trip.comeBack(after: .seconds(60))
+        #expect(scene.model.phase.isLocked)
+        #expect(scene.app.changes.note == nil)
+    }
+
+    /// In the app switcher the shield is over the page, although the app is not in the background yet.
+    @Test func aSaveThatEndedUnderTheShieldWasNotSeen() async throws {
+        let scene = try await PeerScene()
+        let form = try await editing(scene)
+        let trip = try Trip(scene)
+        await save(form, scene, until: "PUT /api/peers/p1") { trip.cover() }
+        scene.app.authenticator.outcome = .cancelled
+        trip.leave()
+        trip.comeBack(after: .seconds(60))
+        #expect(scene.app.changes.note == ConfirmedChanges.Note(change: .peer, isDone: true))
+    }
+
+    @Test(arguments: [true, false], [true, false]) func aDeletionThatEndedInTheBackground(_ works: Bool, _ locks: Bool) async throws {
+        let scene = try await PeerScene()
+        scene.server.answer("DELETE /api/peers/p1", works ? 200 : 502, "{}")
+        let (page, _) = try await scene.page()
+        let warning = try #require(await page.deleteWarning())
+        let trip = try Trip(scene)
+        let gate = Gate()
+        gate.close()
+        scene.server.hold("DELETE /api/peers/p1", at: gate)
+        let run = try #require(warning.run.start(warning.perform) {})
+        await gate.waitForArrival()
+        trip.leave()
+        gate.open()
+        await run.value
+        scene.app.authenticator.outcome = .cancelled
+        trip.comeBack(after: .seconds(locks ? 60 : 30))
+        #expect(scene.app.changes.note == (locks ? ConfirmedChanges.Note(change: .peerDeletion, isDone: works) : nil))
     }
 
     // MARK: New logins

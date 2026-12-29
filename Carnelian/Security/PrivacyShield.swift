@@ -85,6 +85,8 @@ final class PrivacyShield: NSObject {
         guard let scene = notification.object as? UIWindowScene else { return }
         covers[ObjectIdentifier(scene)]?.isActive = isActive
         update()
+        // After the lock was decided, so it is known whether the page stays.
+        model.changes.isOnScreen = covers.values.contains(where: \.isActive)
     }
 
     private func update() {

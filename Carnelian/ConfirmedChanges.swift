@@ -27,7 +27,7 @@ struct SystemBackgroundTime: BackgroundTime {
         case peer, peerDeletion
     }
 
-    /// About a change whose page was gone before it ended. Says nothing about the peer or the server, because it stays
+    /// About a change whose page was gone before the user could see how it ended. Says nothing about the peer or the server, because it stays
     /// in memory while the app is locked.
     struct Note: Equatable {
         let change: Change
@@ -36,6 +36,18 @@ struct SystemBackgroundTime: BackgroundTime {
     }
 
     private(set) var note: Note?
+
+    /// False while the shield covers the app, in the background and in the app switcher. A change can end meanwhile,
+    /// and the lock that takes its page away comes only on the return.
+    @ObservationIgnored var isOnScreen = true {
+        didSet {
+            guard isOnScreen, let (result, isShown) = unseen else { return }
+            unseen = nil
+            // If the page is still there, the user sees it now.
+            if !isShown() { note = result }
+        }
+    }
+    @ObservationIgnored private var unseen: (note: Note, isShown: () -> Bool)?
 
     @ObservationIgnored private let background: any BackgroundTime
     @ObservationIgnored private let now: @Sendable () -> ContinuousClock.Instant
@@ -52,10 +64,11 @@ struct SystemBackgroundTime: BackgroundTime {
         return try await body(WriteDeadline(now() + Self.limit, now: now))
     }
 
-    /// `body` returns whether everything worked as wanted. `isShown` is asked at the end, whether the page is still there.
-    func run(_ change: Change, isShown: () -> Bool, _ body: (WriteDeadline) async -> Bool) async {
-        let isDone = await run(body)
-        if !isShown() { note = Note(change: change, isDone: isDone) }
+    /// `body` returns whether everything worked as wanted. `isShown` says whether the page is still there. It is asked
+    /// at the end, or later if nobody could see the page then.
+    func run(_ change: Change, isShown: @escaping () -> Bool, _ body: (WriteDeadline) async -> Bool) async {
+        let result = Note(change: change, isDone: await run(body))
+        if !isShown() { note = result } else if !isOnScreen { unseen = (result, isShown) }
     }
 
     func forgetNote() { note = nil }
