@@ -15,6 +15,9 @@ public struct Resource: Identifiable, Hashable, Sendable {
 
 /// Not called `Group`, which would clash with SwiftUI.
 public struct NetBirdGroup: RawModel {
+    /// The server knows its group of all peers only by this name.
+    static let nameOfAll = "All"
+
     public let id: String
     public let raw: JSONValue
 
@@ -26,7 +29,7 @@ public struct NetBirdGroup: RawModel {
 
     public var name: String? { raw["name"]?.string }
     public var issued: String? { raw["issued"]?.string }
-    public var isAll: Bool { name == "All" }
+    public var isAll: Bool { name == Self.nameOfAll }
     /// Nil when unknown.
     public var peerIDs: [String]? { raw["peers"]?.list(\.id) }
     /// Nil also when the group may have members that the answer does not show.

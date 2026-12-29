@@ -3,54 +3,6 @@ import NetBirdKit
 import Synchronization
 import Testing
 
-/// Answers in the given order, so a request too many fails the test.
-private actor ScriptedTransport: HTTPTransport {
-    enum Answer {
-        case ok(String)
-        case status(Int)
-        case failure(URLError.Code)
-        case refused(APIError)
-    }
-
-    private(set) var requests: [URLRequest] = []
-    private var answers: [Answer]
-
-    /// Told the number of each request while it is under way.
-    private let onRequest: @Sendable (Int) -> Void
-
-    init(_ answers: [Answer], onRequest: @escaping @Sendable (Int) -> Void = { _ in }) {
-        self.answers = answers
-        self.onRequest = onRequest
-    }
-
-    func send(_ request: URLRequest) async throws -> (Data, HTTPURLResponse) {
-        requests.append(request)
-        onRequest(requests.count)
-        guard !answers.isEmpty else {
-            Issue.record("Unexpected \(request.httpMethod ?? "") \(request.url?.path() ?? "")")
-            throw URLError(.cannotConnectToHost)
-        }
-        switch answers.removeFirst() {
-        case .ok(let body): return (Data(body.utf8), response(request, 200))
-        case .status(let status): return (Data(), response(request, status))
-        case .failure(let code): throw URLError(code)
-        case .refused(let error): throw error
-        }
-    }
-
-    private func response(_ request: URLRequest, _ status: Int) -> HTTPURLResponse {
-        HTTPURLResponse(url: request.url!, statusCode: status, httpVersion: "HTTP/1.1", headerFields: nil)!
-    }
-
-    var log: [String] {
-        requests.map { "\($0.httpMethod ?? "") \($0.url?.path() ?? "")" }
-    }
-
-    var bodies: [JSONValue] {
-        requests.compactMap(\.httpBody).compactMap { try? JSONDecoder().decode(JSONValue.self, from: $0) }
-    }
-}
-
 private func repository(_ transport: ScriptedTransport, isReadOnly: Bool = false) throws -> PeerRepository {
     PeerRepository(client: APIClient(
         address: try ServerAddress(parsing: "nb.example.com"),
@@ -64,15 +16,6 @@ private func json(_ text: String) throws -> JSONValue {
     try JSONDecoder().decode(JSONValue.self, from: Data(text.utf8))
 }
 
-private func failure<T>(_ body: () async throws(APIError) -> T) async -> APIError? {
-    do {
-        _ = try await body()
-        return nil
-    } catch {
-        return error
-    }
-}
-
 private func peerText(_ name: String = "A", id: String = "p1", ssh: String = "false", ip: String = "100.64.0.1") -> String {
     """
     {"id":"\(id)","name":"\(name)","ip":"\(ip)","ipv6":"fd00::1","ssh_enabled":\(ssh),"login_expiration_enabled":true,
@@ -82,12 +25,6 @@ private func peerText(_ name: String = "A", id: String = "p1", ssh: String = "fa
 
 private func original() throws -> Peer {
     try #require(Peer(raw: json(peerText())))
-}
-
-private func groupText(_ id: String, _ peers: [String], name: String = "lab", resources: String = "null") -> String {
-    let members = peers.map { #"{"id":"\#($0)","name":"n"}"# }.joined(separator: ",")
-    let count = resources == "null" ? #","resources_count":0"# : ""
-    return #"{"id":"\#(id)","name":"\#(name)","issued":"api","peers_count":\#(peers.count),"peers":[\#(members)],"resources":\#(resources)\#(count),"x_future":7}"#
 }
 
 private let rename: [String: JSONValue] = ["name": .string("B")]

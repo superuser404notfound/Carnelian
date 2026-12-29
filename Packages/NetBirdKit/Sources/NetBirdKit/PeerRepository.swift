@@ -1,13 +1,3 @@
-public enum SaveOutcome<M: Sendable>: Sendable {
-    case saved(M)
-    /// Nothing was sent. Ask the user, then save again with `overwrite` or drop the edit.
-    case conflict([FieldConflict])
-    /// `current` is what the server had right after, nil when it could not be asked.
-    case outcomeUnknown(current: M?)
-    /// The server got the change and refused it. It may have taken a part all the same.
-    case refused(APIError)
-}
-
 /// Group IDs. A group that already was as wanted is in neither list.
 public struct GroupChangeResult: Equatable, Sendable {
     public let changed: [String]
@@ -189,22 +179,19 @@ public struct PeerRepository: Sendable {
     }
 
     private func setMembership(of peerID: String, in groupID: String, to joins: Bool) async throws(APIError) -> Step {
-        let path = "/api/groups/" + APIClient.pathComponent(groupID)
-        // Loaded right before the PUT, which replaces the whole member list.
+        let path = GroupRepository.path(groupID)
         let group = try await client.get(path)
-        guard group.id == groupID, RequestShape.group.isComplete(group),
-              let members = RequestShape.peerIDs(ofGroup: group)
-        else { return .failed }
-        if members.contains(peerID) == joins { return .alreadyDone }
-        guard group["name"]?.string != "All", var body = RequestShape.group.request(from: group).object
-        else { return .failed }
-
-        let wanted = joins ? members + [peerID] : members.filter { $0 != peerID }
-        body["peers"] = .array(wanted.map(JSONValue.string))
+        guard group.id == groupID else { return .failed }
+        let body: JSONValue
+        switch GroupStep(GroupChange(adding: joins ? [peerID] : [], removing: joins ? [] : [peerID]), on: group) {
+        case .alreadyDone: return .alreadyDone
+        case .impossible: return .failed
+        case .put(let value): body = value
+        }
 
         var answer: JSONValue?
         do {
-            answer = try await client.write(.put, path, body: .object(body))
+            answer = try await client.write(.put, path, body: body)
         } catch {
             guard error == .outcomeUnknown else { throw error }
         }
