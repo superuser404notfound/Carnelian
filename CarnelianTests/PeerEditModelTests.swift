@@ -88,7 +88,6 @@ struct PeerEditTests {
         #expect(model.canSave)
     }
 
-    /// The server's name is not the user's edit, however odd it looks.
     /// The notice is at the top, and "Save" can be tapped from anywhere in the form.
     @Test(arguments: [DynamicTypeSize.large, .accessibility5]) func aFailedSaveShowsItsNotice(_ size: DynamicTypeSize) async throws {
         let scene = try await PeerScene()
@@ -116,6 +115,7 @@ struct PeerEditTests {
         }
     }
 
+    /// The server's name is not the user's edit, however odd it looks.
     @Test func spacesInTheServersNameAreNoEdit() async throws {
         let model = try form(await PeerScene(), peer: peerText(name: " nas "))
         #expect(!model.hasChanges)
@@ -323,6 +323,35 @@ struct PeerEditTests {
         #expect((model.warning() != nil) == isTaken)
         #expect((model.report != nil) == !isTaken)
         #expect(model.canSave == isTaken)
+    }
+
+    /// The first attempt was saved, the second one back to the old address too, and both times nobody could look. What
+    /// saving finds out then is no news, only one more change to ask about. The form must not jump to its top for that.
+    @Test func findingOutTheStateIsNoNotice() async throws {
+        let scene = try await PeerScene()
+        var now: Peer?
+        let model = try form(scene, reload: { now })
+        scene.server.answer("PUT /api/peers/p1", 422, #"{"message":"no"}"#)
+        model.ip = "100.64.0.9"
+        model.name = "cellar"
+        now = try peer(peerText(ip: "100.64.0.9"))
+        await model.save()
+        #expect(model.saved == .only([.ip: .string("100.64.0.9")]))
+        model.ip = "100.64.0.1"
+        scene.show(peerText(ip: "100.64.0.9"))
+        now = nil
+        await model.save()
+        #expect(model.saved == .unknown)
+        #expect((model.attemptCount, model.noticeCount) == (2, 2))
+
+        model.ip = "100.64.0.9"
+        scene.show(peerText())
+        await model.save()
+        #expect(scene.writes.count == 2)
+        #expect(!model.hasNotice)
+        #expect(model.edits["ip"] == .string("100.64.0.9"))
+        // VoiceOver speaks all the same, or the tap would seem to do nothing.
+        #expect((model.attemptCount, model.noticeCount) == (3, 2))
     }
 
     /// Nothing but the address is known to be saved like this, but it is not taken for granted.

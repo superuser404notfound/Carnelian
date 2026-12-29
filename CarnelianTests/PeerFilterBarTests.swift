@@ -60,8 +60,17 @@ struct PeerFilterBarTests {
             choice.filter.status = status
             let window = try await open(choice)
             defer { window.isHidden = true }
-            await wait(atMost: Self.patience) { offset(in: window) ?? 0 > last }
-            last = try #require(offset(in: window))
+            let end = ContinuousClock.now + Self.patience
+            // The first offset that is further right can be one on the way.
+            var seen: CGFloat?
+            var next = last
+            while next <= last || next != seen {
+                try #require(ContinuousClock.now < end)
+                seen = next
+                try await Task.sleep(for: .milliseconds(100))
+                next = offset(in: window) ?? 0
+            }
+            last = next
         }
         #expect(try #require(offset(in: unfiltered)) <= 0)
     }

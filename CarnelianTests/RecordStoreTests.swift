@@ -141,6 +141,24 @@ struct RecordStoreTests {
         #expect(store.list?.items.isEmpty == true)
     }
 
+    /// A list that was asked for before the deletion still has the entry.
+    @Test func aLateAnswerDoesNotBringADeletedEntryBack() async throws {
+        let (store, server) = try await store()
+        server.answer("GET /api/peers", 200, one)
+        await store.load()
+        let gate = Gate()
+        gate.close()
+        server.hold("GET /api/peers", at: gate)
+        let late = Task { await store.load() }
+        await gate.waitForArrival()
+        store.forget("a")
+        #expect(store.list?.items.map(\.id) == ["b"])
+        gate.open()
+        #expect(await late.value)
+        #expect(store.list?.items.map(\.id) == ["b"])
+        #expect(store.list?.skipped == 1)
+    }
+
     /// SwiftUI cancels a pull when the view is drawn anew. That is not a lost connection.
     @Test func aCancelledCallerIsNoFailure() async throws {
         let (store, server) = try await store()

@@ -13,7 +13,7 @@ struct PeerEditView: View {
     var body: some View {
         NavigationStack {
             FormPage(noticeCount: model.noticeCount) {
-                if model.conflicts.isEmpty, model.problem != nil || model.saved != .nothing { problemNotice }
+                if model.conflicts.isEmpty, model.hasNotice { problemNotice }
                 if model.conflicts.isEmpty {
                     if rights.changesPeers { fields }
                     if rights.changesGroups { groups }
@@ -51,7 +51,7 @@ struct PeerEditView: View {
         .confirmChange(item: $warning)
         // The question goes first, it would be left without its page.
         .onChange(of: model.report != nil && warning == nil) { if model.report != nil, warning == nil { finish() } }
-        .onChange(of: model.noticeCount) {
+        .onChange(of: model.attemptCount) {
             var sentences = [model.saved.title]
             if !model.conflicts.isEmpty { sentences = [PeerConflictView.title, model.saved.title, PeerConflictView.advice] }
             if let problem = model.problem { sentences.append(ErrorText(problem).advice) }

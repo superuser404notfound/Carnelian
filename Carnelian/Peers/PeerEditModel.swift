@@ -60,7 +60,10 @@ import Observation
     private(set) var saved = Saved.nothing
     private(set) var isSaving = false
     /// Counts the attempts that left the form open, because two can end the same way.
+    private(set) var attemptCount = 0
+    /// Counts those of them that have something to show.
     private(set) var noticeCount = 0
+    var hasNotice: Bool { problem != nil || !conflicts.isEmpty || saved != .nothing }
     /// Not nil once the form has nothing left to do.
     private(set) var report: PeerSaveReport?
 
@@ -262,7 +265,10 @@ import Observation
             await send(with: repository.limited(by: deadline))
             return report?.isEmpty == true
         }
-        if report == nil { noticeCount += 1 }
+        guard report == nil else { return }
+        attemptCount += 1
+        // Saving can also just find out what the server has, and then the user is asked again.
+        if hasNotice { noticeCount += 1 }
     }
 
     private func send(with repository: PeerRepository) async {
