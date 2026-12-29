@@ -325,6 +325,220 @@ struct SignOutTests {
     }
 }
 
+// MARK: Removing with the token
+
+@Suite(.timeLimit(.minutes(1)))
+struct RemovalTests {
+    private func isListed(_ scene: Scene) -> Bool { scene.model.servers.servers == [scene.home] }
+
+    private var isSynced: (Scene) -> Bool {
+        { scene in
+            scene.base.app.keychain.items.contains {
+                $0[kSecAttrSynchronizable as String] as? Bool == true && $0[kSecAttrService as String] as? String == "de.superuser404.Carnelian.servers"
+            }
+        }
+    }
+
+    /// One of the two answers to the first question.
+    private func answer(_ settings: ServerSettingsModel, everywhere: Bool) async throws {
+        await settings.loadLogin()
+        let question = settings.removeWarning()
+        if everywhere { try await #require(question.alternative).perform() } else { await question.perform() }
+    }
+
+    @Test(arguments: [true, false]) func removingAServerDeletesItsOwnTokenFirst(everywhere: Bool) async throws {
+        let scene = try Scene()
+        await scene.open()
+        try scene.model.setReadOnly(true, for: scene.home)
+        let gate = Gate()
+        gate.close()
+        scene.base.server.hold(deletion, at: gate)
+        let settings = scene.settings()
+        let removal = Task { try await answer(settings, everywhere: everywhere) }
+        await gate.waitForArrival()
+        #expect(isListed(scene))
+        #expect(isSynced(scene))
+        #expect(scene.login == own)
+
+        gate.open()
+        try await removal.value
+        #expect(scene.base.server.sent.last?.line == deletion)
+        #expect(scene.base.server.sent.last?.authorization == "Token nbp_own")
+        #expect(scene.model.phase.text == "noServer")
+        #expect(scene.login == nil)
+        #expect(isSynced(scene) == !everywhere)
+        #expect(settings.problem == nil)
+        #expect(settings.question == nil)
+    }
+
+    @Test func aPastedTokenIsNeverDeleted() async throws {
+        let scene = try Scene(login: secret)
+        await scene.open()
+        let settings = scene.settings()
+        await settings.loadLogin()
+        #expect(text(settings.removeWarning().consequence).contains("The access token you pasted stays valid on the server"))
+        await settings.removeWarning().perform()
+        #expect(!scene.base.server.lines.contains { $0.hasPrefix("DELETE") })
+        #expect(scene.model.phase.text == "noServer")
+        #expect(settings.question == nil)
+    }
+
+    @Test(arguments: [true, false], [401, 403, 500]) func aTokenThatCannotBeDeletedAsksAgain(everywhere: Bool, status: Int) async throws {
+        let scene = try Scene()
+        await scene.open()
+        scene.base.server.answer(deletion, status)
+        let settings = scene.settings()
+        try await answer(settings, everywhere: everywhere)
+        #expect(isListed(scene))
+        #expect(isSynced(scene))
+        #expect(scene.login == own)
+        #expect(scene.model.phase.text == "ready home user-one")
+
+        let question = try #require(settings.question)
+        #expect(text(question.actionTitle) == "Remove and keep the token")
+        #expect(text(question.consequence).contains(everywhere ? "from all your devices" : "from this device"))
+        guard case .tokenLeft = settings.problem else { return #expect(Bool(false), "\(String(describing: settings.problem))") }
+        await question.perform()
+        #expect(scene.base.server.lines.count { $0 == deletion } == 1)
+        #expect(scene.model.phase.text == "noServer")
+        #expect(scene.login == nil)
+        #expect(isSynced(scene) == !everywhere)
+        #expect(settings.problem == nil)
+    }
+
+    @Test func removingWorksWithoutTheServer() async throws {
+        let scene = try Scene()
+        await scene.open()
+        for line in ["GET /api/users/current", deletion] { scene.base.server.fail(line, URLError(.cannotConnectToHost)) }
+        await scene.model.select(scene.home)
+        #expect(scene.model.phase.text == "failed home unreachable")
+        let settings = scene.settings()
+        try await answer(settings, everywhere: false)
+        #expect(isListed(scene))
+        #expect(settings.problem == .tokenLeft(.tokenNotDeleted(.unreachable)))
+        await settings.question?.perform()
+        #expect(scene.model.phase.text == "noServer")
+    }
+
+    /// Nobody can say whose token it is.
+    @Test func removingWorksWithoutTheLogin() async throws {
+        let scene = try Scene()
+        await scene.open()
+        scene.base.app.credentials.fail(.failed(errSecIO))
+        let settings = scene.settings()
+        try await answer(settings, everywhere: true)
+        #expect(scene.model.phase.text == "noServer")
+        #expect(!scene.base.server.lines.contains(deletion))
+    }
+
+    /// The token is gone, so the login goes too, and nothing asks for the token again.
+    @Test func aServerThatStaysAfterItsTokenIsSignedOut() async throws {
+        let scene = try Scene()
+        await scene.open()
+        scene.base.app.keychain.fail { call, _ in call == .add ? errSecIO : nil }
+        let settings = scene.settings()
+        try await answer(settings, everywhere: true)
+        #expect(settings.problem == .notRemoved)
+        #expect(settings.question == nil)
+        #expect(settings.login == .signedOut)
+        #expect(scene.model.phase.text == "signedOut home")
+
+        scene.base.app.keychain.work()
+        try await #require(settings.removeWarning().alternative).perform()
+        #expect(scene.model.phase.text == "noServer")
+        #expect(scene.base.server.lines.count { $0 == deletion } == 1)
+    }
+
+    /// While the server answers, iCloud can bring the same one from another device, and the list knows it by that ID.
+    @Test func aMergeMeanwhileDoesNotSaveTheServer() async throws {
+        let scene = try Scene()
+        await scene.open()
+        let gate = Gate()
+        gate.close()
+        scene.base.server.hold(deletion, at: gate)
+        let settings = scene.settings()
+        let removal = Task { try await answer(settings, everywhere: true) }
+        await gate.waitForArrival()
+        scene.base.app.keychain.setItems(scene.base.app.keychain.items.filter { $0[kSecAttrAccount as String] as? String != scene.home.id.uuidString })
+        let twin = try scene.base.app.twinArrives(of: scene.home)
+        scene.model.reload()
+        #expect(scene.model.servers.servers == [twin])
+        gate.open()
+        try await removal.value
+        #expect(scene.model.servers.servers.isEmpty)
+        #expect(!isSynced(scene))
+    }
+
+    @Test func aLockDoesNotStopIt() async throws {
+        let scene = try Scene()
+        await scene.open()
+        let gate = Gate()
+        gate.close()
+        scene.base.server.hold(deletion, at: gate)
+        let settings = scene.settings()
+        let removal = Task { try await answer(settings, everywhere: false) }
+        await gate.waitForArrival()
+        scene.model.lock()
+        gate.open()
+        try await removal.value
+        #expect(scene.model.phase.text == "noServer")
+        #expect(scene.base.app.background.open.isEmpty)
+    }
+
+    /// Without sync the other devices would not hear of it, so the token has to stay too.
+    @Test func everywhereWithoutSyncTouchesNothing() async throws {
+        let scene = try Scene()
+        await scene.open()
+        try scene.model.setSync(false)
+        await #expect(throws: RemovalProblem.list(.syncIsOff)) {
+            try await scene.model.remove(scene.home, everywhere: true, deletingToken: true)
+        }
+        #expect(!scene.base.server.lines.contains(deletion))
+        #expect(scene.login == own)
+    }
+
+    @Test func theQuestionSaysWhatHappensToTheToken() async throws {
+        let scene = try Scene()
+        await scene.open()
+        let settings = scene.settings()
+        await settings.loadLogin()
+        let question = settings.removeWarning()
+        #expect(text(question.consequence).contains("deletes the access token it made for itself"))
+        #expect(text(question.consequence).contains("The access tokens of your other devices stay valid"))
+
+        try scene.model.setSync(false)
+        #expect(!text(settings.removeWarning().consequence).contains("other devices"))
+
+        scene.base.app.credentials.fail(.failed(errSecIO))
+        await settings.loadLogin()
+        #expect(text(settings.removeWarning().consequence).contains("does not hand out the login"))
+
+        scene.base.app.credentials.fail(nil)
+        scene.base.app.credentials.put(nil, for: scene.home.address)
+        await settings.loadLogin()
+        #expect(!text(settings.removeWarning().consequence).contains("stays valid"))
+    }
+
+    /// Whoever cancels the second question reads the reason on the page.
+    @Test func eachReasonIsSaid() {
+        let reasons: [(SignOutProblem, String)] = [
+            (.storage, "did not hand out or delete the login"),
+            (.noAnswer, "may be deleted or not"),
+            (.tokenNotDeleted(.unauthorized), "does not accept this login any more"),
+            (.tokenNotDeleted(.unreachable), "not reachable"),
+            (.tokenNotDeleted(.deadlinePassed), "nothing was sent"),
+            (.tokenNotDeleted(.forbidden), "did not delete"),
+            (.tokenNotDeleted(nil), "did not delete"),
+        ]
+        for (reason, words) in reasons {
+            let shown = ServerProblemView.text(.tokenLeft(reason))
+            #expect(text(shown.title) == "The server was not removed")
+            #expect(text(shown.advice).contains(words))
+            #expect(!text(shown.advice).contains("sign out"))
+        }
+    }
+}
+
 // MARK: The screen of one server
 
 @Suite(.timeLimit(.minutes(1)))

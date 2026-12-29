@@ -266,7 +266,7 @@
     "Carnelian sends a change only within 45 seconds after you confirm it. The time was over, so it sent nothing more." : {
       "comment" : "Error advice after a change took too long, for example because the app was in the background."
     },
-    "Carnelian then changes nothing in this network, it only shows it. This counts for this device. Signing in and out can still create or delete the app’s own access token." : {
+    "Carnelian then changes nothing in this network, it only shows it. This counts for this device. Signing in, signing out and removing the server can still create or delete the app’s own access token." : {
       "comment" : "Note below the switch for read-only mode."
     },
     "Carnelian then sends your login to every server at this address that this device trusts. If you did not replace the certificate yourself, someone may be trying to read the connection." : {
@@ -415,6 +415,9 @@
     },
     "I replaced the certificate" : {
       "comment" : "Button below a certificate warning. Leads to a page that compares both certificates and asks."
+    },
+    "If you remove it from all devices, your other devices forget it too. The access tokens of your other devices stay valid on the server." : {
+      "comment" : "In the question before removing a server, while the list syncs through iCloud."
     },
     "If you replaced the certificate of this server, you can confirm the new one here. Carnelian first asks the server which certificate it shows. No login is sent." : {
       "comment" : "Text of the page for a replaced certificate."
@@ -704,8 +707,14 @@
     "Remind me before it expires" : {
       "comment" : "Button that turns on reminders for a login."
     },
+    "Remove %@ and keep the token?" : {
+      "comment" : "Title of a question, after the app's access token could not be deleted. The placeholder is the name of a server."
+    },
     "Remove %@?" : {
       "comment" : "Title of a question. The placeholder is the name of a server."
+    },
+    "Remove and keep the token" : {
+      "comment" : "Button that removes a server but leaves the app's access token on it."
     },
     "Remove from all devices" : {
       "comment" : "Button that removes a server from the list on every device of the user."
@@ -922,14 +931,23 @@
     "The server did not accept this login. It may have expired or been revoked. Check it in the NetBird dashboard." : {
       "comment" : "Error advice for a refused access token. The app keeps the login, so do not say it was removed."
     },
+    "The server did not answer, so the access token may be deleted or not." : {
+      "comment" : "Reason why a server was not removed. The answer to deleting an access token got lost."
+    },
     "The server did not answer, so the token may be deleted or not. Try again, or sign out and keep the token." : {
       "comment" : "Error advice when the answer to deleting an access token got lost."
     },
     "The server did not delete it. You are still signed in. Try again, or sign out and keep the token." : {
       "comment" : "Error advice when the server did not delete an access token."
     },
+    "The server did not delete the access token that Carnelian made for itself." : {
+      "comment" : "Reason why a server was not removed."
+    },
     "The server did not send everything about this peer, so Carnelian cannot change it safely. Use the NetBird dashboard." : {
       "comment" : "Notice on the page of a peer that can only be shown."
+    },
+    "The server does not accept this login any more, so Carnelian cannot delete its access token with it. It may have expired." : {
+      "comment" : "Reason why a server was not removed. An access token cannot delete itself because the server refuses it."
     },
     "The server does not accept this login any more, so it cannot delete the token with it. It may have expired. You can still sign out and keep the token." : {
       "comment" : "Error advice when an access token cannot delete itself because the server refuses it."
@@ -948,6 +966,9 @@
     },
     "The server is not in your list yet" : {
       "comment" : "Error title. The login was stored, but not the entry in the list of servers."
+    },
+    "The server is not reachable, so Carnelian could not delete its access token." : {
+      "comment" : "Reason why a server was not removed."
     },
     "The server is not reachable. You are still signed in. Try again, or sign out and keep the token." : {
       "comment" : "Error advice when the server cannot be reached to delete an access token."
@@ -979,6 +1000,9 @@
     "The sign-in took too long" : {
       "comment" : "Error title. The user did not finish on the login page."
     },
+    "The time was over before Carnelian could ask the server to delete its access token, so nothing was sent." : {
+      "comment" : "Reason why a server was not removed. It took too long, for example because the app was in the background."
+    },
     "The time was over before Carnelian could ask the server, so nothing was sent. You are still signed in. Try again, or sign out and keep the token." : {
       "comment" : "Error advice when deleting an access token took too long, for example because the app was in the background."
     },
@@ -1002,6 +1026,9 @@
     },
     "This device did not delete everything. Try again." : {
       "comment" : "Error advice after removing a server failed."
+    },
+    "This device did not hand out or delete the login." : {
+      "comment" : "Reason why a server was not removed. The device's keychain refused."
     },
     "This device did not hand out or delete the login. Try again." : {
       "comment" : "Error advice after signing out failed because of the device's keychain."
@@ -1030,11 +1057,17 @@
     "This device does not know the server’s certificate. That is normal for one you made yourself. But someone could also be pretending to be your server, so compare the fingerprint." : {
       "comment" : "Text above the details of an unknown certificate."
     },
-    "This device forgets %@ with its login and its settings. If you remove it from all devices, your other devices forget it too. Nothing changes on the server, and the access tokens stay valid there." : {
-      "comment" : "Text of the question before removing a server, while the list syncs through iCloud. The placeholder is its name."
+    "This device forgets %@ and its settings. You are not signed in here, so nothing changes on the server." : {
+      "comment" : "Text of the question before removing a server without a login on this device. The placeholder is its name."
     },
-    "This device forgets %@ with its login and its settings. Nothing changes on the server, and the access token stays valid there." : {
+    "This device forgets %@ with its login and its settings. Carnelian also deletes the access token it made for itself on the server." : {
       "comment" : "Text of the question before removing a server. The placeholder is its name."
+    },
+    "This device forgets %@ with its login and its settings. It does not hand out the login at the moment, so Carnelian cannot delete the access token. The token stays valid on the server until it expires or you delete it in the NetBird dashboard." : {
+      "comment" : "Text of the question before removing a server, when the device's keychain does not hand out the login. The placeholder is its name."
+    },
+    "This device forgets %@ with its login and its settings. The access token you pasted stays valid on the server until it expires or you delete it in the NetBird dashboard." : {
+      "comment" : "Text of the question before removing a server, when the user pasted the access token. The placeholder is its name."
     },
     "This device forgets the login for %@. Carnelian made its own access token for it. If you keep the token, it stays valid on the server until it expires." : {
       "comment" : "Text of the question before signing out, when the app can delete its access token on the server too. The placeholder is the name of a server."
@@ -1138,6 +1171,9 @@
     "Try again, or use an access token." : {
       "comment" : "Error advice after a browser login that did not finish."
     },
+    "Try again. If that does not help, Carnelian asks whether to remove the server and keep the token." : {
+      "comment" : "Error advice after the app's access token could not be deleted before removing a server."
+    },
     "Turn iCloud sync on" : {
       "comment" : "Button that syncs the list of servers through iCloud."
     },
@@ -1208,6 +1244,12 @@
     },
     "You are still signed in" : {
       "comment" : "Error title after signing out failed."
+    },
+    "You can still remove %@ from all your devices. If the token was not deleted, it stays valid on the server until it expires or you delete it in the NetBird dashboard." : {
+      "comment" : "Text of the question whether to remove a server although the app's access token could not be deleted. The placeholder is the name of the server."
+    },
+    "You can still remove %@ from this device. If the token was not deleted, it stays valid on the server until it expires or you delete it in the NetBird dashboard." : {
+      "comment" : "Text of the question whether to remove a server although the app's access token could not be deleted. The placeholder is the name of the server."
     },
     "You will get a reminder in time." : {
       "comment" : "Text after the reminders were set."

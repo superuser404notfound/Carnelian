@@ -57,6 +57,13 @@ enum SignOutProblem: Error, Equatable {
     case storage
 }
 
+/// Why a server is still in the list after wanting to remove it.
+enum RemovalProblem: Error, Equatable {
+    /// The app's own token may still be on the server, and nobody else knows it. Nothing was removed.
+    case token(SignOutProblem)
+    case list(ServerListError)
+}
+
 /// Holds something that a lock has to take away.
 protocol LockObserving: AnyObject {
     func appDidLock()
@@ -436,6 +443,28 @@ protocol LockObserving: AnyObject {
         } catch {
             guard !servers.servers.contains(where: { $0.id == server.id }) else { throw error }
             SafeLog.event("server removed with leftovers")
+        }
+    }
+
+    /// With `deletingToken`, the app's own token goes first and the server stays everywhere if that fails. Read-only
+    /// mode does not stop this, like signing out.
+    func remove(_ server: ServerRecord, everywhere: Bool, deletingToken: Bool) async throws(RemovalProblem) {
+        // Before the token goes for nothing.
+        guard !everywhere || servers.isSyncOn else { throw .list(.syncIsOff) }
+        if deletingToken {
+            do throws(SignOutProblem) {
+                try await signOut(of: server, deletingToken: true)
+            } catch {
+                throw .token(error)
+            }
+        }
+        // A merge meanwhile can have given it another ID.
+        let list = servers.servers
+        let current = list.first { $0.id == server.id } ?? list.first { $0.address == server.address } ?? server
+        do throws(ServerListError) {
+            try remove(current, everywhere: everywhere)
+        } catch {
+            throw .list(error)
         }
     }
 

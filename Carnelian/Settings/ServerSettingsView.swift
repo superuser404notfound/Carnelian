@@ -4,7 +4,6 @@ import SwiftUI
 struct ServerSettingsView: View {
     @State private var model: ServerSettingsModel
     let connect: (ServerRecord?) -> Void
-    @State private var warning: ChangeWarning?
     @FocusState private var isNaming: Bool
     @Environment(\.dismiss) private var dismiss
 
@@ -29,7 +28,7 @@ struct ServerSettingsView: View {
                 readOnly
                 login(server)
                 if model.hasConfirmedCertificate { certificate }
-                ActionRow(LocalizedStringResource("Remove this server", comment: "Button that asks before it removes a server from the list.")) { warning = model.removeWarning() }
+                ActionRow(LocalizedStringResource("Remove this server", comment: "Button that asks before it removes a server from the list.")) { model.question = model.removeWarning() }
                     .background(Theme.card, in: .rect(cornerRadius: Theme.cardRadius))
             }
         }
@@ -37,12 +36,14 @@ struct ServerSettingsView: View {
         .background(Theme.background)
         .navigationBarTitleDisplayMode(.inline)
         .solidTopBar()
-        .confirmChange(item: $warning)
+        .confirmChange(item: $model.question)
         .task { await model.followLogin() }
         // Leaving while the question is still on screen would leave it without its page.
-        .onChange(of: model.server == nil && warning == nil) { if model.server == nil { dismiss() } }
+        .onChange(of: model.server == nil && model.question == nil) { if model.server == nil { dismiss() } }
         .onChange(of: model.problem) {
             guard let problem = model.problem else { return }
+            // The next question says it already.
+            if case .tokenLeft = problem { return }
             let text = ServerProblemView.text(problem)
             AccessibilityNotification.Announcement([text.title, text.advice].map { String(localized: $0) }.joined(separator: " ")).post()
         }
@@ -80,7 +81,7 @@ struct ServerSettingsView: View {
     private var readOnly: some View {
         SettingsSection(
             title: LocalizedStringResource("Changes", comment: "Heading above the read-only switch of a server."),
-            note: LocalizedStringResource("Carnelian then changes nothing in this network, it only shows it. This counts for this device. Signing in and out can still create or delete the app’s own access token.", comment: "Note below the switch for read-only mode.")
+            note: LocalizedStringResource("Carnelian then changes nothing in this network, it only shows it. This counts for this device. Signing in, signing out and removing the server can still create or delete the app’s own access token.", comment: "Note below the switch for read-only mode.")
         ) {
             Card {
                 Toggle(isOn: $model.isReadOnly) {
@@ -154,7 +155,7 @@ struct ServerSettingsView: View {
         RowSeparator()
         ActionRow(LocalizedStringResource("Sign in again", comment: "Button that replaces the login for a server with a new one.")) { connect(server) }
         RowSeparator()
-        ActionRow(LocalizedStringResource("Sign out", comment: "Button that deletes the login for a server on this device.")) { warning = model.signOutWarning() }
+        ActionRow(LocalizedStringResource("Sign out", comment: "Button that deletes the login for a server on this device.")) { model.question = model.signOutWarning() }
     }
 
     private var certificate: some View {
@@ -194,6 +195,14 @@ struct ServerProblemView: View {
                 LocalizedStringResource("The server was not removed", comment: "Error title. The server is still in the list."),
                 LocalizedStringResource("This device did not delete everything. Try again.", comment: "Error advice after removing a server failed.")
             )
+        case .tokenLeft(let reason):
+            (
+                LocalizedStringResource("The server was not removed", comment: "Error title. The server is still in the list."),
+                LocalizedStringResource(paragraphs: [
+                    Self.reason(reason),
+                    LocalizedStringResource("Try again. If that does not help, Carnelian asks whether to remove the server and keep the token.", comment: "Error advice after the app's access token could not be deleted before removing a server."),
+                ])
+            )
         case .signOut(.storage):
             (
                 LocalizedStringResource("You are still signed in", comment: "Error title after signing out failed."),
@@ -224,6 +233,24 @@ struct ServerProblemView: View {
                 LocalizedStringResource("The token was not deleted", comment: "Error title. The server did not delete the app's access token, and the login is still on this device."),
                 LocalizedStringResource("The server did not delete it. You are still signed in. Try again, or sign out and keep the token.", comment: "Error advice when the server did not delete an access token.")
             )
+        }
+    }
+
+    /// Why the app's own token may still be there.
+    static func reason(_ problem: SignOutProblem) -> LocalizedStringResource {
+        switch problem {
+        case .storage:
+            LocalizedStringResource("This device did not hand out or delete the login.", comment: "Reason why a server was not removed. The device's keychain refused.")
+        case .noAnswer:
+            LocalizedStringResource("The server did not answer, so the access token may be deleted or not.", comment: "Reason why a server was not removed. The answer to deleting an access token got lost.")
+        case .tokenNotDeleted(.unauthorized):
+            LocalizedStringResource("The server does not accept this login any more, so Carnelian cannot delete its access token with it. It may have expired.", comment: "Reason why a server was not removed. An access token cannot delete itself because the server refuses it.")
+        case .tokenNotDeleted(.unreachable):
+            LocalizedStringResource("The server is not reachable, so Carnelian could not delete its access token.", comment: "Reason why a server was not removed.")
+        case .tokenNotDeleted(.deadlinePassed):
+            LocalizedStringResource("The time was over before Carnelian could ask the server to delete its access token, so nothing was sent.", comment: "Reason why a server was not removed. It took too long, for example because the app was in the background.")
+        case .tokenNotDeleted:
+            LocalizedStringResource("The server did not delete the access token that Carnelian made for itself.", comment: "Reason why a server was not removed.")
         }
     }
 
