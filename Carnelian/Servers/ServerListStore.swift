@@ -140,7 +140,9 @@ nonisolated enum ServerListError: Error, Equatable {
         // The caller's record can be older than the last sync, and another server may have its address by now.
         // So only the stored state decides which twins go too. Without them, one would take the server's place.
         let current = resolved(stored).first { $0.ids.contains(server.id) }
-        let ids = (current?.ids ?? []).union([server.id])
+        var ids = (current?.ids ?? []).union([server.id])
+        // Also the ones that are not here now, or the server would be back with them.
+        for id in ids { ids.formUnion(absorbed(by: stored.seen[id.uuidString], at: current?.record.address, stored)) }
 
         if everywhere {
             try mark(ids)
@@ -165,6 +167,12 @@ nonisolated enum ServerListError: Error, Equatable {
         for id in ids { try delete(id, synchronizable: false) }
         try reload()
         if let pinProblem { throw pinProblem }
+    }
+
+    /// Only those that would still belong to it. One that is here again is known by its own items, and one from an
+    /// address the server has left is a server of its own if it comes back.
+    private func absorbed(by seen: Seen?, at address: ServerAddress?, _ stored: Stored) -> [UUID] {
+        (seen?.absorbed ?? [:]).filter { id, last in last == address && !stored.items.contains { $0.id == id } }.map(\.key)
     }
 
     /// Addresses whose login and pin have to stay. A damaged item counts with what was last known about it.
@@ -256,9 +264,13 @@ nonisolated enum ServerListError: Error, Equatable {
         servers = visible(stored)
         forget(removed, &stored, &problems)
 
-        for server in servers {
+        let present = Set(stored.items.map(\.id))
+        for id in Array(stored.seen.keys) { stored.seen[id]?.release(present) }
+        for listed in resolved(stored) where listed.isListed {
+            let server = listed.record
             let id = server.id.uuidString
             stored.seen[id, default: Seen(server)].show(at: server.address)
+            stored.seen[id]?.absorb(listed.ids.subtracting([server.id]), at: server.address)
             // While there is a local item, this has to stay what the synced one was, to notice local changes.
             if !stored.items.contains(where: { $0.id == server.id && !$0.isSynced }) { stored.seen[id]?.record = server }
         }
@@ -316,12 +328,15 @@ nonisolated enum ServerListError: Error, Equatable {
             let synced = stored.items.filter {
                 $0.isSynced && server.ids.contains($0.id) && !hidden.contains($0.id) && $0.record?.address == server.record.address
             }
-            for local in stored.items where !local.isSynced && local.record != nil && server.ids.contains(local.id) {
-                guard let twin = synced.first(where: { $0.id != local.id })?.record, !synced.contains(where: { $0.id == local.id })
+            for local in stored.items where !local.isSynced && server.ids.contains(local.id) {
+                // With a synced item of its own it is merged into that one, above or next time. Without the local one, a
+                // change that could not be written would be lost.
+                guard let twin = synced.first(where: { $0.id != local.id })?.record, let record = local.record,
+                      !stored.items.contains(where: { $0.isSynced && $0.id == local.id && $0.record != nil })
                 else { continue }
                 // One entry for both, or the deleted one would count as vanished.
-                let addresses = stored.seen.removeValue(forKey: local.id.uuidString)?.addresses ?? []
-                stored.seen[twin.id.uuidString, default: Seen(twin)].addresses.formUnion(addresses)
+                let gone = stored.seen.removeValue(forKey: local.id.uuidString)
+                stored.seen[twin.id.uuidString, default: Seen(twin)].absorb(record, gone)
                 drop(local, &stored, &problems)
             }
         }
@@ -449,6 +464,9 @@ nonisolated enum ServerListError: Error, Equatable {
         var shown: ServerAddress?
         /// Where the user knows it from, if it moved without them on this device.
         var earlier: ServerAddress?
+        /// Other servers that count as this one, and the address they had. They may be gone here and come back. Nil in
+        /// older entries.
+        var absorbed: [UUID: ServerAddress]?
 
         init(_ record: ServerRecord) {
             self.record = record
@@ -467,6 +485,19 @@ nonisolated enum ServerListError: Error, Equatable {
             shown = address
             addresses.insert(address)
         }
+
+        mutating func absorb(_ twin: ServerRecord, _ seen: Seen?) {
+            addresses.formUnion(seen?.addresses ?? [])
+            absorbed = (absorbed ?? [:]).merging(seen?.absorbed ?? [:]) { $1 }
+            absorb([twin.id], at: twin.address)
+        }
+
+        mutating func absorb(_ twins: Set<UUID>, at address: ServerAddress) {
+            for twin in twins { absorbed = (absorbed ?? [:]).merging([twin: address]) { $1 } }
+        }
+
+        /// They are here again and speak for themselves.
+        mutating func release(_ present: Set<UUID>) { absorbed = absorbed?.filter { !present.contains($0.key) } }
     }
 
     private typealias SeenServers = [String: Seen]
@@ -579,8 +610,8 @@ nonisolated enum ServerListError: Error, Equatable {
         for server in gone.sorted(by: { $0.id.uuidString < $1.id.uuidString }) {
             // Another server has taken over the address. It inherits the logins to clean up.
             if let heir = resolved(stored).first(where: { $0.isListed && $0.record.address == server.address })?.record {
-                let addresses = stored.seen.removeValue(forKey: server.id.uuidString)?.addresses ?? []
-                stored.seen[heir.id.uuidString, default: Seen(heir)].addresses.formUnion(addresses)
+                let gone = stored.seen.removeValue(forKey: server.id.uuidString)
+                stored.seen[heir.id.uuidString, default: Seen(heir)].absorb(server, gone)
                 continue
             }
             do throws(ServerListError) {

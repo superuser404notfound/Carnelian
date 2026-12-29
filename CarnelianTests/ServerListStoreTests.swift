@@ -71,6 +71,14 @@ private final class Device {
         keychain.insert(item)
     }
 
+    /// Written by a newer version of the app, as far as this one can tell.
+    func arrivesDamaged(_ id: UUID) {
+        remotelyRemoved(id)
+        var item = query(id, synced: true)
+        item[kSecValueData as String] = Data("newer".utf8)
+        keychain.insert(item)
+    }
+
     /// Another device chose "remove from all devices".
     func markArrives(_ id: UUID) {
         keychain.insert([kSecClass as String: kSecClassGenericPassword, kSecAttrService as String: markService,
@@ -112,6 +120,33 @@ private final class Device {
     func addresses() -> [UUID: ServerAddress] {
         let pairs = (records(synced: true) + records(synced: false)).map { ($0.id, $0.address) }
         return Dictionary(pairs) { $1 }
+    }
+
+    /// The servers the list has to show, by address, worked out from the keychain and the settings alone. More than
+    /// one means that any of them may stand for the server.
+    func expected(syncOn: Bool? = nil) throws -> [ServerAddress: [ServerRecord]] {
+        struct Known: Decodable { let record: ServerRecord }
+        let isOn = syncOn ?? (switchText != "off")
+        let items = keychain.items.filter { $0[kSecAttrService as String] as? String == service }
+        let present = Set(items.compactMap { $0[kSecAttrAccount as String] as? String })
+        let knownData = keychain.items.first { $0[kSecAttrService as String] as? String == seenService }?[kSecValueData as String] as? Data
+        let known = try knownData.map { try JSONDecoder().decode([String: Known].self, from: $0).mapValues(\.record) } ?? [:]
+        let synced = Dictionary(uniqueKeysWithValues: records(synced: true).map { ($0.id.uuidString, $0) })
+        let local = Dictionary(uniqueKeysWithValues: records(synced: false).map { ($0.id.uuidString, $0) })
+
+        var servers: [ServerAddress: [ServerRecord]] = [:]
+        for id in present.subtracting(hidden) where !(isOn && marks.contains(id)) {
+            // Only a change made here counts more than the synced version.
+            let isChanged = local[id] != nil && known[id] != nil && local[id] != known[id]
+            let record = isOn && !isChanged ? synced[id] ?? local[id] : local[id]
+            if let record { servers[record.address, default: []].append(record) }
+        }
+        // Gone without a mark. Only the first one stays, and only if nobody else has the address.
+        for id in known.keys.sorted() where !present.contains(id) && !hidden.contains(id) && !marks.contains(id) {
+            let record = known[id]!
+            if servers[record.address] == nil { servers[record.address] = [record] }
+        }
+        return servers
     }
 
     /// Takes over everything from another device and reloads.
@@ -772,6 +807,141 @@ private enum Change: CaseIterable { case removeEverywhere, removeHere, update }
     #expect(device.records(synced: true) == [home])
 }
 
+/// Home moved here while iCloud was away. Its old synced item is back, and another device added a server at the new
+/// address. The merge cannot write yet.
+private func unmergedMove(_ device: Device) throws -> (old: ServerRecord, home: ServerRecord, twin: ServerRecord) {
+    let old = try record("Home", "a.example.com")
+    try device.store.add(old)
+    device.remotelyRemoved(old.id)
+    try device.store.reload()
+    let home = try record("Home", "b.example.com", id: old.id)
+    try device.store.update(home)
+    let twin = try record("Twin", "b.example.com")
+    try device.arrives(twin)
+    return (old, home, twin)
+}
+
+private func failUpdates(_ device: Device) {
+    device.keychain.fail { call, query in
+        call == .update && query[kSecAttrService as String] as? String == service ? errSecIO : nil
+    }
+}
+
+@Test func aFailedWriteDoesNotUndoAMove() throws {
+    let device = try Device()
+    let (old, home, _) = try unmergedMove(device)
+    try device.arrives(old)
+    failUpdates(device)
+    try device.store.reload()
+    #expect(device.store.servers.map(\.address) == [home.address])
+    try device.store.reload()
+    #expect(device.store.servers.map(\.address) == [home.address])
+
+    device.keychain.work()
+    try device.store.reload()
+    #expect(device.store.servers.map(\.address) == [home.address])
+    #expect(device.records(synced: true).contains(home))
+    #expect(!device.records(synced: true).contains(old))
+}
+
+/// Its own synced item is the one to merge it into, not another server at the address.
+@Test(arguments: [true, false]) func aLocalCopyNextToAReadableSyncedOneIsSkipped(isReadable: Bool) throws {
+    let device = try Device()
+    let (old, home, twin) = try unmergedMove(device)
+    if isReadable { try device.arrives(old) } else { device.arrivesDamaged(old.id) }
+    failUpdates(device)
+    try device.store.reload()
+    #expect(device.records(synced: false) == (isReadable ? [home] : []))
+
+    device.keychain.work()
+    try device.store.reload()
+    #expect(device.records(synced: false).isEmpty)
+    #expect(Set(device.records(synced: true)) == (isReadable ? [home, twin] : [twin]))
+}
+
+/// How a server ends up as part of another one at its address.
+private enum Absorption: CaseIterable { case vanished, localCopy, neverShown }
+
+/// Both at a.example.com, only the one that counts is still in the keychain.
+private func absorbed(_ device: Device, _ way: Absorption) throws -> (gone: ServerRecord, heir: ServerRecord) {
+    let ids = [UUID(), UUID()].sorted { $0.uuidString < $1.uuidString }
+    let gone = try record("Gone", "a.example.com", id: ids[1])
+    let heir = try record("Heir", "a.example.com", id: ids[0])
+    if way == .neverShown {
+        try device.arrives(gone)
+    } else {
+        try device.store.add(gone)
+        device.remotelyRemoved(gone.id)
+        if way == .localCopy { try device.store.reload() }
+    }
+    try device.arrives(heir)
+    try device.store.reload()
+    device.remotelyRemoved(gone.id)
+    try device.store.reload()
+    #expect(device.store.servers == [heir])
+    #expect(device.records(synced: false).isEmpty)
+    return (gone, heir)
+}
+
+@Test(arguments: Absorption.allCases) private func removingEverywhereMarksAbsorbedTwinsToo(_ way: Absorption) throws {
+    let device = try Device()
+    let (gone, heir) = try absorbed(device, way)
+    device.relaunch()
+    try device.store.reload()
+    try device.store.remove(heir, everywhere: true)
+    #expect(device.marks == [gone.id.uuidString, heir.id.uuidString])
+
+    // iCloud brings it back after all.
+    try device.arrives(gone)
+    try device.store.reload()
+    #expect(device.store.servers.isEmpty)
+    #expect(device.records(synced: true).isEmpty)
+}
+
+@Test func removingHereHidesAbsorbedTwinsToo() throws {
+    let device = try Device()
+    let (gone, heir) = try absorbed(device, .vanished)
+    try device.store.remove(heir, everywhere: false)
+    try device.arrives(gone)
+    try device.store.reload()
+    #expect(device.store.servers.isEmpty)
+    #expect(device.records(synced: true).contains(gone))
+    #expect(device.marks.isEmpty)
+}
+
+/// It is a server of its own again, or the other one moved away from it.
+@Test(arguments: [true, false]) func aTwinThatWentItsOwnWayIsNotMarked(itMoved: Bool) throws {
+    let device = try Device()
+    let (gone, heir) = try absorbed(device, .vanished)
+    let own = try record("Own", "b.example.com", id: gone.id)
+    let moved = try record("Heir", "b.example.com", id: heir.id)
+    if itMoved {
+        try device.arrives(own)
+        try device.store.reload()
+        #expect(Set(device.store.servers) == [heir, own])
+    } else {
+        try device.store.update(moved)
+    }
+    try device.store.remove(heir, everywhere: true)
+    #expect(device.marks == [heir.id.uuidString])
+    if !itMoved { try device.arrives(gone) }
+    try device.store.reload()
+    #expect(device.store.servers == [itMoved ? own : gone])
+}
+
+/// It was a server of its own for a while and is in no list now, so nothing but the note could connect the two.
+@Test func aTwinThatWentItsOwnWayAndVanishedIsNotMarked() throws {
+    let device = try Device()
+    let (gone, heir) = try absorbed(device, .vanished)
+    let own = try record("Own", "b.example.com", id: gone.id)
+    try device.arrives(own)
+    try device.store.reload()
+    try device.store.remove(own, everywhere: false)
+    device.remotelyRemoved(own.id)
+    try device.store.remove(heir, everywhere: true)
+    #expect(device.marks == [heir.id.uuidString])
+}
+
 private nonisolated struct FixedRandom: RandomNumberGenerator {
     var state: UInt64
     mutating func next() -> UInt64 {
@@ -788,31 +958,88 @@ private nonisolated struct FixedRandom: RandomNumberGenerator {
     }
 }
 
-/// A removal may only touch the servers at the address the list shows for it. What the list shows is taken
-/// from a copy of the device that has just reloaded.
-@Test(.timeLimit(.minutes(1))) func removalsNeverTouchOtherServers() throws {
+/// Every step but a removal is checked against the keychain as it was before. A removal may only touch the servers
+/// at the address the list shows for it, which is taken from a copy of the device that has just reloaded.
+@Test(.timeLimit(.minutes(1))) func everyStepDoesWhatTheKeychainSays() throws {
     var random = FixedRandom(state: 20_261_228)
     let hosts = ["a.example.com", "b.example.com", "c.example.com"]
     var removals = 0
-    for run in 0..<100 {
+    var refusals = 0
+    for run in 0..<150 {
         let device = try Device()
         let copy = try Device()
         var ids: [UUID] = []
         var steps: [String] = []
+        /// Every address a server ever had here.
+        var places: [String: Set<ServerAddress>] = [:]
+
+        func damaged() -> Set<String> {
+            let readable = Set(device.records(synced: true).map(\.id.uuidString))
+            return Set(device.keychain.items.filter {
+                $0[kSecAttrService as String] as? String == service && $0[kSecAttrSynchronizable as String] as? Bool == true
+            }.compactMap { $0[kSecAttrAccount as String] as? String }).subtracting(readable)
+        }
+
+        /// The list shows exactly these addresses, each with one of these servers.
+        func check(_ expected: [ServerAddress: [ServerRecord]], names: Bool = true, unhides: Bool = false, _ step: () throws -> Void) rethrows {
+            let (logins, marks, hidden, broken) = (device.loginAccounts, device.marks, device.hidden, damaged())
+            try step()
+            let comment: Comment = "run \(run): \(steps)"
+            let servers = device.store.servers
+            #expect(Set(servers.map(\.address)) == Set(expected.keys), comment)
+            #expect(Set(servers.map(\.address)).count == servers.count, comment)
+            for server in servers {
+                let stored = device.records(synced: true) + device.records(synced: false)
+                #expect(stored.contains(server), comment)
+                #expect(expected[server.address]?.contains { $0.id == server.id && (!names || $0.name == server.name) } == true, comment)
+            }
+            #expect(device.loginAccounts.isSuperset(of: logins.intersection(servers.map(\.address.origin))), comment)
+            #expect(device.marks == marks, comment)
+            #expect(unhides ? device.hidden.isSubset(of: hidden) : device.hidden == hidden, comment)
+            // Only a mark may take away what cannot be read.
+            #expect(damaged().isSuperset(of: broken.subtracting(marks)), comment)
+        }
+
         for _ in 0..<40 {
             let host = hosts.randomElement(using: &random)!
+            let address = try ServerAddress(parsing: host)
             let listed = device.store.servers.randomElement(using: &random)
-            switch Int.random(in: 0..<12, using: &random) {
+            switch Int.random(in: 0..<14, using: &random) {
             case 0, 1:
                 let server = try record("N\(ids.count)", host, id: random.id())
                 ids.append(server.id)
                 steps.append("add \(server.id) \(host)")
-                try device.signIn(server)
+                var expected = try device.expected()
+                // One that was hidden here comes back under its own ID, and a marked one does not get the new name.
+                let hidden = (device.records(synced: true) + device.records(synced: false)).filter {
+                    $0.address == address && device.hidden.contains($0.id.uuidString)
+                }
+                expected[address, default: []] += hidden + [server]
+                try check(expected, names: false, unhides: true) {
+                    let added = try device.store.add(server)
+                    #expect(added.name == server.name, "run \(run): \(steps)")
+                }
+                try device.credentials.save(login, for: address)
             case 2, 3:
                 guard let listed else { continue }
                 steps.append("move \(listed.id) \(host)")
                 let moved = try record(listed.name, host, id: listed.id)
-                if (try? device.store.update(moved)) != nil { try device.credentials.save(login, for: moved.address) }
+                var expected = try device.expected()
+                let current = expected.first { $0.value.contains { $0.id == listed.id } }
+                guard let current, current.key == address || expected[address] == nil else {
+                    refusals += 1
+                    let before = device.store.servers
+                    #expect(throws: current == nil ? ServerListError.keychain(errSecItemNotFound) : .addressInUse, "run \(run): \(steps)") {
+                        try device.store.update(moved)
+                    }
+                    #expect(device.store.servers == before, "run \(run): \(steps)")
+                    try check(expected) { try device.store.reload() }
+                    continue
+                }
+                expected[current.key] = nil
+                expected[address] = current.value.map { ServerRecord(id: $0.id, name: listed.name, address: address) }
+                try check(expected) { try device.store.update(moved) }
+                try device.credentials.save(login, for: address)
             case 4, 5:
                 let isKnown = Bool.random(using: &random)
                 let id = isKnown ? ids.randomElement(using: &random) ?? random.id() : random.id()
@@ -825,17 +1052,40 @@ private nonisolated struct FixedRandom: RandomNumberGenerator {
                 device.remotelyRemoved(id)
             case 7:
                 steps.append("switch")
-                device.store.isSyncOn.toggle()
+                let isOn = !device.store.isSyncOn
+                var expected = try device.expected(syncOn: true)
+                if !isOn {
+                    // Marks count for nothing while sync is off.
+                    for server in device.records(synced: false) where device.marks.contains(server.id.uuidString) && !device.hidden.contains(server.id.uuidString) {
+                        expected[server.address, default: []].append(server)
+                    }
+                }
+                check(expected) { device.store.isSyncOn = isOn }
+                #expect(device.store.isSyncOn == isOn, "run \(run): \(steps)")
             case 8:
                 steps.append("reload")
-                try device.store.reload()
+                try check(device.expected()) { try device.store.reload() }
             case 9:
-                steps.append("reload without updates")
-                device.keychain.fail { call, query in
-                    call == .update && query[kSecAttrService as String] as? String == service ? errSecIO : nil
+                // iCloud is back: it has an older version of a server kept here, and one more at the same address.
+                if device.store.isSyncOn, let kept = device.records(synced: false).randomElement(using: &random) {
+                    steps.append("return \(kept.id) \(host)")
+                    try device.arrives(record("R\(ids.count)", host, id: kept.id))
+                    let twin = ServerRecord(id: random.id(), name: "T\(ids.count)", address: kept.address)
+                    ids.append(twin.id)
+                    try device.arrives(twin)
                 }
-                try device.store.reload()
+                steps.append("reload without updates")
+                failUpdates(device)
+                try check(device.expected()) { try device.store.reload() }
                 device.keychain.work()
+            case 10:
+                guard let id = ids.randomElement(using: &random) else { continue }
+                steps.append("mark \(id)")
+                if !device.marks.contains(id.uuidString) { device.markArrives(id) }
+            case 11:
+                guard let id = ids.randomElement(using: &random) else { continue }
+                steps.append("damage \(id)")
+                device.arrivesDamaged(id)
             default:
                 guard let listed else { continue }
                 let everywhere = device.store.isSyncOn && Bool.random(using: &random)
@@ -852,9 +1102,12 @@ private nonisolated struct FixedRandom: RandomNumberGenerator {
                 let others = copy.store.servers.filter { !allowed.contains($0.id) }
                 let logins = device.loginAccounts
                 let (marksBefore, hiddenBefore) = (device.marks, device.hidden)
+                // Those that vanished and were at this address once may be marked or hidden as well.
+                let present = Set(device.addresses().keys.map(\.uuidString))
+                let absorbed = places.filter { id, places in !present.contains(id) && address.map(places.contains) == true }.keys
                 try device.store.remove(listed, everywhere: everywhere)
 
-                let names = Set(allowed.map(\.uuidString))
+                let names = Set(allowed.map(\.uuidString)).union(absorbed)
                 let left = device.addresses()
                 #expect(device.marks.subtracting(marksBefore).isSubset(of: names), "run \(run): \(steps)")
                 #expect(device.hidden.subtracting(hiddenBefore).isSubset(of: names), "run \(run): \(steps)")
@@ -863,9 +1116,13 @@ private nonisolated struct FixedRandom: RandomNumberGenerator {
                 let kept = logins.intersection(others.map(\.address.origin))
                 #expect(device.loginAccounts.isSuperset(of: kept), "run \(run): \(steps)")
             }
+            for server in device.records(synced: true) + device.records(synced: false) {
+                places[server.id.uuidString, default: []].insert(server.address)
+            }
         }
     }
     #expect(removals > 200)
+    #expect(refusals > 20)
 }
 
 /// The switch says on, but the local servers were never shared.
