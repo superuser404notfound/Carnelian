@@ -336,6 +336,9 @@ struct PeerEditTests {
 
     // MARK: Questions
 
+    /// A peer whose login does not expire yet.
+    private let lasting = peerText().replacing(#""login_expiration_enabled":true"#, with: #""login_expiration_enabled":false"#)
+
     @Test func whatTakesNothingAwayDoesNotAsk() async throws {
         let model = try form(await PeerScene(), peer: peerText().replacing(#""inactivity_expiration_enabled":false"#, with: #""inactivity_expiration_enabled":true"#))
         model.isLoginExpirationEnabled = false
@@ -378,6 +381,28 @@ struct PeerEditTests {
         let says = text(try #require(model.warning()).consequence)
         #expect(!says.contains("nas.example.net"))
         #expect(says.contains("the old one"))
+    }
+
+    /// The server counts from the last login, also while the peer is connected.
+    @Test func aLoginThatExpiresCanCutOffThePeer() async throws {
+        let scene = try await PeerScene()
+        for (own, isWarned) in [([], false), (["100.64.0.1"], true)] as [(Set<String>, Bool)] {
+            let model = try form(scene, peer: lasting, ownAddresses: own)
+            model.isLoginExpirationEnabled = true
+            let warning = try #require(model.warning())
+            let says = text(warning.consequence)
+            #expect(says.contains("may go offline soon") && says.contains("until someone signs in on it"))
+            #expect((warning.selfLockout != nil) == isWarned)
+        }
+    }
+
+    /// The server counts only while the peer is offline.
+    @Test func aLoginThatExpiresWhenInactiveCutsOffNobodyWhoIsConnected() async throws {
+        let model = try form(await PeerScene(), ownAddresses: ["100.64.0.1"])
+        model.isInactivityExpirationEnabled = true
+        let warning = try #require(model.warning())
+        #expect(text(warning.consequence) == "After it was offline for too long, this peer may need a new sign-in before it can connect.")
+        #expect(warning.selfLockout == nil)
     }
 
     enum Risk: CaseIterable { case ip, ipv6, ssh, group }
@@ -425,6 +450,24 @@ struct PeerEditTests {
         let says = text(try #require(model.warning()).consequence)
         #expect(says.contains("100.64.0.9"))
         #expect(says.contains("SSH"))
+    }
+
+    /// One short paragraph each, in the order of the form.
+    @Test func allRisksTogetherAreOneQuestion() async throws {
+        let model = try form(await PeerScene(), peer: lasting, ownAddresses: ["100.64.0.1"])
+        model.name = "cellar"
+        model.ip = "100.64.0.9"
+        model.ipv6 = "fd00::9"
+        model.isSSHEnabled = false
+        model.isLoginExpirationEnabled = true
+        model.isInactivityExpirationEnabled = true
+        model.setMembership(in: try #require(model.groups.first { $0.name == "servers" }), false)
+        let warning = try #require(model.warning())
+        let parts = text(warning.consequence).components(separatedBy: "\n\n")
+        let marks = ["nas.example.net", "to 100.64.0.9", "to fd00::9", "SSH", "go offline soon", "offline for too long", "leaves 1 group: servers", "1 policy"]
+        #expect(parts.count == marks.count)
+        for (part, mark) in zip(parts, marks) { #expect(part.contains(mark)) }
+        #expect(warning.selfLockout != nil)
     }
 
     /// Names come from the server and must not count as a format.

@@ -127,6 +127,9 @@
     "After 5 minutes" : {
       "comment" : "Choice for when the app locks in the background."
     },
+    "After it was offline for too long, this peer may need a new sign-in before it can connect." : {
+      "comment" : "In the question before a peer is saved. 'Login expires when inactive' was switched on."
+    },
     "After you sign in, Carnelian creates an access token for itself. Only this token is saved, and only on this device. The browser login is thrown away." : {
       "comment" : "Text of the step before the login page opens."
     },
@@ -499,6 +502,9 @@
     },
     "It was removed or has another address now, so nothing was saved. The token named “%@” is still on the server. Delete it in the NetBird dashboard." : {
       "comment" : "Error advice below 'This server is no longer in your list'. The placeholder is the name of an access token."
+    },
+    "Its login can expire now. If the last sign-in is too long ago, the peer may go offline soon and stay offline until someone signs in on it." : {
+      "comment" : "In the question before a peer is saved. 'Login expires' was switched on."
     },
     "Keep it off" : {
       "comment" : "Button that leaves the list of servers on this device only."

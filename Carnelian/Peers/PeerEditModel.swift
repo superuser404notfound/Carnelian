@@ -212,6 +212,8 @@ import Observation
         if edits[Field.ip.rawValue] != nil { risks.addresses.append((original.ip ?? "", Self.trimmed(ip))) }
         if edits[Field.ipv6.rawValue] != nil { risks.addresses.append((original.ipv6 ?? "", Self.trimmed(ipv6))) }
         risks.switchesOffSSH = edits[Field.ssh.rawValue] == .bool(false)
+        risks.switchesOnLoginExpiration = edits[Field.loginExpiration.rawValue] == .bool(true)
+        risks.switchesOnInactivityExpiration = edits[Field.inactivityExpiration.rawValue] == .bool(true)
         if let groupsBefore { risks.leaves = groupsBefore.subtracting(groupIDs) }
         guard !risks.isEmpty else { return nil }
         return PeerQuestions.save(original, risks: risks, surroundings: surroundings, isThisDevice: isThisDevice) { [self] in await save() }

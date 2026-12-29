@@ -64,8 +64,10 @@ enum PeerQuestions {
         var oldDNSName: String?
         var addresses: [(old: String, new: String)] = []
         var switchesOffSSH = false
+        var switchesOnLoginExpiration = false
+        var switchesOnInactivityExpiration = false
         var leaves: Set<String> = []
-        var isEmpty: Bool { !isRenamed && addresses.isEmpty && !switchesOffSSH && leaves.isEmpty }
+        var isEmpty: Bool { !isRenamed && addresses.isEmpty && !switchesOffSSH && !switchesOnLoginExpiration && !switchesOnInactivityExpiration && leaves.isEmpty }
     }
 
     static func save(_ peer: Peer, risks: Risks, surroundings: PeerSurroundings, isThisDevice: Bool, perform: @escaping () async -> Void) -> ChangeWarning {
@@ -86,13 +88,22 @@ enum PeerQuestions {
         if risks.switchesOffSSH {
             sentences.append(LocalizedStringResource("SSH access through NetBird is switched off for this peer.", comment: "In the question before a peer is saved."))
         }
+        // Both only count if the account has them switched on too, and the app does not know that.
+        if risks.switchesOnLoginExpiration {
+            // From the last login, also while the peer is connected.
+            sentences.append(LocalizedStringResource("Its login can expire now. If the last sign-in is too long ago, the peer may go offline soon and stay offline until someone signs in on it.", comment: "In the question before a peer is saved. 'Login expires' was switched on."))
+        }
+        if risks.switchesOnInactivityExpiration {
+            // Only while it is offline, so nobody is cut off.
+            sentences.append(LocalizedStringResource("After it was offline for too long, this peer may need a new sign-in before it can connect.", comment: "In the question before a peer is saved. 'Login expires when inactive' was switched on."))
+        }
         if !risks.leaves.isEmpty {
             let groups = surroundings.groups?.items ?? []
             let left = groups.filter { risks.leaves.contains($0.id) }.map(\.displayName)
             sentences.append(LocalizedStringResource("It leaves \(left.count) groups: \(names(left)).", comment: "In the question before a peer is saved. The first placeholder is a number, the second the names of the groups."))
             sentences += policySentences(impact(ofLeaving: risks.leaves, policies: surroundings.policies?.items ?? []), surroundings.policies, isLeaving: true)
         }
-        let mayLoseConnection = !risks.addresses.isEmpty || !risks.leaves.isEmpty
+        let mayLoseConnection = !risks.addresses.isEmpty || risks.switchesOnLoginExpiration || !risks.leaves.isEmpty
         return ChangeWarning(
             title: LocalizedStringResource("Save the changes to \(peer.displayName.withBreakPoints)?", comment: "Title of a question. The placeholder is the name of a peer."),
             consequence: LocalizedStringResource(paragraphs: sentences),
