@@ -60,9 +60,9 @@ struct PeerListModelTests {
     }
 
     @Test func skippedEntriesAreMentioned() throws {
-        #expect(try text(#require(list(peerText(), "5", #"{"name":"no id"}"#).skippedNote)) == "2 entries could not be read and are missing here.")
-        #expect(try text(#require(list("5").skippedNote)) == "1 entry could not be read and is missing here.")
-        #expect(try list(peerText()).skippedNote == nil)
+        #expect(try text(#require(list(peerText(), "5", #"{"name":"no id"}"#).list.skippedNote)) == "2 entries could not be read and are missing here.")
+        #expect(try text(#require(list("5").list.skippedNote)) == "1 entry could not be read and is missing here.")
+        #expect(try list(peerText()).list.skippedNote == nil)
     }
 }
 

@@ -29,6 +29,11 @@ public struct ModelList<M: RawModel>: Sendable {
         self.skipped = skipped
     }
 
+    /// In place of an entry with the same ID.
+    public func with(_ item: M) -> Self {
+        Self(items: items.filter { $0.id != item.id } + [item], skipped: skipped)
+    }
+
     public func without(_ ids: Set<String>) -> Self {
         Self(items: items.filter { !ids.contains($0.id) }, skipped: skipped)
     }

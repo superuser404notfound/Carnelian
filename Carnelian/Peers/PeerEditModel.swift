@@ -29,7 +29,7 @@ import Observation
             case .only(let values):
                 LocalizedStringResource("Only this was saved: \(Self.list(values))", comment: "Title of a notice after a change to a peer. The placeholder is one or more new values, like an IP address or 'SSH access: Off'.")
             case .unknown:
-                LocalizedStringResource("The change may not have been saved completely.", comment: "Title of a notice after a change to a peer.")
+                LocalizedStringResource("The change may not have been saved completely.", comment: "Title of a notice after a change to a peer or a group.")
             }
         }
 
@@ -115,7 +115,7 @@ import Observation
         self.groupsProblem = groupsProblem
         surroundings = PeerSurroundings(groups: groups, policies: policies)
         self.groups = (groups?.items ?? []).sorted {
-            PeerListModel.isOrdered($0.displayName, $1.displayName) ?? ($0.id < $1.id)
+            $0.displayName.isListed(before: $1.displayName) ?? ($0.id < $1.id)
         }
         let before = groups.flatMap { Self.memberships(of: peer.id, in: $0) }
         groupsBefore = before

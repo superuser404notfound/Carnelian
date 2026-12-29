@@ -218,6 +218,36 @@ struct ChoiceRow<Content: View>: View {
     }
 }
 
+/// The value of the user and the one that somebody else saved meanwhile.
+struct ConflictSection: View {
+    let title: LocalizedStringResource
+    let mine, theirs: Text
+    /// Nil until the user has picked.
+    let keepsMine: Bool?
+    let choose: (Bool) -> Void
+
+    static let advice = LocalizedStringResource("Choose which value to keep, then save again.", comment: "Text of a notice. Two people edited the same peer or group.")
+
+    var body: some View {
+        SettingsSection(title: title) {
+            Card {
+                choice(true, LocalizedStringResource("Your value", comment: "Above one of two values to choose from."), mine)
+                RowSeparator()
+                choice(false, LocalizedStringResource("Now on the server", comment: "Above one of two values to choose from."), theirs)
+            }
+        }
+    }
+
+    private func choice(_ isMine: Bool, _ label: LocalizedStringResource, _ value: Text) -> some View {
+        ChoiceRow(isChosen: keepsMine == isMine) { choose(isMine) } content: {
+            Text(plain: label)
+                .font(.subheadline)
+                .foregroundStyle(Theme.secondaryInk)
+            value
+        }
+    }
+}
+
 /// A heading, a card and a note below it.
 struct SettingsSection<Content: View>: View {
     let title: LocalizedStringResource

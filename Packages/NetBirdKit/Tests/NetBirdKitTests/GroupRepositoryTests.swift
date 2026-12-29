@@ -254,3 +254,31 @@ func creatingNeverRepeats(_ answer: ScriptedTransport.Answer) async throws {
         try await groups.create(name: "lab", peerIDs: [])
     } == .rejected(message: ""))
 }
+
+// MARK: - What a screen reads
+
+@Test func aGroupSaysWhatItHas() throws {
+    let whole = try group(#"{"id":"g1","name":"lab","peers_count":1,"resources_count":2,"peers":[{"id":"a","name":"nas"}],"resources":[{"id":"r","type":"host"},{"id":"s","type":"host"}]}"#)
+    #expect(whole.isEditable)
+    #expect(whole.peers == [PeerReference(id: "a", name: "nas")])
+    #expect(whole.peerCount == 1)
+    #expect(whole.resourceCount == 2)
+
+    // The count says more than the list, and what cannot be read does not hide the others.
+    let short = try group(#"{"id":"g1","name":"lab","peers_count":3,"peers":[5,{"id":"a"}]}"#)
+    #expect(!short.isEditable)
+    #expect(short.peers == [PeerReference(id: "a", name: nil)])
+    #expect(short.peerCount == 3)
+    #expect(short.resourceCount == nil)
+
+    #expect(try group(#"{"id":"g1","peers":[{"id":"a"}]}"#).peerCount == 1)
+    #expect(try group(#"{"id":"g1"}"#).peerCount == nil)
+}
+
+@Test func setupKeysAreRead() async throws {
+    let transport = ScriptedTransport([.ok(#"[{"id":"k1","auto_groups":["g1"]},5]"#)])
+    let keys = try await repository(transport).setupKeys()
+    #expect(keys.items.map(\.autoGroupIDs) == [["g1"]])
+    #expect(keys.skipped == 1)
+    #expect(await transport.log == ["GET /api/setup-keys"])
+}

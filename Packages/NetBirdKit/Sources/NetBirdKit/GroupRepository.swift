@@ -27,6 +27,11 @@ public struct GroupRepository: Sendable {
         try ModelList(raw: await client.get("/api/groups"))
     }
 
+    /// For the question where a group is used.
+    public func setupKeys() async throws(APIError) -> ModelList<SetupKey> {
+        try ModelList(raw: await client.get("/api/setup-keys"))
+    }
+
     public func group(id: String) async throws(APIError) -> NetBirdGroup {
         guard let group = NetBirdGroup(raw: try await client.get(Self.path(id))), group.id == id
         else { throw .unexpectedResponse }

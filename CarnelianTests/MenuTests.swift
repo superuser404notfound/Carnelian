@@ -22,7 +22,7 @@ struct AreaTests {
     private func areas(_ text: String?) throws -> [Area] { visibleAreas(for: try permissions(text)).flatMap(\.areas) }
 
     @Test func onlyBuiltAreasShow() throws {
-        #expect(try areas(all) == [.peers])
+        #expect(try areas(all) == [.peers, .groups])
     }
 
     @Test func orderFollowsTheWeb() {
@@ -40,7 +40,7 @@ struct AreaTests {
 
     /// An older server. It may still say no to a request.
     @Test func withoutAnyPermissionsTheAreasAreReadOnly() throws {
-        #expect(try areas(nil) == [.peers])
+        #expect(try areas(nil) == [.peers, .groups])
         #expect(try !permissions(nil).allows(.update, Area.peers.module))
     }
 

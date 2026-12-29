@@ -39,7 +39,7 @@ enum Area: CaseIterable {
     }
 
     /// The others have no screen yet and stay hidden.
-    var isBuilt: Bool { self == .peers }
+    var isBuilt: Bool { self == .peers || self == .groups }
 }
 
 /// What is open next to the list of its area, by the ID the server gave it.

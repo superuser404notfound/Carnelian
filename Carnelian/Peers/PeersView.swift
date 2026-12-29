@@ -43,7 +43,7 @@ struct PeersView: View {
             )
             PeerFilterBar(model: model, filter: $filter, isCovered: isCovered)
             if let problem = peers.problem { NotLoaded(Self.notLoaded, problem: problem) }
-            if let note = model.skippedNote {
+            if let note = model.list.skippedNote {
                 Notice { Text(plain: note) }
             }
             if visible.isEmpty {

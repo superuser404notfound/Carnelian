@@ -14,9 +14,10 @@ nonisolated func peerText(_ id: String = "p1", name: String = "nas", ssh: Bool =
         """
 }
 
-nonisolated func groupText(_ name: String, _ members: [String], count: Int? = nil) -> String {
+/// `more` starts with a comma, `id` is for a second group with the same name.
+nonisolated func groupText(_ name: String, _ members: [String], count: Int? = nil, id: String? = nil, more: String = "") -> String {
     let peers = members.map { #"{"id":"\#($0)","name":"n"}"# }.joined(separator: ",")
-    return #"{"id":"g-\#(name)","name":"\#(name)","peers_count":\#(count ?? members.count),"peers":[\#(peers)],"resources":[],"resources_count":0}"#
+    return #"{"id":"\#(id ?? "g-\(name)")","name":"\#(name)","peers_count":\#(count ?? members.count),"peers":[\#(peers)],"resources":[],"resources_count":0\#(more)}"#
 }
 
 /// A policy from one group to itself.
@@ -29,7 +30,7 @@ func policyList(_ entries: String...) throws -> ModelList<Policy> { try ModelLis
 func text(_ resource: LocalizedStringResource) -> String { String(localized: resource).replacing("\u{200B}", with: "") }
 
 nonisolated let userWithAllRights = """
-    {"id":"user-one","permissions":{"modules":{\(["peers", "users", "groups", "policies"]
+    {"id":"user-one","permissions":{"modules":{\(["peers", "users", "groups", "policies", "setup_keys"]
         .map { #""\#($0)":{"create":true,"read":true,"update":true,"delete":true}"# }.joined(separator: ","))}}}
     """
 

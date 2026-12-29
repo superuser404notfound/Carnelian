@@ -1,6 +1,23 @@
 import NetBirdKit
 import SwiftUI
 
+extension ModelList {
+    var skippedNote: LocalizedStringResource? {
+        skipped == 0 ? nil : LocalizedStringResource("\(skipped) entries could not be read and are missing here.", comment: "Note above a list. The placeholder is the number of entries in an answer of the server that the app does not understand.")
+    }
+}
+
+extension String {
+    /// The order of every list. Nil if both are the same there.
+    func isListed(before other: String) -> Bool? {
+        switch localizedStandardCompare(other) {
+        case .orderedAscending: true
+        case .orderedDescending: false
+        case .orderedSame: nil
+        }
+    }
+}
+
 /// One choice of a filter bar, or a menu in it.
 struct FilterChip<Content: View>: View {
     let isOn: Bool

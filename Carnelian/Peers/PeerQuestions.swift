@@ -43,12 +43,14 @@ enum PeerQuestions {
             if unread > 0 {
                 sentences.append(LocalizedStringResource("Carnelian could not read all members of \(unread) groups, so it may be in more.", comment: "In the question before a peer is deleted. The placeholder is a number."))
             }
-            sentences += policySentences(impact, surroundings.policies, isLeaving: false)
+            sentences += policySentences(impact, surroundings.policies) { count, names in
+                LocalizedStringResource("\(count) policies include this peer: \(names).", comment: "In the question before a peer is deleted. The first placeholder is a number, the second the names of the policies.")
+            }
         } else {
             sentences.append(LocalizedStringResource("Carnelian could not read the groups, so it cannot say which groups and policies this peer is in.", comment: "In the question before a peer is deleted."))
         }
         return ChangeWarning(
-            title: LocalizedStringResource("Delete \(name)?", comment: "Title of a question. The placeholder is the name of a peer."),
+            title: LocalizedStringResource("Delete \(name)?", comment: "Title of a question. The placeholder is the name of a peer or a group."),
             consequence: LocalizedStringResource(paragraphs: sentences),
             selfLockout: isThisDevice(peer, ownAddresses) ? lockout : nil,
             actionTitle: LocalizedStringResource("Delete peer", comment: "Button that removes a peer from the network. 'Peer' is a NetBird term."),
@@ -101,11 +103,13 @@ enum PeerQuestions {
             let groups = surroundings.groups?.items ?? []
             let left = groups.filter { risks.leaves.contains($0.id) }.map(\.displayName)
             sentences.append(LocalizedStringResource("It leaves \(left.count) groups: \(names(left)).", comment: "In the question before a peer is saved. The first placeholder is a number, the second the names of the groups."))
-            sentences += policySentences(impact(ofLeaving: risks.leaves, policies: surroundings.policies?.items ?? []), surroundings.policies, isLeaving: true)
+            sentences += policySentences(impact(ofLeaving: risks.leaves, policies: surroundings.policies?.items ?? []), surroundings.policies) { count, names in
+                LocalizedStringResource("\(count) policies apply to the groups it leaves: \(names). Other policies may still allow access.", comment: "In the question before a peer leaves groups. The first placeholder is a number, the second the names of the policies.")
+            }
         }
         let mayLoseConnection = !risks.addresses.isEmpty || risks.switchesOnLoginExpiration || !risks.leaves.isEmpty
         return ChangeWarning(
-            title: LocalizedStringResource("Save the changes to \(peer.displayName.withBreakPoints)?", comment: "Title of a question. The placeholder is the name of a peer."),
+            title: LocalizedStringResource("Save the changes to \(peer.displayName.withBreakPoints)?", comment: "Title of a question. The placeholder is the name of a peer or a group."),
             consequence: LocalizedStringResource(paragraphs: sentences),
             selfLockout: mayLoseConnection && isThisDevice ? lockout : nil,
             actionTitle: LocalizedStringResource("Save changes", comment: "Button that sends confirmed changes to the server."),
@@ -115,25 +119,21 @@ enum PeerQuestions {
 
     // MARK: Parts
 
-    private static func policySentences(_ impact: PeerImpact, _ policies: ModelList<Policy>?, isLeaving: Bool) -> [LocalizedStringResource] {
+    /// `affected` puts the number and the names of the policies into a sentence.
+    static func policySentences(_ impact: PeerImpact, _ policies: ModelList<Policy>?, affected: (Int, String) -> LocalizedStringResource) -> [LocalizedStringResource] {
         guard let policies else {
-            return [LocalizedStringResource("Carnelian could not read the policies, so it cannot say which ones this affects.", comment: "In a question before a change to a peer.")]
+            return [LocalizedStringResource("Carnelian could not read the policies, so it cannot say which ones this affects.", comment: "In a question before a change to a peer or a group.")]
         }
         var sentences: [LocalizedStringResource] = []
         if !impact.policyNames.isEmpty {
-            let (count, names) = (impact.policyNames.count, names(impact.policyNames))
-            sentences.append(
-                isLeaving
-                    ? LocalizedStringResource("\(count) policies apply to the groups it leaves: \(names). Other policies may still allow access.", comment: "In the question before a peer leaves groups. The first placeholder is a number, the second the names of the policies.")
-                    : LocalizedStringResource("\(count) policies include this peer: \(names).", comment: "In the question before a peer is deleted. The first placeholder is a number, the second the names of the policies.")
-            )
+            sentences.append(affected(impact.policyNames.count, names(impact.policyNames)))
         }
         let unread = impact.unreadablePolicies + policies.skipped
         if impact.policyNames.isEmpty, unread == 0 {
-            sentences.append(LocalizedStringResource("No active policy is affected.", comment: "In a question before a peer is deleted or leaves groups."))
+            sentences.append(LocalizedStringResource("No active policy is affected.", comment: "In a question before peers are deleted or leave groups."))
         }
         if unread > 0 {
-            sentences.append(LocalizedStringResource("Carnelian could not fully read \(unread) policies, so they may be affected too.", comment: "In a question before a change to a peer. The placeholder is a number."))
+            sentences.append(LocalizedStringResource("Carnelian could not fully read \(unread) policies, so they may be affected too.", comment: "In a question before a change to a peer or a group. The placeholder is a number."))
         }
         return sentences
     }

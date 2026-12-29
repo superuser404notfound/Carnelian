@@ -39,7 +39,7 @@ struct PeerEditView: View {
                         ProgressView()
                     } else {
                         Button(action: save) {
-                            Text("Save", comment: "Button that saves the form for a peer.")
+                            Text("Save", comment: "Button that saves a form.")
                         }
                         .disabled(!model.canSave)
                     }
@@ -53,7 +53,7 @@ struct PeerEditView: View {
         .onChange(of: model.report != nil && warning == nil) { if model.report != nil, warning == nil { finish() } }
         .onChange(of: model.attemptCount) {
             var sentences = [model.saved.title]
-            if !model.conflicts.isEmpty { sentences = [PeerConflictView.title, model.saved.title, PeerConflictView.advice] }
+            if !model.conflicts.isEmpty { sentences = [PeerConflictView.title, model.saved.title, ConflictSection.advice] }
             if let problem = model.problem { sentences.append(ErrorText(problem).advice) }
             AccessibilityNotification.Announcement(sentences.map { String(localized: $0) }.joined(separator: " ")).post()
         }
@@ -161,18 +161,13 @@ struct PeerEditView: View {
         } else {
             SettingsSection(
                 title: Area.groups.title,
-                note: LocalizedStringResource("Every peer is in the group All.", comment: "Note below the groups in the form for a peer. 'All' is the name of a NetBird group, do not translate it.")
+                note: LocalizedStringResource("Every peer is in the group All.", comment: "Note below the groups in the form for a peer, and below the peers on the page of the group All. 'All' is the name of a NetBird group, do not translate it.")
             ) {
-                Card {
-                    LazyVStack(spacing: 0) {
-                        ForEach(model.groups) { group in
-                            if group.id != model.groups.first?.id { RowSeparator() }
-                            let isMember = model.groupIDs.contains(group.id)
-                            ChoiceRow(isChosen: isMember) { model.setMembership(in: group, !isMember) } content: { Text(name: group.displayName) }
-                                .disabled(group.isAll)
-                        }
+                GroupPicker(groups: model.groups, chosen: Binding { model.groupIDs } set: { chosen in
+                    for group in model.groups where chosen.contains(group.id) != model.groupIDs.contains(group.id) {
+                        model.setMembership(in: group, chosen.contains(group.id))
                     }
-                }
+                })
             }
         }
     }
@@ -183,36 +178,27 @@ private struct PeerConflictView: View {
     @Bindable var model: PeerEditModel
 
     static let title = LocalizedStringResource("Someone else changed this peer", comment: "Title of a notice. Two people edited the same peer.")
-    static let advice = LocalizedStringResource("Choose which value to keep, then save again.", comment: "Text of a notice. Two people edited the same peer.")
 
     var body: some View {
         Notice {
             Text(plain: Self.title)
                 .font(.headline)
             Text(plain: model.saved.title)
-            Text(plain: Self.advice)
+            Text(plain: ConflictSection.advice)
         }
         ForEach(model.conflicts, id: \.field) { conflict in
-            SettingsSection(title: (PeerEditModel.Field(rawValue: conflict.field) ?? .name).title) {
-                Card {
-                    choice(conflict, .mine, LocalizedStringResource("Your value", comment: "Above one of two values to choose from."), conflict.mine)
-                    RowSeparator()
-                    choice(conflict, .theirs, LocalizedStringResource("Now on the server", comment: "Above one of two values to choose from."), conflict.theirs)
-                }
-            }
+            ConflictSection(
+                title: (PeerEditModel.Field(rawValue: conflict.field) ?? .name).title, mine: text(conflict.mine), theirs: text(conflict.theirs),
+                keepsMine: model.choices[conflict.field].map { $0 == .mine }
+            ) { model.choices[conflict.field] = $0 ? .mine : .theirs }
         }
     }
 
-    private func choice(_ conflict: FieldConflict, _ side: PeerEditModel.Side, _ label: LocalizedStringResource, _ value: JSONValue?) -> some View {
-        ChoiceRow(isChosen: model.choices[conflict.field] == side) { model.choices[conflict.field] = side } content: {
-            Text(plain: label)
-                .font(.subheadline)
-                .foregroundStyle(Theme.secondaryInk)
-            switch value {
-            case .string(let text)? where !text.isEmpty: Text(name: text)
-            case .bool(let isOn)?: Text(plain: isOn.title)
-            default: Text("Empty", comment: "In place of a value that is not there.")
-            }
+    private func text(_ value: JSONValue?) -> Text {
+        switch value {
+        case .string(let text)? where !text.isEmpty: Text(name: text)
+        case .bool(let isOn)?: Text(plain: isOn.title)
+        default: Text("Empty", comment: "In place of a value that is not there.")
         }
     }
 }
@@ -220,7 +206,7 @@ private struct PeerConflictView: View {
 extension PeerEditModel.Field {
     var title: LocalizedStringResource {
         switch self {
-        case .name: LocalizedStringResource("Name", comment: "Label of the field with the name of a server or a peer.")
+        case .name: LocalizedStringResource("Name", comment: "Label of the field with the name of a server, a peer or a group.")
         case .ip: LocalizedStringResource("Address", comment: "Label of a peer's address in the NetBird network.")
         case .ipv6: LocalizedStringResource("IPv6 address", comment: "Label of a peer's address in the NetBird network.")
         case .ssh: LocalizedStringResource("SSH access", comment: "Setting of a peer: SSH through NetBird.")

@@ -47,6 +47,11 @@ import Observation
         return false
     }
 
+    /// After the server confirmed a new entry, so it shows even if the next load fails.
+    func add(_ item: Model) {
+        list = list?.with(item)
+    }
+
     /// After a confirmed deletion, so the entry goes even if the next load fails.
     func forget(_ id: Model.ID) {
         forgotten.insert(id)

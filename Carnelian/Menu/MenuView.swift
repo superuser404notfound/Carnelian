@@ -7,9 +7,14 @@ struct MenuView: View {
     let openServers, openSettings: () -> Void
 
     @State private var peers: PeerStore
+    @State private var groups: GroupStore
     @State private var area: Area?
+    /// Stays while another area is open.
     @State private var selection: MenuSelection?
+    /// What was opened from the page of the selection, so the way back leads there.
+    @State private var path: [MenuSelection] = []
     @State private var filter = PeerFilter()
+    @State private var detailPage = DetailPage()
     /// The column to show where only one fits.
     @State private var column = NavigationSplitViewColumn.sidebar
     // Out here, because a column reports its own width.
@@ -20,13 +25,14 @@ struct MenuView: View {
         self.openServers = openServers
         self.openSettings = openSettings
         _peers = State(initialValue: PeerStore(session: session))
+        _groups = State(initialValue: GroupStore(session: session))
         _area = State(initialValue: visibleAreas(for: session.user.permissions).first?.areas.first)
     }
 
     var body: some View {
         NavigationSplitView(preferredCompactColumn: $column) {
             MenuList(
-                session: session, peers: peers, selected: width == .compact ? nil : area,
+                session: session, peers: peers, groups: groups, selected: width == .compact ? nil : area,
                 openServers: openServers, open: open, openExpired: openExpired
             )
             .navigationSplitViewColumnWidth(min: 280, ideal: 320, max: 380)
@@ -41,7 +47,11 @@ struct MenuView: View {
                         peers: peers, filter: $filter, selected: width == .compact ? nil : selectedPeer,
                         isCovered: width == .compact && column != .content, open: open(peer:)
                     )
-                case .users?, .groups?, .policies?, .setupKeys?, nil:
+                case .groups?:
+                    GroupsView(
+                        groups: groups, peers: peers, session: session, selected: width == .compact ? nil : selectedGroup, open: open(group:)
+                    )
+                case .users?, .policies?, .setupKeys?, nil:
                     MessageView(symbol: "hand.raised", title: Self.nothingToShow)
                 }
             }
@@ -50,22 +60,21 @@ struct MenuView: View {
             // With a minimum of 300 or more an upright iPad mini folds the list away too, and only "No peer selected" stays.
             .navigationSplitViewColumnWidth(min: 280, ideal: 370)
         } detail: {
-            Group {
-                switch selection {
-                case .peer(let id)?:
-                    PeerView(id: id, peers: peers, session: session, isAlone: width == .compact, close: closeDetail)
-                        .id(id)
-                case .user?, .group?, nil:
-                    MessageView(symbol: "display", title: LocalizedStringResource("No peer selected", comment: "On the iPad, next to the list of peers, before one is chosen. 'Peer' is a NetBird term."))
-                }
+            NavigationStack(path: $path) {
+                detail
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    .background(Theme.background)
+                    .background { DetailPageFinder(page: detailPage) }
+                    .navigationDestination(for: MenuSelection.self) { page($0, isAlone: true) }
             }
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
-            .background(Theme.background)
         }
         .navigationSplitViewStyle(.balanced)
         .tint(Theme.accent)
         // Not on the menu itself, it would load again on every way back to it.
-        .task { await peers.load() }
+        .task {
+            await peers.load()
+            await groups.load()
+        }
     }
 
     static let nothingToShow = LocalizedStringResource("Your NetBird user may not see anything that Carnelian can show.", comment: "In place of the menu rows, when the user's role gives no access.")
@@ -74,10 +83,44 @@ struct MenuView: View {
         if case .peer(let id)? = selection { id } else { nil }
     }
 
+    private var selectedGroup: NetBirdGroup.ID? {
+        if case .group(let id)? = selection { id } else { nil }
+    }
+
+    /// Next to a list stands only what belongs to it.
+    @ViewBuilder private var detail: some View {
+        switch (area, selection) {
+        case (.peers?, .peer?), (.groups?, .group?):
+            if let selection { page(selection, isAlone: width == .compact) }
+        case (.groups?, _):
+            MessageView(symbol: Area.groups.symbol, title: LocalizedStringResource("No group selected", comment: "On the iPad, next to the list of groups, before one is chosen. 'Group' is a NetBird term."))
+        default:
+            MessageView(symbol: Area.peers.symbol, title: LocalizedStringResource("No peer selected", comment: "On the iPad, next to the list of peers, before one is chosen. 'Peer' is a NetBird term."))
+        }
+    }
+
+    @ViewBuilder private func page(_ selection: MenuSelection, isAlone: Bool) -> some View {
+        switch selection {
+        case .peer(let id):
+            PeerView(id: id, peers: peers, session: session, isAlone: isAlone, close: closeDetail)
+                .id(id)
+                .background(Theme.background)
+        case .group(let id):
+            GroupView(id: id, groups: groups, peers: peers, session: session, isAlone: isAlone, openPeer: { path.append(.peer($0)) }, close: closeDetail)
+                .id(id)
+                .background(Theme.background)
+        case .user:
+            EmptyView()
+        }
+    }
+
     private func open(_ area: Area) {
         self.area = area
         filter = PeerFilter()
+        path = []
         column = .content
+        // A change to a peer can change its groups.
+        if area == .groups { Task { await groups.load() } }
     }
 
     /// The list of the peers that have to sign in again, with one of them open next to it.
@@ -88,15 +131,55 @@ struct MenuView: View {
     }
 
     private func closeDetail() {
+        guard path.isEmpty else {
+            path.removeLast()
+            return
+        }
         selection = nil
+        if width == .compact, detailPage.goBack() { return }
         if column == .detail { column = .content }
     }
 
     private func open(peer id: Peer.ID) {
         area = .peers
         selection = .peer(id)
+        path = []
         column = .detail
     }
+
+    private func open(group id: NetBirdGroup.ID) {
+        selection = .group(id)
+        path = []
+        column = .detail
+    }
+}
+
+/// The way back from the detail to its list, where only one column fits.
+///
+/// Once a page was pushed on top of the detail and popped again, SwiftUI takes the list for shown already. A new value
+/// for `preferredCompactColumn` and `dismiss` both do nothing then, only the back button still works. So this does what
+/// the button does. Seen on iOS 27.2.
+private final class DetailPage {
+    weak var controller: UIViewController?
+
+    /// False if there is no page to go back from.
+    func goBack() -> Bool {
+        guard let navigation = controller?.navigationController, navigation.viewControllers.count > 1 else { return false }
+        navigation.popViewController(animated: true)
+        return true
+    }
+}
+
+private struct DetailPageFinder: UIViewControllerRepresentable {
+    let page: DetailPage
+
+    func makeUIViewController(context: Context) -> UIViewController {
+        let controller = UIViewController()
+        page.controller = controller
+        return controller
+    }
+
+    func updateUIViewController(_ controller: UIViewController, context: Context) {}
 }
 
 /// The gear that leads to the app's own settings.
@@ -119,6 +202,7 @@ struct SettingsButton: ToolbarContent {
 private struct MenuList: View {
     let session: ServerSession
     let peers: PeerStore
+    let groups: GroupStore
     let selected: Area?
     let openServers: () -> Void
     let open: (Area) -> Void
@@ -149,7 +233,10 @@ private struct MenuList: View {
             .padding(.horizontal, 16)
             .padding(.vertical, 12)
         }
-        .refreshable { await peers.load() }
+        .refreshable {
+            await peers.load()
+            await groups.load()
+        }
         .background(Theme.background)
     }
 
@@ -221,6 +308,8 @@ private struct MenuList: View {
     }
 
     private func count(_ area: Area) -> Text? {
+        // An old number could be wrong, and only the list says that it is old.
+        if area == .groups, groups.problem == nil, let list = groups.list?.items { return Text(verbatim: list.count.formatted()) }
         guard area == .peers, let list = peers.list?.items else { return nil }
         let online = list.count { $0.isConnected == true }
         return Text("\(online) of \(list.count) online", comment: "Next to 'Peers' in the menu. Two numbers, for example 11 of 14 online.")

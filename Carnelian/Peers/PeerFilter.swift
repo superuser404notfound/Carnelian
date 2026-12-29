@@ -51,7 +51,7 @@ struct PeerListModel {
     var visible: [Peer] {
         list.items.filter(filter.matches).sorted { one, other in
             if one.needsLogin != other.needsLogin { return one.needsLogin }
-            return Self.isOrdered(one.displayName, other.displayName) ?? (one.id < other.id)
+            return one.displayName.isListed(before: other.displayName) ?? (one.id < other.id)
         }
     }
 
@@ -59,22 +59,10 @@ struct PeerListModel {
     var groups: [GroupReference] {
         var names: [String: GroupReference] = [:]
         for group in list.items.flatMap({ $0.groups ?? [] }) { names[group.id] = group }
-        return names.values.sorted { Self.isOrdered($0.displayName, $1.displayName) ?? ($0.id < $1.id) }
+        return names.values.sorted { $0.displayName.isListed(before: $1.displayName) ?? ($0.id < $1.id) }
     }
 
     func count(_ status: PeerFilter.Status?) -> Int { status.map { status in list.items.count { $0.has(status) } } ?? list.items.count }
-
-    var skippedNote: LocalizedStringResource? {
-        list.skipped == 0 ? nil : LocalizedStringResource("\(list.skipped) entries could not be read and are missing here.", comment: "Note above a list. The placeholder is the number of entries in an answer of the server that the app does not understand.")
-    }
-
-    static func isOrdered(_ one: String, _ other: String) -> Bool? {
-        switch one.localizedStandardCompare(other) {
-        case .orderedAscending: true
-        case .orderedDescending: false
-        case .orderedSame: nil
-        }
-    }
 }
 
 extension GroupReference {

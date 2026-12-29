@@ -32,7 +32,7 @@ struct PeerView: View {
                 MessageView(
                     symbol: "questionmark.circle",
                     title: LocalizedStringResource("This peer is gone", comment: "In place of a peer's page. It is not in the network any more."),
-                    text: LocalizedStringResource("Someone deleted it, or your NetBird user may not see it any more.", comment: "In place of a peer's page.")
+                    text: LocalizedStringResource("Someone deleted it, or your NetBird user may not see it any more.", comment: "In place of the page of a peer or a group.")
                 )
             }
         }
@@ -99,7 +99,7 @@ struct PeerView: View {
             if rights.changesPeers && peer.isEditable || rights.changesGroups {
                 ToolbarItem(placement: .primaryAction) {
                     Button { Task { await model.edit() } } label: {
-                        Text("Edit", comment: "Button that opens the form for a peer.")
+                        Text("Edit", comment: "Button that opens the form for a peer or a group.")
                     }
                     .disabled(model.isPreparing)
                 }
@@ -242,7 +242,7 @@ struct PeerView: View {
     }
 
     @ViewBuilder private func reachableRows(_ list: ModelList<Peer>) -> some View {
-        if let note = PeerListModel(list: list).skippedNote {
+        if let note = list.skippedNote {
             RowLabel { Text(plain: note) }
         }
         if list.items.isEmpty, list.skipped == 0 {

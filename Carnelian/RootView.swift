@@ -222,8 +222,10 @@ struct ChangeNoteView: View {
 
     var title: LocalizedStringResource {
         switch (note.change, note.isDone) {
-        case (.peer, true), (.user, true), (.group, true): LocalizedStringResource("The change was saved", comment: "Title of a note after unlocking the app. A change to a peer, a user or a group worked while the app was locked.")
-        case (.peer, false), (.user, false), (.group, false): LocalizedStringResource("A change was interrupted", comment: "Title of a note after unlocking the app. A change to a peer, a user or a group did not go through to its end.")
+        case (.peer, true), (.user, true): LocalizedStringResource("The change was saved", comment: "Title of a note after unlocking the app. A change to a peer or a user worked while the app was locked.")
+        case (.group, true): LocalizedStringResource("The group was saved", comment: "Title of a note after unlocking the app. A new group or a change to one was saved while the app was locked. 'Group' is a NetBird term.")
+        case (.peer, false), (.user, false): LocalizedStringResource("A change was interrupted", comment: "Title of a note after unlocking the app. A change to a peer or a user did not go through to its end.")
+        case (.group, false): LocalizedStringResource("Saving was interrupted", comment: "Title of a note after unlocking the app. It is not known whether a new group or a change to one was saved.")
         case (.peerDeletion, true): LocalizedStringResource("The peer was deleted", comment: "Title of a note after unlocking the app. Deleting a peer worked while the app was locked.")
         case (.userDeletion, true): LocalizedStringResource("The user was deleted", comment: "Title of a note after unlocking the app. Deleting a user worked while the app was locked. 'User' is a NetBird term.")
         case (.groupDeletion, true): LocalizedStringResource("The group was deleted", comment: "Title of a note after unlocking the app. Deleting a group worked while the app was locked. 'Group' is a NetBird term.")
@@ -243,8 +245,8 @@ struct ChangeNoteView: View {
         case (.user, false): LocalizedStringResource("Carnelian closed the page before you could see the result. Your change to a user may be saved or not. Look for that user in the list and check the role, the groups and the status.", comment: "Note after unlocking the app. 'User' is a NetBird term.")
         case (.userDeletion, true): LocalizedStringResource("Carnelian closed the page before you could see the result. The user is no longer on the server.", comment: "Note after unlocking the app. 'User' is a NetBird term.")
         case (.userDeletion, false): LocalizedStringResource("Carnelian closed the page before you could see the result. The list shows whether the user is still there.", comment: "Note after unlocking the app. 'User' is a NetBird term.")
-        case (.group, true): LocalizedStringResource("Carnelian closed the page before you could see the result. Your change to a group was saved.", comment: "Note after unlocking the app. 'Group' is a NetBird term.")
-        case (.group, false): LocalizedStringResource("Carnelian closed the page before you could see the result. Your change to a group may be saved or not. Look for that group in the list and check its name and its peers.", comment: "Note after unlocking the app. 'Group' is a NetBird term.")
+        case (.group, true): LocalizedStringResource("Carnelian closed the page before you could see the result. Your new or changed group is on the server.", comment: "Note after unlocking the app. 'Group' is a NetBird term.")
+        case (.group, false): LocalizedStringResource("Carnelian closed the page before you could see the result. Your new or changed group may be saved or not. Look for it in the list and check its name and its peers.", comment: "Note after unlocking the app. 'Group' is a NetBird term.")
         case (.groupDeletion, true): LocalizedStringResource("Carnelian closed the page before you could see the result. The group is no longer on the server.", comment: "Note after unlocking the app. 'Group' is a NetBird term.")
         case (.groupDeletion, false): LocalizedStringResource("Carnelian closed the page before you could see the result. The list shows whether the group is still there.", comment: "Note after unlocking the app. 'Group' is a NetBird term.")
         case (.secret, true): LocalizedStringResource("Carnelian closed the page before you could see a new access token, invite link or password. It cannot be shown any more. Delete the token, the invite or the user and make a new one. An invite can also be renewed.", comment: "Note after unlocking the app. One text for all three.")
