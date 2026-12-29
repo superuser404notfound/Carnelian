@@ -60,7 +60,7 @@ struct ConfirmedChangesTests {
         let notes = ConfirmedChanges.Change.allCases.flatMap { change in
             [true, false].map { ChangeNoteView(note: ConfirmedChanges.Note(change: change, isDone: $0)) }
         }
-        #expect(notes.count == 14)
+        #expect(notes.count == 20)
         #expect(notes.allSatisfy { !text($0.title).isEmpty && !text($0.text).isEmpty })
         #expect(Set(notes.map { text($0.text) }).count == notes.count)
         for change in ConfirmedChanges.Change.allCases {

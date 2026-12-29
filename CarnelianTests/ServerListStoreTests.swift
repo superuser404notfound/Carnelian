@@ -1362,6 +1362,56 @@ private nonisolated struct FixedRandom: RandomNumberGenerator {
     #expect(try device.hasPin(other.address))
 }
 
+enum Removal: CaseIterable {
+    case here, everywhere, byAMark, onALaterTry
+}
+
+/// Every way a server goes. The address of its dashboard says where invite links lead to, and must not wait for a new
+/// server with the same address.
+@Test(arguments: Removal.allCases) func theDashboardAddressGoesWithTheServer(_ way: Removal) throws {
+    let device = try Device()
+    let (home, other) = (try record("Home", "nb.example.com"), try record("Other", "other.example.com"))
+    let dashboard = try ServerAddress(parsing: "dash.example.com")
+    for server in [home, other] {
+        try device.store.add(server)
+        try device.store.dashboards.set(dashboard, for: server.address)
+    }
+    try device.store.reload()
+    switch way {
+    case .here: try device.store.remove(home, everywhere: false)
+    case .everywhere: try device.store.remove(home, everywhere: true)
+    case .byAMark:
+        device.markArrives(home.id)
+        try device.store.reload()
+    case .onALaterTry:
+        device.keychain.fail { call, query in
+            call == .delete && query[kSecAttrService as String] as? String == "de.superuser404.Carnelian.dashboards" ? errSecIO : nil
+        }
+        #expect(throws: ServerListError.self) { try device.store.remove(home, everywhere: false) }
+        #expect(try device.store.dashboards.address(for: home.address) == dashboard)
+        device.keychain.work()
+        device.relaunch()
+        try device.store.reload()
+    }
+    #expect(try device.store.dashboards.address(for: home.address) == home.address)
+    #expect(try device.store.dashboards.address(for: other.address) == dashboard)
+}
+
+/// The dashboard may have moved along, or the new address may be a server of somebody else. So it is asked again, and the
+/// old answer goes with the server.
+@Test func aNewServerAddressStartsWithoutADashboard() throws {
+    let device = try Device()
+    var home = try record("Home", "nb.example.com")
+    let old = home.address
+    try device.store.add(home)
+    try device.store.dashboards.set(ServerAddress(parsing: "dash.example.com"), for: old)
+    home.address = try ServerAddress(parsing: "new.example.com")
+    try device.store.update(home)
+    #expect(try device.store.dashboards.address(for: home.address) == home.address)
+    try device.store.remove(home, everywhere: false)
+    #expect(try device.store.dashboards.address(for: old) == old)
+}
+
 @Test func leftoverLoginIsDeletedOnTheNextTry() async throws {
     let device = try Device()
     let home = try record("Home", "nb.example.com")

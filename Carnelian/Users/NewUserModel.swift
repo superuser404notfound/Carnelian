@@ -1,0 +1,403 @@
+import Foundation
+import NetBirdKit
+import Observation
+
+/// The invites of one session. Like the users, but nothing in here can bring a link back.
+final class InviteStore {
+    let repository: UserRepository
+    private let records: RecordStore<UserInvite>
+
+    init(session: ServerSession) {
+        let repository = UserRepository(client: session.client)
+        self.repository = repository
+        records = RecordStore(session: session, area: .users) { () async throws(APIError) in try await repository.invites() }
+    }
+
+    var list: ModelList<UserInvite>? { records.list }
+    var problem: APIError? { records.problem }
+    var isLoading: Bool { records.isLoading }
+
+    @discardableResult func load() async -> Bool { await records.load() }
+    func add(_ invite: UserInvite) { records.add(invite) }
+    func forget(_ id: UserInvite.ID) { records.forget(id) }
+}
+
+/// The field with the address of the dashboard, where invite links lead to.
+@Observable final class DashboardInput {
+    var text: String
+    /// The device did not keep the address, so nothing was sent.
+    private(set) var isNotStored = false
+    @ObservationIgnored private let dashboard: Dashboard
+
+    init(_ dashboard: Dashboard) {
+        self.dashboard = dashboard
+        // Empty if the device does not say. A guess could send a token to somebody else.
+        text = dashboard.address?.origin ?? ""
+    }
+
+    var address: ServerAddress? { try? ServerAddress(parsing: text) }
+    var problem: AddressError? {
+        do throws(AddressError) {
+            _ = try ServerAddress(parsing: text)
+            return nil
+        } catch {
+            return error
+        }
+    }
+
+    /// Keeps it for the next time. Nil if there is nothing to go on with.
+    func store() -> ServerAddress? {
+        guard let address else { return nil }
+        do {
+            if dashboard.address != address { try dashboard.set(address) }
+            isNotStored = false
+            text = address.origin
+            return address
+        } catch {
+            isNotStored = true
+            return nil
+        }
+    }
+}
+
+/// One showing of the form for a new user. Never sends a second time by itself.
+@Observable final class NewUserModel: Identifiable {
+    enum Way: Hashable {
+        /// The built-in login: somebody chooses a password behind the link, or gets one from the server.
+        case link, password
+        /// Another login service. Whether it sends a mail only the service knows.
+        case invitation
+    }
+
+    /// What is on the server after an attempt that left the form open.
+    enum Saved {
+        case nothing
+        /// Only the list can settle it.
+        case unknown
+        /// The server did not confirm it, and its list does not have it.
+        case notThere
+    }
+
+    /// What there is to show instead of the form.
+    enum Ending {
+        case secret(ShownSecret, User.ID?)
+        /// Nothing to show, only a page to open.
+        case created(User)
+        /// It is on the server, but its link is lost.
+        case inviteWithoutLink(email: String)
+        case userWithoutPassword(User)
+        /// The server did not confirm it, but there is one now.
+        case found(User)
+    }
+
+    let isServiceUser: Bool
+    var name = ""
+    var email = ""
+    var role = "user"
+    var days = InviteLink.defaultDays
+    var autoGroupIDs: Set<NetBirdGroup.ID> = []
+    /// Nil if nobody can be made.
+    var way: Way?
+    let dashboard: DashboardInput
+
+    private(set) var isSaving = false
+    private(set) var saved = Saved.nothing
+    private(set) var problem: APIError?
+    private(set) var ending: Ending?
+    /// Nothing was sent, because one of the chosen groups is gone or could not be checked.
+    private var groupsWereRefused = false
+    private(set) var attemptCount = 0
+    /// For the choice, by name and without All. Nil if they could not be read.
+    private(set) var groups: [NetBirdGroup]?
+
+    @ObservationIgnored let ways: [Way]
+    @ObservationIgnored let roles: [String]
+    /// Nil if the account could not be read.
+    @ObservationIgnored let hasBuiltInLogin: Bool?
+    /// What was sent last and not confirmed.
+    private var sent: (way: Way?, name: String, email: String, idsBefore: Set<User.ID>)?
+    @ObservationIgnored private let users: UserStore
+    @ObservationIgnored private let invites: InviteStore
+    @ObservationIgnored private let groupStore: GroupStore
+    @ObservationIgnored private let reads: SessionReads
+    @ObservationIgnored private let changes: ConfirmedChanges
+
+    init(isServiceUser: Bool, account: Account?, hasGroups: Bool, users: UserStore, invites: InviteStore, groups: GroupStore, session: ServerSession) {
+        self.isServiceUser = isServiceUser
+        self.users = users
+        self.invites = invites
+        groupStore = groups
+        self.groups = hasGroups ? Self.choice(groups.list) : nil
+        reads = session.reads
+        changes = session.changes
+        dashboard = DashboardInput(session.dashboard)
+        hasBuiltInLogin = account?.hasBuiltInLogin
+        ways = isServiceUser ? [] : Self.ways(for: account)
+        way = ways.first
+        roles = UserRole.offered(for: nil, isServiceUser: isServiceUser, me: nil)
+    }
+
+    /// The first one is the suggestion. If the account cannot be read, the server decides.
+    static func ways(for account: Account?) -> [Way] {
+        switch account?.hasBuiltInLogin {
+        case false?: [.invitation]
+        case true? where account?.isLocalLoginDisabled == true: []
+        case true?, nil: [.link, .password]
+        }
+    }
+
+    private static func choice(_ groups: ModelList<NetBirdGroup>?) -> [NetBirdGroup]? {
+        groups?.items.filter { !$0.isAll && $0.name != nil }.sorted { $0.displayName.isListed(before: $1.displayName) ?? ($0.id < $1.id) }
+    }
+
+    // MARK: The form
+
+    /// The built-in login is there, but the owner of the network has switched off making users for it.
+    var isSwitchedOff: Bool { !isServiceUser && ways.isEmpty }
+
+    private var trimmedName: String { name.trimmingCharacters(in: .whitespacesAndNewlines) }
+    private var trimmedEmail: String { email.trimmingCharacters(in: .whitespacesAndNewlines) }
+
+    var isNameMissing: Bool { trimmedName.isEmpty }
+    /// Only what can never be one. The server takes anything.
+    var isEmailWrong: Bool {
+        guard !isServiceUser else { return false }
+        let parts = trimmedEmail.split(separator: "@", omittingEmptySubsequences: false)
+        return parts.count != 2 || parts.contains(where: \.isEmpty) || trimmedEmail.contains(where: \.isWhitespace)
+    }
+
+    var hasChanges: Bool { !name.isEmpty || !email.isEmpty || !autoGroupIDs.isEmpty }
+
+    var canSave: Bool {
+        guard !isSaving, ending == nil, !isSwitchedOff, !isNameMissing, !isEmailWrong, roles.contains(role) else { return false }
+        return way != .link || UserRepository.inviteDays.contains(days) && dashboard.address != nil
+    }
+
+    // MARK: Saving
+
+    /// Goes through to the end, also when the app locks meanwhile. A secret that arrives then is dropped.
+    func save() async {
+        guard canSave else { return }
+        var link: ServerAddress?
+        if way == .link {
+            link = dashboard.store()
+            guard link != nil else { return attemptCount += 1 }
+        }
+        isSaving = true
+        problem = nil
+        await changes.run(isShown: { [reads] in !reads.isOver }) { deadline in
+            await send(with: users.repository.limited(by: deadline), dashboard: link)
+            return switch ending {
+            case .secret?: ConfirmedChanges.Note(change: .secret, isDone: true)
+            case .created?: ConfirmedChanges.Note(change: .newUser, isDone: true)
+            default: ConfirmedChanges.Note(change: [.link, .password].contains(sent?.way) ? .secret : .newUser, isDone: false)
+            }
+        }
+        isSaving = false
+        switch ending {
+        // Not before: whoever locks the app while the list loads has seen the secret, and needs no note about it.
+        case .secret?, .created?: await loadList()
+        case .inviteWithoutLink?, .userWithoutPassword?, .found?: break
+        case nil: attemptCount += 1
+        }
+    }
+
+    @discardableResult private func loadList() async -> Bool { way == .link ? await invites.load() : await users.load() }
+
+    private func send(with repository: UserRepository, dashboard: ServerAddress?) async {
+        // A second one is only made if the first attempt came to nothing.
+        if saved != .nothing {
+            await look()
+            guard ending == nil, saved != .unknown else { return }
+        }
+        saved = .nothing
+        let (name, email) = (trimmedName, trimmedEmail)
+        sent = (way, name, email, Set((users.list?.items ?? []).map(\.id)))
+        do throws(APIError) {
+            if isServiceUser {
+                guard case .created(let user) = try await repository.createServiceUser(name: name, role: role) else { return await lookAfterLoss() }
+                users.add(user)
+                ending = .created(user)
+            } else if way == .link, let dashboard {
+                guard case .created(let (invite, token)) = try await repository.createInvite(name: name, email: email, role: role, autoGroupIDs: autoGroupIDs.sorted(), days: days)
+                else { return await lookAfterLoss() }
+                invites.add(invite)
+                show(Secret(InviteLink.url(token: token, dashboard: dashboard).absoluteString), .inviteLink(email: email, expiresAt: invite.expiresAt), nil)
+            } else {
+                guard case .created(let (user, password)) = try await repository.createUser(name: name, email: email, role: role, autoGroupIDs: autoGroupIDs.sorted())
+                else { return await lookAfterLoss() }
+                users.add(user)
+                if let password { show(password, .password(email: email), user.id) } else {
+                    // Another login service shows none, and there is nothing wrong with that.
+                    ending = hasBuiltInLogin == true ? .userWithoutPassword(user) : .created(user)
+                }
+            }
+        } catch {
+            problem = error
+            groupsWereRefused = error == .unexpectedResponse && !autoGroupIDs.isEmpty
+            if groupsWereRefused { await loadGroups() }
+        }
+    }
+
+    private func show(_ secret: Secret, _ kind: ShownSecret.Kind, _ id: User.ID?) {
+        let shown = ShownSecret(secret, kind: kind)
+        // Empties it right away if the app is locked by now.
+        reads.watch(shown)
+        ending = .secret(shown, id)
+    }
+
+    /// A chosen group is gone, or is called All by now.
+    private func loadGroups() async {
+        groups = await groupStore.load() ? Self.choice(groupStore.list) : nil
+        autoGroupIDs.formIntersection((groups ?? []).map(\.id))
+    }
+
+    // MARK: After a lost answer
+
+    private func lookAfterLoss() async {
+        saved = .unknown
+        await look()
+    }
+
+    /// Whether what was sent is on the server. Settles `saved`, or ends the form.
+    private func look() async {
+        guard let sent else { return }
+        let isSame = { (email: String?) in email?.lowercased() == sent.email.lowercased() }
+        if sent.way == .link {
+            guard await invites.load(), let list = invites.list else { return saved = .unknown }
+            if list.items.contains(where: { isSame($0.email) }) {
+                ending = .inviteWithoutLink(email: sent.email)
+            } else {
+                saved = list.skipped == 0 ? .notThere : .unknown
+            }
+        } else {
+            guard await users.load(), let list = users.list else { return saved = .unknown }
+            // Names can come twice, so somebody from before does not count.
+            let found = list.items.first { user in
+                !sent.idsBefore.contains(user.id) && (isServiceUser ? user.isServiceUser == true && user.name == sent.name : isSame(user.email))
+            }
+            if let found {
+                ending = sent.way == .password && hasBuiltInLogin == true ? .userWithoutPassword(found) : .found(found)
+            } else {
+                saved = list.skipped == 0 ? .notThere : .unknown
+            }
+        }
+    }
+
+    /// Nil if the list has them no more.
+    func user(_ id: User.ID) -> User? { users.list?.items.first { $0.id == id } }
+
+    // MARK: What is left to say
+
+    var hasNotice: Bool { problem != nil || saved != .nothing || isDashboardNotStored }
+    private var isDashboardNotStored: Bool { way == .link && dashboard.isNotStored }
+
+    /// Whether the last attempt was about an invite. The choice on screen can be another one by now.
+    var concernsInvite: Bool { (saved == .nothing && problem == nil ? way : sent?.way) == .link }
+
+    var noticeTitle: LocalizedStringResource {
+        switch (saved, concernsInvite ? Way.link : nil) {
+        case (.unknown, .link?): Self.maybeInvited
+        case (.unknown, _): Self.maybeCreated
+        case (.notThere, .link?): LocalizedStringResource("The invite is not on the server", comment: "Title of a notice in the form for a new user. The server did not confirm the invite, and the list does not have it.")
+        case (.notThere, _): LocalizedStringResource("The user is not on the server", comment: "Title of a notice in the form for a new user. The server did not confirm the user, and the list does not have them.")
+        case (_, .link?): LocalizedStringResource("The invite was not created", comment: "Error title above the form for a new user. The reason follows.")
+        case (_, _): LocalizedStringResource("The user was not created", comment: "Error title above the form for a new user. The reason follows.")
+        }
+    }
+
+    var noticeSentences: [LocalizedStringResource] {
+        if isDashboardNotStored { return [DashboardField.notStored] }
+        var sentences: [LocalizedStringResource] = switch saved {
+        case .nothing: []
+        case .unknown: [LocalizedStringResource("The server did not confirm it, and Carnelian could not find out whether it worked. If you save again, Carnelian checks the list first.", comment: "Notice in the form for a new user.")]
+        case .notThere: [LocalizedStringResource("The server did not confirm it, and it is not in the list. You can try again.", comment: "Notice in the form for a new user.")]
+        }
+        switch problem {
+        case .unexpectedResponse? where groupsWereRefused:
+            sentences.append(LocalizedStringResource("Carnelian could not check the chosen groups, so it sent nothing. One of them may be gone. Look at the choice again.", comment: "Reason why a new user or an invite was not created."))
+        case let problem?: sentences.append(problem.reasonForInvites.text)
+        case nil: break
+        }
+        return sentences
+    }
+
+    var quote: String? { problem.flatMap { $0.reasonForInvites.quote } }
+
+    static let maybeInvited = LocalizedStringResource("The invite may have been created", comment: "Title of a notice. The server did not confirm a new invite.")
+    static let maybeCreated = LocalizedStringResource("The user may have been created", comment: "Title of a notice. The server did not confirm a new user.")
+}
+
+/// What opens from the list of users: the form and the invites.
+@Observable final class UserSheets {
+    enum Sheet: Identifiable {
+        case new(NewUserModel), invites(InvitesModel)
+
+        var id: ObjectIdentifier {
+            switch self {
+            case .new(let model): ObjectIdentifier(model)
+            case .invites(let model): ObjectIdentifier(model)
+            }
+        }
+    }
+
+    var sheet: Sheet? {
+        didSet {
+            // Closed before anybody knew. Every newer list ends the notice.
+            guard case .new(let form)? = oldValue, form.ending == nil, form.saved == .unknown else { return }
+            notice = (users.version, form.concernsInvite ? NewUserModel.maybeInvited : NewUserModel.maybeCreated)
+            noticeCount += 1
+        }
+    }
+    var report: LocalizedStringResource? { notice?.version == users.version ? notice?.title : nil }
+    private var notice: (version: Int, title: LocalizedStringResource)?
+    private(set) var noticeCount = 0
+    private(set) var isPreparing = false
+    /// Nil if it could not be read. `hasAskedForAccount` tells whether anybody tried.
+    private(set) var account: Account?
+    private(set) var hasAskedForAccount = false
+    let invites: InviteStore
+
+    static let mayBeInTheList = LocalizedStringResource("The server did not confirm it, and Carnelian could not find out whether it worked. Load the lists of users and invites again before you try once more.", comment: "Notice above the list of users, after the form for a new user was closed.")
+
+    @ObservationIgnored private let users: UserStore
+    @ObservationIgnored private let groups: GroupStore
+
+    init(users: UserStore, groups: GroupStore, session: ServerSession) {
+        self.users = users
+        self.groups = groups
+        invites = InviteStore(session: session)
+    }
+
+    /// Another login service has none. If the account cannot be read, the server decides.
+    func offersInvites(_ session: ServerSession) -> Bool {
+        hasAskedForAccount && account?.hasBuiltInLogin != false && session.allows(.read, .users)
+    }
+
+    /// `session` is always the current one of the page, here and below.
+    func loadAccount(_ session: ServerSession) async {
+        var new: Account?
+        if session.user.permissions.allows(.read, "accounts") {
+            let answer = await session.reads.run { [repository = users.repository] () async throws(APIError) in try await repository.account() }
+            new = try? answer?.get()
+        }
+        guard !session.reads.isOver else { return }
+        (account, hasAskedForAccount) = (new, true)
+    }
+
+    func startNew(isServiceUser: Bool, _ session: ServerSession) async {
+        guard !isPreparing, sheet == nil, session.allows(.create, .users) else { return }
+        isPreparing = true
+        defer { isPreparing = false }
+        // To tell afterwards who is new.
+        await users.load()
+        if !isServiceUser { await loadAccount(session) }
+        let hasGroups = isServiceUser ? false : await groups.load()
+        guard !session.reads.isOver else { return }
+        sheet = .new(NewUserModel(isServiceUser: isServiceUser, account: account, hasGroups: hasGroups, users: users, invites: invites, groups: groups, session: session))
+    }
+
+    func openInvites(_ session: ServerSession) {
+        sheet = .invites(InvitesModel(invites: invites, groups: groups, isLocalLoginDisabled: account?.isLocalLoginDisabled == true, session: session))
+    }
+}

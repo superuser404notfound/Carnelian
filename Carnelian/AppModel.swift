@@ -18,13 +18,15 @@ struct ServerSession: Identifiable {
     let reads = SessionReads()
     /// Every confirmed change has to run through this.
     let changes: ConfirmedChanges
+    let dashboard: Dashboard
 
-    fileprivate init(server: ServerRecord, client: APIClient, user: CurrentUser, isReadOnly: Bool, changes: ConfirmedChanges) {
+    fileprivate init(server: ServerRecord, client: APIClient, user: CurrentUser, isReadOnly: Bool, changes: ConfirmedChanges, dashboard: Dashboard) {
         self.server = server
         self.client = client
         self.user = user
         self.isReadOnly = isReadOnly
         self.changes = changes
+        self.dashboard = dashboard
     }
 
     fileprivate func renamed(_ server: ServerRecord) -> Self {
@@ -304,7 +306,7 @@ protocol LockObserving: AnyObject {
         switch answer {
         case .success(let raw):
             if let user = CurrentUser(raw: raw) {
-                phase = .ready(ServerSession(server: server, client: client, user: user, isReadOnly: readOnly.isOn(for: address), changes: changes))
+                phase = .ready(ServerSession(server: server, client: client, user: user, isReadOnly: readOnly.isOn(for: address), changes: changes, dashboard: Dashboard(server: address, addresses: servers.dashboards)))
             } else {
                 phase = .failed(server, .unexpectedResponse)
             }

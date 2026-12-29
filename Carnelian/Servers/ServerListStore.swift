@@ -39,6 +39,7 @@ nonisolated enum ServerListError: Error, Equatable {
     private(set) var isSyncSwitchDamaged = false
     private var syncOn = false
     let readOnly, oldTokens: ServerFlags
+    let dashboards: DashboardAddresses
 
     @ObservationIgnored private let credentials: any CredentialStoring
     @ObservationIgnored private let keychain: any KeychainAccess
@@ -55,6 +56,7 @@ nonisolated enum ServerListError: Error, Equatable {
         pins = CertificatePins(keychain: keychain)
         readOnly = ServerFlags(.readOnly, keychain: keychain)
         oldTokens = ServerFlags(.oldToken, keychain: keychain)
+        dashboards = DashboardAddresses(keychain: keychain)
         self.defaults = defaults
         syncOn = (try? readSync()) ?? false
     }
@@ -390,6 +392,7 @@ nonisolated enum ServerListError: Error, Equatable {
             try pins.remove(for: address)
             try readOnly.set(false, for: address)
             try oldTokens.set(false, for: address)
+            try dashboards.remove(for: address)
             return nil
         } catch {
             return .pin(error)

@@ -24,9 +24,13 @@ struct SystemBackgroundTime: BackgroundTime {
     static let limit = Duration.seconds(45)
 
     enum Change: CaseIterable {
-        case peer, peerDeletion, user, userDeletion, group, groupDeletion
+        case peer, peerDeletion, user, userDeletion, group, groupDeletion, inviteDeletion
+        /// A new user without anything secret.
+        case newUser
         /// A new token, invite link or user with a password. Only the page that is gone could show the secret.
         case secret
+        /// The same, but the link from before may be dead, too.
+        case inviteRenewal
     }
 
     /// About a change whose page was gone before the user could see how it ended. Says nothing about names or the server, because it stays
@@ -69,7 +73,12 @@ struct SystemBackgroundTime: BackgroundTime {
     /// `body` returns whether everything worked as wanted. `isShown` says whether the page is still there. It is asked
     /// at the end, or later if nobody could see the page then.
     func run(_ change: Change, isShown: @escaping () -> Bool, _ body: (WriteDeadline) async -> Bool) async {
-        let result = Note(change: change, isDone: await run(body))
+        await run(isShown: isShown) { Note(change: change, isDone: await body($0)) }
+    }
+
+    /// For a change of which only the answer tells what kind it was.
+    func run(isShown: @escaping () -> Bool, _ body: (WriteDeadline) async -> Note) async {
+        let result = await run(body)
         if !isShown() { note = result } else if !isOnScreen { unseen = (result, isShown) }
     }
 

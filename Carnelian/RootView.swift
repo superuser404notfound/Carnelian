@@ -231,9 +231,13 @@ struct ChangeNoteView: View {
         case (.peerDeletion, true): LocalizedStringResource("The peer was deleted", comment: "Title of a note after unlocking the app. Deleting a peer worked while the app was locked.")
         case (.userDeletion, true): LocalizedStringResource("The user was deleted", comment: "Title of a note after unlocking the app. Deleting a user worked while the app was locked. 'User' is a NetBird term.")
         case (.groupDeletion, true): LocalizedStringResource("The group was deleted", comment: "Title of a note after unlocking the app. Deleting a group worked while the app was locked. 'Group' is a NetBird term.")
-        case (.peerDeletion, false), (.userDeletion, false), (.groupDeletion, false): LocalizedStringResource("Deleting was interrupted", comment: "Title of a note after unlocking the app. It is not known whether a peer, a user or a group was deleted.")
+        case (.inviteDeletion, true): LocalizedStringResource("The invite was deleted", comment: "Title of a note after unlocking the app. Deleting an invite worked while the app was locked.")
+        case (.peerDeletion, false), (.userDeletion, false), (.groupDeletion, false), (.inviteDeletion, false): LocalizedStringResource("Deleting was interrupted", comment: "Title of a note after unlocking the app. It is not known whether a peer, a user, a group or an invite was deleted.")
+        case (.newUser, true): LocalizedStringResource("The user was created", comment: "Title of a notice, also of a note after unlocking the app. 'User' is a NetBird term.")
+        case (.inviteRenewal, true): LocalizedStringResource("The new link was not shown", comment: "Title of a note after unlocking the app. An invite was renewed, and only the closed page could show its link.")
+        case (.inviteRenewal, false): LocalizedStringResource("Renewing was interrupted", comment: "Title of a note after unlocking the app. It is not known whether an invite was renewed.")
         case (.secret, true): LocalizedStringResource("The new token, link or password was not shown", comment: "Title of a note after unlocking the app. It is an access token, an invite link or a password that only the closed page could show.")
-        case (.secret, false): LocalizedStringResource("Creating was interrupted", comment: "Title of a note after unlocking the app. It is not known whether an access token, an invite link or a user with a password was made.")
+        case (.secret, false), (.newUser, false): LocalizedStringResource("Creating was interrupted", comment: "Title of a note after unlocking the app. It is not known whether an access token, an invite link or a user was made.")
         }
     }
 
@@ -251,6 +255,12 @@ struct ChangeNoteView: View {
         case (.group, false): LocalizedStringResource("Carnelian closed the page before you could see the result. Your new or changed group may be saved or not. Look for it in the list and check its name and its peers.", comment: "Note after unlocking the app. 'Group' is a NetBird term.")
         case (.groupDeletion, true): LocalizedStringResource("Carnelian closed the page before you could see the result. The group is no longer on the server.", comment: "Note after unlocking the app. 'Group' is a NetBird term.")
         case (.groupDeletion, false): LocalizedStringResource("Carnelian closed the page before you could see the result. The list shows whether the group is still there.", comment: "Note after unlocking the app. 'Group' is a NetBird term.")
+        case (.inviteDeletion, true): LocalizedStringResource("Carnelian closed the page before you could see the result. The invite is no longer on the server.", comment: "Note after unlocking the app.")
+        case (.inviteDeletion, false): LocalizedStringResource("Carnelian closed the page before you could see the result. The list of invites shows whether it is still there.", comment: "Note after unlocking the app.")
+        case (.newUser, true): LocalizedStringResource("Carnelian closed the page before you could see the result. The new user is on the server.", comment: "Note after unlocking the app. 'User' is a NetBird term.")
+        case (.newUser, false): LocalizedStringResource("Carnelian closed the page before you could see the result. The new user may be on the server or not. Look for them in the list before you try again.", comment: "Note after unlocking the app. 'User' is a NetBird term.")
+        case (.inviteRenewal, true): LocalizedStringResource("Carnelian closed the page before you could see the new link of an invite, and it cannot be shown any more. The old link does not work any more either. Renew the invite again to get a link.", comment: "Note after unlocking the app.")
+        case (.inviteRenewal, false): LocalizedStringResource("Carnelian closed the page before you could see the result. The invite may be renewed or not, so its old link may not work any more. Renew it again to get a link that works.", comment: "Note after unlocking the app.")
         case (.secret, true): LocalizedStringResource("Carnelian closed the page before you could see a new access token, invite link or password. It cannot be shown any more. Delete the token, the invite or the user and make a new one. An invite can also be renewed.", comment: "Note after unlocking the app. One text for all three.")
         case (.secret, false): LocalizedStringResource("Carnelian closed the page before you could see the result. A new access token, invite link or password may have been made, but it cannot be shown any more. If the list has the token, the invite or the user, delete it and make a new one. An invite can also be renewed.", comment: "Note after unlocking the app. One text for all three.")
         }

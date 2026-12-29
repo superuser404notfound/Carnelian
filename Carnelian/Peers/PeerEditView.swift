@@ -188,7 +188,7 @@ extension PeerEditModel.Field {
     }
 }
 
-private extension Binding<String> {
+extension Binding<String> {
     /// A field with several lines takes a line break from the return key and from what is pasted.
     var withoutLineBreaks: Binding<String> {
         Binding { wrappedValue } set: { wrappedValue = $0.filter { !$0.isNewline } }

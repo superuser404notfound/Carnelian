@@ -52,7 +52,7 @@ struct MenuView: View {
                     )
                 case .users?:
                     UsersView(
-                        users: users, filter: $userFilter, selected: width == .compact ? nil : selectedUser,
+                        users: users, groups: groups, session: session, filter: $userFilter, selected: width == .compact ? nil : selectedUser,
                         isCovered: width == .compact && column != .content, open: open(user:)
                     )
                 case .groups?:

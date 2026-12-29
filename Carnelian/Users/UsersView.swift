@@ -7,15 +7,33 @@ struct UsersView: View {
     let selected: User.ID?
     /// On the iPhone the list already exists behind the menu, and stays behind an open user.
     var isCovered = false
+    /// Not kept in the model: read-only mode can change while the list is open.
+    let session: ServerSession
     let open: (User.ID) -> Void
+    @State private var sheets: UserSheets
+    @State private var position = ScrollPosition()
     @Environment(\.dynamicTypeSize) private var typeSize
     /// Like the list on an upright iPad. Every iPhone is wider.
     @State private var isNarrow = false
 
     static let notLoaded = LocalizedStringResource("Users not loaded", comment: "Title of a notice. The reason follows. 'Users' is a NetBird term.")
 
+    init(
+        users: UserStore, groups: GroupStore, session: ServerSession, filter: Binding<UserFilter>, selected: User.ID?, isCovered: Bool = false,
+        open: @escaping (User.ID) -> Void
+    ) {
+        self.users = users
+        self.session = session
+        _filter = filter
+        self.selected = selected
+        self.isCovered = isCovered
+        self.open = open
+        _sheets = State(initialValue: UserSheets(users: users, groups: groups, session: session))
+    }
+
     var body: some View {
-        Group {
+        // The sheet hangs on something that stays when the list comes or goes.
+        ZStack {
             if let list = users.list {
                 page(UserListModel(list: list, filter: filter))
             } else if let problem = users.problem, !users.isLoading {
@@ -24,11 +42,37 @@ struct UsersView: View {
                 ProgressView()
             }
         }
-        .frame(maxWidth: .infinity)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
         .onGeometryChange(for: Bool.self) { $0.size.width < 360 } action: { isNarrow = $0 }
         .navigationTitle(Text(plain: Area.users.title))
         .navigationBarTitleDisplayMode(.inline)
         .solidTopBar()
+        .toolbar {
+            if session.allows(.create, .users), users.list != nil {
+                ToolbarItem(placement: .primaryAction) {
+                    Button { Task { await sheets.startNew(isServiceUser: filter.kind == .service, session) } } label: {
+                        Label { Text(plain: NewUserView.title(isServiceUser: filter.kind == .service)) } icon: { Image(systemName: "plus") }
+                    }
+                    .disabled(sheets.isPreparing)
+                }
+            }
+        }
+        .sheet(item: $sheets.sheet) { sheet in
+            switch sheet {
+            case .new(let model): NewUserView(model: model, openInvites: { sheets.openInvites(session) }) { finish($0) }
+            case .invites(let model): InvitesView(model: model, session: session) { sheets.sheet = nil }
+            }
+        }
+        .showsReport(sheets.noticeCount, at: $position) { sheets.report.map { [$0, UserSheets.mayBeInTheList] } ?? [] }
+        .task { if !sheets.hasAskedForAccount { await sheets.loadAccount(session) } }
+    }
+
+    private func finish(_ user: User?) {
+        sheets.sheet = nil
+        guard let user else { return }
+        // The search or a filter could hide them.
+        filter = UserFilter(kind: user.isServiceUser == true ? .service : .people)
+        open(user.id)
     }
 
     private func page(_ model: UserListModel) -> some View {
@@ -46,9 +90,16 @@ struct UsersView: View {
                 all: LocalizedStringResource("All", comment: "Filter that shows every peer or every user. Not the NetBird group of the same name."),
                 statuses: UserFilter.Status.allCases, chosen: $filter.status, isCovered: isCovered, title: \.title, count: model.count
             ) { RoleMenu(roles: model.roles, role: $filter.role) }
+            if let report = sheets.report { ReportNotice(title: report, sentences: [UserSheets.mayBeInTheList]) }
             if let problem = users.problem { NotLoaded(Self.notLoaded, problem: problem) }
             if let note = model.list.skippedNote {
                 Notice { Text(plain: note) }
+            }
+            if filter.kind == .people, sheets.offersInvites(session) {
+                Card {
+                    Button { sheets.openInvites(session) } label: { NavigationRow(symbol: "envelope", title: Text(plain: InvitesView.title)) }
+                        .buttonStyle(.plain)
+                }
             }
             if visible.isEmpty {
                 nothing(isFiltered: !filter.isEmpty)
@@ -65,6 +116,7 @@ struct UsersView: View {
                 }
             }
         }
+        .scrollPosition($position)
         .scrollDismissesKeyboard(.immediately)
         .refreshable { await users.load() }
     }
