@@ -241,6 +241,7 @@ struct ChangeNoteView: View {
         }
     }
 
+    /// Read right after the unlock, when it is not known yet what the user may do. So it is worded for everybody.
     var text: LocalizedStringResource {
         switch (note.change, note.isDone) {
         case (.peer, true): LocalizedStringResource("Carnelian closed the page before you could see the result. Your change to a peer was saved completely.", comment: "Note after unlocking the app.")
@@ -259,10 +260,10 @@ struct ChangeNoteView: View {
         case (.inviteDeletion, false): LocalizedStringResource("Carnelian closed the page before you could see the result. The list of invites shows whether it is still there.", comment: "Note after unlocking the app.")
         case (.newUser, true): LocalizedStringResource("Carnelian closed the page before you could see the result. The new user is on the server.", comment: "Note after unlocking the app. 'User' is a NetBird term.")
         case (.newUser, false): LocalizedStringResource("Carnelian closed the page before you could see the result. The new user may be on the server or not. Look for them in the list before you try again.", comment: "Note after unlocking the app. 'User' is a NetBird term.")
-        case (.inviteRenewal, true): LocalizedStringResource("Carnelian closed the page before you could see the new link of an invite, and it cannot be shown any more. The old link does not work any more either. Renew the invite again to get a link.", comment: "Note after unlocking the app.")
-        case (.inviteRenewal, false): LocalizedStringResource("Carnelian closed the page before you could see the result. The invite may be renewed or not, so its old link may not work any more. Renew it again to get a link that works.", comment: "Note after unlocking the app.")
-        case (.secret, true): LocalizedStringResource("Carnelian closed the page before you could see a new access token, invite link or password. It cannot be shown any more. Delete the token, the invite or the user and make a new one. An invite can also be renewed.", comment: "Note after unlocking the app. One text for all three.")
-        case (.secret, false): LocalizedStringResource("Carnelian closed the page before you could see the result. A new access token, invite link or password may have been made, but it cannot be shown any more. If the list has the token, the invite or the user, delete it and make a new one. An invite can also be renewed.", comment: "Note after unlocking the app. One text for all three.")
+        case (.inviteRenewal, true): LocalizedStringResource("Carnelian closed the page before you could see the new link of an invite, and it cannot be shown any more. The old link does not work any more either. Somebody who may change users can renew the invite again to get a link.", comment: "Note after unlocking the app.")
+        case (.inviteRenewal, false): LocalizedStringResource("Carnelian closed the page before you could see the result. The invite may be renewed or not, so its old link may not work any more. Somebody who may change users can renew it again to get a link that works.", comment: "Note after unlocking the app.")
+        case (.secret, true): LocalizedStringResource("Carnelian closed the page before you could see a new access token, invite link or password. It cannot be shown any more. The token, the invite or the user has to be deleted and made again, by somebody who may do that. An invite can also be renewed.", comment: "Note after unlocking the app. One text for all three.")
+        case (.secret, false): LocalizedStringResource("Carnelian closed the page before you could see the result. A new access token, invite link or password may have been made, but it cannot be shown any more. If the list has the token, the invite or the user, it has to be deleted and made again, by somebody who may do that. An invite can also be renewed.", comment: "Note after unlocking the app. One text for all three.")
         }
     }
 }

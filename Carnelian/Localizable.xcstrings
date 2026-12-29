@@ -410,13 +410,13 @@
     "Carnelian cannot tell any more which certificate you confirmed. Remove this server and add it again." : {
       "comment" : "Error advice below 'Stored certificate damaged'."
     },
-    "Carnelian closed the page before you could see a new access token, invite link or password. It cannot be shown any more. Delete the token, the invite or the user and make a new one. An invite can also be renewed." : {
+    "Carnelian closed the page before you could see a new access token, invite link or password. It cannot be shown any more. The token, the invite or the user has to be deleted and made again, by somebody who may do that. An invite can also be renewed." : {
       "comment" : "Note after unlocking the app. One text for all three."
     },
-    "Carnelian closed the page before you could see the new link of an invite, and it cannot be shown any more. The old link does not work any more either. Renew the invite again to get a link." : {
+    "Carnelian closed the page before you could see the new link of an invite, and it cannot be shown any more. The old link does not work any more either. Somebody who may change users can renew the invite again to get a link." : {
       "comment" : "Note after unlocking the app."
     },
-    "Carnelian closed the page before you could see the result. A new access token, invite link or password may have been made, but it cannot be shown any more. If the list has the token, the invite or the user, delete it and make a new one. An invite can also be renewed." : {
+    "Carnelian closed the page before you could see the result. A new access token, invite link or password may have been made, but it cannot be shown any more. If the list has the token, the invite or the user, it has to be deleted and made again, by somebody who may do that. An invite can also be renewed." : {
       "comment" : "Note after unlocking the app. One text for all three."
     },
     "Carnelian closed the page before you could see the result. Some of your change to a peer may be saved and some not. Open that peer and check its values and groups." : {
@@ -428,7 +428,7 @@
     "Carnelian closed the page before you could see the result. The invite is no longer on the server." : {
       "comment" : "Note after unlocking the app."
     },
-    "Carnelian closed the page before you could see the result. The invite may be renewed or not, so its old link may not work any more. Renew it again to get a link that works." : {
+    "Carnelian closed the page before you could see the result. The invite may be renewed or not, so its old link may not work any more. Somebody who may change users can renew it again to get a link that works." : {
       "comment" : "Note after unlocking the app."
     },
     "Carnelian closed the page before you could see the result. The list of invites shows whether it is still there." : {

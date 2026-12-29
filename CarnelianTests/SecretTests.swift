@@ -31,6 +31,18 @@ private let link = Secret("https://nb.example.com/invite?token=nbi_made-up")
     }
 }
 
+private extension UIWindow {
+    /// Everything that moves in it stops where it is, until `startClock()`.
+    func stopClock() {
+        layer.timeOffset = layer.convertTime(CACurrentMediaTime(), from: nil)
+        layer.speed = 0
+    }
+
+    func startClock() {
+        (layer.speed, layer.timeOffset) = (1, 0)
+    }
+}
+
 private struct SharingHost: View {
     @Bindable var state: Sharing
 
@@ -213,23 +225,32 @@ struct SecretTests {
         #expect(page.presentedViewController == nil)
     }
 
-    /// A lock does not wait for an animation.
+    /// A lock does not wait for an animation. The clock of the window stands still in the middle of it, so it does not matter
+    /// how late a busy Mac gets to the lock.
     @Test(arguments: [0, 100, 300], [false, true]) func aLockWhileSomethingIsComingInClosesIt(_ milliseconds: Int, _ isComposer: Bool) async throws {
         let state = Sharing(shown()), window = try show(SharingHost(state: state))
         defer { window.isHidden = true }
         let page = try #require(window.rootViewController), composer = UIViewController()
         let coming: UIViewController
         if isComposer {
-            try await state.openSheet(on: page).present(composer, animated: true)
+            let sheet = try await state.openSheet(on: page)
+            window.stopClock()
+            sheet.present(composer, animated: true)
             coming = composer
         } else {
+            window.stopClock()
             state.isRequested = true
             await wait(atMost: .seconds(20)) { page.presentedViewController != nil }
             coming = try #require(page.presentedViewController)
         }
-        try await Task.sleep(for: .milliseconds(milliseconds))
-        #expect(coming.isBeingPresented, "looked too late, it is there already")
+        // The animation has to be under way before the clock can move on in it.
+        await wait(atMost: .seconds(20)) { coming.viewIfLoaded?.window != nil }
+        CATransaction.flush()
+        window.layer.timeOffset += Double(milliseconds) / 1000
+        try await Task.sleep(for: .milliseconds(50))
+        #expect(coming.isBeingPresented)
         state.lock()
+        window.startClock()
         // Longer than the animation, so it also sees one that comes back.
         try await Task.sleep(for: .seconds(2))
         #expect(page.presentedViewController == nil)

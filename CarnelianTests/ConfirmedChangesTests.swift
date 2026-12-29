@@ -69,6 +69,13 @@ struct ConfirmedChangesTests {
         }
     }
 
+    /// Nobody knows yet who reads it, and an auditor cannot delete or renew anything.
+    @Test(arguments: ConfirmedChanges.Change.allCases, [true, false])
+    func noNoteTellsAnybodyToDoWhatOnlySomeMay(_ change: ConfirmedChanges.Change, _ isDone: Bool) {
+        let note = text(ChangeNoteView(note: ConfirmedChanges.Note(change: change, isDone: isDone)).text)
+        #expect(!note.contains(/(Delete|Renew|delete it|make a new one)\b/), "\(note)")
+    }
+
     // MARK: Peers
 
     private func editing(_ scene: PeerScene) async throws -> PeerEditModel {
