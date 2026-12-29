@@ -2,6 +2,7 @@ import Foundation
 import LocalAuthentication
 import NetBirdKit
 import Security
+import SwiftUI
 import Synchronization
 import Testing
 import UIKit
@@ -39,8 +40,8 @@ final class Gate {
 }
 
 /// Gives up after a while, so a broken app fails a test instead of stopping all of them.
-func wait(_ isDone: () -> Bool) async {
-    let end = ContinuousClock.now + .seconds(5)
+func wait(atMost limit: Duration = .seconds(5), _ isDone: () -> Bool) async {
+    let end = ContinuousClock.now + limit
     while !isDone() {
         guard ContinuousClock.now < end else {
             Issue.record("Waited in vain")
@@ -48,6 +49,26 @@ func wait(_ isDone: () -> Bool) async {
         }
         try? await Task.sleep(for: .milliseconds(2))
     }
+}
+
+/// A view in a window of its own. The caller hides it at the end.
+func show(_ view: some View, width: CGFloat = 390, height: CGFloat = 600) throws -> UIWindow {
+    let scene = try #require(UIApplication.shared.connectedScenes.first as? UIWindowScene)
+    let window = UIWindow(windowScene: scene)
+    window.frame = CGRect(x: 0, y: 0, width: width, height: height)
+    window.rootViewController = UIHostingController(rootView: view)
+    window.isHidden = false
+    return window
+}
+
+/// The first scroll view, from the outside in, that fits. Not with `lazy.compactMap` and `first`: that looks at every
+/// match twice, which doubles on each level and blocked the main thread for seconds.
+func scrollView(in view: UIView, where fits: (UIScrollView) -> Bool) -> UIScrollView? {
+    if let found = view as? UIScrollView, fits(found) { return found }
+    for part in view.subviews {
+        if let found = scrollView(in: part, where: fits) { return found }
+    }
+    return nil
 }
 
 final class FakeAuthenticator: Authenticating {

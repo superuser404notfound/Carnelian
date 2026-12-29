@@ -1,5 +1,6 @@
 import Foundation
 import NetBirdKit
+import SwiftUI
 import Testing
 @testable import Carnelian
 
@@ -88,6 +89,33 @@ struct PeerEditTests {
     }
 
     /// The server's name is not the user's edit, however odd it looks.
+    /// The notice is at the top, and "Save" can be tapped from anywhere in the form.
+    @Test(arguments: [DynamicTypeSize.large, .accessibility5]) func aFailedSaveShowsItsNotice(_ size: DynamicTypeSize) async throws {
+        let scene = try await PeerScene()
+        scene.server.answer("PUT /api/peers/p1", 500)
+        let (page, _) = try await scene.page()
+        await page.edit()
+        let form = try #require(page.editing)
+        form.isSSHEnabled = false
+        let window = try show(PeerEditView(model: form, rights: PeerRights(try scene.session)) {}.dynamicTypeSize(size), height: 400)
+        defer { window.isHidden = true }
+        func fields() -> UIScrollView? { scrollView(in: window) { $0.bounds.height > 0 && $0.contentSize.height > $0.bounds.height } }
+        await wait(atMost: .seconds(15)) { fields() != nil }
+        // The second attempt fails the same way.
+        for _ in 1...2 {
+            let fields = try #require(fields())
+            // A scroll that is still on its way takes the form back to the top.
+            for _ in 0..<50 where fields.contentOffset.y <= 0 {
+                fields.contentOffset.y = fields.contentSize.height - fields.bounds.height
+                try await Task.sleep(for: .milliseconds(100))
+            }
+            #expect(fields.contentOffset.y > 0)
+            await form.save()
+            #expect(form.problem == .serverFailure(status: 500))
+            await wait(atMost: .seconds(15)) { fields.contentOffset.y <= -fields.adjustedContentInset.top }
+        }
+    }
+
     @Test func spacesInTheServersNameAreNoEdit() async throws {
         let model = try form(await PeerScene(), peer: peerText(name: " nas "))
         #expect(!model.hasChanges)

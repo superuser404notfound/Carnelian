@@ -242,6 +242,20 @@ struct SettingsSection<Content: View>: View {
     }
 }
 
+/// A page with fields. What went wrong stands at its top, and "Save" can be tapped from anywhere on it.
+struct FormPage<Content: View>: View {
+    /// Counts the notices, because the same one can come up again.
+    let noticeCount: Int
+    @ViewBuilder var content: Content
+    @State private var position = ScrollPosition()
+
+    var body: some View {
+        Page(spacing: 24) { content }
+            .scrollPosition($position)
+            .onChange(of: noticeCount) { withAnimation { position.scrollTo(edge: .top) } }
+    }
+}
+
 /// A column of text and cards that scrolls and stays readable on a wide screen.
 struct Page<Content: View>: View {
     var spacing: CGFloat = 16
