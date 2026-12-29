@@ -101,6 +101,7 @@ public struct GroupRepository: Sendable {
     }
 
     /// The server refuses while something uses the group, `.rejected` has its reason.
+    /// After `.outcomeUnknown` and `.serverFailure` the group may be gone all the same, so load again.
     public func delete(id: String) async throws(APIError) {
         _ = try await client.write(.delete, Self.path(id), body: nil)
     }

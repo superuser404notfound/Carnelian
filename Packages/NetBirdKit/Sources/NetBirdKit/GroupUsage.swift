@@ -13,6 +13,7 @@ public struct GroupUsage: Equatable, Sendable {
     }
 
     /// Nil lists could not be read and make `isComplete` false. Single entries that could not be are in `unreadable`.
+    /// Entries skipped while loading (`ModelList.skipped`) are not known here. The caller has to look at those too.
     /// Disabled policies and revoked keys count, the server refuses the deletion for them as well.
     public static func of(
         group id: String,

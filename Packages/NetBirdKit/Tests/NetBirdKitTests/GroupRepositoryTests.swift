@@ -196,6 +196,7 @@ func anAnswerWithoutTheChangeIsNotSaved(_ answer: String) async throws {
     let outcome = try await repository(transport)
         .save(group(groupText("g1", ["a"])), change: GroupChange(adding: ["c"]), overwrite: false)
     guard case .outcomeUnknown(current: nil) = outcome else { Issue.record("\(outcome)"); return }
+    #expect(await transport.log == ["GET /api/groups/g1", "PUT /api/groups/g1", "GET /api/groups/g1"])
 }
 
 @Test(arguments: [(422, APIError.rejected(message: "")), (500, .serverFailure(status: 500))])
