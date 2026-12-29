@@ -444,7 +444,7 @@
       }
     },
     "Carnelian could not fully read %lld peers, so they may belong to this user." : {
-      "comment" : "In the question before a user is blocked or deleted. The placeholder is a number.",
+      "comment" : "On the page of a user and in the question before they are blocked or deleted. The placeholder is a number.",
       "localizations" : {
         "en" : {
           "variations" : {
@@ -499,7 +499,7 @@
       "comment" : "Last sentence of a notice after a change to a peer."
     },
     "Carnelian could not load the peers again, so this may be out of date." : {
-      "comment" : "In the question before a user is blocked or deleted, after the number of their peers."
+      "comment" : "On the page of a user and in the question before they are blocked or deleted, after their peers."
     },
     "Carnelian could not load the user again, so this page may show old values." : {
       "comment" : "Notice on the page of a user, after a change that was saved or saved in part."

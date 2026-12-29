@@ -279,6 +279,7 @@ struct PeerEditTests {
         #expect(scene.writes.count == 1)
         #expect(model.report == nil)
         #expect(model.saved == .only([.ip: .string("100.64.0.9")]))
+        #expect(model.questionCount == 1)
         #expect(try text(#require(model.warning()).consequence).contains("from 100.64.0.9 to 100.64.0.1"))
     }
 

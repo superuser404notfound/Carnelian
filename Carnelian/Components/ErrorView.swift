@@ -196,6 +196,12 @@ struct FingerprintText: View {
     }
 }
 
+extension APIError {
+    /// A change was not sent or not allowed, and what the page shows may be the reason: the entry is gone, is another one by
+    /// now, or the user of the app has fewer rights.
+    var meansAnOldPage: Bool { self == .forbidden || self == .notFound || self == .unexpectedResponse }
+}
+
 private struct ErrorViewSample: View {
     var error = APIError.rejected(message: "peer name is already taken")
 

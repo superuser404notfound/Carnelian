@@ -31,6 +31,9 @@ struct UserView: View {
     static let roleTitle = LocalizedStringResource("Role", comment: "Label of a user's role, and the filter for it.")
     static let groupsTitle = LocalizedStringResource("Auto-assigned groups", comment: "Heading above the groups that the peers of a user join by themselves, as in the NetBird dashboard.")
 
+    static let isNotFound = LocalizedStringResource("Carnelian does not find this user", comment: "In place of a user's page, when the server sent entries that the app could not read.")
+    static let isGone = LocalizedStringResource("This user is gone", comment: "In place of a user's page. They are not on the server any more.")
+
     var body: some View {
         // The sheets hang on something that stays when the user goes.
         ZStack {
@@ -42,13 +45,13 @@ struct UserView: View {
                 // They may be one of the entries that could not be read.
                 MessageView(
                     symbol: "questionmark.circle",
-                    title: LocalizedStringResource("Carnelian does not find this user", comment: "In place of a user's page, when the server sent entries that the app could not read."),
+                    title: Self.isNotFound,
                     text: LocalizedStringResource("Someone deleted them, or the server sent them in a way that Carnelian cannot read.", comment: "In place of the page of a user.")
                 )
             } else if !model.isDeleted {
                 MessageView(
                     symbol: "questionmark.circle",
-                    title: LocalizedStringResource("This user is gone", comment: "In place of a user's page. They are not on the server any more."),
+                    title: Self.isGone,
                     text: LocalizedStringResource("Someone deleted them, or your NetBird user may not see them any more.", comment: "In place of the page of a user.")
                 )
             }
@@ -68,8 +71,6 @@ struct UserView: View {
         }
         .task { await model.refresh() }
     }
-
-    private static let hasChanged = LocalizedStringResource("This user has changed meanwhile. The page shows how they are now.", comment: "Only spoken by VoiceOver, when a button is gone after a tap on it.")
 
     private func page(_ user: User) -> some View {
         Page(spacing: 24) {
@@ -98,7 +99,12 @@ struct UserView: View {
         .toolbar {
             if model.offersEditing(session) {
                 ToolbarItem(placement: .primaryAction) {
-                    Button { Task { await model.edit(session) } } label: {
+                    Button {
+                        Task {
+                            await model.edit(session)
+                            if model.editing == nil { sayTooLate(isOffered: model.offersEditing(session)) }
+                        }
+                    } label: {
                         Text("Edit", comment: "Button that opens the form for a peer, a user or a group.")
                     }
                     .disabled(model.isPreparing || model.running != nil)
@@ -148,23 +154,18 @@ struct UserView: View {
     }
 
     private var peers: some View {
-        SettingsSection(title: Area.peers.title) {
+        let peers = model.peers ?? [], notes = model.peerNotes
+        return SettingsSection(title: Area.peers.title, note: peers.isEmpty || notes.isEmpty ? nil : LocalizedStringResource(paragraphs: notes)) {
             Card {
-                if let peers = model.peers {
-                    if peers.isEmpty {
-                        RowLabel { Text("No peer belongs to this user.", comment: "On the page of a user and in the question before they are blocked or deleted.") }
-                    }
-                    LazyVStack(spacing: 0) {
-                        ForEach(peers) { peer in
-                            if peer.id != peers.first?.id { RowSeparator() }
-                            Button { openPeer(peer.id) } label: {
-                                NavigationRow(title: Text(name: peer.displayName), subtitle: peer.ip.map(Text.init(name:)))
-                            }
-                            .buttonStyle(.plain)
+                if peers.isEmpty { RowLabel { Text(plain: LocalizedStringResource(paragraphs: notes)) } }
+                LazyVStack(spacing: 0) {
+                    ForEach(peers) { peer in
+                        if peer.id != peers.first?.id { RowSeparator() }
+                        Button { openPeer(peer.id) } label: {
+                            NavigationRow(title: Text(name: peer.displayName), subtitle: peer.ip.map(Text.init(name:)))
                         }
+                        .buttonStyle(.plain)
                     }
-                } else {
-                    RowLabel { Text("Carnelian could not read the peers.", comment: "In place of the peers on the page of a user.") }
                 }
             }
         }
@@ -193,6 +194,10 @@ struct UserView: View {
         }
     }
 
+    private func sayTooLate(isOffered: Bool) {
+        if let text = model.tooLate(isOffered: isOffered) { announce([text]) }
+    }
+
     private func button(_ action: UserAction) -> some View {
         Button {
             Task {
@@ -200,8 +205,7 @@ struct UserView: View {
                 preparing = action
                 warning = await model.warning(for: action, session)
                 preparing = nil
-                // The button is gone then, and VoiceOver would say nothing.
-                if warning == nil, model.user != nil, !model.offers(action, session) { announce([Self.hasChanged]) }
+                if warning == nil { sayTooLate(isOffered: model.offers(action, session)) }
             }
         } label: {
             RowLabel {

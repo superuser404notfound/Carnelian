@@ -13,7 +13,8 @@ struct PeerEditView: View {
         FormShell(
             title: LocalizedStringResource("Edit peer", comment: "Title of the form for a peer. 'Peer' is a NetBird term."),
             canSave: model.canSave, isSaving: model.isSaving, hasChanges: model.hasChanges, isDone: model.report != nil,
-            attemptCount: model.attemptCount, noticeCount: model.noticeCount, result: result, warning: $warning, save: save, finish: finish
+            attemptCount: model.attemptCount, noticeCount: model.noticeCount,
+            questionCount: model.questionCount, result: result, question: model.warning, warning: $warning, save: save, finish: finish
         ) {
             if model.conflicts.isEmpty, model.hasNotice { problemNotice }
             if model.conflicts.isEmpty {

@@ -14,7 +14,8 @@ struct UserEditView: View {
         FormShell(
             title: LocalizedStringResource("Edit user", comment: "Title of the form for a user. 'User' is a NetBird term."),
             canSave: model.canSave, isSaving: model.isSaving, hasChanges: model.hasChanges, isDone: model.report != nil,
-            attemptCount: model.attemptCount, noticeCount: model.noticeCount, result: result, warning: $warning, save: save, finish: finish
+            attemptCount: model.attemptCount, noticeCount: model.noticeCount,
+            questionCount: model.questionCount, result: result, question: model.warning, warning: $warning, save: save, finish: finish
         ) {
             if model.hasNotice { notice }
             if model.conflicts.isEmpty {

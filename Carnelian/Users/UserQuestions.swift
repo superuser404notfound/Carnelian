@@ -93,17 +93,17 @@ enum UserQuestions {
     }
 
     /// What the number of peers does not say.
-    private static func doubts(_ peers: UserPeers, unread: LocalizedStringResource) -> [LocalizedStringResource] {
+    static func doubts(_ peers: UserPeers, unread: LocalizedStringResource) -> [LocalizedStringResource] {
         guard let names = peers.names else { return [unread] }
         var sentences: [LocalizedStringResource] = []
         if names.isEmpty, peers.unreadable == 0 {
             sentences.append(LocalizedStringResource("No peer belongs to this user.", comment: "On the page of a user and in the question before they are blocked or deleted."))
         }
         if peers.unreadable > 0 {
-            sentences.append(LocalizedStringResource("Carnelian could not fully read \(peers.unreadable) peers, so they may belong to this user.", comment: "In the question before a user is blocked or deleted. The placeholder is a number."))
+            sentences.append(LocalizedStringResource("Carnelian could not fully read \(peers.unreadable) peers, so they may belong to this user.", comment: "On the page of a user and in the question before they are blocked or deleted. The placeholder is a number."))
         }
         if !peers.isCurrent {
-            sentences.append(LocalizedStringResource("Carnelian could not load the peers again, so this may be out of date.", comment: "In the question before a user is blocked or deleted, after the number of their peers."))
+            sentences.append(LocalizedStringResource("Carnelian could not load the peers again, so this may be out of date.", comment: "On the page of a user and in the question before they are blocked or deleted, after their peers."))
         }
         return sentences
     }

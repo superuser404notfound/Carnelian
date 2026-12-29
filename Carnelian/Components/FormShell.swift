@@ -9,8 +9,11 @@ struct FormShell<Content: View>: View {
     let isDone: Bool
     /// Counts the attempts that left the form open, and those of them with a notice.
     let attemptCount, noticeCount: Int
+    /// Counts the attempts that stopped because there is something new to ask, which `question` has.
+    let questionCount: Int
     /// What the last attempt came to.
     let result: () -> [LocalizedStringResource]
+    let question: () -> ChangeWarning?
     @Binding var warning: ChangeWarning?
     let save, finish: () -> Void
     @ViewBuilder var content: Content
@@ -49,6 +52,7 @@ struct FormShell<Content: View>: View {
         .confirmChange(item: $warning)
         // The question goes first, it would be left without its page.
         .onChange(of: isDone && warning == nil) { if isDone, warning == nil { finish() } }
+        .onChange(of: questionCount) { warning = question() }
         .onChange(of: attemptCount) { announce(result()) }
     }
 }

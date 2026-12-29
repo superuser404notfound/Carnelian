@@ -16,7 +16,8 @@ struct GroupEditView: View {
         FormShell(
             title: model.isNew ? GroupsView.newTitle : LocalizedStringResource("Edit group", comment: "Title of the form for a group. 'Group' is a NetBird term."),
             canSave: model.canSave, isSaving: model.isSaving, hasChanges: model.hasChanges, isDone: model.report != nil,
-            attemptCount: model.attemptCount, noticeCount: model.noticeCount, result: result, warning: $warning, save: save, finish: finish
+            attemptCount: model.attemptCount, noticeCount: model.noticeCount,
+            questionCount: model.questionCount, result: result, question: model.warning, warning: $warning, save: save, finish: finish
         ) {
             if model.hasNotice { notice }
             if let theirs = model.otherName {

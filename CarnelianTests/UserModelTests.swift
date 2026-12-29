@@ -121,6 +121,23 @@ struct UserPageTests {
         #expect(scene.page("user-one").peers?.isEmpty == true)
     }
 
+    @Test func thePageSaysWhatItDoesNotKnowAboutThePeers() async throws {
+        let scene = try await UserScene()
+        let none = "No peer belongs to this user.", old = "Carnelian could not load the peers again, so this may be out of date."
+        #expect(scene.page().peerNotes.isEmpty)
+        #expect(scene.page("user-one").peerNotes.map(text) == [none])
+        scene.server.answer("GET /api/peers", 500)
+        await scene.peerStore.load()
+        #expect(scene.page().peerNotes.map(text) == [old])
+        #expect(scene.page("user-one").peerNotes.map(text) == [none, old])
+        scene.server.answer("GET /api/peers", 200, "[5]")
+        await scene.peerStore.load()
+        #expect(scene.page().peerNotes.map(text) == ["Carnelian could not fully read 1 peer, so it may belong to this user."])
+        // Never read at all.
+        let page = UserDetailModel(id: "u-kim", users: scene.users, peers: PeerStore(session: scene.session), groups: scene.groups, session: scene.session) { [] }
+        #expect(page.peerNotes.map(text) == ["Carnelian could not read the peers."])
+    }
+
     // MARK: Read-only mode
 
     /// The page and its stores stay when the mode changes, and only the view gets the changed session.
@@ -385,8 +402,10 @@ struct UserPageTests {
             if hasWorked {
                 #expect(page.failure == nil && page.report == nil, note)
             } else {
-                #expect((page.report?.result == .unknown) == (doubt == .lost), note)
-                #expect((page.failure != nil) == (doubt != .lost), note)
+                // Somebody who was rejected and came back at once waits again and looks the same.
+                let isUnclear = doubt == .lost || doubt == .failure && action == .reject
+                #expect((page.report?.result == .unknown) == isUnclear, note)
+                #expect((page.failure != nil) == !isUnclear, note)
             }
             #expect(scene.writes.count == 1)
         }
@@ -402,6 +421,45 @@ struct UserPageTests {
         await warning.perform()
         #expect(page.isDeleted)
         #expect(page.failure == nil && page.report == nil)
+    }
+
+    /// The server gives them the same ID again, so they look as if nobody had rejected them.
+    @Test func aRejectedUserWhoIsBackIsNotCalledRefused() async throws {
+        let scene = try await UserScene()
+        scene.show(meText, userText(isPending: true))
+        let page = scene.page()
+        let warning = try #require(await page.warning(for: .reject, scene.session))
+        scene.server.answer(reject, 500)
+        await warning.perform()
+        #expect(page.failure == nil)
+        #expect(page.report == UserSaveReport(result: .unknown, isReloaded: true))
+        // Approved by somebody else meanwhile, so they were not deleted.
+        scene.show(meText, userText(), onceSent: reject)
+        scene.show(meText, userText(isPending: true))
+        let second = try #require(await page.warning(for: .reject, scene.session))
+        scene.show(meText, userText())
+        await second.perform()
+        #expect(page.failure?.error == .serverFailure(status: 500))
+    }
+
+    /// The button is gone after the tap then.
+    @Test func aTapThatCameTooLateIsSaid() async throws {
+        let scene = try await UserScene()
+        let page = scene.page()
+        #expect(page.tooLate(isOffered: true) == nil)
+        scene.show(meText, userText(isPending: true))
+        await page.edit(scene.session)
+        #expect(page.editing == nil)
+        #expect(!page.offersEditing(scene.session))
+        #expect(page.tooLate(isOffered: false).map(text) == "This user has changed meanwhile. The page shows how they are now.")
+        scene.show(meText)
+        await page.edit(scene.session)
+        #expect(page.tooLate(isOffered: false).map(text) == "This user is gone")
+        scene.show(meText, "5")
+        await page.edit(scene.session)
+        #expect(page.tooLate(isOffered: false).map(text) == "Carnelian does not find this user")
+        scene.peers.model.lock()
+        #expect(page.tooLate(isOffered: false) == nil)
     }
 
     /// Without the list nobody knows, so "was not deleted" would be a guess.

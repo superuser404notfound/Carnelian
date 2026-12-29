@@ -63,6 +63,8 @@ import Observation
     private(set) var attemptCount = 0
     /// Counts those of them that have something to show.
     private(set) var noticeCount = 0
+    /// Counts the attempts that stopped for a new question: the look at the server found that something is taken away only now.
+    private(set) var questionCount = 0
     var hasNotice: Bool { problem != nil || !conflicts.isEmpty || saved != .nothing }
     /// Not nil once the form has nothing left to do.
     private(set) var report: PeerSaveReport?
@@ -281,7 +283,10 @@ import Observation
                 return
             }
             // Something is a change only now, for example the old address. The user was not asked about that.
-            guard asked.isSuperset(of: edits.keys) else { return }
+            guard asked.isSuperset(of: edits.keys) else {
+                questionCount += 1
+                return
+            }
         }
 
         let edits = edits

@@ -35,6 +35,8 @@ import Observation
     private(set) var attemptCount = 0
     /// Counts those of them that have something to show.
     private(set) var noticeCount = 0
+    /// Counts the attempts that stopped for a new question: the look at the server found that something is taken away only now.
+    private(set) var questionCount = 0
     /// Not nil once the form has nothing left to do.
     private(set) var report: GroupSaveReport?
     /// The new group, once the server has confirmed it.
@@ -199,8 +201,11 @@ import Observation
         await changes.run(.group, isShown: isShown) { deadline in
             let repository = repository.limited(by: deadline)
             if let original { await send(original, with: repository) } else { await create(with: repository) }
+            // There is no page of a new group.
+            let isPageOld = !isNew && problem?.meansAnOldPage == true
+            if isPageOld { isReloaded = false }
             // The page behind the form has not seen yet what an earlier attempt did, even if nothing is left of it.
-            if report == nil, mayPageBeOld, !isReloaded { isReloaded = await reload() != nil }
+            if report == nil, mayPageBeOld || isPageOld, !isReloaded { isReloaded = await reload() != nil }
             return report?.isEmpty == true
         }
         guard report == nil else { return }
@@ -220,7 +225,10 @@ import Observation
             }
             isReloaded = false
             // Somebody leaves only now, for example a peer that was added before. The user was not asked about that.
-            guard asked.isSuperset(of: change.removing) else { return }
+            guard asked.isSuperset(of: change.removing) else {
+                questionCount += 1
+                return
+            }
             original = self.original ?? original
         }
 

@@ -102,6 +102,8 @@ struct UserEditTests {
         #expect(form.groups?.map(\.id) == ["g-lab", "g-servers"])
         #expect(form.keepsAll)
         #expect(form.unknownGroupCount == 1)
+        // A conflict can show it.
+        #expect(form.groupNames(["g-All", "g-lab", "g-old"]) == ["All", "g-old", "lab"])
         scene.server.answer(put, 200, kim("user", ["g-All", "g-servers", "g-old"]))
         form.autoGroupIDs.subtract(["g-lab"])
         form.autoGroupIDs.insert("g-servers")
@@ -292,6 +294,52 @@ struct UserEditTests {
         await form.save()
         #expect(scene.writes.count == 2)
         #expect(form.report?.isDone == true)
+    }
+
+    /// Saved, taken back, and picked again. Compared with how the form opened nothing was saved, so there is no notice either.
+    @Test func aNewRiskIsAskedRightAway() async throws {
+        let scene = try await UserScene()
+        scene.show(meText, kim("admin"))
+        let (form, _) = try await scene.form()
+        await saveIntoTheUnknown(scene, form) { $0.role = "auditor" }
+        scene.show(meText, kim("auditor"))
+        await saveIntoTheUnknown(scene, form) { $0.role = "admin" }
+        scene.show(meText, kim("admin"))
+        form.role = "auditor"
+        #expect(form.warning() == nil)
+        #expect(form.questionCount == 0)
+        await form.save()
+        #expect(scene.writes.count == 2)
+        #expect(form.saved == .nothing)
+        #expect(form.questionCount == 1)
+        #expect(form.warning() != nil)
+    }
+
+    // MARK: Refused
+
+    enum Refusal: CaseIterable { case forbidden, gone, waiting }
+
+    /// Nothing was saved, but the page behind the form may be old.
+    @Test(arguments: Refusal.allCases, [true, false]) func aRefusalLoadsThePageAgain(_ refusal: Refusal, _ isListBack: Bool) async throws {
+        let scene = try await UserScene()
+        let (form, page) = try await scene.form()
+        let looks = "GET /api/users"
+        let now = refusal == .waiting ? "[\(meText),\(userText(isPending: true))]" : refusal == .gone ? "[\(meText)]" : "[\(meText),\(kim("network_admin"))]"
+        // The first answer is for the look right before the change.
+        if refusal == .forbidden { scene.server.answer(put, 403) } else { scene.server.answer(looks, 200, now) }
+        if refusal == .forbidden { scene.server.answer(looks, isListBack ? 200 : 500, isListBack ? now : "", onceSent: put) }
+        form.autoGroupIDs = ["g-lab", "g-servers"]
+        await form.save()
+        #expect(form.problem == (refusal == .forbidden ? .forbidden : refusal == .gone ? .notFound : .unexpectedResponse))
+        #expect(form.saved == .nothing)
+        #expect(form.report == nil)
+        if isListBack || refusal != .forbidden {
+            #expect(form.closingReport == nil)
+            #expect(page.user?.role == (refusal == .gone ? nil : refusal == .waiting ? "user" : "network_admin"))
+            #expect((page.user?.state == .pending) == (refusal == .waiting))
+        } else {
+            #expect(form.closingReport == UserSaveReport(result: .nothing, isReloaded: false))
+        }
     }
 
     enum Blur: CaseIterable { case fieldsMissing, entryMissing }

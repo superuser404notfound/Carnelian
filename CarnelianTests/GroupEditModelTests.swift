@@ -259,6 +259,46 @@ struct GroupEditTests {
         #expect(page.group?.name == (isListBack ? "cellar" : "servers"))
     }
 
+    /// The peer left, came back and leaves again. Compared with how the form opened nothing was saved, so there is no notice either.
+    @Test func aPeerWhoLeavesOnlyNowIsAskedRightAway() async throws {
+        let scene = try await GroupScene()
+        let (form, _) = try await scene.form()
+        func saveIntoTheUnknown(_ members: Set<String>) async {
+            scene.server.answer(put, 422, #"{"message":"no"}"#)
+            scene.server.answer("GET /api/groups", 500, onceSent: put)
+            form.memberIDs = members
+            await form.save()
+            #expect(form.saved == .unknown)
+        }
+        await saveIntoTheUnknown([])
+        scene.show(groupText("servers", []))
+        await saveIntoTheUnknown(["p1"])
+        scene.show(groupText("servers", ["p1"]))
+        form.memberIDs = []
+        #expect(form.warning() == nil)
+        #expect(form.questionCount == 0)
+        await form.save()
+        #expect(scene.writes.count == 2)
+        #expect(form.saved == .nothing)
+        #expect(form.questionCount == 1)
+        #expect(form.warning() != nil)
+    }
+
+    /// Nothing was saved, but the page behind the form may be old.
+    @Test(arguments: [true, false], [true, false]) func aRefusalLoadsThePageAgain(_ isGone: Bool, _ isListBack: Bool) async throws {
+        let scene = try await GroupScene()
+        let (form, page) = try await scene.form()
+        if isGone { scene.server.answer("GET /api/groups/g-servers", 404) } else { scene.server.answer(put, 403) }
+        scene.server.answer("GET /api/groups", isListBack ? 200 : 500, isListBack ? "[\(isGone ? groupText("lab", ["p2"]) : groupText("attic", ["p1"], id: "g-servers"))]" : "")
+        form.memberIDs = ["p1", "p2"]
+        await form.save()
+        #expect(form.problem == (isGone ? .notFound : .forbidden))
+        #expect(form.saved == .nothing)
+        #expect(form.report == nil)
+        #expect(form.closingReport == (isListBack ? nil : GroupSaveReport(isReloaded: false)))
+        if isListBack { #expect(page.group?.name == (isGone ? nil : "attic")) }
+    }
+
     /// The first name was saved and taken back without a clear answer, and the third attempt is never sent.
     @Test(arguments: [true, false]) func aNameThatWasTakenBackDoesNotStayOnThePage(_ isListBack: Bool) async throws {
         let scene = try await GroupScene()
@@ -545,6 +585,50 @@ struct GroupEditTests {
     }
 
     // MARK: The form itself
+
+    @Observable final class Asking {
+        var warning: ChangeWarning?
+        var questionCount = 0
+        var isShown = false
+        let second = Asking.question()
+        static func question() -> ChangeWarning { ChangeWarning(title: "?", consequence: "?", selfLockout: nil, actionTitle: "?") {} }
+    }
+
+    struct AskingForm: View {
+        @Bindable var asking: Asking
+        var body: some View {
+            FormShell(
+                title: "?", canSave: true, isSaving: false, hasChanges: true, isDone: false, attemptCount: 0, noticeCount: 0,
+                questionCount: asking.questionCount, result: { [] }, question: { asking.second }, warning: $asking.warning, save: {}, finish: {}
+            ) { Text(verbatim: "?").onAppear { asking.isShown = true } }
+        }
+    }
+
+    /// The new question comes in the moment in which the old one goes, or without an old one.
+    @Test(arguments: [true, false]) func aNewQuestionIsShownAndStays(_ hasOld: Bool) async throws {
+        let asking = Asking()
+        let window = try show(AskingForm(asking: asking), height: 700)
+        defer { window.isHidden = true }
+        func sheet() -> UIViewController? {
+            let shown = window.rootViewController?.presentedViewController
+            return shown?.isBeingDismissed == true || shown?.isBeingPresented == true ? nil : shown
+        }
+        await wait(atMost: .seconds(15)) { asking.isShown }
+        if hasOld {
+            asking.warning = Asking.question()
+            await wait(atMost: .seconds(15)) { sheet() != nil }
+        }
+        let old = sheet()
+        #expect((old != nil) == hasOld)
+        asking.questionCount += 1
+        asking.warning = nil
+        await wait(atMost: .seconds(15)) { sheet() != nil && sheet() !== old }
+        try await Task.sleep(for: .seconds(1))
+        #expect(sheet() != nil && sheet() !== old)
+        #expect(asking.warning?.id == asking.second.id)
+        // Not taken for one that was swiped away.
+        #expect(asking.second.run.start({}, then: {}) != nil)
+    }
 
     /// The notice is at the top, and "Save" can be tapped from anywhere in the form.
     @Test func aFailedSaveShowsItsNotice() async throws {

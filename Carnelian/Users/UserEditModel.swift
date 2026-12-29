@@ -36,6 +36,8 @@ import Observation
     private(set) var attemptCount = 0
     /// Counts those of them that have something to show.
     private(set) var noticeCount = 0
+    /// Counts the attempts that stopped for a new question: the look at the server found that something is taken away only now.
+    private(set) var questionCount = 0
     /// Not nil once the form has nothing left to do.
     private(set) var report: UserSaveReport?
 
@@ -49,7 +51,9 @@ import Observation
 
     /// What the changes are compared with.
     private(set) var original: User
-    @ObservationIgnored private let idsOfAll: Set<NetBirdGroup.ID>
+    /// With All, which the user can have all the same.
+    @ObservationIgnored private let knownGroups: [NetBirdGroup]
+    private var idsOfAll: Set<NetBirdGroup.ID> { Set(knownGroups.filter(\.isAll).map(\.id)) }
     @ObservationIgnored private let me: User?
     @ObservationIgnored private let changesRole: Bool
     @ObservationIgnored private let movesPeers: Bool?
@@ -90,7 +94,7 @@ import Observation
         self.me = me
         isOwnUser = me?.id == user.id
         changesRole = rights.changesRole
-        idsOfAll = Set((groups?.items ?? []).filter(\.isAll).map(\.id))
+        knownGroups = groups?.items ?? []
         self.groups = groups.map { list in
             list.items.filter { !$0.isAll }.sorted { $0.displayName.isListed(before: $1.displayName) ?? ($0.id < $1.id) }
         }
@@ -130,7 +134,7 @@ import Observation
     var unknownGroupCount: Int { groups.map { groups in autoGroupIDs.subtracting(idsOfAll).subtracting(groups.map(\.id)).count } ?? 0 }
 
     /// With a name if the app knows one.
-    func groupNames(_ ids: Set<NetBirdGroup.ID>) -> [String] { UserDetailModel.groupNames(ids, in: groups ?? []) }
+    func groupNames(_ ids: Set<NetBirdGroup.ID>) -> [String] { UserDetailModel.groupNames(ids, in: knownGroups) }
 
     // MARK: Changes
 
@@ -207,8 +211,9 @@ import Observation
         let mayPageBeOld = saved == .unknown || !isReloaded
         await changes.run(.user, isShown: isShown) { deadline in
             await send(with: repository.limited(by: deadline))
+            if problem?.meansAnOldPage == true { isReloaded = false }
             // The page behind the form has not seen yet what an earlier attempt did, even if nothing is left of it.
-            if report == nil, mayPageBeOld, !isReloaded { isReloaded = await reload() != nil }
+            if report == nil, mayPageBeOld || problem?.meansAnOldPage == true, !isReloaded { isReloaded = await reload() != nil }
             return report?.isDone == true
         }
         guard report == nil else { return }
@@ -229,7 +234,10 @@ import Observation
                 return
             }
             // Something is taken away only now, for example a role that was saved before. The user was not asked about that.
-            guard asked.covers(risks) else { return }
+            guard asked.covers(risks) else {
+                questionCount += 1
+                return
+            }
         }
 
         let change = change

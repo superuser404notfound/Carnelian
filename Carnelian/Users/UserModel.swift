@@ -135,6 +135,14 @@ struct UserFailure: Equatable {
             list.items.filter { $0.userID == id }.sorted { $0.displayName.isListed(before: $1.displayName) ?? ($0.id < $1.id) }
         }
     }
+    /// What the list of them does not say, also that it is empty.
+    var peerNotes: [LocalizedStringResource] {
+        guard let user else { return [] }
+        return UserQuestions.doubts(
+            UserPeers(of: user, list: peerStore.list, isCurrent: peerStore.problem == nil, ownAddresses: []),
+            unread: LocalizedStringResource("Carnelian could not read the peers.", comment: "In place of the peers on the page of a user.")
+        )
+    }
     /// The names of the auto-assigned groups. Nil if the server did not send them.
     var groupNames: [String]? { user?.autoGroupIDs.map { Self.groupNames(Set($0), in: groups.list?.items ?? []) } }
     /// An ID stands in for at least one of them.
@@ -242,6 +250,14 @@ struct UserFailure: Equatable {
         }
     }
 
+    /// What VoiceOver says when a tap came to nothing because the user is not as before. The button is gone then.
+    /// `isOffered` tells whether it is still there.
+    func tooLate(isOffered: Bool) -> LocalizedStringResource? {
+        guard !isOffered, !isDeleted, !reads.isOver else { return nil }
+        if user != nil { return LocalizedStringResource("This user has changed meanwhile. The page shows how they are now.", comment: "Only spoken by VoiceOver, when a button is gone after a tap on it.") }
+        return users.list.map { $0.skipped == 0 ? UserView.isGone : UserView.isNotFound }
+    }
+
     /// Approving and resending, which need no question.
     func perform(_ action: UserAction, _ session: ServerSession) async {
         guard action == .approve || action == .resend, !isPreparing, running == nil, offers(action, session), let user else { return }
@@ -282,7 +298,8 @@ struct UserFailure: Equatable {
         let isUnclear = switch error {
         case .outcomeUnknown: true
         case .serverFailure: hasWorked == nil
-        case .notFound: hasWorked == nil && action != .resend
+        // Unless the user is in the new list, which `UserFailure` says.
+        case .notFound: hasWorked == nil && action != .resend && !(isReloaded && self.user != nil)
         default: false
         }
         if isUnclear {
@@ -331,7 +348,8 @@ struct UserFailure: Equatable {
             return action.isDeletion
         }
         return switch action {
-        case .reject: false
+        // Whoever still waits may also be back already, the login still works and the ID stays the same.
+        case .reject: user.isPending == false ? false : nil
         // Only somebody who was not waiting could be deleted. Whoever waits now came back with the login that still works.
         case .delete: user.isPending == true
         case .approve: user.isPending.map { !$0 }
