@@ -1018,6 +1018,9 @@
     "This command shows the fingerprint on your server. Put in the name of your certificate file:" : {
       "comment" : "Text above a command line for the user's own server."
     },
+    "This device also forgets the login for the earlier address %@. The access token of that login stays valid there until it expires or you delete it in the NetBird dashboard." : {
+      "comment" : "In the question before removing a server whose address has changed. The placeholder is the address it had before."
+    },
     "This device could not confirm that it is you. Try again." : {
       "comment" : "On the lock screen, after Face ID, Touch ID and the passcode failed."
     },
@@ -1027,9 +1030,6 @@
     "This device did not delete everything. Try again." : {
       "comment" : "Error advice after removing a server failed."
     },
-    "This device did not hand out or delete the login." : {
-      "comment" : "Reason why a server was not removed. The device's keychain refused."
-    },
     "This device did not hand out or delete the login. Try again." : {
       "comment" : "Error advice after signing out failed because of the device's keychain."
     },
@@ -1038,6 +1038,9 @@
     },
     "This device did not hand out the login or the confirmed certificate for %@. Nothing was deleted. Try again." : {
       "comment" : "Error advice when the device's keychain refuses one login. The placeholder is the name of a server."
+    },
+    "This device did not hand out the login or the confirmed certificate, or it did not delete the login." : {
+      "comment" : "Reason why a server was not removed. The device's keychain refused."
     },
     "This device did not hand out your saved servers or the confirmed certificate. Nothing was deleted. Try again." : {
       "comment" : "Error advice when the device's keychain refuses to read the list of servers or a confirmed certificate."

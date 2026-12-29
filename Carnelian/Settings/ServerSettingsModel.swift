@@ -24,6 +24,8 @@ import Observation
     @ObservationIgnored private let app: AppModel
     @ObservationIgnored private let tools: ConnectTools
     @ObservationIgnored private let opened: ServerRecord
+    /// Addresses the server had before, where this device still has a login.
+    @ObservationIgnored private var earlierLogins: [ServerAddress] = []
     /// The latest one counts if two overlap.
     @ObservationIgnored private var loads = 0
 
@@ -90,13 +92,26 @@ import Observation
         guard let server else { return }
         loads += 1
         let mine = loads
-        let login = await app.loginState(of: server)
+        let logins = await readLogins(of: server)
+        guard mine == loads else { return }
+        // Without waiting for the notifications.
+        (login, earlierLogins) = logins
         var reminder = ConnectModel.Reminder.none
         if case .signedIn(_, let expiresAt?) = login, !tools.expiry.reminders(before: expiresAt).isEmpty {
             reminder = await tools.expiry.isScheduled(for: server.address) ? .scheduled : .offered
         }
         guard mine == loads else { return }
-        (self.login, self.reminder) = (login, reminder)
+        self.reminder = reminder
+    }
+
+    private func readLogins(of server: ServerRecord) async -> (LoginState, [ServerAddress]) {
+        let login = await app.loginState(of: server)
+        var earlier: [ServerAddress] = []
+        for address in app.servers.otherAddresses(of: server) {
+            let old = ServerRecord(id: server.id, name: server.name, address: address)
+            if await app.loginState(of: old) != .signedOut { earlier.append(address) }
+        }
+        return (login, earlier)
     }
 
     func remind() async {
@@ -171,6 +186,13 @@ import Observation
 
     // MARK: Removing
 
+    /// Reads the login first, the page may not have done it yet.
+    func askToRemove() async {
+        guard let server else { return }
+        (login, earlierLogins) = await readLogins(of: server)
+        question = removeWarning()
+    }
+
     /// Says what happens to the token. The app deletes only its own.
     func removeWarning() -> ChangeWarning {
         let name = nameInText
@@ -186,6 +208,10 @@ import Observation
             sentences = [LocalizedStringResource("This device forgets \(name) and its settings. You are not signed in here, so nothing changes on the server.", comment: "Text of the question before removing a server without a login on this device. The placeholder is its name.")]
         case .unreadable, nil:
             sentences = [LocalizedStringResource("This device forgets \(name) with its login and its settings. It does not hand out the login at the moment, so Carnelian cannot delete the access token. The token stays valid on the server until it expires or you delete it in the NetBird dashboard.", comment: "Text of the question before removing a server, when the device's keychain does not hand out the login. The placeholder is its name.")]
+        }
+        for address in earlierLogins {
+            // The app does not go there any more, so it cannot delete the token.
+            sentences.append(LocalizedStringResource("This device also forgets the login for the earlier address \(address.origin.withBreakPoints). The access token of that login stays valid there until it expires or you delete it in the NetBird dashboard.", comment: "In the question before removing a server whose address has changed. The placeholder is the address it had before."))
         }
         var everywhere: ChangeWarning.Alternative?
         if app.servers.isSyncOn {

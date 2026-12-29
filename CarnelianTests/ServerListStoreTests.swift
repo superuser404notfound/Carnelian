@@ -898,6 +898,25 @@ private func absorbed(_ device: Device, _ way: Absorption) throws -> (gone: Serv
     #expect(device.records(synced: true).isEmpty)
 }
 
+/// If the app is stopped in between, what is marked already goes. The note about the absent ones goes with the server.
+@Test func theServerItselfIsMarkedLast() throws {
+    let device = try Device()
+    let ids = (0..<7).map { _ in UUID() }.sorted { $0.uuidString < $1.uuidString }
+    let home = try record("Home", "a.example.com", id: ids[0])
+    for id in ids { try device.arrives(record("Twin", "a.example.com", id: id)) }
+    try device.arrives(home)
+    try device.store.reload()
+    let absent = ids[4...]
+    for id in absent { device.remotelyRemoved(id) }
+    try device.store.reload()
+    try device.store.remove(home, everywhere: true)
+    let marked = device.keychain.calls.filter { $0.call == .add && $0.query[kSecAttrService as String] as? String == markService }
+        .compactMap { $0.query[kSecAttrAccount as String] as? String }
+    #expect(marked.count == ids.count)
+    #expect(Set(marked.prefix(absent.count)) == Set(absent.map(\.uuidString)))
+    #expect(marked.last == home.id.uuidString)
+}
+
 @Test func removingHereHidesAbsorbedTwinsToo() throws {
     let device = try Device()
     let (gone, heir) = try absorbed(device, .vanished)

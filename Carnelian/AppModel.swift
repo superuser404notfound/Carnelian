@@ -458,10 +458,11 @@ protocol LockObserving: AnyObject {
                 throw .token(error)
             }
         }
-        // A merge meanwhile can have given it another ID.
-        let list = servers.servers
-        let current = list.first { $0.id == server.id } ?? list.first { $0.address == server.address } ?? server
         do throws(ServerListError) {
+            // Meanwhile another device can have given it another ID, and nothing tells the list about that.
+            try servers.reload()
+            let list = servers.servers
+            let current = list.first { $0.id == server.id } ?? list.first { $0.address == server.address } ?? server
             try remove(current, everywhere: everywhere)
         } catch {
             throw .list(error)

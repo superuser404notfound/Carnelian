@@ -449,24 +449,108 @@ struct RemovalTests {
         #expect(scene.base.server.lines.count { $0 == deletion } == 1)
     }
 
-    /// While the server answers, iCloud can bring the same one from another device, and the list knows it by that ID.
-    @Test func aMergeMeanwhileDoesNotSaveTheServer() async throws {
+    /// While the server answers, iCloud can bring the same one from another device under another ID. No reload tells
+    /// the list about it.
+    @Test(arguments: [true, false], [true, false]) func aMergeMeanwhileDoesNotSaveTheServer(everywhere: Bool, wasRemovedThere: Bool) async throws {
         let scene = try Scene()
         await scene.open()
         let gate = Gate()
         gate.close()
         scene.base.server.hold(deletion, at: gate)
         let settings = scene.settings()
-        let removal = Task { try await answer(settings, everywhere: true) }
+        let removal = Task { try await answer(settings, everywhere: everywhere) }
         await gate.waitForArrival()
-        scene.base.app.keychain.setItems(scene.base.app.keychain.items.filter { $0[kSecAttrAccount as String] as? String != scene.home.id.uuidString })
-        let twin = try scene.base.app.twinArrives(of: scene.home)
-        scene.model.reload()
-        #expect(scene.model.servers.servers == [twin])
+        vanishes(scene.home, in: scene)
+        _ = try scene.base.app.twinArrives(of: scene.home)
+        if wasRemovedThere {
+            scene.base.app.keychain.insert([
+                kSecClass as String: kSecClassGenericPassword, kSecAttrService as String: "de.superuser404.Carnelian.removed-servers",
+                kSecAttrAccount as String: scene.home.id.uuidString, kSecAttrSynchronizable as String: true, kSecValueData as String: Data(),
+            ])
+        }
         gate.open()
         try await removal.value
+        #expect(settings.problem == nil)
         #expect(scene.model.servers.servers.isEmpty)
-        #expect(!isSynced(scene))
+        #expect(isSynced(scene) == !everywhere)
+        scene.model.reload()
+        #expect(scene.model.servers.servers.isEmpty)
+        #expect(scene.model.phase.text == "noServer")
+    }
+
+    @Test func aListThatCannotBeReadAfterwardsIsSaid() async throws {
+        let scene = try Scene()
+        await scene.open()
+        let gate = Gate()
+        gate.close()
+        scene.base.server.hold(deletion, at: gate)
+        let settings = scene.settings()
+        let removal = Task { try await answer(settings, everywhere: false) }
+        await gate.waitForArrival()
+        scene.base.app.breakKeychain()
+        gate.open()
+        try await removal.value
+        #expect(settings.problem == .notRemoved)
+        #expect(settings.login == .signedOut)
+        #expect(isListed(scene))
+    }
+
+    private func vanishes(_ server: ServerRecord, in scene: Scene) {
+        let keychain = scene.base.app.keychain
+        keychain.setItems(keychain.items.filter { $0[kSecAttrAccount as String] as? String != server.id.uuidString })
+    }
+
+    /// Another device changed the address. The login for the old one goes with the server, and nobody can delete its token.
+    @Test(arguments: ["none", "own", "pasted"]) func theQuestionNamesTheLoginOfAnEarlierAddress(atTheNewOne: String) async throws {
+        let newLogin = ["own": own, "pasted": secret][atTheNewOne]
+        let scene = try Scene()
+        await scene.open()
+        vanishes(scene.home, in: scene)
+        let moved = ServerRecord(id: scene.home.id, name: "home", address: try ServerAddress(parsing: "new.local"))
+        try scene.base.app.arrives(moved)
+        scene.model.reload()
+        #expect(scene.model.servers.servers == [moved])
+        scene.base.app.credentials.put(newLogin, for: moved.address)
+        let words = "This device also forgets the login for the earlier address https://nas.local. The access token of that login stays valid there"
+
+        for isConfirmed in [false, true] {
+            // Signing in at the new address does this.
+            if isConfirmed { scene.model.servers.confirmAddress(of: moved) }
+            let settings = scene.settings(of: moved)
+            await settings.askToRemove()
+            #expect(text(try #require(settings.question).consequence).contains(words))
+        }
+
+        let settings = scene.settings(of: moved)
+        await settings.askToRemove()
+        let before = scene.base.server.sent.count
+        await settings.question?.perform()
+        let sent = scene.base.server.sent[before...]
+        #expect(sent.count { $0.line == deletion } == (newLogin == own ? 1 : 0))
+        #expect(scene.login == nil)
+        #expect(scene.model.phase.text == "noServer")
+    }
+
+    @Test func anEarlierAddressWithoutALoginIsNotNamed() async throws {
+        let scene = try Scene()
+        await scene.open()
+        vanishes(scene.home, in: scene)
+        try scene.base.app.arrives(ServerRecord(id: scene.home.id, name: "home", address: try ServerAddress(parsing: "new.local")))
+        scene.model.reload()
+        scene.base.app.credentials.put(nil, for: scene.home.address)
+        let settings = scene.settings()
+        await settings.askToRemove()
+        #expect(!text(try #require(settings.question).consequence).contains("earlier address"))
+    }
+
+    /// Whoever taps before the page has read the login.
+    @Test func theQuestionReadsTheLoginFirst() async throws {
+        let scene = try Scene()
+        await scene.open()
+        let settings = scene.settings()
+        #expect(settings.login == nil)
+        await settings.askToRemove()
+        #expect(text(try #require(settings.question).consequence).contains("deletes the access token it made for itself"))
     }
 
     @Test func aLockDoesNotStopIt() async throws {
@@ -522,7 +606,7 @@ struct RemovalTests {
     /// Whoever cancels the second question reads the reason on the page.
     @Test func eachReasonIsSaid() {
         let reasons: [(SignOutProblem, String)] = [
-            (.storage, "did not hand out or delete the login"),
+            (.storage, "the login or the confirmed certificate"),
             (.noAnswer, "may be deleted or not"),
             (.tokenNotDeleted(.unauthorized), "does not accept this login any more"),
             (.tokenNotDeleted(.unreachable), "not reachable"),

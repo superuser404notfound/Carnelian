@@ -28,7 +28,7 @@ struct ServerSettingsView: View {
                 readOnly
                 login(server)
                 if model.hasConfirmedCertificate { certificate }
-                ActionRow(LocalizedStringResource("Remove this server", comment: "Button that asks before it removes a server from the list.")) { model.question = model.removeWarning() }
+                ActionRow(LocalizedStringResource("Remove this server", comment: "Button that asks before it removes a server from the list.")) { Task { await model.askToRemove() } }
                     .background(Theme.card, in: .rect(cornerRadius: Theme.cardRadius))
             }
         }
@@ -240,7 +240,7 @@ struct ServerProblemView: View {
     static func reason(_ problem: SignOutProblem) -> LocalizedStringResource {
         switch problem {
         case .storage:
-            LocalizedStringResource("This device did not hand out or delete the login.", comment: "Reason why a server was not removed. The device's keychain refused.")
+            LocalizedStringResource("This device did not hand out the login or the confirmed certificate, or it did not delete the login.", comment: "Reason why a server was not removed. The device's keychain refused.")
         case .noAnswer:
             LocalizedStringResource("The server did not answer, so the access token may be deleted or not.", comment: "Reason why a server was not removed. The answer to deleting an access token got lost.")
         case .tokenNotDeleted(.unauthorized):

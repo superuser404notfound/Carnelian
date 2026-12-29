@@ -140,12 +140,16 @@ nonisolated enum ServerListError: Error, Equatable {
         // The caller's record can be older than the last sync, and another server may have its address by now.
         // So only the stored state decides which twins go too. Without them, one would take the server's place.
         let current = resolved(stored).first { $0.ids.contains(server.id) }
-        var ids = (current?.ids ?? []).union([server.id])
+        let present = (current?.ids ?? []).union([server.id])
         // Also the ones that are not here now, or the server would be back with them.
-        for id in ids { ids.formUnion(absorbed(by: stored.seen[id.uuidString], at: current?.record.address, stored)) }
+        let absent = Set(present.flatMap { absorbed(by: stored.seen[$0.uuidString], at: current?.record.address, stored) }).subtracting(present)
+        let ids = present.union(absent)
 
         if everywhere {
-            try mark(ids)
+            // Only the entry of the listed server knows the absent ones, and it goes with its mark. So that comes last,
+            // in case the app is stopped in between.
+            let last = current?.record.id ?? server.id
+            try mark(Array(absent) + present.subtracting([last]) + [last])
             if let problem = try refresh().first { throw problem }
             return
         }
@@ -186,6 +190,12 @@ nonisolated enum ServerListError: Error, Equatable {
 
     /// The address this server had when the user last signed in or saw it here. Nil if it is still the same.
     func earlierAddress(of server: ServerRecord) -> ServerAddress? { earlierAddresses[server.id.uuidString] }
+
+    /// Where this device may still have a login that goes with the server, besides its current address.
+    func otherAddresses(of server: ServerRecord) -> [ServerAddress] {
+        let all = (try? readSeen())?[server.id.uuidString]?.addresses ?? []
+        return all.subtracting(servers.map(\.address)).subtracting([server.address]).sorted { $0.origin < $1.origin }
+    }
 
     /// The user signed in at the new address, or chose it here.
     func confirmAddress(of server: ServerRecord) {
@@ -633,7 +643,7 @@ nonisolated enum ServerListError: Error, Equatable {
 
     /// If one fails, the others are taken back, because a reload acts on every mark it finds. That is no
     /// guarantee: a mark may have reached another device by then, and the server is removed there.
-    private func mark(_ ids: Set<UUID>) throws(ServerListError) {
+    private func mark(_ ids: [UUID]) throws(ServerListError) {
         var written: [UUID] = []
         for id in ids {
             var item = markQuery(id)
