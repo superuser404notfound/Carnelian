@@ -220,8 +220,8 @@ struct GroupEditTests {
         #expect(form.warning() == nil)
         await form.save()
         #expect(scene.writes.count == 1)
-        #expect(!form.hasNotice)
-        #expect((form.attemptCount, form.noticeCount) == (2, 1))
+        #expect(text(form.noticeTitle) == "Only some of your changes were saved")
+        #expect(form.closingReport?.isEmpty == false)
         #expect(form.warning() != nil)
         await form.save()
         #expect(form.otherName == nil)
@@ -229,6 +229,88 @@ struct GroupEditTests {
         #expect(try scene.body(put)["peers"] == .array([.string("p1")]))
         #expect(form.report != nil)
         page.finishEditing()
+    }
+
+    /// The first name was saved after all, the second one was not. What is on the server has to be said, also after Cancel.
+    @Test(arguments: [true, false], [true, false]) func anEarlierSaveIsNotForgotten(_ isRefused: Bool, _ isListBack: Bool) async throws {
+        let scene = try await GroupScene()
+        let (form, page) = try await scene.form()
+        scene.server.answer(put, 500)
+        scene.server.answer("GET /api/groups", 500)
+        form.name = "cellar"
+        await form.save()
+        #expect(form.saved == .unknown)
+
+        scene.show(groupText("cellar", ["p1"], id: "g-servers"))
+        if !isListBack { scene.server.answer("GET /api/groups", 500) }
+        if isRefused { scene.server.answer(put, 422, #"{"message":"no"}"#) } else { scene.server.fail(put, URLError(.cannotConnectToHost)) }
+        form.name = "attic"
+        await form.save()
+        #expect(scene.writes.count == 2)
+        #expect(form.problem == (isRefused ? .rejected(message: "no") : .unreachable))
+        // After the refusal without the list, nobody knows about the second name.
+        #expect(text(form.noticeTitle) == (isRefused && !isListBack ? "The change may not have been saved completely." : "Only some of your changes were saved"))
+
+        page.finishEditing()
+        let report = try #require(page.report)
+        #expect(!report.isEmpty)
+        #expect(report.isReloaded == isListBack)
+        #expect(report.sentences.map(text).contains { $0.contains("old values") } == !isListBack)
+        #expect(page.group?.name == (isListBack ? "cellar" : "servers"))
+    }
+
+    @Test func aConflictStillSaysWhatWasSaved() async throws {
+        let scene = try await GroupScene()
+        let (form, page) = try await scene.form()
+        scene.server.answer(put, 500)
+        scene.show(groupText("cellar", ["p1"], id: "g-servers"))
+        scene.server.answer("GET /api/groups/g-servers", 200, groupText("servers", ["p1"]))
+        form.name = "cellar"
+        form.memberIDs = ["p1", "p2"]
+        await form.save()
+        #expect(text(form.noticeTitle) == "Only some of your changes were saved")
+        scene.show(groupText("den", ["p1"], id: "g-servers"))
+        form.name = "attic"
+        await form.save()
+        #expect(form.otherName == "den")
+        #expect(text(form.noticeTitle) == "Only some of your changes were saved")
+        page.finishEditing()
+        #expect(page.report?.isEmpty == false)
+    }
+
+    enum Blur: CaseIterable { case membersMissing, entryMissing }
+
+    /// The list came, but it does not say what the group has now.
+    @Test(arguments: Blur.allCases) func aListThatCannotTellIsNoNo(_ blur: Blur) async throws {
+        let scene = try await GroupScene()
+        let (form, _) = try await scene.form()
+        scene.server.answer(put, 500)
+        switch blur {
+        case .membersMissing: scene.server.answer("GET /api/groups", 200, "[\(groupText("cellar", ["p1", "p2"], count: 3, id: "g-servers"))]")
+        case .entryMissing: scene.server.answer("GET /api/groups", 200, "[\(groupText("lab", ["p2"])),5]")
+        }
+        form.name = "cellar"
+        form.memberIDs = ["p1", "p2"]
+        await form.save()
+        #expect(form.saved == .unknown)
+        #expect(text(form.noticeTitle) == "The change may not have been saved completely.")
+        #expect(form.closingReport?.isEmpty == false)
+        // The next attempt looks again, and it was saved.
+        scene.show(groupText("cellar", ["p1", "p2"], id: "g-servers"))
+        await form.save()
+        #expect(scene.writes.count == 1)
+        #expect(form.report?.isEmpty == true)
+    }
+
+    /// If only the name was sent, the members do not matter.
+    @Test func theNameAloneIsComparedWithoutTheMembers() async throws {
+        let scene = try await GroupScene()
+        let (form, _) = try await scene.form()
+        scene.server.answer(put, 500)
+        scene.server.answer("GET /api/groups", 200, "[\(groupText("cellar", ["p1"], count: 3, id: "g-servers"))]")
+        form.name = "cellar"
+        await form.save()
+        #expect(form.report?.isEmpty == true)
     }
 
     @Test(arguments: [true, false]) func aLostAnswerIsNotCalledSaved(_ isReloaded: Bool) async throws {
@@ -340,6 +422,24 @@ struct GroupEditTests {
         await form.save()
         #expect(scene.writes.count == 2)
         #expect(new.finish() == "g-new")
+    }
+
+    /// The new group may be the entry that could not be read.
+    @Test func anUnreadableEntryMayBeTheNewGroup() async throws {
+        let scene = try await GroupScene()
+        let (form, new) = try await scene.newForm()
+        scene.server.answer(post, 500)
+        scene.server.answer("GET /api/groups", 200, "[5]")
+        form.name = "attic"
+        await form.save()
+        #expect(form.saved == .unknown)
+        // The server takes no name twice, so trying again is safe.
+        scene.server.answer(post, 409, #"{"message":"group with name attic already exists"}"#)
+        await form.save()
+        #expect(scene.writes.count == 2)
+        #expect(text(form.noticeTitle) == "The group may have been created")
+        _ = new.finish()
+        #expect(new.report?.isEmpty == false)
     }
 
     /// Nothing is sent a second time before the list has been seen.

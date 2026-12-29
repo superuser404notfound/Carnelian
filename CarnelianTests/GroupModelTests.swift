@@ -196,6 +196,33 @@ struct GroupPageTests {
         #expect(scene.writes.isEmpty)
     }
 
+    @Test func anOldNumberIsCalledOld() async throws {
+        let scene = try await GroupScene()
+        let page = scene.page("g-lab")
+        #expect(try !text(#require(await page.deleteWarning()).consequence).contains("old"))
+        scene.server.answer("GET /api/groups", 500)
+        #expect(try text(#require(await page.deleteWarning()).consequence).contains("1 peer is in this group. It stays in the network.\n\nCarnelian could not load the group again, so this number may be old."))
+    }
+
+    /// Pulled down while the look before the question was on its way. The newer one counts.
+    @Test func anOvertakenLookIsNotTheAnswer() async throws {
+        let scene = try await GroupScene()
+        let page = scene.page("g-lab")
+        await page.refresh()
+        let gate = Gate()
+        gate.close()
+        scene.server.hold("GET /api/setup-keys", at: gate)
+        let question = Task { await page.deleteWarning() }
+        await gate.waitForArrival()
+        scene.server.answer("GET /api/setup-keys", 200, "[\(using)]")
+        let refresh = Task { await page.refresh() }
+        await wait(atMost: .seconds(5)) { scene.server.lines.count { $0 == "GET /api/setup-keys" } == 3 }
+        gate.open()
+        #expect(await question.value == nil)
+        await refresh.value
+        #expect(page.use?.isUsed == true)
+    }
+
     /// Even if the list cannot be loaded afterwards.
     @Test func aDeletedGroupLeavesTheList() async throws {
         let scene = try await GroupScene()

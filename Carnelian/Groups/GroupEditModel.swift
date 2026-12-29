@@ -11,6 +11,8 @@ import Observation
     /// What the server has of the changes that were sent.
     enum Saved: Equatable {
         case nothing
+        /// Some of them, also from an earlier attempt, but not all.
+        case some
         /// Only a fresh look can settle it.
         case unknown
         /// The server did not confirm the new group, and its list does not have it.
@@ -53,8 +55,13 @@ import Observation
     @ObservationIgnored private let policies: ModelList<Policy>?
     /// The peers that have an address of this device.
     @ObservationIgnored private let ownPeers: Set<Peer.ID>
+    /// As it was when the form opened.
+    @ObservationIgnored private let nameWhenOpened: String?
+    @ObservationIgnored private let membersWhenOpened: Set<Peer.ID>
     /// What was sent and not confirmed. If the server has it, that is not somebody else's change.
     @ObservationIgnored private var sent = GroupChange()
+    /// What a look at the server found of that, in all attempts together and compared with how the form opened.
+    @ObservationIgnored private var found = GroupChange()
     /// Whether the last reload brought the page behind the form something new.
     @ObservationIgnored private var isReloaded = true
     @ObservationIgnored private let repository: GroupRepository
@@ -62,7 +69,7 @@ import Observation
     /// Whether the page is still there. After a lock nobody sees the report.
     @ObservationIgnored private let isShown: () -> Bool
     @ObservationIgnored private let keep: (NetBirdGroup) -> Void
-    @ObservationIgnored private let reload: () async -> [NetBirdGroup]?
+    @ObservationIgnored private let reload: () async -> ModelList<NetBirdGroup>?
 
     /// Without `group` the form makes a new one, and `keep` gets it. `reload` gives all groups as the server has them now,
     /// or nil if it did not answer or the session is over.
@@ -77,11 +84,13 @@ import Observation
         changes: ConfirmedChanges = ConfirmedChanges(),
         isShown: @escaping () -> Bool = { true },
         keep: @escaping (NetBirdGroup) -> Void = { _ in },
-        reload: @escaping () async -> [NetBirdGroup]? = { nil }
+        reload: @escaping () async -> ModelList<NetBirdGroup>? = { nil }
     ) {
         original = group
         name = group?.name ?? ""
         let before = Set(group?.allPeerIDs ?? [])
+        nameWhenOpened = group?.name
+        membersWhenOpened = before
         membersBefore = before
         memberIDs = before
         takenNames = Self.names(of: groups)
@@ -102,11 +111,11 @@ import Observation
 
     /// The peers show their groups, so they are loaded, too. Not tied to a page: it holds the form, and both hold the
     /// data of a session that may be over.
-    static func reload(_ groups: GroupStore, _ peers: PeerStore) -> () async -> [NetBirdGroup]? {
+    static func reload(_ groups: GroupStore, _ peers: PeerStore) -> () async -> ModelList<NetBirdGroup>? {
         {
             guard await groups.load() else { return nil }
             await peers.load()
-            return groups.list?.items
+            return groups.list
         }
     }
 
@@ -188,6 +197,8 @@ import Observation
         await changes.run(.group, isShown: isShown) { deadline in
             let repository = repository.limited(by: deadline)
             if let original { await send(original, with: repository) } else { await create(with: repository) }
+            // The page behind the form has not seen yet what was found.
+            if report == nil, saved == .some, !isReloaded { isReloaded = await reload() != nil }
             return report?.isEmpty == true
         }
         guard report == nil else { return }
@@ -200,12 +211,12 @@ import Observation
         if saved == .unknown {
             let asked = change.removing
             do throws(APIError) {
-                settle(with: try await repository.group(id: original.id))
+                guard settle(with: try await repository.group(id: original.id)) else { throw .unexpectedResponse }
             } catch {
                 problem = error
                 return
             }
-            saved = .nothing
+            isReloaded = false
             // Somebody leaves only now, for example a peer that was added before. The user was not asked about that.
             guard asked.isSuperset(of: change.removing) else { return }
             original = self.original ?? original
@@ -234,37 +245,52 @@ import Observation
         let now = await reload()
         isReloaded = now != nil
         if let now {
-            takenNames = Self.names(of: now)
-            // Gone from the list, there is nothing left that could be saved.
-            let hasSome = now.first { $0.id == original?.id }.map { settle(with: $0) } ?? false
-            if !hasChanges {
-                saved = .nothing
-                report = GroupSaveReport(isReloaded: true)
-                return
+            takenNames = Self.names(of: now.items)
+            if let group = now.items.first(where: { $0.id == original?.id }) {
+                if settle(with: group), !hasChanges {
+                    report = GroupSaveReport(isReloaded: true)
+                    return
+                }
+            } else if now.skipped == 0 {
+                // Gone, so nothing is left that could be saved. Otherwise it may be an entry that could not be read.
+                saved = found == GroupChange() ? .nothing : .some
             }
-            saved = hasSome ? .unknown : .nothing
         }
         problem = error
     }
 
-    /// Takes over what was sent and is on the server. A name from somebody else stays a conflict. True if there is anything.
+    /// Takes over what was sent and is on the server, and says so in `saved`. A name from somebody else stays a conflict.
+    /// False if the server does not show enough to compare everything. What is left stays unknown then.
     @discardableResult private func settle(with now: NetBirdGroup) -> Bool {
-        guard let members = now.allPeerIDs.map(Set.init) else { return false }
-        let (came, went) = (sent.adding.intersection(members), sent.removing.subtracting(members))
-        membersBefore = membersBefore.union(came).subtracting(went)
-        let isRenamed = sent.name != nil && sent.name == now.name
-        if isRenamed, let name = sent.name { rename(original: name) }
-        sent = GroupChange()
-        return isRenamed || !came.isEmpty || !went.isEmpty
+        if let name = sent.name, let current = now.name {
+            if name == current {
+                rename(original: name)
+                found.name = name == nameWhenOpened ? nil : name
+            }
+            sent.name = nil
+        }
+        if let members = now.allPeerIDs.map(Set.init) {
+            membersBefore.formUnion(sent.adding.intersection(members))
+            membersBefore.subtract(sent.removing.subtracting(members))
+            found.adding = membersBefore.subtracting(membersWhenOpened)
+            found.removing = membersWhenOpened.subtracting(membersBefore)
+            (sent.adding, sent.removing) = ([], [])
+        }
+        guard sent == GroupChange() else { return false }
+        saved = found == GroupChange() ? .nothing : .some
+        return true
     }
 
     private func create(with repository: GroupRepository) async {
         if saved == .unknown {
             // A second group is only made if the first attempt really came to nothing.
             guard let now = await reload() else { return }
-            if find(in: now) { return }
+            if find(in: now.items) { return }
+            // With an entry that could not be read, only the server can tell. It refuses to make a second one.
+            if now.skipped == 0 { saved = .nothing }
+        } else {
+            saved = .nothing
         }
-        saved = .nothing
         let name = trimmedName
         do throws(APIError) {
             switch try await repository.create(name: name, peerIDs: memberIDs.sorted()) {
@@ -276,7 +302,7 @@ import Observation
             case .outcomeUnknown:
                 sent = GroupChange(name: name)
                 saved = .unknown
-                if let now = await reload(), !find(in: now) { saved = .notThere }
+                if let now = await reload(), !find(in: now.items), now.skipped == 0 { saved = .notThere }
             }
         } catch {
             problem = error
@@ -299,6 +325,7 @@ import Observation
     var noticeTitle: LocalizedStringResource {
         switch saved {
         case .nothing: LocalizedStringResource("Nothing was saved", comment: "Error title above a form. The reason follows.")
+        case .some: GroupSaveReport.savedInPart
         case .unknown: isNew ? GroupSaveReport.maybeCreated : LocalizedStringResource("The change may not have been saved completely.", comment: "Title of a notice after a change to a peer or a group.")
         case .notThere: LocalizedStringResource("The group is not on the server", comment: "Title of a notice in the form for a new group. The server did not confirm it, and the list does not have it.")
         }
@@ -306,8 +333,8 @@ import Observation
 
     var noticeSentences: [LocalizedStringResource] {
         switch saved {
-        case .nothing: []
-        case .unknown: isNew ? [LocalizedStringResource("The server did not confirm the new group, and Carnelian could not load the list again. If you save again, Carnelian checks the list first.", comment: "Notice in the form for a new group.")] : []
+        case .nothing, .some: []
+        case .unknown: isNew ? [LocalizedStringResource("The server did not confirm the new group, and Carnelian could not find out whether it is there. If you save again, Carnelian checks the list first.", comment: "Notice in the form for a new group.")] : []
         case .notThere: [LocalizedStringResource("The server did not confirm the new group, and the list does not have it. You can try again.", comment: "Notice in the form for a new group.")]
         }
     }
@@ -315,8 +342,11 @@ import Observation
     /// For the page behind the form once it is closed. Nil if there is nothing to say.
     var closingReport: GroupSaveReport? {
         if let report { return report }
-        guard saved == .unknown else { return nil }
-        return GroupSaveReport(isReloaded: isNew ? false : isReloaded, isUnknown: true, newName: isNew ? sent.name : nil)
+        return switch saved {
+        case .nothing, .notThere: nil
+        case .some: GroupSaveReport(isReloaded: isReloaded, isSavedInPart: true)
+        case .unknown: GroupSaveReport(isReloaded: isNew ? false : isReloaded, isUnknown: true, newName: isNew ? sent.name : nil)
+        }
     }
 }
 
@@ -325,20 +355,34 @@ struct GroupSaveReport: Equatable {
     /// Whether the page shows what the server had afterwards.
     var isReloaded: Bool
     var isUnknown = false
+    /// Some of the changes are on the server, and the form was closed before the rest was.
+    var isSavedInPart = false
     /// Of a new group that the server did not confirm.
     var newName: String?
 
     /// Everything worked as wanted.
-    var isEmpty: Bool { !isUnknown }
+    var isEmpty: Bool { !isUnknown && !isSavedInPart }
 
     static let maybeCreated = LocalizedStringResource("The group may have been created", comment: "Title of a notice after making a new group. The server did not confirm it.")
 
-    var title: LocalizedStringResource { newName == nil ? ErrorText(.outcomeUnknown).title : Self.maybeCreated }
+    static let savedInPart = LocalizedStringResource("Only some of your changes were saved", comment: "Title of a notice after a change to a group.")
+
+    var title: LocalizedStringResource {
+        if isSavedInPart { return Self.savedInPart }
+        return newName == nil ? ErrorText(.outcomeUnknown).title : Self.maybeCreated
+    }
 
     var sentences: [LocalizedStringResource] {
-        switch (newName, isReloaded) {
+        if isSavedInPart {
+            return [
+                isReloaded
+                    ? LocalizedStringResource("This page shows what the server has now.", comment: "Notice on the page of a group, after a change that was only saved in part.")
+                    : LocalizedStringResource("Carnelian could not load the group again, so this page may show old values.", comment: "Notice on the page of a group, after a change that was only saved in part."),
+            ]
+        }
+        return switch (newName, isReloaded) {
         case (let name?, true): [LocalizedStringResource("The server did not confirm the new group, but \(name.withBreakPoints) is in the list now. Open it and check its peers.", comment: "Notice above the list of groups. The placeholder is the name of a group.")]
-        case (let name?, false): [LocalizedStringResource("The server did not confirm \(name.withBreakPoints), and Carnelian could not load the list again. Pull down to load it.", comment: "Notice above the list of groups. The placeholder is the name of a new group.")]
+        case (let name?, false): [LocalizedStringResource("The server did not confirm \(name.withBreakPoints), and Carnelian could not find out whether it is there. Pull down to load the list again.", comment: "Notice above the list of groups. The placeholder is the name of a new group.")]
         case (nil, true): [LocalizedStringResource("The server did not confirm the change. This page shows what it has now.", comment: "Notice on the page of a group after a change or a deletion.")]
         case (nil, false): [LocalizedStringResource("The server did not confirm the change, so it may have worked or not. Carnelian could not load the group again, so this page may show old values.", comment: "Notice on the page of a group after a change or a deletion.")]
         }

@@ -60,6 +60,8 @@ struct GroupView: View {
 
     private static let notDeleted = LocalizedStringResource("The group was not deleted", comment: "Error title. The reason follows.")
 
+    private static let isUsedNow = LocalizedStringResource("Something uses this group now, so you cannot delete it here.", comment: "Only spoken by VoiceOver, after a tap on 'Delete group'.")
+
     /// The advice for a refused form would not fit here.
     private static func reason(_ problem: APIError) -> LocalizedStringResource {
         let text = ErrorText(problem)
@@ -209,7 +211,11 @@ struct GroupView: View {
 
     private var delete: some View {
         Button {
-            Task { warning = await model.deleteWarning() }
+            Task {
+                warning = await model.deleteWarning()
+                // The button is gone then, and VoiceOver would say nothing.
+                if warning == nil, model.group != nil, model.use?.isUsed == true { announce([Self.isUsedNow]) }
+            }
         } label: {
             RowLabel {
                 HStack(spacing: 10) {

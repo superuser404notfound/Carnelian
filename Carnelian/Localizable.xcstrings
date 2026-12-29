@@ -378,6 +378,12 @@
         }
       }
     },
+    "Carnelian could not load the group again, so this number may be old." : {
+      "comment" : "In the question before a group is deleted, after the number of peers in it."
+    },
+    "Carnelian could not load the group again, so this page may show old values." : {
+      "comment" : "Notice on the page of a group, after a change that was only saved in part."
+    },
     "Carnelian could not load the peer again, so this page may show old values." : {
       "comment" : "Last sentence of a notice after a change to a peer."
     },
@@ -881,6 +887,9 @@
     "Only HTTPS is possible" : {
       "comment" : "Error title. The user typed an address with http."
     },
+    "Only some of your changes were saved" : {
+      "comment" : "Title of a notice after a change to a group."
+    },
     "Only this was saved: %@" : {
       "comment" : "Title of a notice after a change to a peer. The placeholder is one or more new values, like an IP address or 'SSH access: Off'."
     },
@@ -1091,6 +1100,9 @@
     "Someone else renamed this group" : {
       "comment" : "Title of a notice. Two people changed the name of the same group."
     },
+    "Something uses this group now, so you cannot delete it here." : {
+      "comment" : "Only spoken by VoiceOver, after a tap on 'Delete group'."
+    },
     "SSH access" : {
       "comment" : "Setting of a peer: SSH through NetBird."
     },
@@ -1204,7 +1216,7 @@
     "The server did not answer, so the token may be deleted or not. Try again, or sign out and keep the token." : {
       "comment" : "Error advice when the answer to deleting an access token got lost."
     },
-    "The server did not confirm %@, and Carnelian could not load the list again. Pull down to load it." : {
+    "The server did not confirm %@, and Carnelian could not find out whether it is there. Pull down to load the list again." : {
       "comment" : "Notice above the list of groups. The placeholder is the name of a new group."
     },
     "The server did not confirm the change, so it may have worked or not. Carnelian could not load the group again, so this page may show old values." : {
@@ -1213,7 +1225,7 @@
     "The server did not confirm the change. This page shows what it has now." : {
       "comment" : "Notice on the page of a group after a change or a deletion."
     },
-    "The server did not confirm the new group, and Carnelian could not load the list again. If you save again, Carnelian checks the list first." : {
+    "The server did not confirm the new group, and Carnelian could not find out whether it is there. If you save again, Carnelian checks the list first." : {
       "comment" : "Notice in the form for a new group."
     },
     "The server did not confirm the new group, and the list does not have it. You can try again." : {
@@ -1428,6 +1440,9 @@
     },
     "This login expires on %@." : {
       "comment" : "The placeholder is a date."
+    },
+    "This page shows what the server has now." : {
+      "comment" : "Notice on the page of a group, after a change that was only saved in part."
     },
     "This peer did not join: %@." : {
       "comment" : "Notice after changing the groups of a peer. The placeholder is one or more names of groups."

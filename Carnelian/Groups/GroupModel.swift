@@ -227,12 +227,14 @@ struct GroupSurroundings {
         await loadUse()
     }
 
-    private func loadUse() async {
+    /// False if a newer look overtook this one, or if the session is over.
+    @discardableResult private func loadUse() async -> Bool {
         useAttempt += 1
         let mine = useAttempt
         let new = await surroundings.use(of: id)
-        guard mine == useAttempt, !session.reads.isOver else { return }
+        guard mine == useAttempt, !session.reads.isOver else { return false }
         use = new
+        return true
     }
 
     // MARK: Editing
@@ -285,9 +287,12 @@ struct GroupSurroundings {
         defer { isPreparing = false }
         // About the last attempt. If the next one fails the same way, that has to be seen.
         if deleteProblem != nil { notice = nil }
-        await refresh()
+        let isCurrent = await groups.load()
+        while await !loadUse() {
+            if session.reads.isOver { return nil }
+        }
         guard !session.reads.isOver, let group, let use, !use.isUsed else { return nil }
-        return GroupQuestions.delete(group) { [self] in await delete() }
+        return GroupQuestions.delete(group, isCurrent: isCurrent) { [self] in await delete() }
     }
 
     private func delete() async {

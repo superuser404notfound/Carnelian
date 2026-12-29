@@ -5,19 +5,22 @@ import NetBirdKit
 enum GroupQuestions {
     // MARK: Deleting
 
-    static func delete(_ group: NetBirdGroup, perform: @escaping () async -> Void) -> ChangeWarning {
+    /// `isCurrent` is false if the group could not be loaded again before asking.
+    static func delete(_ group: NetBirdGroup, isCurrent: Bool, perform: @escaping () async -> Void) -> ChangeWarning {
         let name = group.displayName.withBreakPoints
         let members = switch group.peerCount {
         case 0?: LocalizedStringResource("No peer is in this group.", comment: "On the page of a group and in the question before it is deleted.")
         case let count?: LocalizedStringResource("\(count) peers are in this group. They stay in the network.", comment: "In the question before a group is deleted. The placeholder is a number.")
         case nil: LocalizedStringResource("Carnelian could not read how many peers are in this group.", comment: "In the question before a group is deleted.")
         }
+        var sentences = [members]
+        if !isCurrent, group.peerCount != nil {
+            sentences.append(LocalizedStringResource("Carnelian could not load the group again, so this number may be old.", comment: "In the question before a group is deleted, after the number of peers in it."))
+        }
+        sentences.append(LocalizedStringResource("If something still uses the group, for example a route, the server refuses and keeps it.", comment: "In the question before a group is deleted."))
         return ChangeWarning(
             title: LocalizedStringResource("Delete \(name)?", comment: "Title of a question. The placeholder is the name of a peer or a group."),
-            consequence: LocalizedStringResource(paragraphs: [
-                members,
-                LocalizedStringResource("If something still uses the group, for example a route, the server refuses and keeps it.", comment: "In the question before a group is deleted."),
-            ]),
+            consequence: LocalizedStringResource(paragraphs: sentences),
             selfLockout: nil,
             actionTitle: LocalizedStringResource("Delete group", comment: "Button that deletes a group. 'Group' is a NetBird term."),
             perform: perform
