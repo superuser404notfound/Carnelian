@@ -886,6 +886,12 @@
     "The connection dropped while saving. This is what the server has now." : {
       "comment" : "Error advice after a lost answer to a change. The current data is shown with it."
     },
+    "The DNS name changes with the name. Whatever uses %@ no longer finds this peer." : {
+      "comment" : "In the question before a peer is saved. The placeholder is a DNS name."
+    },
+    "The DNS name changes with the name. Whatever uses the old one no longer finds this peer." : {
+      "comment" : "In the question before a peer is saved."
+    },
     "The login was not saved" : {
       "comment" : "Error title. The server accepted the login, but the device did not store it."
     },

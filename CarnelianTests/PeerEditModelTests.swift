@@ -245,7 +245,7 @@ struct PeerEditTests {
         let scene = try await PeerScene()
         let model = try await unsettled(scene)
         model.ip = "100.64.0.1"
-        #expect(model.warning() == nil)
+        #expect(try !text(#require(model.warning()).consequence).contains("100.64.0"))
         scene.show(peerText(ip: "100.64.0.9"))
         await model.save()
         #expect(scene.writes.count == 1)
@@ -336,14 +336,48 @@ struct PeerEditTests {
 
     // MARK: Questions
 
-    @Test func renamingDoesNotAsk() async throws {
-        let model = try form(await PeerScene())
-        model.name = "cellar"
-        #expect(model.warning() == nil)
+    @Test func whatTakesNothingAwayDoesNotAsk() async throws {
+        let model = try form(await PeerScene(), peer: peerText().replacing(#""inactivity_expiration_enabled":false"#, with: #""inactivity_expiration_enabled":true"#))
         model.isLoginExpirationEnabled = false
+        #expect(model.warning() == nil)
+        model.isInactivityExpirationEnabled = false
         #expect(model.warning() == nil)
         model.setMembership(in: try #require(model.groups.first { $0.name == "lab" }), true)
         #expect(model.warning() == nil)
+        #expect(model.edits.count == 2)
+    }
+
+    /// NetBird changes the DNS name together with the name.
+    @Test func renamingAsksBecauseOfTheDNSName() async throws {
+        let model = try form(await PeerScene(), ownAddresses: ["100.64.0.1"])
+        model.name = "cellar"
+        let warning = try #require(model.warning())
+        #expect(text(warning.consequence) == "The DNS name changes with the name. Whatever uses nas.example.net no longer finds this peer.")
+        // The server makes the new one.
+        #expect(!text(warning.consequence).contains("cellar"))
+        #expect(warning.selfLockout == nil)
+        model.name = "nas "
+        #expect(model.warning() == nil)
+    }
+
+    @Test func withoutADNSNameTheQuestionNamesNone() async throws {
+        let model = try form(await PeerScene(), peer: peerText().replacing(#""dns_label":"nas.example.net","#, with: ""))
+        model.name = "cellar"
+        #expect(text(try #require(model.warning()).consequence) == "The DNS name changes with the name. Whatever uses the old one no longer finds this peer.")
+    }
+
+    /// Somebody else renamed it while the form was open, so the DNS name from then is not the current one.
+    @Test func aDNSNameThatIsOutOfDateIsNotNamed() async throws {
+        let scene = try await PeerScene()
+        scene.show(peerText(name: "attic"))
+        let model = try form(scene)
+        model.name = "cellar"
+        await model.save()
+        model.choices["name"] = .mine
+        model.resolve()
+        let says = text(try #require(model.warning()).consequence)
+        #expect(!says.contains("nas.example.net"))
+        #expect(says.contains("the old one"))
     }
 
     enum Risk: CaseIterable { case ip, ipv6, ssh, group }

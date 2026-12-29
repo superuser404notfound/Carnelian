@@ -59,14 +59,23 @@ enum PeerQuestions {
     // MARK: Saving
 
     struct Risks {
+        var isRenamed = false
+        /// Nil if the server sent none, or the one that is known is out of date.
+        var oldDNSName: String?
         var addresses: [(old: String, new: String)] = []
         var switchesOffSSH = false
         var leaves: Set<String> = []
-        var isEmpty: Bool { addresses.isEmpty && !switchesOffSSH && leaves.isEmpty }
+        var isEmpty: Bool { !isRenamed && addresses.isEmpty && !switchesOffSSH && leaves.isEmpty }
     }
 
     static func save(_ peer: Peer, risks: Risks, surroundings: PeerSurroundings, isThisDevice: Bool, perform: @escaping () async -> Void) -> ChangeWarning {
         var sentences: [LocalizedStringResource] = []
+        if risks.isRenamed {
+            sentences.append(
+                risks.oldDNSName.map { LocalizedStringResource("The DNS name changes with the name. Whatever uses \($0.withBreakPoints) no longer finds this peer.", comment: "In the question before a peer is saved. The placeholder is a DNS name.") }
+                    ?? LocalizedStringResource("The DNS name changes with the name. Whatever uses the old one no longer finds this peer.", comment: "In the question before a peer is saved.")
+            )
+        }
         for (old, new) in risks.addresses {
             guard !old.isEmpty else {
                 sentences.append(LocalizedStringResource("The peer gets the address \(new.withBreakPoints).", comment: "In the question before a peer is saved. It had no such address before. The placeholder is an IP address."))

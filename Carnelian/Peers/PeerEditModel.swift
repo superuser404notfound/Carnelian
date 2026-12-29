@@ -201,10 +201,14 @@ import Observation
 
     // MARK: Asking
 
-    /// The question before `save()`, or nil if nothing in the changes can take access away. Always a new one.
+    /// The question before `save()`, or nil if nothing in the changes can take access away.
+    /// A new name can: NetBird 0.86.0 changes the DNS name with it. The question is always a new one.
     func warning() -> ChangeWarning? {
         let edits = edits
         var risks = PeerQuestions.Risks()
+        risks.isRenamed = edits[Field.name.rawValue] != nil
+        // Renamed by somebody else meanwhile, and the DNS name that came with the form went too.
+        if original.name == opened.name, let old = original.dnsLabel, !old.isEmpty { risks.oldDNSName = old }
         if edits[Field.ip.rawValue] != nil { risks.addresses.append((original.ip ?? "", Self.trimmed(ip))) }
         if edits[Field.ipv6.rawValue] != nil { risks.addresses.append((original.ipv6 ?? "", Self.trimmed(ipv6))) }
         risks.switchesOffSSH = edits[Field.ssh.rawValue] == .bool(false)
