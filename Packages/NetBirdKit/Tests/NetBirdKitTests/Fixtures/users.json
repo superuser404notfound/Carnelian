@@ -1,0 +1,80 @@
+[
+  {
+    "auto_groups": [],
+    "email": "paul@example.com",
+    "id": "CiQwMDAwMDAwMC0wMDAwLTQwMDAtODAwMC0wMDAwMDAwMDAwMDESBWxvY2Fs",
+    "idp_id": "local",
+    "is_blocked": true,
+    "is_current": false,
+    "is_service_user": false,
+    "issued": "api",
+    "last_login": "0001-01-01T00:00:00Z",
+    "name": "Paul Pending",
+    "pending_approval": true,
+    "role": "user",
+    "status": "blocked"
+  },
+  {
+    "auto_groups": [
+      "c0fixture00000000003"
+    ],
+    "email": "nina@example.com",
+    "id": "CiQwMDAwMDAwMC0wMDAwLTQwMDAtODAwMC0wMDAwMDAwMDAwMDISBWxvY2Fs",
+    "idp_id": "local",
+    "is_blocked": false,
+    "is_current": false,
+    "is_service_user": false,
+    "issued": "api",
+    "last_login": "0001-01-01T00:00:00Z",
+    "name": "Nina Network",
+    "pending_approval": false,
+    "role": "network_admin",
+    "status": "active"
+  },
+  {
+    "auto_groups": [
+      "c0fixture00000000004"
+    ],
+    "email": "bo@example.com",
+    "id": "CiQwMDAwMDAwMC0wMDAwLTQwMDAtODAwMC0wMDAwMDAwMDAwMDMSBWxvY2Fs",
+    "idp_id": "local",
+    "is_blocked": true,
+    "is_current": false,
+    "is_service_user": false,
+    "issued": "api",
+    "last_login": "0001-01-01T00:00:00Z",
+    "name": "Bo Blocked",
+    "pending_approval": false,
+    "role": "user",
+    "status": "blocked"
+  },
+  {
+    "auto_groups": [],
+    "email": "",
+    "id": "00000000-0000-4000-8000-000000000004",
+    "is_blocked": false,
+    "is_current": false,
+    "is_service_user": true,
+    "issued": "api",
+    "last_login": "0001-01-01T00:00:00Z",
+    "name": "ci-runner",
+    "pending_approval": false,
+    "role": "admin",
+    "status": "active"
+  },
+  {
+    "auto_groups": [],
+    "email": "admin@example.com",
+    "id": "CiQwMDAwMDAwMC0wMDAwLTQwMDAtODAwMC0wMDAwMDAwMDAwMDUSBWxvY2Fs",
+    "idp_id": "local",
+    "is_blocked": false,
+    "is_current": true,
+    "is_service_user": false,
+    "issued": "api",
+    "last_login": "0001-01-01T00:00:00Z",
+    "name": "Ada Admin",
+    "pending_approval": false,
+    "role": "owner",
+    "status": "active"
+  }
+]

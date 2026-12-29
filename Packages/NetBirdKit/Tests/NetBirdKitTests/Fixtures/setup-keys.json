@@ -1,0 +1,57 @@
+[
+  {
+    "allow_extra_dns_labels": false,
+    "auto_groups": [],
+    "ephemeral": false,
+    "expires": "2026-12-30T08:13:12.70881659Z",
+    "id": "c0fixture00000000007",
+    "key": "XXXXX****",
+    "last_used": "2026-12-29T08:13:14.496271424Z",
+    "name": "testserver",
+    "revoked": false,
+    "state": "valid",
+    "type": "reusable",
+    "updated_at": "2026-12-29T08:13:12.708818465Z",
+    "usage_limit": 0,
+    "used_times": 2,
+    "valid": true
+  },
+  {
+    "allow_extra_dns_labels": false,
+    "auto_groups": [
+      "c0fixture00000000004"
+    ],
+    "ephemeral": false,
+    "expires": "2027-01-05T08:19:42.829035423Z",
+    "id": "c0fixture00000000008",
+    "key": "XXXXX****",
+    "last_used": "0001-01-01T00:00:00Z",
+    "name": "office laptops",
+    "revoked": false,
+    "state": "valid",
+    "type": "one-off",
+    "updated_at": "2026-12-29T08:19:42.829037298Z",
+    "usage_limit": 1,
+    "used_times": 0,
+    "valid": true
+  },
+  {
+    "allow_extra_dns_labels": false,
+    "auto_groups": [
+      "c0fixture00000000003"
+    ],
+    "ephemeral": false,
+    "expires": "2026-12-30T08:19:42.837616006Z",
+    "id": "c0fixture00000000009",
+    "key": "XXXXX****",
+    "last_used": "0001-01-01T00:00:00Z",
+    "name": "old key",
+    "revoked": true,
+    "state": "revoked",
+    "type": "reusable",
+    "updated_at": "2026-12-29T08:19:42.845467673Z",
+    "usage_limit": 5,
+    "used_times": 0,
+    "valid": false
+  }
+]

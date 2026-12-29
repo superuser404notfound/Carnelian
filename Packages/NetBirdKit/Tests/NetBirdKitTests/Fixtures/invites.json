@@ -1,0 +1,24 @@
+[
+  {
+    "auto_groups": [
+      "c0fixture00000000004"
+    ],
+    "created_at": "2026-12-29T08:19:35.735320836Z",
+    "email": "ivy@example.com",
+    "expired": false,
+    "expires_at": "2027-01-01T08:19:42.76476284Z",
+    "id": "c0fixture00000000005",
+    "name": "Ivy Invited",
+    "role": "user"
+  },
+  {
+    "auto_groups": [],
+    "created_at": "2026-12-29T08:19:42.779802506Z",
+    "email": "max@example.com",
+    "expired": false,
+    "expires_at": "2026-12-29T09:19:42.779798881Z",
+    "id": "c0fixture00000000006",
+    "name": "Max Manager",
+    "role": "auditor"
+  }
+]
