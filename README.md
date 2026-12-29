@@ -10,7 +10,7 @@ I'm on my phone more often than on my laptop, and I didn't enjoy using the NetBi
 
 ## What works today
 
-- Sign in with your browser or paste an access token. After a browser login the app creates its own token (90 days unless you change it) and drops the browser login.
+- Sign in with your browser or paste an access token. After a browser login the app creates its own token (90 days unless you change it) and drops the browser login. Tokens of service users don't work, use one of a normal user.
 - Several servers, each with its own name and a read-only switch.
 - Peers: search, filter, details, edit, delete. Before a risky change the app names the groups and policies it touches.
 - If somebody else changed the same peer in the meantime, you see both values and pick one.
@@ -45,6 +45,8 @@ Found a problem? See [SECURITY.md](SECURITY.md).
 ### Self-signed certificates
 
 If your server uses a self-signed certificate, the app shows its fingerprint once and asks you to confirm it. If the certificate changes later, the app stops and asks again.
+
+For such a server you can only sign in with an access token. The browser doesn't know the fingerprint you confirmed, so someone between you and the server could read your password there. Create the token on a device that already trusts the certificate, your laptop for example.
 
 iOS allows this only for private IP addresses, `localhost`, `.local` names and names without a dot. For public IP addresses, public-looking names and addresses in the NetBird range (`100.64.0.0/10`), install your certificate on the device in the iOS settings instead.
 
