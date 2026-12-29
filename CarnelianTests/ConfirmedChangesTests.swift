@@ -45,7 +45,7 @@ struct ConfirmedChangesTests {
         #expect(background.began == 1)
     }
 
-    @Test(arguments: [ConfirmedChanges.Change.peer, .peerDeletion], [true, false])
+    @Test(arguments: ConfirmedChanges.Change.allCases, [true, false])
     func onlyAResultNobodySawIsNoted(_ change: ConfirmedChanges.Change, _ isDone: Bool) async throws {
         let changes = ConfirmedChanges(background: FakeBackgroundTime())
         await changes.run(change, isShown: { true }) { _ in isDone }
@@ -54,6 +54,19 @@ struct ConfirmedChangesTests {
         #expect(changes.note == ConfirmedChanges.Note(change: change, isDone: isDone))
         changes.forgetNote()
         #expect(changes.note == nil)
+    }
+
+    @Test func everyChangeHasANote() {
+        let notes = ConfirmedChanges.Change.allCases.flatMap { change in
+            [true, false].map { ChangeNoteView(note: ConfirmedChanges.Note(change: change, isDone: $0)) }
+        }
+        #expect(notes.count == 14)
+        #expect(notes.allSatisfy { !text($0.title).isEmpty && !text($0.text).isEmpty })
+        #expect(Set(notes.map { text($0.text) }).count == notes.count)
+        for change in ConfirmedChanges.Change.allCases {
+            let titles = notes.filter { $0.note.change == change }.map { text($0.title) }
+            #expect(Set(titles).count == 2, "\(change)")
+        }
     }
 
     // MARK: Peers

@@ -42,6 +42,11 @@ enum Area: CaseIterable {
     var isBuilt: Bool { self == .peers }
 }
 
+/// What is open next to the list of its area, by the ID the server gave it.
+enum MenuSelection: Hashable {
+    case peer(String), user(String), group(String)
+}
+
 struct AreaSection: Identifiable {
     enum Heading {
         case main, networking, account

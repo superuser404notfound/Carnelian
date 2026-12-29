@@ -115,7 +115,7 @@ struct PeerView: View {
                 ForEach(report.sentences.indices, id: \.self) { Text(plain: report.sentences[$0]) }
             }
         }
-        if isAlone, let problem = peers.problem { PeersNotLoaded(problem: problem) }
+        if isAlone, let problem = peers.problem { NotLoaded(PeersView.notLoaded, problem: problem) }
     }
 
     // MARK: Values

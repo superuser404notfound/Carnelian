@@ -220,21 +220,35 @@ struct ChangeNoteView: View {
         .presentationDetents([.medium, .large])
     }
 
-    private var title: LocalizedStringResource {
+    var title: LocalizedStringResource {
         switch (note.change, note.isDone) {
-        case (.peer, true): LocalizedStringResource("The change was saved", comment: "Title of a note after unlocking the app. A change to a peer worked while the app was locked.")
-        case (.peer, false): LocalizedStringResource("A change was interrupted", comment: "Title of a note after unlocking the app. A change to a peer did not go through to its end.")
+        case (.peer, true), (.user, true), (.group, true): LocalizedStringResource("The change was saved", comment: "Title of a note after unlocking the app. A change to a peer, a user or a group worked while the app was locked.")
+        case (.peer, false), (.user, false), (.group, false): LocalizedStringResource("A change was interrupted", comment: "Title of a note after unlocking the app. A change to a peer, a user or a group did not go through to its end.")
         case (.peerDeletion, true): LocalizedStringResource("The peer was deleted", comment: "Title of a note after unlocking the app. Deleting a peer worked while the app was locked.")
-        case (.peerDeletion, false): LocalizedStringResource("Deleting was interrupted", comment: "Title of a note after unlocking the app. It is not known whether a peer was deleted.")
+        case (.userDeletion, true): LocalizedStringResource("The user was deleted", comment: "Title of a note after unlocking the app. Deleting a user worked while the app was locked. 'User' is a NetBird term.")
+        case (.groupDeletion, true): LocalizedStringResource("The group was deleted", comment: "Title of a note after unlocking the app. Deleting a group worked while the app was locked. 'Group' is a NetBird term.")
+        case (.peerDeletion, false), (.userDeletion, false), (.groupDeletion, false): LocalizedStringResource("Deleting was interrupted", comment: "Title of a note after unlocking the app. It is not known whether a peer, a user or a group was deleted.")
+        case (.secret, true): LocalizedStringResource("The new token, link or password was not shown", comment: "Title of a note after unlocking the app. It is an access token, an invite link or a password that only the closed page could show.")
+        case (.secret, false): LocalizedStringResource("Creating was interrupted", comment: "Title of a note after unlocking the app. It is not known whether an access token, an invite link or a user with a password was made.")
         }
     }
 
-    private var text: LocalizedStringResource {
+    var text: LocalizedStringResource {
         switch (note.change, note.isDone) {
         case (.peer, true): LocalizedStringResource("Carnelian closed the page before you could see the result. Your change to a peer was saved completely.", comment: "Note after unlocking the app.")
         case (.peer, false): LocalizedStringResource("Carnelian closed the page before you could see the result. Some of your change to a peer may be saved and some not. Open that peer and check its values and groups.", comment: "Note after unlocking the app.")
         case (.peerDeletion, true): LocalizedStringResource("Carnelian closed the page before you could see the result. The peer is no longer on the server.", comment: "Note after unlocking the app.")
         case (.peerDeletion, false): LocalizedStringResource("Carnelian closed the page before you could see the result. The list shows whether the peer is still there.", comment: "Note after unlocking the app.")
+        case (.user, true): LocalizedStringResource("Carnelian closed the page before you could see the result. Your change to a user was saved.", comment: "Note after unlocking the app. 'User' is a NetBird term.")
+        case (.user, false): LocalizedStringResource("Carnelian closed the page before you could see the result. Your change to a user may be saved or not. Look for that user in the list and check the role, the groups and the status.", comment: "Note after unlocking the app. 'User' is a NetBird term.")
+        case (.userDeletion, true): LocalizedStringResource("Carnelian closed the page before you could see the result. The user is no longer on the server.", comment: "Note after unlocking the app. 'User' is a NetBird term.")
+        case (.userDeletion, false): LocalizedStringResource("Carnelian closed the page before you could see the result. The list shows whether the user is still there.", comment: "Note after unlocking the app. 'User' is a NetBird term.")
+        case (.group, true): LocalizedStringResource("Carnelian closed the page before you could see the result. Your change to a group was saved.", comment: "Note after unlocking the app. 'Group' is a NetBird term.")
+        case (.group, false): LocalizedStringResource("Carnelian closed the page before you could see the result. Your change to a group may be saved or not. Look for that group in the list and check its name and its peers.", comment: "Note after unlocking the app. 'Group' is a NetBird term.")
+        case (.groupDeletion, true): LocalizedStringResource("Carnelian closed the page before you could see the result. The group is no longer on the server.", comment: "Note after unlocking the app. 'Group' is a NetBird term.")
+        case (.groupDeletion, false): LocalizedStringResource("Carnelian closed the page before you could see the result. The list shows whether the group is still there.", comment: "Note after unlocking the app. 'Group' is a NetBird term.")
+        case (.secret, true): LocalizedStringResource("Carnelian closed the page before you could see a new access token, invite link or password. It cannot be shown any more. Delete the token, the invite or the user and make a new one. An invite can also be renewed.", comment: "Note after unlocking the app. One text for all three.")
+        case (.secret, false): LocalizedStringResource("Carnelian closed the page before you could see the result. A new access token, invite link or password may have been made, but it cannot be shown any more. If the list has the token, the invite or the user, delete it and make a new one. An invite can also be renewed.", comment: "Note after unlocking the app. One text for all three.")
         }
     }
 }

@@ -8,7 +8,7 @@ struct MenuView: View {
 
     @State private var peers: PeerStore
     @State private var area: Area?
-    @State private var peerID: Peer.ID?
+    @State private var selection: MenuSelection?
     @State private var filter = PeerFilter()
     /// The column to show where only one fits.
     @State private var column = NavigationSplitViewColumn.sidebar
@@ -38,7 +38,7 @@ struct MenuView: View {
                 switch area {
                 case .peers?:
                     PeersView(
-                        peers: peers, filter: $filter, selected: width == .compact ? nil : peerID,
+                        peers: peers, filter: $filter, selected: width == .compact ? nil : selectedPeer,
                         isCovered: width == .compact && column != .content, open: open(peer:)
                     )
                 case .users?, .groups?, .policies?, .setupKeys?, nil:
@@ -51,10 +51,11 @@ struct MenuView: View {
             .navigationSplitViewColumnWidth(min: 280, ideal: 370)
         } detail: {
             Group {
-                if let peerID {
-                    PeerView(id: peerID, peers: peers, session: session, isAlone: width == .compact, close: closePeer)
-                        .id(peerID)
-                } else {
+                switch selection {
+                case .peer(let id)?:
+                    PeerView(id: id, peers: peers, session: session, isAlone: width == .compact, close: closeDetail)
+                        .id(id)
+                case .user?, .group?, nil:
                     MessageView(symbol: "display", title: LocalizedStringResource("No peer selected", comment: "On the iPad, next to the list of peers, before one is chosen. 'Peer' is a NetBird term."))
                 }
             }
@@ -69,6 +70,10 @@ struct MenuView: View {
 
     static let nothingToShow = LocalizedStringResource("Your NetBird user may not see anything that Carnelian can show.", comment: "In place of the menu rows, when the user's role gives no access.")
 
+    private var selectedPeer: Peer.ID? {
+        if case .peer(let id)? = selection { id } else { nil }
+    }
+
     private func open(_ area: Area) {
         self.area = area
         filter = PeerFilter()
@@ -82,14 +87,14 @@ struct MenuView: View {
         if let id { open(peer: id) }
     }
 
-    private func closePeer() {
-        peerID = nil
+    private func closeDetail() {
+        selection = nil
         if column == .detail { column = .content }
     }
 
     private func open(peer id: Peer.ID) {
         area = .peers
-        peerID = id
+        selection = .peer(id)
         column = .detail
     }
 }
@@ -129,7 +134,7 @@ private struct MenuList: View {
             VStack(alignment: .leading, spacing: 20) {
                 header
                 // Without the peers nobody knows what needs attention, so an absent block would say too much.
-                if let problem = peers.problem { PeersNotLoaded(problem: problem) }
+                if let problem = peers.problem { NotLoaded(PeersView.notLoaded, problem: problem) }
                 if !attention.isEmpty { attentionBlock }
                 ForEach(sections) { section in
                     if let title = section.title {

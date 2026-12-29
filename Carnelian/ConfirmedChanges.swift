@@ -23,11 +23,13 @@ struct SystemBackgroundTime: BackgroundTime {
 @Observable final class ConfirmedChanges {
     static let limit = Duration.seconds(45)
 
-    enum Change {
-        case peer, peerDeletion
+    enum Change: CaseIterable {
+        case peer, peerDeletion, user, userDeletion, group, groupDeletion
+        /// A new token, invite link or user with a password. Only the page that is gone could show the secret.
+        case secret
     }
 
-    /// About a change whose page was gone before the user could see how it ended. Says nothing about the peer or the server, because it stays
+    /// About a change whose page was gone before the user could see how it ended. Says nothing about names or the server, because it stays
     /// in memory while the app is locked.
     struct Note: Equatable {
         let change: Change

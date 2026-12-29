@@ -98,7 +98,7 @@
       "comment" : "Hint below the number of days an access token lasts."
     },
     "A change was interrupted" : {
-      "comment" : "Title of a note after unlocking the app. A change to a peer did not go through to its end."
+      "comment" : "Title of a note after unlocking the app. A change to a peer, a user or a group did not go through to its end."
     },
     "A login expires soon" : {
       "comment" : "Title of a notification. It must not name the server."
@@ -166,17 +166,47 @@
     "Carnelian cannot tell any more which certificate you confirmed. Remove this server and add it again." : {
       "comment" : "Error advice below 'Stored certificate damaged'."
     },
+    "Carnelian closed the page before you could see a new access token, invite link or password. It cannot be shown any more. Delete the token, the invite or the user and make a new one. An invite can also be renewed." : {
+      "comment" : "Note after unlocking the app. One text for all three."
+    },
+    "Carnelian closed the page before you could see the result. A new access token, invite link or password may have been made, but it cannot be shown any more. If the list has the token, the invite or the user, delete it and make a new one. An invite can also be renewed." : {
+      "comment" : "Note after unlocking the app. One text for all three."
+    },
     "Carnelian closed the page before you could see the result. Some of your change to a peer may be saved and some not. Open that peer and check its values and groups." : {
       "comment" : "Note after unlocking the app."
+    },
+    "Carnelian closed the page before you could see the result. The group is no longer on the server." : {
+      "comment" : "Note after unlocking the app. 'Group' is a NetBird term."
+    },
+    "Carnelian closed the page before you could see the result. The list shows whether the group is still there." : {
+      "comment" : "Note after unlocking the app. 'Group' is a NetBird term."
     },
     "Carnelian closed the page before you could see the result. The list shows whether the peer is still there." : {
       "comment" : "Note after unlocking the app."
     },
+    "Carnelian closed the page before you could see the result. The list shows whether the user is still there." : {
+      "comment" : "Note after unlocking the app. 'User' is a NetBird term."
+    },
     "Carnelian closed the page before you could see the result. The peer is no longer on the server." : {
       "comment" : "Note after unlocking the app."
     },
+    "Carnelian closed the page before you could see the result. The user is no longer on the server." : {
+      "comment" : "Note after unlocking the app. 'User' is a NetBird term."
+    },
+    "Carnelian closed the page before you could see the result. Your change to a group may be saved or not. Look for that group in the list and check its name and its peers." : {
+      "comment" : "Note after unlocking the app. 'Group' is a NetBird term."
+    },
+    "Carnelian closed the page before you could see the result. Your change to a group was saved." : {
+      "comment" : "Note after unlocking the app. 'Group' is a NetBird term."
+    },
     "Carnelian closed the page before you could see the result. Your change to a peer was saved completely." : {
       "comment" : "Note after unlocking the app."
+    },
+    "Carnelian closed the page before you could see the result. Your change to a user may be saved or not. Look for that user in the list and check the role, the groups and the status." : {
+      "comment" : "Note after unlocking the app. 'User' is a NetBird term."
+    },
+    "Carnelian closed the page before you could see the result. Your change to a user was saved." : {
+      "comment" : "Note after unlocking the app. 'User' is a NetBird term."
     },
     "Carnelian contacts this server only after you continue." : {
       "comment" : "Below the address of a server that is in the list but has no login here."
@@ -338,6 +368,9 @@
     "Create an access token" : {
       "comment" : "Title of the help about access tokens."
     },
+    "Creating was interrupted" : {
+      "comment" : "Title of a note after unlocking the app. It is not known whether an access token, an invite link or a user with a password was made."
+    },
     "Days until the token expires" : {
       "comment" : "Label of a number field."
     },
@@ -348,7 +381,7 @@
       "comment" : "Button that removes a peer from the network. 'Peer' is a NetBird term."
     },
     "Deleting was interrupted" : {
-      "comment" : "Title of a note after unlocking the app. It is not known whether a peer was deleted."
+      "comment" : "Title of a note after unlocking the app. It is not known whether a peer, a user or a group was deleted."
     },
     "Device" : {
       "comment" : "Heading on the page of a peer."
@@ -890,7 +923,7 @@
       "comment" : "Title of a notice after a change to a peer."
     },
     "The change was saved" : {
-      "comment" : "Title of a note after unlocking the app. A change to a peer worked while the app was locked."
+      "comment" : "Title of a note after unlocking the app. A change to a peer, a user or a group worked while the app was locked."
     },
     "The connection dropped before the server answered, so the change may have worked or not." : {
       "comment" : "Notice after a change to a peer without an answer."
@@ -907,6 +940,9 @@
     "The DNS name changes with the name. Whatever uses the old one no longer finds this peer." : {
       "comment" : "In the question before a peer is saved."
     },
+    "The group was deleted" : {
+      "comment" : "Title of a note after unlocking the app. Deleting a group worked while the app was locked. 'Group' is a NetBird term."
+    },
     "The login was not saved" : {
       "comment" : "Error title. The server accepted the login, but the device did not store it."
     },
@@ -915,6 +951,9 @@
     },
     "The new access token did not work" : {
       "comment" : "Error title after a browser login."
+    },
+    "The new token, link or password was not shown" : {
+      "comment" : "Title of a note after unlocking the app. It is an access token, an invite link or a password that only the closed page could show."
     },
     "The peer gets the address %@." : {
       "comment" : "In the question before a peer is saved. It had no such address before. The placeholder is an IP address."
@@ -1011,6 +1050,9 @@
     },
     "The token was not deleted" : {
       "comment" : "Error title. The server did not delete the app's access token, and the login is still on this device."
+    },
+    "The user was deleted" : {
+      "comment" : "Title of a note after unlocking the app. Deleting a user worked while the app was locked. 'User' is a NetBird term."
     },
     "There are no peers in this network yet." : {
       "comment" : "In place of the list of peers. 'Peer' is a NetBird term."

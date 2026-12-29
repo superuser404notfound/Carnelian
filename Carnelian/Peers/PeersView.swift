@@ -12,6 +12,8 @@ struct PeersView: View {
     /// Like the list on an upright iPad. Every iPhone is wider.
     @State private var isNarrow = false
 
+    static let notLoaded = LocalizedStringResource("Peers not loaded", comment: "Title of a notice in the menu. The reason follows. 'Peers' is a NetBird term.")
+
     var body: some View {
         Group {
             if let list = peers.list {
@@ -40,7 +42,7 @@ struct PeersView: View {
                 text: $filter.text
             )
             PeerFilterBar(model: model, filter: $filter, isCovered: isCovered)
-            if let problem = peers.problem { PeersNotLoaded(problem: problem) }
+            if let problem = peers.problem { NotLoaded(Self.notLoaded, problem: problem) }
             if let note = model.skippedNote {
                 Notice { Text(plain: note) }
             }
@@ -76,21 +78,6 @@ struct PeersView: View {
         } else {
             Text("There are no peers in this network yet.", comment: "In place of the list of peers. 'Peer' is a NetBird term.")
                 .frame(maxWidth: .infinity, alignment: .leading)
-        }
-    }
-}
-
-/// The latest load failed, and what is on screen may be old.
-struct PeersNotLoaded: View {
-    let problem: APIError
-
-    var body: some View {
-        let text = ErrorText(problem)
-        Notice {
-            Text("Peers not loaded", comment: "Title of a notice in the menu. The reason follows. 'Peers' is a NetBird term.")
-                .font(.headline)
-            Text(plain: text.advice)
-            if let quote = text.quote { Text(verbatim: quote) }
         }
     }
 }
@@ -257,67 +244,5 @@ struct PeerFilterBar: View {
             .accessibilityLabel(Text("Group", comment: "Filter for the peers of one NetBird group."))
             .accessibilityValue(chosen.map { Text(name: $0.displayName) } ?? Text("Every group", comment: "Choice in the filter that shows the peers of all groups."))
         }
-    }
-}
-
-private struct FilterChip<Content: View>: View {
-    let isOn: Bool
-    @ViewBuilder let content: Content
-
-    var body: some View {
-        HStack(spacing: 6) {
-            // Not by colour alone.
-            if isOn {
-                Image(systemName: "checkmark")
-                    .font(.footnote.bold())
-                    .accessibilityHidden(true)
-            }
-            content
-        }
-        .font(.subheadline.weight(.medium))
-        .foregroundStyle(isOn ? Theme.onAccent : Theme.ink)
-        .padding(.horizontal, 14)
-        .frame(minWidth: 44, minHeight: 44)
-        .background(isOn ? Theme.accent : Theme.card, in: .capsule)
-        .contentShape(.capsule)
-        .accessibilityElement(children: .combine)
-    }
-}
-
-private struct SearchField: View {
-    let prompt: LocalizedStringResource
-    @Binding var text: String
-
-    init(_ prompt: LocalizedStringResource, text: Binding<String>) {
-        self.prompt = prompt
-        _text = text
-    }
-
-    var body: some View {
-        HStack(spacing: 10) {
-            Image(systemName: "magnifyingglass")
-                .foregroundStyle(Theme.secondaryInk)
-                .accessibilityHidden(true)
-            // With a prompt of its own a field tells VoiceOver only that, so the prompt says what the field is for.
-            TextField(text: $text, prompt: Text(plain: prompt).foregroundStyle(Theme.secondaryInk)) { Text(plain: prompt) }
-                .autocorrectionDisabled()
-                .textInputAutocapitalization(.never)
-                .submitLabel(.search)
-                .frame(minHeight: 48)
-            if !text.isEmpty {
-                Button { text = "" } label: {
-                    Image(systemName: "xmark.circle.fill")
-                        .foregroundStyle(Theme.secondaryInk)
-                        .frame(width: 44, height: 44)
-                        .contentShape(.rect)
-                }
-                .buttonStyle(.plain)
-                .accessibilityLabel(Text("Clear the search", comment: "VoiceOver label of the button that empties a search field."))
-            }
-        }
-        .padding(.leading, 14)
-        .padding(.trailing, text.isEmpty ? 14 : 2)
-        .background(Theme.card, in: .rect(cornerRadius: Theme.cardRadius))
-        .overlay { RoundedRectangle(cornerRadius: Theme.cardRadius).strokeBorder(Theme.separator) }
     }
 }
