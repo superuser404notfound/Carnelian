@@ -73,6 +73,9 @@ struct ConnectProblemText {
         case .token(.mayExist(let name)):
             title = LocalizedStringResource("Result unknown", comment: "Error title. A change was sent, but no answer came back.")
             advice = LocalizedStringResource("No answer came back. There may be a token named “\(name)” on the server now. Delete it in the NetBird dashboard, then try again.", comment: "Error advice after a lost answer. The placeholder is the name of an access token.")
+        case .token(.tooLate(let name)):
+            title = LocalizedStringResource("That took too long", comment: "Error title. A confirmed change took too long, so the app sent nothing more of it.")
+            advice = LocalizedStringResource("The server created a token named “\(name)”, but the time was over before Carnelian could use it. Delete it in the NetBird dashboard, then try again.", comment: "Error advice below 'That took too long', after a browser login. The placeholder is the name of an access token.")
         case .token(.leftBehind(let name)):
             title = LocalizedStringResource("The new access token did not work", comment: "Error title after a browser login.")
             advice = LocalizedStringResource("The token named “\(name)” is still on the server. Delete it in the NetBird dashboard, then try again.", comment: "Error advice when the app could not delete an access token it created. The placeholder is its name.")

@@ -27,6 +27,8 @@ enum TokenIssueError: Error, Equatable {
     case refused(APIError)
     /// No answer came back, so there may be a token with this name.
     case mayExist(name: String)
+    /// The server created it, but the time was over before it could be tried or deleted.
+    case tooLate(name: String)
     /// The new token did not work and could not be deleted either.
     case leftBehind(name: String)
 }
@@ -63,7 +65,7 @@ struct TokenIssuer {
             _ = try await tokensPath(client(.token(secret), address))
         } catch .deadlinePassed {
             // Nothing may go out any more, also not to delete it.
-            throw .mayExist(name: name)
+            throw .tooLate(name: name)
         } catch let problem {
             // The new token has just failed, the browser login has just worked.
             var isAnswerLost = false

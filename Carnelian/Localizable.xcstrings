@@ -904,6 +904,9 @@
     "The server did not accept this login. It may have expired or been revoked. Check it in the NetBird dashboard." : {
       "comment" : "Error advice for a refused access token. The app keeps the login, so do not say it was removed."
     },
+    "The server created a token named “%@”, but the time was over before Carnelian could use it. Delete it in the NetBird dashboard, then try again." : {
+      "comment" : "Error advice below 'That took too long', after a browser login. The placeholder is the name of an access token."
+    },
     "The server did not answer, so the token may be deleted or not. Try again, or sign out and keep the token." : {
       "comment" : "Error advice when the answer to deleting an access token got lost."
     },

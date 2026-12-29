@@ -281,8 +281,17 @@ struct ConfirmedChangesTests {
         await gate.waitForArrival()
         clock.wait(.seconds(45))
         gate.open()
-        #expect(await creation.value == .mayExist(name: issuer.name))
+        #expect(await creation.value == .tooLate(name: issuer.name))
         #expect(server.lines.last == "POST /api/users/user-one/tokens")
+    }
+
+    /// The server did answer, so the text must not say otherwise.
+    @Test func aTokenThatCameTooLateIsNamedWithTheReason() throws {
+        let problem = ConnectProblemText(.token(.tooLate(name: "Carnelian abc123")))
+        let advice = text(try #require(problem.advice))
+        #expect(text(problem.title) == "That took too long")
+        #expect(advice.contains("“Carnelian abc123”") && advice.contains("Delete it in the NetBird dashboard"))
+        #expect(!advice.contains("No answer"))
     }
 
     /// The check fails, the deletion gets no answer, and then somebody in between asks for a certificate. That is no
