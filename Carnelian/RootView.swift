@@ -200,7 +200,7 @@ struct MovedServerText {
     }
 }
 
-/// What came of a change while the app was locked.
+/// What came of a change whose page was gone before the user could see it.
 struct ChangeNoteView: View {
     let note: ConfirmedChanges.Note
     @Environment(\.dismiss) private var dismiss
@@ -231,10 +231,10 @@ struct ChangeNoteView: View {
 
     private var text: LocalizedStringResource {
         switch (note.change, note.isDone) {
-        case (.peer, true): LocalizedStringResource("Carnelian closed the page before your change to a peer was done. All of it was saved.", comment: "Note after unlocking the app.")
-        case (.peer, false): LocalizedStringResource("Carnelian closed the page before your change to a peer was done. Some of it may be saved and some not. Open that peer and check its values and groups.", comment: "Note after unlocking the app.")
-        case (.peerDeletion, true): LocalizedStringResource("Carnelian closed the page before the peer was deleted. It is no longer on the server.", comment: "Note after unlocking the app.")
-        case (.peerDeletion, false): LocalizedStringResource("Carnelian closed the page before the peer was deleted. The list shows whether the peer is still there.", comment: "Note after unlocking the app.")
+        case (.peer, true): LocalizedStringResource("Carnelian closed the page before you could see the result. Your change to a peer was saved completely.", comment: "Note after unlocking the app.")
+        case (.peer, false): LocalizedStringResource("Carnelian closed the page before you could see the result. Some of your change to a peer may be saved and some not. Open that peer and check its values and groups.", comment: "Note after unlocking the app.")
+        case (.peerDeletion, true): LocalizedStringResource("Carnelian closed the page before you could see the result. The peer is no longer on the server.", comment: "Note after unlocking the app.")
+        case (.peerDeletion, false): LocalizedStringResource("Carnelian closed the page before you could see the result. The list shows whether the peer is still there.", comment: "Note after unlocking the app.")
         }
     }
 }

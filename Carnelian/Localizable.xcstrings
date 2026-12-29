@@ -163,16 +163,16 @@
     "Carnelian cannot tell any more which certificate you confirmed. Remove this server and add it again." : {
       "comment" : "Error advice below 'Stored certificate damaged'."
     },
-    "Carnelian closed the page before the peer was deleted. It is no longer on the server." : {
+    "Carnelian closed the page before you could see the result. Some of your change to a peer may be saved and some not. Open that peer and check its values and groups." : {
       "comment" : "Note after unlocking the app."
     },
-    "Carnelian closed the page before the peer was deleted. The list shows whether the peer is still there." : {
+    "Carnelian closed the page before you could see the result. The list shows whether the peer is still there." : {
       "comment" : "Note after unlocking the app."
     },
-    "Carnelian closed the page before your change to a peer was done. All of it was saved." : {
+    "Carnelian closed the page before you could see the result. The peer is no longer on the server." : {
       "comment" : "Note after unlocking the app."
     },
-    "Carnelian closed the page before your change to a peer was done. Some of it may be saved and some not. Open that peer and check its values and groups." : {
+    "Carnelian closed the page before you could see the result. Your change to a peer was saved completely." : {
       "comment" : "Note after unlocking the app."
     },
     "Carnelian contacts this server only after you continue." : {
