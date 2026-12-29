@@ -14,7 +14,7 @@ struct InvitesView: View {
     var body: some View {
         // In place of the list, because a sheet cannot open while the question is still on its way out.
         if let secret = model.secret {
-            SecretPage(secret: secret) { model.forgetSecret() }
+            SecretPage(secret: secret, mayDeleteUsers: session.allows(.delete, .users)) { model.forgetSecret() }
         } else {
             NavigationStack {
                 content
@@ -96,6 +96,8 @@ private struct InviteCard: View {
                     state
                     if let count = model.missingGroupCount(of: invite), count > 0 {
                         StatusLabel(LocalizedStringResource("\(count) groups are gone", comment: "On an invite. The placeholder is a number. The new user should join these groups, but they were deleted."), symbol: "exclamationmark.triangle", tone: .attention)
+                    } else if model.hasUnknownGroups(invite) {
+                        StatusLabel(LocalizedStringResource("Carnelian could not read all groups of this invite.", comment: "On an invite. The new user joins groups that the app does not find in its list, and it does not know whether they were deleted."), symbol: "questionmark.circle", tone: .neutral)
                     }
                 }
             }

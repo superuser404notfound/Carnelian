@@ -59,7 +59,7 @@ struct UsersView: View {
         }
         .sheet(item: $sheets.sheet) { sheet in
             switch sheet {
-            case .new(let model): NewUserView(model: model, openInvites: { sheets.openInvites(session) }) { finish($0) }
+            case .new(let model): NewUserView(model: model, session: session, openInvites: { sheets.openInvites(session) }) { finish($0) }
             case .invites(let model): InvitesView(model: model, session: session) { sheets.sheet = nil }
             }
         }

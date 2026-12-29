@@ -49,6 +49,23 @@ struct InviteLinkTests {
         #expect(keychain.items.isEmpty)
     }
 
+    /// People copy it from the browser, on whatever page they are.
+    @Test(arguments: [
+        ("https://dash.example.com/peers", "https://dash.example.com"), ("dash.example.com:8443/peers?tab=1#x", "https://dash.example.com:8443"),
+        ("https://dash.example.com?a=b", "https://dash.example.com"),
+    ]) func aLongerAddressSaysWhatIsEnough(_ typed: String, _ enough: String) {
+        let input = DashboardInput(Dashboard(server: home, addresses: DashboardAddresses(keychain: FakeKeychain())))
+        input.text = typed
+        #expect(input.address == nil)
+        #expect(input.hint.map { text($0) } == "Only the part up to the host and port is wanted, so \(enough) is enough.")
+    }
+
+    @Test(arguments: ["dash example", "https://user:word@dash.example.com/peers", "https:///peers", "https://dash example/peers"]) func whatIsNoAddressSaysSo(_ typed: String) {
+        let input = DashboardInput(Dashboard(server: home, addresses: DashboardAddresses(keychain: FakeKeychain())))
+        input.text = typed
+        #expect(input.hint.map { text($0) } == "This is not an address.")
+    }
+
     /// A guess would hand the token to somebody else.
     @Test func anUnreadableAddressIsNotGuessed() throws {
         let keychain = FakeKeychain()

@@ -16,6 +16,7 @@ final class UserStore {
     var list: ModelList<User>? { records.list }
     var problem: APIError? { records.problem }
     var version: Int { records.version }
+    var completeVersion: Int { records.completeVersion }
     var isLoading: Bool { records.isLoading }
     /// The user of the app, as the latest list has them. Their role can change while the session lasts.
     var me: User? { list?.items.first { $0.isCurrent == true } }

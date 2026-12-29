@@ -1,5 +1,6 @@
 import Foundation
 import NetBirdKit
+import Security
 import Testing
 @testable import Carnelian
 
@@ -98,6 +99,66 @@ struct InvitesModelTests {
         scene.server.answer("GET /api/groups", 500)
         await model.refresh()
         #expect(model.missingGroupCount(of: invite) == nil)
+        #expect(model.hasUnknownGroups(invite))
+        // Those the app knows are all there is to say.
+        let known = try #require(try UserInvite(raw: json(inviteText(groups: ["g-lab"]))))
+        #expect(!model.hasUnknownGroups(known))
+        scene.server.answer("GET /api/groups", 200, "[\(groupText("lab", []))]")
+        await model.refresh()
+        #expect(!model.hasUnknownGroups(invite))
+        // An entry that cannot be read could be the group.
+        scene.server.answer("GET /api/groups", 200, "[5,\(groupText("lab", []))]")
+        await model.refresh()
+        #expect(model.missingGroupCount(of: invite) == nil)
+        #expect(model.hasUnknownGroups(invite))
+    }
+
+    @Test func withoutTheRightToReadGroupsTheInviteSaysSo() async throws {
+        let (scene, _) = try await scene(inviteText(groups: ["g-lab"]))
+        // Never read at all.
+        let model = InvitesModel(invites: InviteStore(session: scene.session), groups: GroupStore(session: scene.session), isLocalLoginDisabled: false, session: scene.session)
+        scene.server.answer("GET /api/groups", 500)
+        await model.refresh()
+        let invite = try #require(model.visible?.first)
+        #expect(model.hasUnknownGroups(invite))
+    }
+
+    @Test func aDeletionIsNotAboutTheDashboard() async throws {
+        let (scene, model) = try await scene()
+        scene.peers.app.keychain.fail { call, _ in call == .add || call == .update ? errSecInteractionNotAllowed : nil }
+        model.dashboard.text = "dash.example.com"
+        await (try question(.renew, model)).perform()
+        #expect(model.dashboard.isNotStored)
+        #expect(scene.writes.isEmpty)
+        scene.server.fail(delete, URLError(.networkConnectionLost))
+        await (try question(.delete, model)).perform()
+        #expect(scene.writes == [delete])
+        #expect(!model.dashboard.isNotStored)
+        #expect(model.failure != nil)
+    }
+
+    @Test func nobodyRenewsALinkThatNobodyCanUse() async throws {
+        let (scene, _) = try await scene()
+        let model = InvitesModel(invites: InviteStore(session: scene.session), groups: scene.groups, isLocalLoginDisabled: true, session: scene.session)
+        #expect(!model.offers(.renew, scene.session))
+        #expect(model.offers(.delete, scene.session))
+    }
+
+    /// "Done" brings the list back, and a question that still runs would come back with it.
+    @Test func theQuestionEndsWithTheNewLink() async throws {
+        let (scene, model) = try await scene()
+        scene.server.answer(renew, 200, #"{"invite_token":"nbi_new"}"#)
+        let question = try question(.renew, model)
+        let gate = Gate()
+        gate.close()
+        scene.server.hold("GET /api/users/invites", at: gate)
+        let running = question.run.start(question.perform) {}
+        await wait { model.secret != nil }
+        await gate.waitForArrival()
+        await wait(atMost: .seconds(1)) { question.run.isFinished }
+        #expect(question.run.isFinished)
+        gate.open()
+        await running?.value
     }
 
     @Test func anInviteExpiresWhileTheListIsOpen() async throws {

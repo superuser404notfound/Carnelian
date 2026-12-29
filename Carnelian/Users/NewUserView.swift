@@ -4,6 +4,7 @@ import SwiftUI
 /// The form for a new user, and in its place what came of it.
 struct NewUserView: View {
     @Bindable var model: NewUserModel
+    let session: ServerSession
     let openInvites: () -> Void
     /// Closes everything. With a user, their page opens.
     let finish: (User?) -> Void
@@ -21,32 +22,20 @@ struct NewUserView: View {
     var body: some View {
         switch model.ending {
         case .secret(let secret, let id)?:
-            SecretPage(secret: secret) { finish(id.flatMap(model.user)) }
+            SecretPage(secret: secret, mayDeleteUsers: mayDeleteUsers) { finish(id.flatMap(model.user)) }
         case .created(let user)?:
             // Only for a moment.
             ProgressView().onAppear { finish(user) }
-        case .inviteWithoutLink(let email)?:
-            Outcome(
-                title: LocalizedStringResource("The link did not arrive", comment: "Title of a page. An invite was made, but its link is lost."),
-                text: LocalizedStringResource("There is an invite for \(email.withBreakPoints) on the server now, but Carnelian did not get its link and cannot fetch it later. Renew the invite to get a new link, or delete it.", comment: "On the page after a new invite whose link is lost. The placeholder is an email address."),
-                action: LocalizedStringResource("Show the invites", comment: "Button that opens the list of invites."), perform: openInvites, close: { finish(nil) }
-            )
-        case .userWithoutPassword(let user)?:
-            Outcome(
-                title: LocalizedStringResource("The password did not arrive", comment: "Title of a page. A user was made, but their password is lost."),
-                text: LocalizedStringResource("\(user.displayName.withBreakPoints) is on the server now, but Carnelian did not get the password and cannot fetch it later. Delete the user and create them again.", comment: "On the page after a new user whose password is lost. The placeholder is the name of the user."),
-                action: Self.openUser, perform: { finish(user) }, close: { finish(nil) }
-            )
-        case .found(let user)?:
-            Outcome(
-                title: NewUserModel.maybeCreated,
-                text: model.hasBuiltInLogin == nil && model.way == .password
-                    ? LocalizedStringResource("The server did not confirm the new user, but \(user.displayName.withBreakPoints) is in the list now. If the server made up a password, it is lost. Then delete the user and create them again.", comment: "On the page after a new user that the server did not confirm. The placeholder is the name of the user.")
-                    : LocalizedStringResource("The server did not confirm the new user, but \(user.displayName.withBreakPoints) is in the list now.", comment: "On the page after a new user that the server did not confirm. The placeholder is the name of the user."),
-                action: Self.openUser, perform: { finish(user) }, close: { finish(nil) }
-            )
+        case .inviteWithoutLink?: outcome(action: LocalizedStringResource("Show the invites", comment: "Button that opens the list of invites."), perform: openInvites)
+        case .userWithoutPassword(let user)?, .found(let user, _)?: outcome(action: Self.openUser) { finish(user) }
         case nil: form
         }
+    }
+
+    private var mayDeleteUsers: Bool { session.allows(.delete, .users) }
+
+    private func outcome(action: LocalizedStringResource, perform: @escaping () -> Void) -> some View {
+        model.outcome(mayDelete: mayDeleteUsers).map { Outcome(title: $0.title, text: $0.text, action: action, perform: perform, close: { finish(nil) }) }
     }
 
     private static let openUser = LocalizedStringResource("Open the user", comment: "Button that opens the page of a user. 'User' is a NetBird term.")
@@ -274,12 +263,7 @@ struct DashboardField: View {
                     .keyboardType(.URL)
                     .submitLabel(.done)
             }
-            switch input.problem {
-            case .empty?: FieldHint(LocalizedStringResource("Enter the address of the NetBird dashboard.", comment: "Below the empty field for the address of the dashboard."))
-            case .notHTTPS?: FieldHint(LocalizedStringResource("Only an address with https is possible. The link has a secret in it.", comment: "Below the field for the address of the dashboard, if it starts with http://."))
-            case .invalid?: FieldHint(LocalizedStringResource("This is not an address.", comment: "Below the field for the address of the dashboard."))
-            case nil: EmptyView()
-            }
+            if let hint = input.hint { FieldHint(hint) }
             Text("Invite links lead there. Change it if your dashboard has another address than the server. Whoever runs that address can use the links.", comment: "Below the field for the address of the NetBird dashboard.")
                 .font(.subheadline)
                 .foregroundStyle(Theme.secondaryInk)

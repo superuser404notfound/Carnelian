@@ -15,6 +15,7 @@ final class InviteStore {
 
     var list: ModelList<UserInvite>? { records.list }
     var problem: APIError? { records.problem }
+    var completeVersion: Int { records.completeVersion }
     var isLoading: Bool { records.isLoading }
 
     @discardableResult func load() async -> Bool { await records.load() }
@@ -44,6 +45,28 @@ final class InviteStore {
             return error
         }
     }
+
+    /// The beginning, if somebody copied the address of a page from the browser.
+    private var enough: ServerAddress? {
+        let typed = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        let start = typed.range(of: "://")?.upperBound ?? typed.startIndex
+        return typed[start...].firstIndex { "/?#".contains($0) }.flatMap { try? ServerAddress(parsing: String(typed[..<$0])) }
+    }
+
+    /// What is wrong with it, for below the field.
+    var hint: LocalizedStringResource? {
+        switch problem {
+        case .empty?: LocalizedStringResource("Enter the address of the NetBird dashboard.", comment: "Below the empty field for the address of the dashboard.")
+        case .notHTTPS?: LocalizedStringResource("Only an address with https is possible. The link has a secret in it.", comment: "Below the field for the address of the dashboard, if it starts with http://.")
+        case .invalid?:
+            enough.map { LocalizedStringResource("Only the part up to the host and port is wanted, so \($0.origin.withBreakPoints) is enough.", comment: "Below the field for the address of the dashboard, if somebody typed the address of one of its pages. The placeholder is the beginning of what they typed.") }
+                ?? LocalizedStringResource("This is not an address.", comment: "Below the field for the address of the dashboard.")
+        case nil: nil
+        }
+    }
+
+    /// Before every attempt. "Nothing was sent" is only true for the one it came from.
+    func forgetProblem() { isNotStored = false }
 
     /// Keeps it for the next time. Nil if there is nothing to go on with.
     func store() -> ServerAddress? {
@@ -76,6 +99,8 @@ final class InviteStore {
         case unknown
         /// The server did not confirm it, and its list does not have it.
         case notThere
+        /// The same, but somebody from before has the email address.
+        case taken
     }
 
     /// What there is to show instead of the form.
@@ -87,7 +112,7 @@ final class InviteStore {
         case inviteWithoutLink(email: String)
         case userWithoutPassword(User)
         /// The server did not confirm it, but there is one now.
-        case found(User)
+        case found(User, mayHavePassword: Bool)
     }
 
     let isServiceUser: Bool
@@ -178,6 +203,7 @@ final class InviteStore {
     /// Goes through to the end, also when the app locks meanwhile. A secret that arrives then is dropped.
     func save() async {
         guard canSave else { return }
+        dashboard.forgetProblem()
         var link: ServerAddress?
         if way == .link {
             link = dashboard.store()
@@ -202,7 +228,7 @@ final class InviteStore {
         }
     }
 
-    @discardableResult private func loadList() async -> Bool { way == .link ? await invites.load() : await users.load() }
+    @discardableResult private func loadList() async -> Bool { sent?.way == .link ? await invites.load() : await users.load() }
 
     private func send(with repository: UserRepository, dashboard: ServerAddress?) async {
         // A second one is only made if the first attempt came to nothing.
@@ -277,7 +303,9 @@ final class InviteStore {
                 !sent.idsBefore.contains(user.id) && (isServiceUser ? user.isServiceUser == true && user.name == sent.name : isSame(user.email))
             }
             if let found {
-                ending = sent.way == .password && hasBuiltInLogin == true ? .userWithoutPassword(found) : .found(found)
+                ending = sent.way == .password && hasBuiltInLogin == true ? .userWithoutPassword(found) : .found(found, mayHavePassword: sent.way == .password)
+            } else if !isServiceUser, list.skipped == 0, list.items.contains(where: { isSame($0.email) }) {
+                saved = .taken
             } else {
                 saved = list.skipped == 0 ? .notThere : .unknown
             }
@@ -288,6 +316,33 @@ final class InviteStore {
     func user(_ id: User.ID) -> User? { users.list?.items.first { $0.id == id } }
 
     // MARK: What is left to say
+
+    /// The page in place of the form, if there is no secret to show. `mayDelete` is about users, in the current session.
+    func outcome(mayDelete: Bool) -> (title: LocalizedStringResource, text: LocalizedStringResource)? {
+        switch ending {
+        case .inviteWithoutLink(let email)?: (
+            LocalizedStringResource("The link did not arrive", comment: "Title of a page. An invite was made, but its link is lost."),
+            LocalizedStringResource("There is an invite for \(email.withBreakPoints) on the server now, but Carnelian did not get its link and cannot fetch it later. Renew the invite to get a new link, or delete it.", comment: "On the page after a new invite whose link is lost. The placeholder is an email address.")
+        )
+        case .userWithoutPassword(let user)?: (
+            LocalizedStringResource("The password did not arrive", comment: "Title of a page. A user was made, but their password is lost."),
+            mayDelete
+                ? LocalizedStringResource("\(user.displayName.withBreakPoints) is on the server now, but Carnelian did not get the password and cannot fetch it later. Delete the user and create them again.", comment: "On the page after a new user whose password is lost. The placeholder is the name of the user.")
+                : LocalizedStringResource("\(user.displayName.withBreakPoints) is on the server now, but Carnelian did not get the password and cannot fetch it later. Somebody who may delete users has to delete them. After that you can create them again.", comment: "On the page after a new user whose password is or may be lost, if the user of the app may not delete users. The placeholder is the name of the new user.")
+        )
+        case .found(let user, true)?: (
+            Self.maybeCreated,
+            mayDelete
+                ? LocalizedStringResource("The server did not confirm the new user, but \(user.displayName.withBreakPoints) is in the list now. If the server made up a password, it is lost. Then delete the user and create them again.", comment: "On the page after a new user that the server did not confirm. The placeholder is the name of the user.")
+                : LocalizedStringResource("The server did not confirm the new user, but \(user.displayName.withBreakPoints) is in the list now. If the server made up a password, it is lost. Then somebody who may delete users has to delete them, and you can create them again.", comment: "On the page after a new user whose password is or may be lost, if the user of the app may not delete users. The placeholder is the name of the new user.")
+        )
+        case .found(let user, false)?: (
+            Self.maybeCreated,
+            LocalizedStringResource("The server did not confirm the new user, but \(user.displayName.withBreakPoints) is in the list now.", comment: "On the page after a new user that the server did not confirm. The placeholder is the name of the user.")
+        )
+        case .secret?, .created?, nil: nil
+        }
+    }
 
     var hasNotice: Bool { problem != nil || saved != .nothing || isDashboardNotStored }
     private var isDashboardNotStored: Bool { way == .link && dashboard.isNotStored }
@@ -300,6 +355,7 @@ final class InviteStore {
         case (.unknown, .link?): Self.maybeInvited
         case (.unknown, _): Self.maybeCreated
         case (.notThere, .link?): LocalizedStringResource("The invite is not on the server", comment: "Title of a notice in the form for a new user. The server did not confirm the invite, and the list does not have it.")
+        case (.taken, _): LocalizedStringResource("Somebody has this email address already", comment: "Title of a notice in the form for a new user. The server did not confirm the user, and somebody else in the list has the address.")
         case (.notThere, _): LocalizedStringResource("The user is not on the server", comment: "Title of a notice in the form for a new user. The server did not confirm the user, and the list does not have them.")
         case (_, .link?): LocalizedStringResource("The invite was not created", comment: "Error title above the form for a new user. The reason follows.")
         case (_, _): LocalizedStringResource("The user was not created", comment: "Error title above the form for a new user. The reason follows.")
@@ -311,6 +367,7 @@ final class InviteStore {
         var sentences: [LocalizedStringResource] = switch saved {
         case .nothing: []
         case .unknown: [LocalizedStringResource("The server did not confirm it, and Carnelian could not find out whether it worked. If you save again, Carnelian checks the list first.", comment: "Notice in the form for a new user.")]
+        case .taken: [LocalizedStringResource("The server did not confirm a new user. Somebody with this address was in the list before you tried.", comment: "Notice in the form for a new user, below 'Somebody has this email address already'.")]
         case .notThere: [LocalizedStringResource("The server did not confirm it, and it is not in the list. You can try again.", comment: "Notice in the form for a new user.")]
         }
         switch problem {
@@ -343,14 +400,18 @@ final class InviteStore {
 
     var sheet: Sheet? {
         didSet {
-            // Closed before anybody knew. Every newer list ends the notice.
+            // Closed before anybody knew. The next whole list of what was sent ends the notice.
             guard case .new(let form)? = oldValue, form.ending == nil, form.saved == .unknown else { return }
-            notice = (users.version, form.concernsInvite ? NewUserModel.maybeInvited : NewUserModel.maybeCreated)
+            notice = (form.concernsInvite, version(ofInvites: form.concernsInvite))
             noticeCount += 1
         }
     }
-    var report: LocalizedStringResource? { notice?.version == users.version ? notice?.title : nil }
-    private var notice: (version: Int, title: LocalizedStringResource)?
+    var report: LocalizedStringResource? {
+        guard let notice, notice.version == version(ofInvites: notice.isInvite) else { return nil }
+        return notice.isInvite ? NewUserModel.maybeInvited : NewUserModel.maybeCreated
+    }
+    private var notice: (isInvite: Bool, version: Int)?
+    private func version(ofInvites isInvite: Bool) -> Int { isInvite ? invites.completeVersion : users.completeVersion }
     private(set) var noticeCount = 0
     private(set) var isPreparing = false
     /// Nil if it could not be read. `hasAskedForAccount` tells whether anybody tried.

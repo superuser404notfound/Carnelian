@@ -255,8 +255,82 @@ struct NewUserModelTests {
         sheets.sheet = nil
         #expect(sheets.report.map(text) == "The invite may have been created")
         #expect(sheets.noticeCount == 1)
+        // Neither the users nor an invite list that is not whole say anything about it.
+        await scene.users.load()
+        #expect(sheets.report != nil)
+        await sheets.invites.load()
+        #expect(sheets.report != nil)
+        scene.server.answer("GET /api/users/invites", 200, "[5]")
+        // No longer fails, because nobody sends that.
+        scene.server.fail("GET /api/users/invites", URLError(.notConnectedToInternet), after: "never")
+        await sheets.invites.load()
+        #expect(sheets.invites.list?.skipped == 1)
+        #expect(sheets.report != nil)
+        scene.server.answer("GET /api/users/invites", 200, "[]")
+        await sheets.invites.load()
+        #expect(sheets.report == nil)
+    }
+
+    @Test func anUnknownUserIsSettledByTheUsers() async throws {
+        let scene = try await scene()
+        let (form, sheets) = try await form(scene)
+        form.way = .password
+        scene.server.fail(createUser, URLError(.networkConnectionLost))
+        scene.server.answer("GET /api/users", 200, "[5]")
+        await form.save()
+        #expect(form.saved == .unknown)
+        sheets.sheet = nil
+        #expect(sheets.report.map(text) == "The user may have been created")
+        await sheets.invites.load()
+        await scene.users.load()
+        #expect(sheets.report != nil)
+        scene.show(meText)
         await scene.users.load()
         #expect(sheets.report == nil)
+    }
+
+    /// The answer that got lost was most likely "taken".
+    @Test func somebodyWithTheAddressFromBeforeIsNamed() async throws {
+        let scene = try await scene()
+        scene.show(meText, userText("u-old", name: "Kim").replacing("u-old@example.com", with: "KIM@new.example"))
+        let (form, _) = try await form(scene)
+        form.way = .password
+        scene.server.fail(createUser, URLError(.networkConnectionLost))
+        await form.save()
+        #expect(form.ending == nil)
+        #expect(text(form.noticeTitle) == "Somebody has this email address already")
+        #expect(form.noticeSentences.map(text) == ["The server did not confirm a new user. Somebody with this address was in the list before you tried."])
+        // Another address is a new attempt.
+        form.email = "lee@new.example"
+        scene.server.fail(createUser, URLError(.networkConnectionLost))
+        await form.save()
+        #expect(form.saved == .notThere)
+        #expect(scene.writes == [createUser, createUser])
+    }
+
+    @Test func aLostPasswordIsAboutWhatWasSent() async throws {
+        let scene = try await scene(readsAccount: false)
+        let (form, _) = try await form(scene)
+        form.way = .password
+        scene.server.fail(createUser, URLError(.networkConnectionLost))
+        await form.save()
+        form.way = .link
+        scene.show(meText, newUserText(password: nil))
+        await form.save()
+        #expect(scene.writes == [createUser])
+        let words = try #require(form.outcome(mayDelete: true))
+        #expect(text(words.text).hasSuffix("If the server made up a password, it is lost. Then delete the user and create them again."))
+        #expect(text(try #require(form.outcome(mayDelete: false)).text).hasSuffix("If the server made up a password, it is lost. Then somebody who may delete users has to delete them, and you can create them again."))
+    }
+
+    @Test func whoMayNotDeleteIsNotToldTo() async throws {
+        let scene = try await scene()
+        scene.server.answer(createUser, 200, newUserText(password: nil))
+        let (form, _) = try await form(scene)
+        form.way = .password
+        await form.save()
+        #expect(text(try #require(form.outcome(mayDelete: true)).text).hasSuffix("Delete the user and create them again."))
+        #expect(text(try #require(form.outcome(mayDelete: false)).text).hasSuffix("Somebody who may delete users has to delete them. After that you can create them again."))
     }
 
     /// The choice on screen can be another one by now.
@@ -284,6 +358,11 @@ struct NewUserModelTests {
         #expect(form.noticeSentences.map(text) == ["This device could not keep the address of the dashboard, so Carnelian sent nothing. Try again."])
         form.way = .password
         #expect(!form.hasNotice)
+        // By now something was sent, so the old sentence is wrong for a link, too.
+        scene.server.answer(createUser, 409, #"{"message":"taken","code":409}"#)
+        await form.save()
+        form.way = .link
+        #expect(!form.dashboard.isNotStored)
     }
 
     @Test func aServiceUserFromBeforeIsNotTheNewOne() async throws {
@@ -295,7 +374,7 @@ struct NewUserModelTests {
         #expect(form.saved == .notThere)
         scene.show(meText, userText("s-old", name: "Kim", isService: true), userText("s-new", name: "Kim", isService: true))
         await form.save()
-        guard case .found(let user)? = form.ending else { Issue.record("not found"); return }
+        guard case .found(let user, _)? = form.ending else { Issue.record("not found"); return }
         #expect(user.id == "s-new")
         #expect(scene.writes.count == 1)
     }

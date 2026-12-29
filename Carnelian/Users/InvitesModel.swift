@@ -61,14 +61,28 @@ import Observation
         return UserDetailModel.groupNames(Set(invite.autoGroupIDs ?? []).intersection(known), in: groups.list?.items ?? [])
     }
 
+    /// Some groups of the invite are not in the list, and nobody knows whether they were deleted.
+    func hasUnknownGroups(_ invite: UserInvite) -> Bool {
+        // Not while the first list is on its way.
+        guard missingGroupCount(of: invite) == nil, groups.list != nil || !groups.isLoading else { return false }
+        return !Set(invite.autoGroupIDs ?? []).isSubset(of: (groups.list?.items ?? []).map(\.id))
+    }
+
     func refresh() async {
+        // At the same time, or the invites would say for a moment that their groups could not be read.
+        async let areGroupsLoaded = groups.load()
         await invites.load()
-        await groups.load()
+        _ = await areGroupsLoaded
     }
 
     // MARK: Asking
 
-    func offers(_ action: Action, _ session: ServerSession) -> Bool { session.allows(action == .renew ? .update : .delete, .users) }
+    func offers(_ action: Action, _ session: ServerSession) -> Bool {
+        switch action {
+        case .renew: !isLocalLoginDisabled && session.allows(.update, .users)
+        case .delete: session.allows(.delete, .users)
+        }
+    }
 
     /// Nil if the link would lead nowhere, which the field below the list says.
     func warning(for action: Action, _ invite: UserInvite) -> ChangeWarning? {
@@ -111,12 +125,14 @@ import Observation
             }
             return false
         }
-        await loadAfter(invite)
+        // The question goes on until this ends. With "Done" on the new link, the list would come back with it.
+        if secret != nil { Task { await invites.load() } } else { await loadAfter(invite) }
     }
 
     private func delete(_ invite: UserInvite) async {
         guard !isRunning else { return }
         failure = nil
+        dashboard.forgetProblem()
         isRunning = true
         defer { isRunning = false }
         await changes.run(.inviteDeletion, isShown: { [reads] in !reads.isOver }) { deadline in

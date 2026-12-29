@@ -29,7 +29,7 @@ struct SecretTests {
         #expect(secret.text == nil)
         let sheet = UIActivityViewController(activityItems: [], applicationActivities: nil)
         #expect(shared.activityViewController(sheet, itemForActivityType: nil) == nil)
-        #expect(secret.closeWarning {} == nil)
+        #expect(secret.closeWarning(mayDeleteUsers: true) {} == nil)
         #expect(secret.shareWarning {} == nil)
         let pasteboard = FakePasteboard()
         secret.copy(to: pasteboard)
@@ -70,21 +70,71 @@ struct SecretTests {
     @Test func doneAsksIfNothingWasTaken() async throws {
         let secret = shown()
         var closes = 0
-        let question = try #require(secret.closeWarning { closes += 1 })
+        let question = try #require(secret.closeWarning(mayDeleteUsers: true) { closes += 1 })
         #expect(text(question.consequence).hasPrefix("You have neither copied nor shared it"))
         await question.perform()
         #expect(closes == 1)
 
         // Only looking at the share sheet takes nothing.
         secret.shared(isCompleted: false)
-        #expect(secret.closeWarning {} != nil)
+        #expect(secret.closeWarning(mayDeleteUsers: true) {} != nil)
         secret.shared(isCompleted: true)
-        #expect(secret.closeWarning {} == nil)
+        #expect(secret.closeWarning(mayDeleteUsers: true) {} == nil)
 
         let other = shown()
         other.copy(to: FakePasteboard())
         #expect(other.wasTaken)
-        #expect(other.closeWarning {} == nil)
+        #expect(other.closeWarning(mayDeleteUsers: true) {} == nil)
+    }
+
+    /// After a minute the clipboard is empty, and the page has the only one again.
+    @Test func aCopyCountsOnlyWhileItIsInTheClipboard() throws {
+        var now = Date(timeIntervalSince1970: 1_000)
+        let secret = ShownSecret(link, kind: .inviteLink(email: "kim@example.com", expiresAt: nil)) { now }
+        let pasteboard = FakePasteboard()
+        secret.copy(to: pasteboard)
+        #expect(pasteboard.options[.expirationDate] as? Date == now.addingTimeInterval(60))
+        now += 59
+        #expect(secret.closeWarning(mayDeleteUsers: true) {} == nil)
+        now += 1
+        #expect(!secret.wasTaken)
+        let question = secret.closeWarning(mayDeleteUsers: true) {}
+        #expect(question.map { text($0.consequence).hasPrefix("The copy is no longer in the clipboard, and you have not shared it.") } == true)
+        // Copied once more, the minute starts again.
+        secret.copy(to: pasteboard)
+        #expect(secret.wasTaken)
+        now += 60
+        secret.shared(isCompleted: true)
+        now += 600
+        #expect(secret.wasTaken)
+    }
+
+    @Test func whoMayNotDeleteIsNotToldTo() throws {
+        let kind = ShownSecret.Kind.password(email: "kim@example.com")
+        let secret = ShownSecret(Secret("made-up"), kind: kind)
+        let may = "If it gets lost, delete the user and create them again."
+        let mayNot = "If it gets lost, somebody who may delete users has to delete this one. After that you can create them again."
+        #expect(text(kind.once(mayDeleteUsers: true)).hasSuffix(may))
+        #expect(text(kind.once(mayDeleteUsers: false)).hasSuffix(mayNot))
+        #expect(text(try #require(secret.closeWarning(mayDeleteUsers: true) {}).consequence).hasSuffix(may))
+        #expect(text(try #require(secret.closeWarning(mayDeleteUsers: false) {}).consequence).hasSuffix(mayNot))
+    }
+
+    /// Mail or Messages lie on top of the share sheet, with the secret filled in. Some take its place instead.
+    @Test(arguments: [true, false]) func everythingAboveTheShareSheetGoesWithIt(_ isOnTop: Bool) async throws {
+        let window = try show(Color.white)
+        defer { window.isHidden = true }
+        let page = try #require(window.rootViewController), sheet = UIViewController(), composer = UIViewController()
+        let coordinator = ShareSheet.Coordinator()
+        coordinator.present(sheet, from: page)
+        await wait { sheet.viewIfLoaded?.window != nil && !sheet.isBeingPresented }
+        if !isOnTop { await withCheckedContinuation { done in sheet.dismiss(animated: false) { done.resume() } } }
+        await withCheckedContinuation { done in (isOnTop ? sheet : page).present(composer, animated: false) { done.resume() } }
+        #expect(composer.view.window != nil)
+        coordinator.close()
+        await wait { page.presentedViewController == nil }
+        #expect(page.presentedViewController == nil)
+        #expect(composer.view.window == nil)
     }
 
     @Test(arguments: [ShownSecret.Kind.inviteLink(email: "kim@example.com", expiresAt: nil), .password(email: "kim@example.com")])

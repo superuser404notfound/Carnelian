@@ -26,6 +26,9 @@
     "%@ is on the server now, but Carnelian did not get the password and cannot fetch it later. Delete the user and create them again." : {
       "comment" : "On the page after a new user whose password is lost. The placeholder is the name of the user."
     },
+    "%@ is on the server now, but Carnelian did not get the password and cannot fetch it later. Somebody who may delete users has to delete them. After that you can create them again." : {
+      "comment" : "On the page after a new user whose password is or may be lost, if the user of the app may not delete users. The placeholder is the name of the new user."
+    },
     "%lld active policies use this group: %@. Other policies may still allow access." : {
       "comment" : "In the question before peers leave a group. The first placeholder is a number, the second the names of the policies.",
       "localizations" : {
@@ -563,6 +566,9 @@
     "Carnelian could not read all groups completely, so it does not change the groups of this peer. Close this page and try again, or use the NetBird dashboard." : {
       "comment" : "In place of the groups in the form for a peer."
     },
+    "Carnelian could not read all groups of this invite." : {
+      "comment" : "On an invite. The new user joins groups that the app does not find in its list, and it does not know whether they were deleted."
+    },
     "Carnelian could not read all members of %lld groups, so it may be in more." : {
       "comment" : "In the question before a peer is deleted. The placeholder is a number.",
       "localizations" : {
@@ -908,6 +914,9 @@
     },
     "If it gets lost, delete the user and create them again." : {
       "comment" : "On the page of a password that is shown only once, and in the question before it closes."
+    },
+    "If it gets lost, somebody who may delete users has to delete this one. After that you can create them again." : {
+      "comment" : "On the page of a password that is shown only once, and in the question before it closes, if the user of the app may not delete users."
     },
     "If something still uses the group, for example a route, the server refuses and keeps it." : {
       "comment" : "In the question before a group is deleted."
@@ -1268,6 +1277,9 @@
     "Only some of your changes were saved" : {
       "comment" : "Title of a notice after a change to a user or a group."
     },
+    "Only the part up to the host and port is wanted, so %@ is enough." : {
+      "comment" : "Below the field for the address of the dashboard, if somebody typed the address of one of its pages. The placeholder is the beginning of what they typed."
+    },
     "Only this was saved: %@" : {
       "comment" : "Title of a notice after a change to a peer. The placeholder is one or more new values, like an IP address or 'SSH access: Off'."
     },
@@ -1540,6 +1552,9 @@
     "Skip" : {
       "comment" : "Button that goes on without choosing a token."
     },
+    "Somebody has this email address already" : {
+      "comment" : "Title of a notice in the form for a new user. The server did not confirm the user, and somebody else in the list has the address."
+    },
     "Someone deleted it, or your NetBird user may not see it any more." : {
       "comment" : "In place of the page of a peer or a group."
     },
@@ -1622,6 +1637,9 @@
     },
     "The connection dropped while saving. This is what the server has now." : {
       "comment" : "Error advice after a lost answer to a change. The current data is shown with it."
+    },
+    "The copy is no longer in the clipboard, and you have not shared it. Carnelian cannot show it again." : {
+      "comment" : "Question before the page with an invite link, a password or an access token closes. A copy leaves the clipboard after a minute."
     },
     "The DNS name changes with the name. Whatever uses %@ no longer finds this peer." : {
       "comment" : "In the question before a peer is saved. The placeholder is a DNS name."
@@ -1786,6 +1804,9 @@
     "The server did not confirm %@, and Carnelian could not find out whether it is there. Pull down to load the list again." : {
       "comment" : "Notice above the list of groups. The placeholder is the name of a new group."
     },
+    "The server did not confirm a new user. Somebody with this address was in the list before you tried." : {
+      "comment" : "Notice in the form for a new user, below 'Somebody has this email address already'."
+    },
     "The server did not confirm it, and a new link did not arrive. The old link may not work any more. Renew the invite again to get a link that works." : {
       "comment" : "Below 'The invite may have been renewed'."
     },
@@ -1830,6 +1851,9 @@
     },
     "The server did not confirm the new user, but %@ is in the list now. If the server made up a password, it is lost. Then delete the user and create them again." : {
       "comment" : "On the page after a new user that the server did not confirm. The placeholder is the name of the user."
+    },
+    "The server did not confirm the new user, but %@ is in the list now. If the server made up a password, it is lost. Then somebody who may delete users has to delete them, and you can create them again." : {
+      "comment" : "On the page after a new user whose password is or may be lost, if the user of the app may not delete users. The placeholder is the name of the new user."
     },
     "The server did not delete it. You are still signed in. Try again, or sign out and keep the token." : {
       "comment" : "Error advice when the server did not delete an access token."

@@ -15,30 +15,38 @@ import SwiftUI
     /// Nil after a lock.
     var text: String? { secret?.text }
     /// The user copied it, or something in the share sheet took it. Nobody knows whether it arrived anywhere.
-    private(set) var wasTaken = false
+    var wasTaken: Bool { wasShared || isCopied }
+    private var wasShared = false
+    /// When iOS takes the copy out of the clipboard. Nil without one.
+    private(set) var copyEnds: Date?
+    var isCopied: Bool { copyEnds.map { now() < $0 } ?? false }
     /// In its own type, which hides it from descriptions and mirrors.
     private var secret: Secret?
 
-    init(_ secret: Secret, kind: Kind) {
+    @ObservationIgnored private let now: () -> Date
+
+    init(_ secret: Secret, kind: Kind, now: @escaping () -> Date = { .now }) {
         self.secret = secret
         self.kind = kind
+        self.now = now
     }
 
     func appDidLock() { secret = nil }
 
     func copy(to pasteboard: any PasteboardAccess = UIPasteboard.general) {
         guard let text else { return }
-        SecretClipboard.copy(text, to: pasteboard)
-        wasTaken = true
+        let time = now()
+        SecretClipboard.copy(text, to: pasteboard, now: time)
+        copyEnds = time.addingTimeInterval(SecretClipboard.lifetime)
     }
 
     /// `isCompleted` is false when the user only looked at the share sheet.
-    func shared(isCompleted: Bool) { if isCompleted { wasTaken = true } }
+    func shared(isCompleted: Bool) { if isCompleted { wasShared = true } }
 
     /// The question before the page closes. Nil if there is nothing to lose any more.
-    func closeWarning(close: @escaping () -> Void) -> ChangeWarning? {
+    func closeWarning(mayDeleteUsers: Bool, close: @escaping () -> Void) -> ChangeWarning? {
         guard text != nil, !wasTaken else { return nil }
-        return ChangeWarning(title: kind.closeTitle, consequence: kind.closeText, selfLockout: nil, actionTitle: Self.closeAction) { close() }
+        return ChangeWarning(title: kind.closeTitle, consequence: kind.closeText(wasCopied: copyEnds != nil, mayDeleteUsers: mayDeleteUsers), selfLockout: nil, actionTitle: Self.closeAction) { close() }
     }
 
     func shareWarning(share: @escaping () -> Void) -> ChangeWarning? {
@@ -81,17 +89,18 @@ extension ShownSecret.Kind {
     }
 
     /// What to do if it is lost.
-    private var wayBack: LocalizedStringResource {
+    private func wayBack(mayDeleteUsers: Bool) -> LocalizedStringResource {
         switch self {
         case .inviteLink: LocalizedStringResource("If you need a link later, renew the invite.", comment: "On the page of an invite link that is shown only once, and in the question before it closes.")
-        case .password: LocalizedStringResource("If it gets lost, delete the user and create them again.", comment: "On the page of a password that is shown only once, and in the question before it closes.")
+        case .password where mayDeleteUsers: LocalizedStringResource("If it gets lost, delete the user and create them again.", comment: "On the page of a password that is shown only once, and in the question before it closes.")
+        case .password: LocalizedStringResource("If it gets lost, somebody who may delete users has to delete this one. After that you can create them again.", comment: "On the page of a password that is shown only once, and in the question before it closes, if the user of the app may not delete users.")
         }
     }
 
-    var once: LocalizedStringResource {
+    func once(mayDeleteUsers: Bool) -> LocalizedStringResource {
         LocalizedStringResource(paragraphs: [
             LocalizedStringResource("Carnelian shows this only once. It is gone when you close this page or when the app locks.", comment: "Notice below an invite link, a password or an access token."),
-            wayBack,
+            wayBack(mayDeleteUsers: mayDeleteUsers),
         ])
     }
 
@@ -116,10 +125,13 @@ extension ShownSecret.Kind {
         }
     }
 
-    var closeText: LocalizedStringResource {
+    /// `wasCopied` is about a copy that is gone from the clipboard by now.
+    func closeText(wasCopied: Bool, mayDeleteUsers: Bool) -> LocalizedStringResource {
         LocalizedStringResource(paragraphs: [
-            LocalizedStringResource("You have neither copied nor shared it, and Carnelian cannot show it again.", comment: "Question before the page with an invite link, a password or an access token closes."),
-            wayBack,
+            wasCopied
+                ? LocalizedStringResource("The copy is no longer in the clipboard, and you have not shared it. Carnelian cannot show it again.", comment: "Question before the page with an invite link, a password or an access token closes. A copy leaves the clipboard after a minute.")
+                : LocalizedStringResource("You have neither copied nor shared it, and Carnelian cannot show it again.", comment: "Question before the page with an invite link, a password or an access token closes."),
+            wayBack(mayDeleteUsers: mayDeleteUsers),
         ])
     }
 }
@@ -127,17 +139,21 @@ extension ShownSecret.Kind {
 /// Shows a secret once. Made for a sheet of its own or in place of the form that made the secret.
 struct SecretPage: View {
     let secret: ShownSecret
+    /// In the current session.
+    let mayDeleteUsers: Bool
     let done: () -> Void
     @State private var warning: ChangeWarning?
     /// What the answered question asked for. It happens once the question is off the screen, it would be left without its page.
     @State private var next: Next?
     @State private var isSharing = false
+    /// Follows the secret, which does not say by itself when the minute is over.
     @State private var isCopied = false
 
     private enum Next { case close, share }
 
-    init(secret: ShownSecret, done: @escaping () -> Void) {
+    init(secret: ShownSecret, mayDeleteUsers: Bool, done: @escaping () -> Void) {
         self.secret = secret
+        self.mayDeleteUsers = mayDeleteUsers
         self.done = done
     }
 
@@ -159,6 +175,13 @@ struct SecretPage: View {
             .toolbar { DoneButton(action: close) }
         }
         .tint(Theme.accent)
+        .task(id: secret.copyEnds) {
+            guard let end = secret.copyEnds else { return }
+            // The clock of the device can be set back meanwhile, so it looks again.
+            // Without a tolerance iOS wakes it seconds late, and "Copied" stays longer than the copy.
+            while secret.isCopied, !Task.isCancelled { try? await Task.sleep(for: .seconds(max(end.timeIntervalSinceNow, 0.1)), tolerance: .zero) }
+            if !Task.isCancelled { isCopied = false }
+        }
         .interactiveDismissDisabled()
         .confirmChange(item: $warning) {
             guard let next else { return }
@@ -182,7 +205,7 @@ struct SecretPage: View {
         }
         WorkButton(LocalizedStringResource("Copy", comment: "Button that copies an invite link, a password or an access token.")) {
             secret.copy()
-            isCopied = true
+            isCopied = secret.isCopied
             announce([Self.copied])
         }
         PlainButton(LocalizedStringResource("Share…", comment: "Button that asks before it opens the share sheet for an invite link, a password or an access token.")) {
@@ -192,42 +215,59 @@ struct SecretPage: View {
         if isCopied { StatusLabel(Self.copied, symbol: "checkmark", tone: .positive) }
         Text("A copy stays on this device and leaves the clipboard after a minute.", comment: "Below the button 'Copy' on the page with an invite link, a password or an access token.")
             .foregroundStyle(Theme.secondaryInk)
-        Notice { Text(plain: secret.kind.once) }
+        Notice { Text(plain: secret.kind.once(mayDeleteUsers: mayDeleteUsers)) }
     }
 
     private func close() {
-        if let question = secret.closeWarning(close: { next = .close }) { warning = question } else { done() }
+        if let question = secret.closeWarning(mayDeleteUsers: mayDeleteUsers, close: { next = .close }) { warning = question } else { done() }
     }
 }
 
 /// Not `ShareLink`: it cannot leave out the system's "Copy", and for a link it would ask the dashboard for a preview, with
 /// the token in the address. Not in a SwiftUI sheet either, an iPad shows an empty one there. It wants a popover, which
 /// points to the view this is the background of.
-private struct ShareSheet: UIViewControllerRepresentable {
+struct ShareSheet: UIViewControllerRepresentable {
     let secret: ShownSecret
     @Binding var isPresented: Bool
 
-    final class Coordinator { weak var sheet: UIViewController? }
+    final class Coordinator {
+        /// While the share sheet or what it opened is on screen.
+        private weak var presenter: UIViewController?
+
+        func present(_ sheet: UIViewController, from controller: UIViewController) {
+            controller.present(sheet, animated: true)
+            presenter = sheet.presentingViewController
+        }
+
+        func didFinish() { presenter = nil }
+
+        /// From below, so everything goes. The share sheet itself would only close what lies on top of it, like a mail with
+        /// the secret in it, and stay.
+        func close() {
+            if let presenter, presenter.presentedViewController != nil { presenter.dismiss(animated: false) }
+            presenter = nil
+        }
+    }
 
     func makeCoordinator() -> Coordinator { Coordinator() }
     func makeUIViewController(context: Context) -> UIViewController { UIViewController() }
 
     /// The page loses this view when the secret goes, and the open sheet goes with it.
     static func dismantleUIViewController(_ controller: UIViewController, coordinator: Coordinator) {
-        coordinator.sheet?.dismiss(animated: false)
+        coordinator.close()
     }
 
     func updateUIViewController(_ controller: UIViewController, context: Context) {
         guard isPresented, controller.presentedViewController == nil else { return }
         let sheet = UIActivityViewController(activityItems: [SharedSecret(secret)], applicationActivities: nil)
         sheet.excludedActivityTypes = [.copyToPasteboard]
-        sheet.completionWithItemsHandler = { [secret, $isPresented] _, isCompleted, _, _ in
+        sheet.completionWithItemsHandler = { [secret, $isPresented, coordinator = context.coordinator] _, isCompleted, _, _ in
+            coordinator.didFinish()
             secret.shared(isCompleted: isCompleted)
             $isPresented.wrappedValue = false
         }
         sheet.popoverPresentationController?.sourceView = controller.view
-        context.coordinator.sheet = sheet
-        controller.present(sheet, animated: true)
+        context.coordinator.present(sheet, from: controller)
     }
 }
 
