@@ -1738,6 +1738,9 @@
     "This group does not come from NetBird itself, so its name stays as it is." : {
       "comment" : "Note below the name in the form for a group that comes from the login or an integration."
     },
+    "This group has changed meanwhile. The page shows how it is now." : {
+      "comment" : "Only spoken by VoiceOver, when a button is gone after a tap on it."
+    },
     "This group is gone" : {
       "comment" : "In place of a group's page. It is not on the server any more."
     },

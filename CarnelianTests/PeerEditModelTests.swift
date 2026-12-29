@@ -15,7 +15,7 @@ private func form(
         peer: try peer(text), groups: try groups.map { try ModelList(raw: json("[\($0.joined(separator: ","))]")) },
         repository: PeerRepository(client: try scene.session.client),
         policies: try policyList(policyText("web", group: "servers"), policyText("lab", group: "lab")),
-        ownAddresses: ownAddresses, reload: reload
+        ownAddresses: ownAddresses, reload: { try? await reload().map { try ModelList(raw: .array([$0.raw])) } }
     )
 }
 
@@ -275,12 +275,35 @@ struct PeerEditTests {
         model.ip = "100.64.0.1"
         #expect(try !text(#require(model.warning()).consequence).contains("100.64.0"))
         scene.show(peerText(ip: "100.64.0.9"))
+        let wasBusy = wasBusy(at: { model.questionCount }) { model.isSaving }
         await model.save()
+        #expect(wasBusy() == false)
         #expect(scene.writes.count == 1)
         #expect(model.report == nil)
         #expect(model.saved == .only([.ip: .string("100.64.0.9")]))
         #expect(model.questionCount == 1)
         #expect(try text(#require(model.warning()).consequence).contains("from 100.64.0.9 to 100.64.0.1"))
+    }
+
+    /// Nothing was saved, but the page behind the form may be old.
+    @Test(arguments: [true, false], [true, false]) func aRefusalLoadsThePageAgain(_ isGone: Bool, _ isListBack: Bool) async throws {
+        let scene = try await PeerScene()
+        let (page, _) = try await scene.page()
+        await page.edit()
+        let form = try #require(page.editing)
+        if isGone { scene.server.answer("GET /api/peers/p1", 404) } else { scene.server.answer("PUT /api/peers/p1", 403) }
+        scene.server.answer("GET /api/peers", isListBack ? 200 : 500, isListBack ? "[\(isGone ? peerText("p2") : peerText(name: "attic"))]" : "")
+        form.isSSHEnabled = false
+        await form.save()
+        #expect(form.problem == (isGone ? .notFound : .forbidden))
+        #expect(form.saved == .nothing)
+        #expect(form.report == nil)
+        #expect(form.closingReport == (isListBack ? nil : PeerSaveReport(isReloaded: false)))
+        if isListBack { #expect(page.peer?.name == (isGone ? nil : "attic")) }
+        // No new form may open with the old values.
+        page.finishEditing()
+        await page.edit()
+        #expect((page.editing == nil) == (isGone || !isListBack))
     }
 
     /// What a fresh look has shown not to be saved is nobody's any more. The same value later is somebody else's.

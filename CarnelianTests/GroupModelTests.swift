@@ -358,6 +358,24 @@ struct GroupPageTests {
         #expect(scene.writes == ["POST /api/groups"])
     }
 
+    @Test func aTapThatCameTooLateIsSaid() async throws {
+        let scene = try await GroupScene()
+        let page = scene.page("g-lab")
+        let rights = GroupRights(scene.session)
+        #expect(page.tooLate(isOffered: true) == nil)
+        // The server does not send every member any more.
+        scene.show(groupText("lab", ["p2"], count: 2))
+        await page.edit(rights)
+        #expect(page.editing == nil)
+        #expect(!page.offersEditing(rights))
+        #expect(page.tooLate(isOffered: false).map(text) == "This group has changed meanwhile. The page shows how it is now.")
+        scene.show(groupText("servers", ["p1"]))
+        await page.edit(rights)
+        #expect(page.tooLate(isOffered: false).map(text) == "This group is gone")
+        scene.peers.model.lock()
+        #expect(page.tooLate(isOffered: false) == nil)
+    }
+
     @Test func nobodyIsAskedAfterTheSession() async throws {
         let scene = try await GroupScene()
         let page = scene.page("g-lab")

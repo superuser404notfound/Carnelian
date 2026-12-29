@@ -271,6 +271,14 @@ struct GroupSurroundings {
 
     func finishEditing() { editing = nil }
 
+    /// What VoiceOver says when a tap came to nothing because the group is not as before. The button is gone then.
+    /// `isOffered` tells whether it is still there.
+    func tooLate(isOffered: Bool) -> LocalizedStringResource? {
+        guard !isOffered, !isDeleted, !reads.isOver else { return nil }
+        if group != nil { return LocalizedStringResource("This group has changed meanwhile. The page shows how it is now.", comment: "Only spoken by VoiceOver, when a button is gone after a tap on it.") }
+        return groups.list == nil ? nil : GroupView.isGone
+    }
+
     private func show(report: GroupSaveReport? = nil, deleteProblem: APIError? = nil) {
         notice = (groups.version, report, deleteProblem)
         noticeCount += 1

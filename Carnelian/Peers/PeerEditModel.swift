@@ -88,14 +88,16 @@ import Observation
     @ObservationIgnored private let opened: Peer
     /// What was sent and refused, and may be on the server all the same. None of it is somebody else's change.
     @ObservationIgnored private var sent: [Field: [JSONValue]] = [:]
+    /// The look at the server found something new to ask. `questionCount` says so only once a yes can be taken.
+    @ObservationIgnored private var asksAgain = false
     /// Whether the last reload brought the page behind the form something new.
     @ObservationIgnored private var isReloaded = true
-    @ObservationIgnored private let reload: () async -> Peer?
+    @ObservationIgnored private let reload: () async -> ModelList<Peer>?
     @ObservationIgnored private let changes: ConfirmedChanges
     /// Whether the page is still there. After a lock nobody sees the report.
     @ObservationIgnored private let isShown: () -> Bool
 
-    /// `reload` gives the peer as the server has it now, or nil if it did not answer or the session is over.
+    /// `reload` gives all peers as the server has them now, or nil if it did not answer or the session is over.
     init(
         peer: Peer,
         groups: ModelList<NetBirdGroup>?,
@@ -105,7 +107,7 @@ import Observation
         ownAddresses: Set<String> = [],
         changes: ConfirmedChanges = ConfirmedChanges(),
         isShown: @escaping () -> Bool = { true },
-        reload: @escaping () async -> Peer? = { nil }
+        reload: @escaping () async -> ModelList<Peer>? = { nil }
     ) {
         original = peer
         opened = peer
@@ -261,13 +263,16 @@ import Observation
     func save() async {
         guard !isSaving, report == nil, invalid.isEmpty else { return }
         isSaving = true
-        defer { isSaving = false }
+        asksAgain = false
         problem = nil
         await changes.run(.peer, isShown: isShown) { deadline in
             await send(with: repository.limited(by: deadline))
+            if report == nil, problem?.meansAnOldPage == true { isReloaded = await reload() != nil }
             return report?.isEmpty == true
         }
+        isSaving = false
         guard report == nil else { return }
+        if asksAgain { questionCount += 1 }
         attemptCount += 1
         // Saving can also just find out what the server has, and then the user is asked again.
         if hasNotice { noticeCount += 1 }
@@ -284,7 +289,7 @@ import Observation
             }
             // Something is a change only now, for example the old address. The user was not asked about that.
             guard asked.isSuperset(of: edits.keys) else {
-                questionCount += 1
+                asksAgain = true
                 return
             }
         }
@@ -344,7 +349,7 @@ import Observation
         saved = .unknown
         let now = await reload()
         isReloaded = now != nil
-        guard let now else { return false }
+        guard let now = now?.items.first(where: { $0.id == original.id }) else { return false }
         settle(with: now)
         return self.edits.isEmpty
     }
@@ -377,15 +382,16 @@ import Observation
 
     /// For the page behind the form once it is closed. Nil if there is nothing to say.
     var closingReport: PeerSaveReport? {
-        report ?? (saved == .nothing ? nil : PeerSaveReport(isReloaded: isReloaded, saved: saved))
+        // The page says itself that the latest load failed. But no new form may open with old values.
+        report ?? (saved == .nothing && isReloaded ? nil : PeerSaveReport(isReloaded: isReloaded, saved: saved))
     }
 
-    private func makeReport(isUnknown: Bool, groupResult: GroupChangeResult?, reloaded: Peer?) -> PeerSaveReport {
+    private func makeReport(isUnknown: Bool, groupResult: GroupChangeResult?, reloaded: ModelList<Peer>?) -> PeerSaveReport {
         var report = PeerSaveReport(isReloaded: reloaded != nil, isUnknown: isUnknown)
         guard let groupResult, let groupsBefore else { return report }
         let tried = groupResult.failed + groupResult.unknown
         // What the server has now decides.
-        let now = reloaded?.groups.map { Set($0.map(\.id)) }
+        let now = reloaded?.items.first { $0.id == original.id }?.groups.map { Set($0.map(\.id)) }
         let failed = now.map { now in tried.filter { now.contains($0) != groupIDs.contains($0) } } ?? groupResult.failed
         report.notJoined = names(failed.filter(groupIDs.contains))
         report.stillIn = names(failed.filter(groupsBefore.subtracting(groupIDs).contains))

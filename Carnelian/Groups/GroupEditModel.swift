@@ -65,6 +65,8 @@ import Observation
     @ObservationIgnored private var sent = GroupChange()
     /// What a look at the server found of that, in all attempts together and compared with how the form opened.
     @ObservationIgnored private var found = GroupChange()
+    /// The look at the server found something new to ask. `questionCount` says so only once a yes can be taken.
+    @ObservationIgnored private var asksAgain = false
     /// Whether the last reload brought the page behind the form something new.
     @ObservationIgnored private var isReloaded = true
     @ObservationIgnored private let repository: GroupRepository
@@ -195,7 +197,7 @@ import Observation
     func save() async {
         guard !isSaving, report == nil, nameProblem == nil else { return }
         isSaving = true
-        defer { isSaving = false }
+        asksAgain = false
         problem = nil
         let mayPageBeOld = saved == .unknown || !isReloaded
         await changes.run(.group, isShown: isShown) { deadline in
@@ -208,7 +210,9 @@ import Observation
             if report == nil, mayPageBeOld || isPageOld, !isReloaded { isReloaded = await reload() != nil }
             return report?.isEmpty == true
         }
+        isSaving = false
         guard report == nil else { return }
+        if asksAgain { questionCount += 1 }
         attemptCount += 1
         if hasNotice { noticeCount += 1 }
     }
@@ -226,7 +230,7 @@ import Observation
             isReloaded = false
             // Somebody leaves only now, for example a peer that was added before. The user was not asked about that.
             guard asked.isSuperset(of: change.removing) else {
-                questionCount += 1
+                asksAgain = true
                 return
             }
             original = self.original ?? original

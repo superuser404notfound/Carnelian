@@ -33,7 +33,7 @@ struct GroupView: View {
             } else if !model.isDeleted {
                 MessageView(
                     symbol: "questionmark.circle",
-                    title: LocalizedStringResource("This group is gone", comment: "In place of a group's page. It is not on the server any more."),
+                    title: Self.isGone,
                     text: LocalizedStringResource("Someone deleted it, or your NetBird user may not see it any more.", comment: "In place of the page of a peer or a group.")
                 )
             }
@@ -56,6 +56,8 @@ struct GroupView: View {
         }
         .task { await model.refresh() }
     }
+
+    static let isGone = LocalizedStringResource("This group is gone", comment: "In place of a group's page. It is not on the server any more.")
 
     private static let notDeleted = LocalizedStringResource("The group was not deleted", comment: "Error title. The reason follows.")
 
@@ -93,14 +95,19 @@ struct GroupView: View {
                     if let quote = ErrorText(problem).quote { Text(verbatim: quote) }
                 }
             }
-            if model.offersDeletion(rights) { delete }
+            if model.offersDeletion(rights) { delete(rights) }
         }
         .scrollPosition($position)
         .refreshable { await model.refresh() }
         .toolbar {
             if model.offersEditing(rights) {
                 ToolbarItem(placement: .primaryAction) {
-                    Button { Task { await model.edit(rights) } } label: {
+                    Button {
+                        Task {
+                            await model.edit(rights)
+                            if model.editing == nil { sayTooLate(isOffered: model.offersEditing(rights)) }
+                        }
+                    } label: {
                         Text("Edit", comment: "Button that opens the form for a peer, a user or a group.")
                     }
                     .disabled(model.isPreparing)
@@ -200,12 +207,17 @@ struct GroupView: View {
 
     // MARK: Deleting
 
-    private var delete: some View {
+    private func sayTooLate(isOffered: Bool) {
+        if let text = model.tooLate(isOffered: isOffered) { announce([text]) }
+    }
+
+    private func delete(_ rights: GroupRights) -> some View {
         Button {
             Task {
                 warning = await model.deleteWarning()
                 // The button is gone then, and VoiceOver would say nothing.
-                if warning == nil, model.group != nil, model.use?.isUsed == true { announce([Self.isUsedNow]) }
+                guard warning == nil else { return }
+                if model.group != nil, model.use?.isUsed == true { announce([Self.isUsedNow]) } else { sayTooLate(isOffered: model.offersDeletion(rights)) }
             }
         } label: {
             RowLabel {

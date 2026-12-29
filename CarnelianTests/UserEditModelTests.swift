@@ -308,7 +308,9 @@ struct UserEditTests {
         form.role = "auditor"
         #expect(form.warning() == nil)
         #expect(form.questionCount == 0)
+        let wasBusy = wasBusy(at: { form.questionCount }) { form.isSaving }
         await form.save()
+        #expect(wasBusy() == false)
         #expect(scene.writes.count == 2)
         #expect(form.saved == .nothing)
         #expect(form.questionCount == 1)

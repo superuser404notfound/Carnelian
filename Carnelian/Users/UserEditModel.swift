@@ -63,6 +63,8 @@ import Observation
     @ObservationIgnored private var sent = Change()
     /// What a look at the server found of that, in all attempts together and compared with how the form opened.
     @ObservationIgnored private var found = Change()
+    /// The look at the server found something new to ask. `questionCount` says so only once a yes can be taken.
+    @ObservationIgnored private var asksAgain = false
     /// Whether the last reload brought the page behind the form something new.
     @ObservationIgnored private var isReloaded = true
     @ObservationIgnored private let repository: UserRepository
@@ -206,7 +208,7 @@ import Observation
     func save() async {
         guard !isSaving, report == nil, conflicts.isEmpty else { return }
         isSaving = true
-        defer { isSaving = false }
+        asksAgain = false
         problem = nil
         let mayPageBeOld = saved == .unknown || !isReloaded
         await changes.run(.user, isShown: isShown) { deadline in
@@ -216,7 +218,9 @@ import Observation
             if report == nil, mayPageBeOld || problem?.meansAnOldPage == true, !isReloaded { isReloaded = await reload() != nil }
             return report?.isDone == true
         }
+        isSaving = false
         guard report == nil else { return }
+        if asksAgain { questionCount += 1 }
         attemptCount += 1
         if hasNotice { noticeCount += 1 }
     }
@@ -235,7 +239,7 @@ import Observation
             }
             // Something is taken away only now, for example a role that was saved before. The user was not asked about that.
             guard asked.covers(risks) else {
-                questionCount += 1
+                asksAgain = true
                 return
             }
         }

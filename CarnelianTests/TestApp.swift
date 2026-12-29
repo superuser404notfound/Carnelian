@@ -51,6 +51,14 @@ func wait(atMost limit: Duration = .seconds(5), _ isDone: () -> Bool) async {
     }
 }
 
+/// Whether a form was still busy when it asked its next question. A yes in that moment would be dropped. Nil if it did not ask.
+func wasBusy(at count: () -> Int, _ isBusy: @escaping @MainActor () -> Bool) -> () -> Bool? {
+    final class Found { var isBusy: Bool? }
+    let found = Found()
+    withObservationTracking { _ = count() } onChange: { MainActor.assumeIsolated { found.isBusy = isBusy() } }
+    return { found.isBusy }
+}
+
 /// A view in a window of its own. The caller hides it at the end.
 func show(_ view: some View, width: CGFloat = 390, height: CGFloat = 600) throws -> UIWindow {
     let scene = try #require(UIApplication.shared.connectedScenes.first as? UIWindowScene)

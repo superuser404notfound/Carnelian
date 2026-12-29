@@ -133,10 +133,10 @@ import Observation
             peer: peer, groups: surroundings.groups, repository: peers.repository, policies: surroundings.policies,
             groupsProblem: surroundings.groupsProblem, ownAddresses: ownAddresses(),
             changes: changes, isShown: { [reads] in !reads.isOver }
-        ) { [weak self, peers, id] in
+        ) { [weak self, peers] in
             // Not `self`: this page holds the form, and both hold the data of a session that may be over.
             self?.forgetReachable()
-            return await peers.load() ? peers.list?.items.first { $0.id == id } : nil
+            return await peers.load() ? peers.list : nil
         }
     }
 
