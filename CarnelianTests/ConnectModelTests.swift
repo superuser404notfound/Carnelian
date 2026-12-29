@@ -586,19 +586,28 @@ struct ConnectCertificateTests {
         #expect(try pin(scene) == nil)
     }
 
-    /// The tap and the lock or the swipe can come in the same moment.
-    @Test func aConfirmationStoppedBeforeItStartedDoesNothing() async throws {
+    /// The tap and the lock, the swipe or "Back" can come in the same moment.
+    @Test(arguments: [true, false]) func aConfirmationStoppedBeforeItStartedDoesNothing(_ isLeaving: Bool) async throws {
         let scene = try ConnectScene()
         scene.server.show(testCertificate.sha256)
         let model = scene.connect()
         await model.checkAddress()
         let looks = scene.certificateLooks
         let tap = Task { await model.confirmCertificate() }
-        while !model.isWorking { await Task.yield() }
-        model.leave()
+        // The main actor takes them in this order: the tap, which only queues its work, then this, then the work.
+        let stop = Task {
+            #expect(model.isWorking)
+            if isLeaving { model.leave() } else { model.back() }
+        }
+        await stop.value
         await tap.value
         #expect(!model.isPinned)
         #expect(scene.certificateLooks == looks)
+        guard !isLeaving else { return }
+        // Nothing was confirmed, so the same certificate is asked about again.
+        await model.checkAddress()
+        #expect(!model.isPinned)
+        #expect(model.step == .certificate(testCertificate, .firstVisit))
     }
 }
 
