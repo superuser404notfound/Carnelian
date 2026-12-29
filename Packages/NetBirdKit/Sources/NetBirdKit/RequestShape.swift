@@ -1,19 +1,23 @@
 /// Turns an object as the server shows it into the one a PUT expects.
 /// The server resets every field that is left out, so all of them go back, also those the app does not know.
 public enum RequestShape: Sendable {
-    case peer, group
+    case peer, group, user
 
     /// A reference without an ID stays as it is. The server refuses it then, while a shorter list would remove a member.
     public func request(from response: JSONValue) -> JSONValue {
         guard var fields = response.object else { return response }
         for field in responseOnly { fields[field] = nil }
-        if self == .group {
+        switch self {
+        case .peer: break
+        case .group:
             fields["peers"] = fields["peers"].map { peers in
                 peers.array.map { .array($0.map { peer in peer.id.map(JSONValue.string) ?? peer }) } ?? peers
             }
             fields["resources"] = fields["resources"].map { resources in
                 resources.array.map(JSONValue.array) ?? resources
             }
+        case .user:
+            fields["auto_groups"] = fields["auto_groups"].map { groups in groups.strings.map(Self.once) ?? groups }
         }
         return .object(fields)
     }
@@ -35,21 +39,40 @@ public enum RequestShape: Sendable {
                 case "resources": value.list(Self.resource) != nil
                 default: false
                 }
+            case .user:
+                switch field {
+                case "role": value.string != nil
+                case "auto_groups": value.strings != nil
+                case "is_blocked": value.bool != nil
+                default: false
+                }
             }
         }
     }
 
     /// Whether the answer has everything a PUT needs. Writing without it would reset or remove what is missing.
     func isComplete(_ response: JSONValue) -> Bool {
-        guard response["name"]?.string != nil else { return false }
         switch self {
         case .peer:
-            return ["ssh_enabled", "login_expiration_enabled", "inactivity_expiration_enabled"]
+            response["name"]?.string != nil
+                && ["ssh_enabled", "login_expiration_enabled", "inactivity_expiration_enabled"]
                 .allSatisfy { response[$0]?.bool != nil }
         case .group:
-            return Self.peerIDs(ofGroup: response) != nil
+            response["name"]?.string != nil
+                && Self.peerIDs(ofGroup: response) != nil
                 && Self.whole(response["resources"], count: response["resources_count"], Self.resource) != nil
+        // No name. Service users and invited people can lack one, and a PUT does not send it.
+        case .user:
+            response["role"]?.string != nil
+                && response["auto_groups"]?.strings != nil
+                && response["is_blocked"]?.bool != nil
         }
+    }
+
+    /// The server saves an auto group twice when it is sent twice.
+    static func once(_ ids: [String]) -> JSONValue {
+        var seen: Set<String> = []
+        return .array(ids.filter { seen.insert($0).inserted }.map(JSONValue.string))
     }
 
     /// Nil when the group may have members that the answer does not show.
@@ -68,7 +91,7 @@ public enum RequestShape: Sendable {
         Resource(raw: raw).flatMap { $0.type == nil ? nil : $0 }
     }
 
-    /// From the schemas `Peer`, `PeerBatch` and `Group` of NetBird 0.86.0.
+    /// From the schemas `Peer`, `PeerBatch`, `Group` and `User` of NetBird 0.86.0.
     private var responseOnly: [String] {
         switch self {
         case .peer:
@@ -82,6 +105,11 @@ public enum RequestShape: Sendable {
             ]
         case .group:
             ["id", "peers_count", "resources_count", "issued"]
+        case .user:
+            [
+                "id", "email", "name", "status", "last_login", "is_current", "is_service_user", "issued",
+                "pending_approval", "idp_id", "permissions", "password",
+            ]
         }
     }
 }

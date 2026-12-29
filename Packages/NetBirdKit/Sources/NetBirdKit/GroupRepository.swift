@@ -37,20 +37,10 @@ public struct GroupRepository: Sendable {
     public func create(name: String, peerIDs: [String]) async throws(APIError) -> CreateOutcome<NetBirdGroup> {
         guard !client.isReadOnly else { throw .readOnly }
         guard name != NetBirdGroup.nameOfAll else { throw .unexpectedResponse }
-        let body = RequestShape.group.request(from: .object([
+        return try await client.create("/api/groups", body: [
             "name": .string(name),
             "peers": .array(peerIDs.map(JSONValue.string)),
-        ]))
-        do {
-            let answer = try await client.write(.post, "/api/groups", body: body)
-            return NetBirdGroup(raw: answer).map(CreateOutcome.created) ?? .outcomeUnknown
-        } catch {
-            switch error {
-            // The server can fail after it made the group.
-            case .outcomeUnknown, .serverFailure: return .outcomeUnknown
-            default: throw error
-            }
-        }
+        ], read: NetBirdGroup.init)
     }
 
     /// `original` is the group the user started from. The change goes on top of what the server has now.

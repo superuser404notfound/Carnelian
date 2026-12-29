@@ -1,5 +1,7 @@
+import CryptoKit
 import Foundation
 @testable import NetBirdKit
+import Security
 import Testing
 
 // Writes to the disposable server from Scripts/testserver/up.sh:
@@ -9,7 +11,7 @@ private let environmentFile = ProcessInfo.processInfo.environment["CARNELIAN_TES
 
 private struct NotTheTestServer: Error {}
 
-/// These tests rename peers and change groups, so they must never reach a real network.
+/// These tests change peers, groups and users, so they must never reach a real network.
 private func testServerAddress(_ text: String) throws -> ServerAddress {
     let address = try ServerAddress(parsing: text)
     guard address.host == "localhost" else { throw NotTheTestServer() }
@@ -25,8 +27,11 @@ func liveTestsRefuseOtherServers(_ url: String) {
 
 @Suite(.serialized, .enabled(if: environmentFile != nil, "They change the disposable server. Set CARNELIAN_TESTSERVER, see the top of this file."))
 struct LiveServerTests {
+    private let address: ServerAddress
+    private let fingerprint: String
     private let client: APIClient
     private let peers: PeerRepository
+    private let users: UserRepository
 
     init() throws {
         // A relative path counts from the top of the repository, the test process starts elsewhere.
@@ -38,17 +43,23 @@ struct LiveServerTests {
             return parts.count == 2 ? (parts[0], String(parts[1])) : nil
         }) { $1 }
 
-        let address = try testServerAddress(try #require(values["URL"]))
+        address = try testServerAddress(try #require(values["URL"]))
         let pem = try String(contentsOf: file.deletingLastPathComponent().appending(path: "server.crt"), encoding: .utf8)
         let base64 = pem.split(separator: "\n").filter { !$0.hasPrefix("-----") }.joined()
         let certificate = try #require(Data(base64Encoded: base64))
-        client = APIClient(
-            address: address,
-            credential: Credential.token(try #require(values["TOKEN"])),
-            isReadOnly: false,
-            transport: URLSessionTransport(address: address, pinnedFingerprint: Fingerprint.sha256(of: certificate))
-        )
+        fingerprint = Fingerprint.sha256(of: certificate)
+        client = Self.client(.token(try #require(values["TOKEN"])), at: address, fingerprint)
         peers = PeerRepository(client: client)
+        users = UserRepository(client: client)
+    }
+
+    private static func client(_ credential: Credential, at address: ServerAddress, _ fingerprint: String) -> APIClient {
+        APIClient(
+            address: address,
+            credential: credential,
+            isReadOnly: false,
+            transport: URLSessionTransport(address: address, pinnedFingerprint: fingerprint)
+        )
     }
 
     /// Runs `restore` also after a failure.
@@ -143,5 +154,249 @@ struct LiveServerTests {
         let after = try await ModelList<NetBirdGroup>(raw: client.get("/api/groups")).items
         #expect(Set(after.map(\.id)) == Set(groups.map(\.id)))
         #expect(Set(after.first { $0.isAll }?.peerIDs ?? []) == Set(everyone.peerIDs ?? []))
+    }
+
+    // MARK: - Users
+
+    /// Deletes what a test made, found by its unique name, and checks that nothing else changed.
+    private func withoutTraces(_ name: String, _ body: () async throws -> Void) async throws {
+        let usersBefore = try await users.users().items
+        try await restoring(body) {
+            // Not through the code under test.
+            for (path, id) in try await traces(of: name) {
+                _ = try await client.write(.delete, path + APIClient.pathComponent(id), body: nil)
+            }
+        }
+        #expect(try await traces(of: name).isEmpty)
+        #expect(try await users.users().items.map(\.raw) == usersBefore.map(\.raw))
+    }
+
+    /// Groups last, a user keeps them from being deleted.
+    private func traces(of name: String) async throws -> [(path: String, id: String)] {
+        var found: [(String, String)] = []
+        for path in ["/api/users", "/api/users/invites", "/api/groups"] {
+            for entry in try #require(await client.get(path).array) where entry["name"] == .string(name) {
+                found.append((path + "/", try #require(entry.id)))
+            }
+        }
+        return found
+    }
+
+    private func newGroup(_ name: String) async throws -> String {
+        guard case .created(let group) = try await GroupRepository(client: client).create(name: name, peerIDs: [])
+        else { throw NoAnswer() }
+        return group.id
+    }
+
+    private struct NoAnswer: Error {}
+
+    @Test func changesAServiceUserAndItsTokens() async throws {
+        let name = "carnelian-live-" + UUID().uuidString
+        try await withoutTraces(name) {
+            let group = try await newGroup(name)
+            guard case .created(let original) = try await users.createServiceUser(name: name, role: "user")
+            else { throw NoAnswer() }
+            #expect(original.isServiceUser == true)
+            #expect(original.autoGroupIDs == [])
+
+            // Somebody else blocks the user while the page is open.
+            let blocked = try await users.save(original, edits: ["is_blocked": .bool(true)], overwrite: false)
+            guard case .saved = blocked else { Issue.record("\(blocked)"); return }
+            let saved = try await users.save(
+                original,
+                edits: ["role": .string("auditor"), "auto_groups": .array([.string(group), .string(group)])],
+                overwrite: false
+            )
+            guard case .saved(let answer) = saved else { Issue.record("\(saved)"); return }
+            #expect(answer.isBlocked == true)
+            let current = try #require(await users.users().items.first { $0.id == original.id })
+            #expect(current.role == "auditor")
+            #expect(current.isBlocked == true)
+            #expect(current.autoGroupIDs == [group])
+
+            let stale = try await users.save(original, edits: ["role": .string("admin")], overwrite: false)
+            guard case .conflict(let fields) = stale else { Issue.record("\(stale)"); return }
+            #expect(fields.map(\.field) == ["role"])
+            let refused = try await users.save(current, edits: ["role": .string("king")], overwrite: false)
+            guard case .refused(.rejected) = refused else { Issue.record("\(refused)"); return }
+            let free = try await users.save(current, edits: ["is_blocked": .bool(false)], overwrite: false)
+            guard case .saved = free else { Issue.record("\(free)"); return }
+
+            #expect(try await users.tokens(of: original.id).items.isEmpty)
+            guard case .created((let token, let secret)) = try await users.createToken(for: original.id, name: "live", days: 3)
+            else { throw NoAnswer() }
+            let listed = try #require(await users.tokens(of: original.id).items.first)
+            #expect(listed.id == token.id)
+            #expect(listed.name == "live")
+            let lifetime = try #require(listed.expiresAt).timeIntervalSince(try #require(listed.createdAt))
+            #expect(abs(lifetime - 3 * 86_400) < 60)
+            let own = UserRepository(client: Self.client(.token(secret.text), at: address, fingerprint))
+            #expect(try await own.users().items.contains { $0.id == original.id })
+
+            try await users.deleteToken(token.id, of: original.id)
+            #expect(try await users.tokens(of: original.id).items.isEmpty)
+            try await users.delete(id: original.id)
+            #expect(try await !users.users().items.contains { $0.id == original.id })
+        }
+    }
+
+    @Test func createsRenewsAndDeletesAnInvite() async throws {
+        let name = "carnelian-live-" + UUID().uuidString
+        try await withoutTraces(name) {
+            let group = try await newGroup(name)
+            let everyone = try #require(await peers.groups().items.first { $0.isAll }).id
+            await #expect(throws: APIError.unexpectedResponse) {
+                try await users.createInvite(name: name, email: name + "@example.com", role: "user", autoGroupIDs: [everyone], days: 3)
+            }
+            #expect(try await users.invites().items.allSatisfy { $0.name != name })
+
+            guard case .created((let invite, let token)) = try await users
+                .createInvite(name: name, email: name + "@example.com", role: "user", autoGroupIDs: [group], days: 3)
+            else { throw NoAnswer() }
+            let listed = try #require(await users.invites().items.first { $0.id == invite.id })
+            #expect(listed.autoGroupIDs == [group])
+            #expect(listed.isExpired == false)
+            #expect(abs(try #require(listed.expiresAt).timeIntervalSinceNow - 3 * 86_400) < 300)
+
+            guard case .created((let expiresAt, let next)) = try await users.renewInvite(id: invite.id, days: 30)
+            else { throw NoAnswer() }
+            // Compared out here, a failing #expect would print both.
+            let isNewLink = next.text != token.text
+            #expect(isNewLink)
+            #expect(abs(try #require(expiresAt).timeIntervalSinceNow - 30 * 86_400) < 300)
+
+            try await users.deleteInvite(id: invite.id)
+            #expect(try await users.invites().items.allSatisfy { $0.id != invite.id })
+        }
+    }
+
+    /// A deleted user who still has a login comes back as one who waits for approval. There is no other way to get one here.
+    @Test func decidesAboutAUserAndChangesAPassword() async throws {
+        let name = "carnelian-live-" + UUID().uuidString
+        let email = name.lowercased() + "@example.com"
+        try await withoutTraces(name) {
+            guard case .created((let user, let password?)) = try await users
+                .createUser(name: name, email: email, role: "user", autoGroupIDs: [])
+            else { throw NoAnswer() }
+            #expect(user.isServiceUser == false)
+            // The built-in login sends no mail, so there is nothing to send again.
+            await #expect(throws: APIError.notFound) { try await users.resendInvitation(id: user.id) }
+
+            let login = try await browserLogin(email, password)
+            let own = UserRepository(client: Self.client(login, at: address, fingerprint))
+            let new = Secret("Nb1-" + UUID().uuidString)
+            await #expect(throws: APIError.rejected(message: "failed to update password: current password is incorrect")) {
+                try await own.changeOwnPassword(id: user.id, old: Secret("wrong"), new: new)
+            }
+            try await own.changeOwnPassword(id: user.id, old: password, new: new)
+            _ = try await browserLogin(email, new)
+
+            for approves in [true, false] {
+                try await users.delete(id: user.id)
+                await #expect(throws: APIError.forbidden) { try await own.users() }
+                let pending = try #require(await users.users().items.first { $0.id == user.id })
+                #expect(pending.isPending == true)
+                await #expect(throws: APIError.unexpectedResponse) {
+                    try await users.save(pending, edits: ["is_blocked": .bool(false)], overwrite: true)
+                }
+                if approves {
+                    try await users.approve(id: user.id)
+                    let approved = try #require(await users.users().items.first { $0.id == user.id })
+                    #expect(approved.isPending == false)
+                    #expect(approved.isBlocked == false)
+                } else {
+                    try await users.reject(id: user.id)
+                    #expect(try await !users.users().items.contains { $0.id == user.id })
+                }
+            }
+        }
+    }
+
+    /// Walks the pages of the built-in login the way a browser does.
+    private func browserLogin(_ email: String, _ password: Secret) async throws -> Credential {
+        let redirect = "http://localhost:53000/"
+        let verifier = UUID().uuidString + UUID().uuidString
+        let challenge = Data(SHA256.hash(data: Data(verifier.utf8))).base64EncodedString()
+            .replacing("+", with: "-").replacing("/", with: "_").replacing("=", with: "")
+        let session = URLSession(configuration: .ephemeral, delegate: LoginPages(fingerprint: fingerprint), delegateQueue: nil)
+        defer { session.invalidateAndCancel() }
+
+        var page = try #require(URL(string: address.origin + "/oauth2/auth?" + Self.form([
+            "client_id": "netbird-cli", "redirect_uri": redirect, "response_type": "code", "scope": "openid profile email",
+            "state": "s", "code_challenge": challenge, "code_challenge_method": "S256",
+        ])))
+        var request = URLRequest(url: page)
+        for _ in 0..<8 {
+            let (_, answer) = try await session.data(for: request)
+            let response = try #require(answer as? HTTPURLResponse)
+            if let location = response.value(forHTTPHeaderField: "Location") {
+                page = try #require(URL(string: location, relativeTo: page)).absoluteURL
+                if page.absoluteString.hasPrefix(redirect) {
+                    let query = URLComponents(url: page, resolvingAgainstBaseURL: false)?.queryItems
+                    let code = try #require(query?.first { $0.name == "code" }?.value)
+                    return try await token(for: code, verifier, redirect, session)
+                }
+                request = URLRequest(url: page)
+            } else {
+                // The form comes again for a wrong password, the loop ends that.
+                request = Self.post(["login": email, "password": password.text], to: page)
+            }
+            // The next request can carry the password.
+            guard address.isOrigin(of: page) else { throw NotTheTestServer() }
+        }
+        throw NoAnswer()
+    }
+
+    private func token(for code: String, _ verifier: String, _ redirect: String, _ session: URLSession) async throws -> Credential {
+        let (data, _) = try await session.data(for: Self.post([
+            "grant_type": "authorization_code", "code": code, "redirect_uri": redirect, "client_id": "netbird-cli",
+            "code_verifier": verifier,
+        ], to: try #require(URL(string: address.origin + "/oauth2/token"))))
+        let token = try JSONDecoder().decode(JSONValue.self, from: data)["access_token"]?.string
+        return .bearer(try #require(token))
+    }
+
+    private static func form(_ fields: [String: String]) -> String {
+        fields.map { "\($0)=\(APIClient.pathComponent($1))" }.joined(separator: "&")
+    }
+
+    private static func post(_ fields: [String: String], to url: URL) -> URLRequest {
+        var request = URLRequest(url: url)
+        request.httpMethod = "POST"
+        request.httpBody = Data(form(fields).utf8)
+        request.setValue("application/x-www-form-urlencoded", forHTTPHeaderField: "Content-Type")
+        return request
+    }
+}
+
+/// Accepts only the certificate of the test server and leaves redirects to the caller.
+/// With completion handlers, the async versions crash the compiler of Xcode 27.3.
+private final class LoginPages: NSObject, URLSessionTaskDelegate {
+    private let fingerprint: String
+
+    init(fingerprint: String) {
+        self.fingerprint = fingerprint
+    }
+
+    func urlSession(
+        _ session: URLSession,
+        didReceive challenge: URLAuthenticationChallenge,
+        completionHandler: @escaping (URLSession.AuthChallengeDisposition, URLCredential?) -> Void
+    ) {
+        guard let trust = challenge.protectionSpace.serverTrust,
+              let leaf = (SecTrustCopyCertificateChain(trust) as? [SecCertificate])?.first,
+              Fingerprint.sha256(of: SecCertificateCopyData(leaf) as Data) == fingerprint
+        else { return completionHandler(.cancelAuthenticationChallenge, nil) }
+        completionHandler(.useCredential, URLCredential(trust: trust))
+    }
+
+    func urlSession(
+        _ session: URLSession,
+        task: URLSessionTask,
+        willPerformHTTPRedirection response: HTTPURLResponse,
+        newRequest request: URLRequest,
+        completionHandler: @escaping (URLRequest?) -> Void
+    ) {
+        completionHandler(nil)
     }
 }
