@@ -259,6 +259,98 @@ struct ConnectCertificateTests {
         #expect(scene.server.sent.allSatisfy { $0.authorization == nil })
     }
 
+    // MARK: Token only next to a confirmed certificate
+
+    /// The browser does not know the fingerprint. The user would have to click its warning away and could then type the
+    /// password for somebody else.
+    private func expectTokenOnly(_ model: ConnectModel, _ scene: ConnectScene) async {
+        #expect(model.step == .method(browserAvailable: false))
+        #expect(model.isPinned)
+        model.chooseBrowser()
+        #expect(model.step == .method(browserAvailable: false))
+        await model.signInWithBrowser()
+        #expect(scene.sheet.opened.isEmpty)
+        model.chooseToken()
+        #expect(model.step == .token)
+    }
+
+    @Test func theFirstSignInAfterConfirmingIsWithAToken() async throws {
+        let scene = try ConnectScene()
+        scene.server.show(testCertificate.sha256)
+        scene.server.offerBrowserLogin(at: scene.address.origin)
+        let model = scene.connect()
+        await model.checkAddress()
+        await model.confirmCertificate()
+        await expectTokenOnly(model, scene)
+    }
+
+    /// Without a login here, and with one that the server does not take any more.
+    @Test(arguments: [false, true]) func signingInAgainIsWithATokenToo(_ hasLogin: Bool) async throws {
+        let (scene, home) = try await listed()
+        try scene.pins.confirm(testCertificate.sha256, for: scene.address)
+        if hasLogin { scene.app.credentials.put(secret, for: scene.address) }
+        scene.server.offerBrowserLogin(at: scene.address.origin)
+        let model = scene.connect(to: home)
+        await model.checkAddress()
+        await expectTokenOnly(model, scene)
+    }
+
+    @Test func aServerFromAnotherDeviceIsSignedInWithATokenToo() async throws {
+        let scene = try ConnectScene()
+        let home = try server("home", at: "nas.local")
+        try scene.app.arrives(home)
+        scene.app.model.reload()
+        await scene.app.model.unlock()
+        scene.server.show(testCertificate.sha256)
+        scene.server.offerBrowserLogin(at: scene.address.origin)
+        let model = scene.connect(to: home)
+        await model.checkAddress()
+        #expect(model.step == .certificate(testCertificate))
+        await model.confirmCertificate()
+        await expectTokenOnly(model, scene)
+    }
+
+    /// Another window confirmed one while this one was at the button that opens the login page.
+    @Test func aPinThatComesLateStopsTheBrowserToo() async throws {
+        let home = try server("home", at: "nas.local")
+        let scene = try ConnectScene(signedOut: [home])
+        await scene.app.model.unlock()
+        let model = await scene.connectToBrowserStep(to: home)
+        try scene.pins.confirm(trustedCertificate, for: scene.address)
+        await model.signInWithBrowser()
+        await expectTokenOnly(model, scene)
+    }
+
+    @Test(arguments: [true, false]) func aPinThatCannotBeReadStopsTheBrowser(_ isDamaged: Bool) async throws {
+        let home = try server("home", at: "nas.local")
+        let scene = try ConnectScene(signedOut: [home])
+        await scene.app.model.unlock()
+        let model = await scene.connectToBrowserStep(to: home)
+        try scene.pins.confirm(trustedCertificate, for: scene.address)
+        if isDamaged {
+            for item in scene.app.keychain.items where (item[kSecAttrService as String] as? String)?.hasSuffix("certificate-pins") == true {
+                scene.app.keychain.replaceData(with: Data("no fingerprint".utf8), account: item[kSecAttrAccount as String] as? String)
+            }
+        } else {
+            scene.app.keychain.fail { call, query in
+                (query[kSecAttrService as String] as? String)?.hasSuffix("certificate-pins") == true ? errSecInteractionNotAllowed : nil
+            }
+        }
+        await model.signInWithBrowser()
+        #expect(scene.sheet.opened.isEmpty)
+        #expect(model.problem == (isDamaged ? .certificateDamaged : .storage))
+    }
+
+    /// The dashboard in the browser of this device would show the same warning.
+    @Test func theTokenHelpDoesNotLeadToTheWarningEither() {
+        let (usual, pinned) = (TokenHelpView.steps(isPinned: false).map(text), TokenHelpView.steps(isPinned: true).map(text))
+        #expect(usual[0] == "Open the NetBird dashboard in a browser and sign in.")
+        #expect(pinned[0].contains("On a device that already trusts the server’s certificate"))
+        #expect(pinned[3].contains("bring it to this device"))
+        // No token is made for them, so nothing else says how long is usual.
+        #expect(pinned[2].contains("for example 90"))
+    }
+
     // MARK: Another certificate
 
     /// The same unexpected certificate, seen again after a step back. It must not pass for a first visit.
@@ -299,6 +391,7 @@ struct ConnectCertificateTests {
     @Test func aTrustedReplacementInTheFlowIsNotPinned() async throws {
         let scene = try ConnectScene()
         scene.server.show(testCertificate.sha256)
+        scene.server.offerBrowserLogin(at: scene.address.origin)
         let model = scene.connect()
         await model.checkAddress()
         await model.confirmCertificate()
@@ -308,7 +401,7 @@ struct ConnectCertificateTests {
         await model.checkAddress()
         #expect(model.step == .certificate(testCertificate, .justChanged(isTrusted: true)))
         await model.confirmCertificate()
-        #expect(model.step == .method(browserAvailable: false))
+        #expect(model.step == .method(browserAvailable: true))
         #expect(!model.isPinned)
         model.chooseToken()
         model.tokenText = "nbp_pasted"

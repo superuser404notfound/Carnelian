@@ -101,7 +101,8 @@ struct ConnectTools {
     private(set) var address: ServerAddress?
     /// The login is saved and only the entry in the list is missing.
     private(set) var isListingLeft = false
-    /// Whether the user confirmed the certificate, so the browser will warn about it.
+    /// The user confirmed the certificate by its fingerprint. The browser does not know that one, so it would warn, and
+    /// whoever clicks the warning away could type the password for somebody else. Then only a token is offered.
     private(set) var isPinned = false
 
     @ObservationIgnored private let app: AppModel
@@ -195,7 +196,8 @@ struct ConnectTools {
                 step = .address
                 return problem = .setupRequired
             }
-            let isOffered = try await browserLogin(transport).isOffered(at: address)
+            var isOffered = false
+            if pin == nil { isOffered = try await browserLogin(transport).isOffered(at: address) }
             guard mine == attempt else { return }
             browserAvailable = isOffered
             step = .method(browserAvailable: isOffered)
@@ -358,7 +360,15 @@ struct ConnectTools {
             let transport: any HTTPTransport
             let browser: Credential
             do {
-                transport = try await self.transport(for: address)
+                let pin = try await fingerprint(for: address)
+                guard mine == attempt else { return }
+                // Confirmed meanwhile, in another window.
+                guard pin == nil else {
+                    (isPinned, browserAvailable) = (true, false)
+                    step = .method(browserAvailable: false)
+                    return
+                }
+                transport = tools.transport(address, nil)
                 browser = try await browserLogin(transport).signIn(address: address)
             } catch {
                 guard mine == attempt, error as? BrowserLoginError != .cancelled else { return }

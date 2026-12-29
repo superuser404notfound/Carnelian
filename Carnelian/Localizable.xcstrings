@@ -323,6 +323,9 @@
     "Continue" : {
       "comment" : "Button to the next step while connecting to a server."
     },
+    "Copy the token right away, the dashboard shows it only once. Then bring it to this device, for example with your password manager, and paste it here." : {
+      "comment" : "Step 4 of creating an access token on another device."
+    },
     "Copy the token right away, the dashboard shows it only once. Then paste it here." : {
       "comment" : "Step 4 of creating an access token."
     },
@@ -430,9 +433,6 @@
     },
     "Issued to" : {
       "comment" : "Heading above the name in a certificate."
-    },
-    "It does not check the fingerprint you confirmed. Go on only in a network you trust. Tap Show Details, then “visit this website”." : {
-      "comment" : "Text of a notice before the login page opens. 'Show Details' and 'visit this website' are the texts in Safari's warning, use Apple's translation."
     },
     "It is in %lld groups: %@." : {
       "comment" : "In the question before a peer is deleted. The first placeholder is a number, the second the names of the groups.",
@@ -623,6 +623,9 @@
     "On" : {
       "comment" : "Value of a setting."
     },
+    "On a device that already trusts the server’s certificate, open the NetBird dashboard and sign in. The browser on this device would only warn you." : {
+      "comment" : "Step 1 of creating an access token, when the user confirmed the server's certificate by its fingerprint in this app. The browser does not know that."
+    },
     "One of your server logins expires in one day. Open Carnelian and sign in again." : {
       "comment" : "Text of a notification one day before an access token expires. It must not name the server."
     },
@@ -806,6 +809,9 @@
     "Sign out of %@?" : {
       "comment" : "Title of a question. The placeholder is the name of a server."
     },
+    "Signing in with the browser is not possible here, because the browser does not know the fingerprint you confirmed." : {
+      "comment" : "Note on the step with the ways to sign in, when the user confirmed the server's certificate by its fingerprint. Only an access token is offered then."
+    },
     "Signing in with the browser is not possible here. It needs NetBird’s built-in login and the address the server itself uses." : {
       "comment" : "Note when a server offers no browser login the app can use."
     },
@@ -862,9 +868,6 @@
     "The browser cannot return to the app" : {
       "comment" : "Error title. Both network ports the login needs are in use on this device."
     },
-    "The browser will warn you about the certificate" : {
-      "comment" : "Title of a notice before the login page opens."
-    },
     "The certificate has just changed" : {
       "comment" : "Warning title. The server shows another certificate than the one the user confirmed a moment ago."
     },
@@ -901,11 +904,11 @@
     "The peer was not deleted" : {
       "comment" : "Error title. The reason follows."
     },
-    "The server did not accept this login. It may have expired or been revoked. Check it in the NetBird dashboard." : {
-      "comment" : "Error advice for a refused access token. The app keeps the login, so do not say it was removed."
-    },
     "The server created a token named “%@”, but the time was over before Carnelian could use it. Delete it in the NetBird dashboard, then try again." : {
       "comment" : "Error advice below 'That took too long', after a browser login. The placeholder is the name of an access token."
+    },
+    "The server did not accept this login. It may have expired or been revoked. Check it in the NetBird dashboard." : {
+      "comment" : "Error advice for a refused access token. The app keeps the login, so do not say it was removed."
     },
     "The server did not answer, so the token may be deleted or not. Try again, or sign out and keep the token." : {
       "comment" : "Error advice when the answer to deleting an access token got lost."
@@ -964,11 +967,11 @@
     "The sign-in took too long" : {
       "comment" : "Error title. The user did not finish on the login page."
     },
-    "The token named “%@” is still on the server. Delete it in the NetBird dashboard, then try again." : {
-      "comment" : "Error advice when the app could not delete an access token it created. The placeholder is its name."
-    },
     "The time was over before Carnelian could ask the server, so nothing was sent. You are still signed in. Try again, or sign out and keep the token." : {
       "comment" : "Error advice when deleting an access token took too long, for example because the app was in the background."
+    },
+    "The token named “%@” is still on the server. Delete it in the NetBird dashboard, then try again." : {
+      "comment" : "Error advice when the app could not delete an access token it created. The placeholder is its name."
     },
     "The token was not deleted" : {
       "comment" : "Error title. The server did not delete the app's access token, and the login is still on this device."
@@ -1126,7 +1129,7 @@
     "Turn iCloud sync on" : {
       "comment" : "Button that syncs the list of servers through iCloud."
     },
-    "Under Access Tokens, create a token just for this app. Give it a number of days until it expires." : {
+    "Under Access Tokens, create a token just for this app. Give it a number of days until it expires, for example 90." : {
       "comment" : "Step 3 of creating an access token. 'Access Tokens' is the name in the NetBird dashboard, keep it in English."
     },
     "Unexpected answer" : {

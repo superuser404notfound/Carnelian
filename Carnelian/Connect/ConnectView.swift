@@ -38,7 +38,7 @@ struct ConnectView: View {
         .onChange(of: model.oldTokenMayRemain) {
             if model.oldTokenMayRemain { AccessibilityNotification.Announcement(String(localized: Self.oldTokenNotice)).post() }
         }
-        .sheet(isPresented: $isHelpShown) { TokenHelpView() }
+        .sheet(isPresented: $isHelpShown) { TokenHelpView(isPinned: model.isPinned) }
     }
 
     @ViewBuilder private var leadingButton: some View {
@@ -259,7 +259,10 @@ struct ConnectView: View {
             text: LocalizedStringResource("Paste a token that you created in the NetBird dashboard.", comment: "Text below 'With an access token'."),
             action: model.chooseToken
         )
-        if !browserAvailable {
+        if model.isPinned {
+            Text("Signing in with the browser is not possible here, because the browser does not know the fingerprint you confirmed.", comment: "Note on the step with the ways to sign in, when the user confirmed the server's certificate by its fingerprint. Only an access token is offered then.")
+                .foregroundStyle(Theme.secondaryInk)
+        } else if !browserAvailable {
             Text("Signing in with the browser is not possible here. It needs NetBird’s built-in login and the address the server itself uses.", comment: "Note when a server offers no browser login the app can use.")
                 .foregroundStyle(Theme.secondaryInk)
         }
@@ -279,13 +282,6 @@ struct ConnectView: View {
         }
         Text("1 to 365 days. After that you sign in again.", comment: "Hint below the number of days an access token lasts.")
             .foregroundStyle(Theme.secondaryInk)
-        if model.isPinned {
-            Notice {
-                Text("The browser will warn you about the certificate", comment: "Title of a notice before the login page opens.")
-                    .font(.headline)
-                Text("It does not check the fingerprint you confirmed. Go on only in a network you trust. Tap Show Details, then “visit this website”.", comment: "Text of a notice before the login page opens. 'Show Details' and 'visit this website' are the texts in Safari's warning, use Apple's translation.")
-            }
-        }
         problem
         if model.isListingLeft {
             listAgain
@@ -422,19 +418,29 @@ private struct ExpiryStep: View {
 }
 
 struct TokenHelpView: View {
+    /// The user confirmed the certificate, so the browser on this device would warn about it.
+    let isPinned: Bool
     @Environment(\.dismiss) private var dismiss
+
+    static func steps(isPinned: Bool) -> [LocalizedStringResource] {
+        [
+            isPinned
+                ? LocalizedStringResource("On a device that already trusts the server’s certificate, open the NetBird dashboard and sign in. The browser on this device would only warn you.", comment: "Step 1 of creating an access token, when the user confirmed the server's certificate by its fingerprint in this app. The browser does not know that.")
+                : LocalizedStringResource("Open the NetBird dashboard in a browser and sign in.", comment: "Step 1 of creating an access token."),
+            LocalizedStringResource("Open Users in the menu and choose your own user.", comment: "Step 2 of creating an access token. 'Users' is the name in the NetBird dashboard, keep it in English."),
+            LocalizedStringResource("Under Access Tokens, create a token just for this app. Give it a number of days until it expires, for example 90.", comment: "Step 3 of creating an access token. 'Access Tokens' is the name in the NetBird dashboard, keep it in English."),
+            isPinned
+                ? LocalizedStringResource("Copy the token right away, the dashboard shows it only once. Then bring it to this device, for example with your password manager, and paste it here.", comment: "Step 4 of creating an access token on another device.")
+                : LocalizedStringResource("Copy the token right away, the dashboard shows it only once. Then paste it here.", comment: "Step 4 of creating an access token."),
+        ]
+    }
 
     var body: some View {
         NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: 16) {
                     Heading(LocalizedStringResource("Create an access token", comment: "Title of the help about access tokens."))
-                    Steps([
-                        LocalizedStringResource("Open the NetBird dashboard in a browser and sign in.", comment: "Step 1 of creating an access token."),
-                        LocalizedStringResource("Open Users in the menu and choose your own user.", comment: "Step 2 of creating an access token. 'Users' is the name in the NetBird dashboard, keep it in English."),
-                        LocalizedStringResource("Under Access Tokens, create a token just for this app. Give it a number of days until it expires.", comment: "Step 3 of creating an access token. 'Access Tokens' is the name in the NetBird dashboard, keep it in English."),
-                        LocalizedStringResource("Copy the token right away, the dashboard shows it only once. Then paste it here.", comment: "Step 4 of creating an access token."),
-                    ])
+                    Steps(Self.steps(isPinned: isPinned))
                     Notice {
                         Text("Use the token of a normal user. Carnelian cannot sign in with the token of a service user.", comment: "Warning in the help about access tokens. A service user is a NetBird user for programs.")
                     }
