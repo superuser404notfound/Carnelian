@@ -967,6 +967,9 @@
     "The token named “%@” is still on the server. Delete it in the NetBird dashboard, then try again." : {
       "comment" : "Error advice when the app could not delete an access token it created. The placeholder is its name."
     },
+    "The time was over before Carnelian could ask the server, so nothing was sent. You are still signed in. Try again, or sign out and keep the token." : {
+      "comment" : "Error advice when deleting an access token took too long, for example because the app was in the background."
+    },
     "The token was not deleted" : {
       "comment" : "Error title. The server did not delete the app's access token, and the login is still on this device."
     },

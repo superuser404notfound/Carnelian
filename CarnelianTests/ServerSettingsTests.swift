@@ -275,6 +275,14 @@ struct SignOutTests {
         #expect(scene.login == own)
     }
 
+    /// The server was never asked, so it must not sound as if it had refused.
+    @Test func aLateSignOutSaysThatNothingWasSent() {
+        let words = ServerProblemView.text(.signOut(.tokenNotDeleted(.deadlinePassed)))
+        #expect(text(words.advice).contains("The time was over"))
+        #expect(text(words.advice).contains("nothing was sent"))
+        #expect(!text(words.advice).contains("The server did not"))
+    }
+
     /// Half a change is worse than a finished one.
     @Test func aLockDoesNotStopIt() async throws {
         let scene = try Scene()

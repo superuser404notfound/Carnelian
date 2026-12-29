@@ -171,7 +171,7 @@ struct ServerSettingsView: View {
     }
 }
 
-private struct ServerProblemView: View {
+struct ServerProblemView: View {
     let problem: ServerSettingsModel.Problem
 
     var body: some View {
@@ -213,6 +213,11 @@ private struct ServerProblemView: View {
             (
                 LocalizedStringResource("The token was not deleted", comment: "Error title. The server did not delete the app's access token, and the login is still on this device."),
                 LocalizedStringResource("The server is not reachable. You are still signed in. Try again, or sign out and keep the token.", comment: "Error advice when the server cannot be reached to delete an access token.")
+            )
+        case .signOut(.tokenNotDeleted(.deadlinePassed)):
+            (
+                LocalizedStringResource("The token was not deleted", comment: "Error title. The server did not delete the app's access token, and the login is still on this device."),
+                LocalizedStringResource("The time was over before Carnelian could ask the server, so nothing was sent. You are still signed in. Try again, or sign out and keep the token.", comment: "Error advice when deleting an access token took too long, for example because the app was in the background.")
             )
         case .signOut(.tokenNotDeleted):
             (
