@@ -109,7 +109,8 @@ struct ConnectTools {
     /// Accepted by the server, waiting for the answer about its expiry.
     @ObservationIgnored private var accepted: StoredLogin?
     /// Confirmed in this presentation. Written together with the login, so nothing is left if the user stops before.
-    @ObservationIgnored private var confirmed: (address: ServerAddress, fingerprint: String)?
+    /// It stays when the server shows another one, so that one is still a change after a step back.
+    @ObservationIgnored private var confirmed: [ServerAddress: String] = [:]
     /// The server in the list this login is for. If it is gone in the end, it stays gone.
     @ObservationIgnored private var target: ServerRecord?
     @ObservationIgnored private var browserAvailable = false
@@ -162,7 +163,6 @@ struct ConnectTools {
                 guard mine == attempt else { return }
                 if hasLogin { return problem = .alreadyListed(listed) }
             }
-            if confirmed?.address != address { confirmed = nil }
             if self.address != address { isListingLeft = false }
             self.address = address
             await inspect(address, mine)
@@ -174,7 +174,7 @@ struct ConnectTools {
         let stored, pin: String?
         do {
             stored = try await countingPin(for: address)
-            pin = stored ?? confirmedPin(for: address)
+            pin = stored ?? confirmed[address]
         } catch {
             guard mine == attempt else { return }
             // Taking this for "no pin yet" would offer a changed certificate as if it were the first one.
@@ -216,7 +216,6 @@ struct ConnectTools {
             case .certificateChanged where stored == nil && summary != nil:
                 let isTrusted = await tools.isTrusted(address)
                 guard mine == attempt else { return }
-                confirmed = nil
                 isPinned = false
                 step = .certificate(summary!, .justChanged(isTrusted: isTrusted))
             case .certificateChanged(let old, let new):
@@ -235,7 +234,7 @@ struct ConnectTools {
                 let pin = try await countingPin(for: address)
                 guard mine == attempt else { return }
                 // What iOS trusts gets no pin, or every renewal would ask.
-                if pin == nil, reason != .justChanged(isTrusted: true) { confirmed = (address, Fingerprint.normal(summary.sha256)) }
+                if pin == nil { confirmed[address] = reason == .justChanged(isTrusted: true) ? nil : Fingerprint.normal(summary.sha256) }
             } catch {
                 guard mine == attempt else { return }
                 return problem = problem(for: error)
@@ -246,11 +245,7 @@ struct ConnectTools {
 
     /// What a connection has to be checked against. A pin that counts comes before what was confirmed here.
     private func fingerprint(for address: ServerAddress) async throws -> String? {
-        try await countingPin(for: address) ?? confirmedPin(for: address)
-    }
-
-    private func confirmedPin(for address: ServerAddress) -> String? {
-        confirmed?.address == address ? confirmed?.fingerprint : nil
+        try await countingPin(for: address) ?? confirmed[address]
     }
 
     /// A stored pin counts only for a server in the list or an address with a login here. Any other one is left over
@@ -445,7 +440,7 @@ struct ConnectTools {
             return await giveUp(login, address, issuer)
         }
         guard !isTargetGone(from: address) else { return await giveUp(login, address, issuer, isServerGone: true) }
-        let mine = confirmedPin(for: address)
+        let mine = confirmed[address]
         // The server that accepted the login showed another certificate than the one that counts by now.
         if let pin, let mine, pin != mine { return await giveUp(login, address, issuer) }
         do {
@@ -599,7 +594,7 @@ struct ConnectTools {
         // It finishes by itself.
         guard !isCommitting else { return }
         stop()
-        confirmed = nil
+        confirmed = [:]
     }
 
     func appDidLock() {
@@ -651,7 +646,7 @@ struct ConnectTools {
     private func report(_ error: any Error, for address: ServerAddress, _ mine: Int) async {
         let problem = problem(for: error)
         // Confirmed only here, so the way on is to look at the new one, not the warning for a saved server.
-        if case .api(.certificateChanged) = problem, confirmedPin(for: address) != nil {
+        if case .api(.certificateChanged) = problem, confirmed[address] != nil {
             tokenText = ""
             return await inspect(address, mine)
         }

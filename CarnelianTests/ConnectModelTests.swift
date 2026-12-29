@@ -259,6 +259,26 @@ struct ConnectCertificateTests {
         #expect(scene.server.sent.allSatisfy { $0.authorization == nil })
     }
 
+    // MARK: Another certificate
+
+    /// The same unexpected certificate, seen again after a step back. It must not pass for a first visit.
+    @Test(arguments: [false, true]) func aChangeIsNotForgottenAfterAStepBack(_ isTrusted: Bool) async throws {
+        let scene = try ConnectScene()
+        scene.server.show(testCertificate.sha256)
+        let model = scene.connect()
+        await model.checkAddress()
+        await model.confirmCertificate()
+        model.back()
+        scene.server.show(otherFingerprint, isTrusted: isTrusted)
+        let warning = ConnectModel.Step.certificate(testCertificate, .justChanged(isTrusted: isTrusted))
+        for address in ["nas.local", "nas.local", "other.local", "nas.local"] {
+            model.addressText = address
+            await model.checkAddress()
+            if address == "nas.local" { #expect(model.step == warning) }
+            model.back()
+        }
+    }
+
     /// B6: a pin for another certificate never gets as far as the browser, and once it is gone there is no notice.
     @Test func theBrowserNoticeGoesWithThePin() async throws {
         let (scene, home) = try await listed()
