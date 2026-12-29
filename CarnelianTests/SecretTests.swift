@@ -14,6 +14,41 @@ final class FakePasteboard: PasteboardAccess {
 
 private let link = Secret("https://nb.example.com/invite?token=nbi_made-up")
 
+/// The part of the page with the share sheet. It goes with the secret, like on the page.
+@Observable private final class Sharing {
+    let secret: ShownSecret
+    var isRequested = false
+
+    init(_ secret: ShownSecret) { self.secret = secret }
+
+    func lock() { secret.appDidLock() }
+
+    func openSheet(on page: UIViewController) async throws -> UIActivityViewController {
+        isRequested = true
+        // The first one after the start of a simulator takes long.
+        await wait(atMost: .seconds(20)) { page.presentedViewController.map { $0.viewIfLoaded?.window != nil && !$0.isBeingPresented } ?? false }
+        return try #require(page.presentedViewController as? UIActivityViewController)
+    }
+}
+
+private struct SharingHost: View {
+    @Bindable var state: Sharing
+
+    var body: some View {
+        ZStack {
+            Color.white
+            if state.secret.text != nil { ShareSheet(secret: state.secret, isRequested: $state.isRequested) }
+        }
+    }
+}
+
+/// A session of somebody who may make users, but not everything else.
+func session(update: Bool, delete: Bool) async throws -> ServerSession {
+    let all = #""users":{"create":true,"read":true,"update":true,"delete":true}"#
+    #expect(userWithAllRights.contains(all))
+    return try await PeerScene(user: userWithAllRights.replacing(all, with: #""users":{"create":true,"read":true,"update":\#(update),"delete":\#(delete)}"#)).session
+}
+
 @Suite(.timeLimit(.minutes(1)))
 struct SecretTests {
     private func shown() -> ShownSecret { ShownSecret(link, kind: .inviteLink(email: "kim@example.com", expiresAt: nil)) }
@@ -29,7 +64,7 @@ struct SecretTests {
         #expect(secret.text == nil)
         let sheet = UIActivityViewController(activityItems: [], applicationActivities: nil)
         #expect(shared.activityViewController(sheet, itemForActivityType: nil) == nil)
-        #expect(secret.closeWarning(mayDeleteUsers: true) {} == nil)
+        #expect(secret.closeWarning {} == nil)
         #expect(secret.shareWarning {} == nil)
         let pasteboard = FakePasteboard()
         secret.copy(to: pasteboard)
@@ -70,21 +105,21 @@ struct SecretTests {
     @Test func doneAsksIfNothingWasTaken() async throws {
         let secret = shown()
         var closes = 0
-        let question = try #require(secret.closeWarning(mayDeleteUsers: true) { closes += 1 })
+        let question = try #require(secret.closeWarning { closes += 1 })
         #expect(text(question.consequence).hasPrefix("You have neither copied nor shared it"))
         await question.perform()
         #expect(closes == 1)
 
         // Only looking at the share sheet takes nothing.
         secret.shared(isCompleted: false)
-        #expect(secret.closeWarning(mayDeleteUsers: true) {} != nil)
+        #expect(secret.closeWarning {} != nil)
         secret.shared(isCompleted: true)
-        #expect(secret.closeWarning(mayDeleteUsers: true) {} == nil)
+        #expect(secret.closeWarning {} == nil)
 
         let other = shown()
         other.copy(to: FakePasteboard())
         #expect(other.wasTaken)
-        #expect(other.closeWarning(mayDeleteUsers: true) {} == nil)
+        #expect(other.closeWarning {} == nil)
     }
 
     /// After a minute the clipboard is empty, and the page has the only one again.
@@ -95,10 +130,10 @@ struct SecretTests {
         secret.copy(to: pasteboard)
         #expect(pasteboard.options[.expirationDate] as? Date == now.addingTimeInterval(60))
         now += 59
-        #expect(secret.closeWarning(mayDeleteUsers: true) {} == nil)
+        #expect(secret.closeWarning {} == nil)
         now += 1
         #expect(!secret.wasTaken)
-        let question = secret.closeWarning(mayDeleteUsers: true) {}
+        let question = secret.closeWarning {}
         #expect(question.map { text($0.consequence).hasPrefix("The copy is no longer in the clipboard, and you have not shared it.") } == true)
         // Copied once more, the minute starts again.
         secret.copy(to: pasteboard)
@@ -109,15 +144,96 @@ struct SecretTests {
         #expect(secret.wasTaken)
     }
 
-    @Test func whoMayNotDeleteIsNotToldTo() throws {
-        let kind = ShownSecret.Kind.password(email: "kim@example.com")
-        let secret = ShownSecret(Secret("made-up"), kind: kind)
-        let may = "If it gets lost, delete the user and create them again."
-        let mayNot = "If it gets lost, somebody who may delete users has to delete this one. After that you can create them again."
-        #expect(text(kind.once(mayDeleteUsers: true)).hasSuffix(may))
-        #expect(text(kind.once(mayDeleteUsers: false)).hasSuffix(mayNot))
-        #expect(text(try #require(secret.closeWarning(mayDeleteUsers: true) {}).consequence).hasSuffix(may))
-        #expect(text(try #require(secret.closeWarning(mayDeleteUsers: false) {}).consequence).hasSuffix(mayNot))
+    /// Each kind has its own right, so one of them alone must not change the other advice.
+    @Test(arguments: [(true, true), (true, false), (false, true), (false, false)]) func theAdviceFollowsTheRights(_ update: Bool, _ delete: Bool) async throws {
+        let session = try await session(update: update, delete: delete)
+        let link = shown(), password = ShownSecret(Secret("made-up"), kind: .password(email: "kim@example.com"))
+        let renew = update ? "If you need a link later, renew the invite." : "If you need a link later, somebody who may change users has to renew the invite."
+        let again = delete ? "If it gets lost, delete the user and create them again."
+            : "If it gets lost, somebody who may delete users has to delete this one. After that you can create them again."
+        for (secret, advice) in [(link, renew), (password, again)] {
+            let wayBack = secret.kind.wayBack(in: session)
+            #expect(text(wayBack) == advice)
+            #expect(text(ShownSecret.Kind.once(wayBack: wayBack)).hasSuffix("\n\n" + advice))
+            #expect(text(try #require(secret.closeWarning(wayBack: wayBack) {}).consequence).hasSuffix("\n\n" + advice))
+        }
+    }
+
+    /// A token has none.
+    @Test func withoutAdviceThereIsNoEmptyParagraph() throws {
+        #expect(text(ShownSecret.Kind.once(wayBack: nil)).hasSuffix("when the app locks."))
+        #expect(text(try #require(shown().closeWarning {}).consequence).hasSuffix("cannot show it again."))
+    }
+
+    // MARK: The share sheet and the lock
+
+    /// iOS says "not completed" for a cancelled activity, too, and leaves the share sheet open.
+    @Test func aCancelledActivityDoesNotStopTheLock() async throws {
+        let state = Sharing(shown()), window = try show(SharingHost(state: state))
+        defer { window.isHidden = true }
+        let page = try #require(window.rootViewController), sheet = try await state.openSheet(on: page)
+        sheet.completionWithItemsHandler?(.mail, false, nil, nil)
+        #expect(!state.secret.wasTaken)
+        #expect(page.presentedViewController === sheet)
+        let composer = UIViewController()
+        await withCheckedContinuation { done in sheet.present(composer, animated: false) { done.resume() } }
+        state.lock()
+        await wait { page.presentedViewController == nil && composer.view.window == nil }
+        #expect(page.presentedViewController == nil)
+        #expect(composer.view.window == nil)
+    }
+
+    @Test func sharingWorksAgainAfterACancelledActivity() async throws {
+        let state = Sharing(shown()), window = try show(SharingHost(state: state))
+        defer { window.isHidden = true }
+        let page = try #require(window.rootViewController), first = try await state.openSheet(on: page)
+        first.completionWithItemsHandler?(.mail, false, nil, nil)
+        await withCheckedContinuation { done in first.dismiss(animated: false) { done.resume() } }
+        // Not a word from iOS about that, and still it neither comes back by itself nor stays away for good.
+        #expect(!state.isRequested)
+        try await Task.sleep(for: .milliseconds(200))
+        #expect(page.presentedViewController == nil)
+        let second = try await state.openSheet(on: page)
+        #expect(second !== first)
+        state.lock()
+        await wait { page.presentedViewController == nil }
+        #expect(page.presentedViewController == nil)
+    }
+
+    /// iOS takes a moment to bring the sheet in, and nobody presents it until then.
+    @Test func aLockBeforeTheSheetComesInClosesItToo() async throws {
+        let state = Sharing(shown()), window = try show(SharingHost(state: state))
+        defer { window.isHidden = true }
+        let page = try #require(window.rootViewController)
+        state.isRequested = true
+        await wait { !state.isRequested }
+        #expect(page.presentedViewController == nil, "looked too late, it is there already")
+        state.lock()
+        try await Task.sleep(for: .seconds(2))
+        #expect(page.presentedViewController == nil)
+    }
+
+    /// A lock does not wait for an animation.
+    @Test(arguments: [0, 100, 300], [false, true]) func aLockWhileSomethingIsComingInClosesIt(_ milliseconds: Int, _ isComposer: Bool) async throws {
+        let state = Sharing(shown()), window = try show(SharingHost(state: state))
+        defer { window.isHidden = true }
+        let page = try #require(window.rootViewController), composer = UIViewController()
+        let coming: UIViewController
+        if isComposer {
+            try await state.openSheet(on: page).present(composer, animated: true)
+            coming = composer
+        } else {
+            state.isRequested = true
+            await wait(atMost: .seconds(20)) { page.presentedViewController != nil }
+            coming = try #require(page.presentedViewController)
+        }
+        try await Task.sleep(for: .milliseconds(milliseconds))
+        #expect(coming.isBeingPresented, "looked too late, it is there already")
+        state.lock()
+        // Longer than the animation, so it also sees one that comes back.
+        try await Task.sleep(for: .seconds(2))
+        #expect(page.presentedViewController == nil)
+        #expect(coming.viewIfLoaded?.window == nil)
     }
 
     /// Mail or Messages lie on top of the share sheet, with the secret filled in. Some take its place instead.

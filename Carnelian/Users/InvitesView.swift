@@ -14,7 +14,7 @@ struct InvitesView: View {
     var body: some View {
         // In place of the list, because a sheet cannot open while the question is still on its way out.
         if let secret = model.secret {
-            SecretPage(secret: secret, mayDeleteUsers: session.allows(.delete, .users)) { model.forgetSecret() }
+            SecretPage(secret: secret, wayBack: secret.kind.wayBack(in: session)) { model.forgetSecret() }
         } else {
             NavigationStack {
                 content

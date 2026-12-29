@@ -79,8 +79,8 @@ import Observation
 
     func offers(_ action: Action, _ session: ServerSession) -> Bool {
         switch action {
-        case .renew: !isLocalLoginDisabled && session.allows(.update, .users)
-        case .delete: session.allows(.delete, .users)
+        case .renew: !isLocalLoginDisabled && session.renewsInvites
+        case .delete: session.deletesUsers
         }
     }
 
@@ -202,6 +202,12 @@ extension APIError {
     @MainActor var reasonForInvites: (text: LocalizedStringResource, quote: String?) {
         self == .unexpectedResponse ? (ErrorText(self).advice, nil) : UserFailure.reason(self)
     }
+}
+
+/// For the buttons and for advice alike, so nobody is told to do what they cannot.
+extension ServerSession {
+    var renewsInvites: Bool { allows(.update, .users) }
+    var deletesUsers: Bool { allows(.delete, .users) }
 }
 
 /// The sentences of the questions before a change to an invite.

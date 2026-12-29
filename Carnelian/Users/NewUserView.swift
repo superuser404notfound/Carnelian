@@ -22,7 +22,7 @@ struct NewUserView: View {
     var body: some View {
         switch model.ending {
         case .secret(let secret, let id)?:
-            SecretPage(secret: secret, mayDeleteUsers: mayDeleteUsers) { finish(id.flatMap(model.user)) }
+            SecretPage(secret: secret, wayBack: secret.kind.wayBack(in: session)) { finish(id.flatMap(model.user)) }
         case .created(let user)?:
             // Only for a moment.
             ProgressView().onAppear { finish(user) }
@@ -32,10 +32,8 @@ struct NewUserView: View {
         }
     }
 
-    private var mayDeleteUsers: Bool { session.allows(.delete, .users) }
-
     private func outcome(action: LocalizedStringResource, perform: @escaping () -> Void) -> some View {
-        model.outcome(mayDelete: mayDeleteUsers).map { Outcome(title: $0.title, text: $0.text, action: action, perform: perform, close: { finish(nil) }) }
+        model.outcome(in: session).map { Outcome(title: $0.title, text: $0.text, action: action, perform: perform, close: { finish(nil) }) }
     }
 
     private static let openUser = LocalizedStringResource("Open the user", comment: "Button that opens the page of a user. 'User' is a NetBird term.")

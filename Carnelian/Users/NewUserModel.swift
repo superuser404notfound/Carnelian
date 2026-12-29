@@ -317,22 +317,25 @@ final class InviteStore {
 
     // MARK: What is left to say
 
-    /// The page in place of the form, if there is no secret to show. `mayDelete` is about users, in the current session.
-    func outcome(mayDelete: Bool) -> (title: LocalizedStringResource, text: LocalizedStringResource)? {
+    /// The page in place of the form, if there is no secret to show. Its advice depends on what the user may do in the current session.
+    func outcome(in session: ServerSession) -> (title: LocalizedStringResource, text: LocalizedStringResource)? {
         switch ending {
         case .inviteWithoutLink(let email)?: (
             LocalizedStringResource("The link did not arrive", comment: "Title of a page. An invite was made, but its link is lost."),
-            LocalizedStringResource("There is an invite for \(email.withBreakPoints) on the server now, but Carnelian did not get its link and cannot fetch it later. Renew the invite to get a new link, or delete it.", comment: "On the page after a new invite whose link is lost. The placeholder is an email address.")
+            LocalizedStringResource(paragraphs: [
+                LocalizedStringResource("There is an invite for \(email.withBreakPoints) on the server now, but Carnelian did not get its link and cannot fetch it later.", comment: "On the page after a new invite whose link is lost. The placeholder is an email address. The text goes on with who can get a new link."),
+                Self.newLink(in: session),
+            ])
         )
         case .userWithoutPassword(let user)?: (
             LocalizedStringResource("The password did not arrive", comment: "Title of a page. A user was made, but their password is lost."),
-            mayDelete
+            session.deletesUsers
                 ? LocalizedStringResource("\(user.displayName.withBreakPoints) is on the server now, but Carnelian did not get the password and cannot fetch it later. Delete the user and create them again.", comment: "On the page after a new user whose password is lost. The placeholder is the name of the user.")
                 : LocalizedStringResource("\(user.displayName.withBreakPoints) is on the server now, but Carnelian did not get the password and cannot fetch it later. Somebody who may delete users has to delete them. After that you can create them again.", comment: "On the page after a new user whose password is or may be lost, if the user of the app may not delete users. The placeholder is the name of the new user.")
         )
         case .found(let user, true)?: (
             Self.maybeCreated,
-            mayDelete
+            session.deletesUsers
                 ? LocalizedStringResource("The server did not confirm the new user, but \(user.displayName.withBreakPoints) is in the list now. If the server made up a password, it is lost. Then delete the user and create them again.", comment: "On the page after a new user that the server did not confirm. The placeholder is the name of the user.")
                 : LocalizedStringResource("The server did not confirm the new user, but \(user.displayName.withBreakPoints) is in the list now. If the server made up a password, it is lost. Then somebody who may delete users has to delete them, and you can create them again.", comment: "On the page after a new user whose password is or may be lost, if the user of the app may not delete users. The placeholder is the name of the new user.")
         )
@@ -341,6 +344,14 @@ final class InviteStore {
             LocalizedStringResource("The server did not confirm the new user, but \(user.displayName.withBreakPoints) is in the list now.", comment: "On the page after a new user that the server did not confirm. The placeholder is the name of the user.")
         )
         case .secret?, .created?, nil: nil
+        }
+    }
+
+    private static func newLink(in session: ServerSession) -> LocalizedStringResource {
+        switch (session.renewsInvites, session.deletesUsers) {
+        case (true, true): LocalizedStringResource("Renew the invite to get a new link, or delete it.", comment: "On the page after a new invite whose link is lost.")
+        case (true, false): LocalizedStringResource("Renew the invite to get a new link.", comment: "On the page after a new invite whose link is lost, if the user of the app may not delete invites.")
+        case (false, _): LocalizedStringResource("Somebody who may change users has to renew the invite to get a new link.", comment: "On the page after a new invite whose link is lost, if the user of the app may not renew invites.")
         }
     }
 

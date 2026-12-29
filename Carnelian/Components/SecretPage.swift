@@ -44,9 +44,10 @@ import SwiftUI
     func shared(isCompleted: Bool) { if isCompleted { wasShared = true } }
 
     /// The question before the page closes. Nil if there is nothing to lose any more.
-    func closeWarning(mayDeleteUsers: Bool, close: @escaping () -> Void) -> ChangeWarning? {
+    /// `wayBack` is what to do about a lost one, if there is any advice.
+    func closeWarning(wayBack: LocalizedStringResource? = nil, close: @escaping () -> Void) -> ChangeWarning? {
         guard text != nil, !wasTaken else { return nil }
-        return ChangeWarning(title: kind.closeTitle, consequence: kind.closeText(wasCopied: copyEnds != nil, mayDeleteUsers: mayDeleteUsers), selfLockout: nil, actionTitle: Self.closeAction) { close() }
+        return ChangeWarning(title: kind.closeTitle, consequence: kind.closeText(wasCopied: copyEnds != nil, wayBack: wayBack), selfLockout: nil, actionTitle: Self.closeAction) { close() }
     }
 
     func shareWarning(share: @escaping () -> Void) -> ChangeWarning? {
@@ -88,20 +89,21 @@ extension ShownSecret.Kind {
         }
     }
 
-    /// What to do if it is lost.
-    private func wayBack(mayDeleteUsers: Bool) -> LocalizedStringResource {
+    /// What to do if it is lost, by what the user may do in the current session. For `SecretPage`.
+    func wayBack(in session: ServerSession) -> LocalizedStringResource {
         switch self {
-        case .inviteLink: LocalizedStringResource("If you need a link later, renew the invite.", comment: "On the page of an invite link that is shown only once, and in the question before it closes.")
-        case .password where mayDeleteUsers: LocalizedStringResource("If it gets lost, delete the user and create them again.", comment: "On the page of a password that is shown only once, and in the question before it closes.")
+        case .inviteLink where session.renewsInvites: LocalizedStringResource("If you need a link later, renew the invite.", comment: "On the page of an invite link that is shown only once, and in the question before it closes.")
+        case .inviteLink: LocalizedStringResource("If you need a link later, somebody who may change users has to renew the invite.", comment: "On the page of an invite link that is shown only once, and in the question before it closes, if the user of the app may not renew invites.")
+        case .password where session.deletesUsers: LocalizedStringResource("If it gets lost, delete the user and create them again.", comment: "On the page of a password that is shown only once, and in the question before it closes.")
         case .password: LocalizedStringResource("If it gets lost, somebody who may delete users has to delete this one. After that you can create them again.", comment: "On the page of a password that is shown only once, and in the question before it closes, if the user of the app may not delete users.")
         }
     }
 
-    func once(mayDeleteUsers: Bool) -> LocalizedStringResource {
+    static func once(wayBack: LocalizedStringResource?) -> LocalizedStringResource {
         LocalizedStringResource(paragraphs: [
             LocalizedStringResource("Carnelian shows this only once. It is gone when you close this page or when the app locks.", comment: "Notice below an invite link, a password or an access token."),
-            wayBack(mayDeleteUsers: mayDeleteUsers),
-        ])
+            wayBack,
+        ].compactMap(\.self))
     }
 
     var shareTitle: LocalizedStringResource {
@@ -126,34 +128,34 @@ extension ShownSecret.Kind {
     }
 
     /// `wasCopied` is about a copy that is gone from the clipboard by now.
-    func closeText(wasCopied: Bool, mayDeleteUsers: Bool) -> LocalizedStringResource {
+    func closeText(wasCopied: Bool, wayBack: LocalizedStringResource?) -> LocalizedStringResource {
         LocalizedStringResource(paragraphs: [
             wasCopied
                 ? LocalizedStringResource("The copy is no longer in the clipboard, and you have not shared it. Carnelian cannot show it again.", comment: "Question before the page with an invite link, a password or an access token closes. A copy leaves the clipboard after a minute.")
                 : LocalizedStringResource("You have neither copied nor shared it, and Carnelian cannot show it again.", comment: "Question before the page with an invite link, a password or an access token closes."),
-            wayBack(mayDeleteUsers: mayDeleteUsers),
-        ])
+            wayBack,
+        ].compactMap(\.self))
     }
 }
 
 /// Shows a secret once. Made for a sheet of its own or in place of the form that made the secret.
 struct SecretPage: View {
     let secret: ShownSecret
-    /// In the current session.
-    let mayDeleteUsers: Bool
+    /// What to do about a lost one, in the words of the current session. Nil if there is nothing special to say.
+    let wayBack: LocalizedStringResource?
     let done: () -> Void
     @State private var warning: ChangeWarning?
     /// What the answered question asked for. It happens once the question is off the screen, it would be left without its page.
     @State private var next: Next?
-    @State private var isSharing = false
+    @State private var wantsToShare = false
     /// Follows the secret, which does not say by itself when the minute is over.
     @State private var isCopied = false
 
     private enum Next { case close, share }
 
-    init(secret: ShownSecret, mayDeleteUsers: Bool, done: @escaping () -> Void) {
+    init(secret: ShownSecret, wayBack: LocalizedStringResource? = nil, done: @escaping () -> Void) {
         self.secret = secret
-        self.mayDeleteUsers = mayDeleteUsers
+        self.wayBack = wayBack
         self.done = done
     }
 
@@ -188,7 +190,7 @@ struct SecretPage: View {
             self.next = nil
             switch next {
             case .close: done()
-            case .share: isSharing = true
+            case .share: wantsToShare = true
             }
         }
     }
@@ -211,15 +213,15 @@ struct SecretPage: View {
         PlainButton(LocalizedStringResource("Share…", comment: "Button that asks before it opens the share sheet for an invite link, a password or an access token.")) {
             warning = secret.shareWarning { next = .share }
         }
-        .background { ShareSheet(secret: secret, isPresented: $isSharing) }
+        .background { ShareSheet(secret: secret, isRequested: $wantsToShare) }
         if isCopied { StatusLabel(Self.copied, symbol: "checkmark", tone: .positive) }
         Text("A copy stays on this device and leaves the clipboard after a minute.", comment: "Below the button 'Copy' on the page with an invite link, a password or an access token.")
             .foregroundStyle(Theme.secondaryInk)
-        Notice { Text(plain: secret.kind.once(mayDeleteUsers: mayDeleteUsers)) }
+        Notice { Text(plain: ShownSecret.Kind.once(wayBack: wayBack)) }
     }
 
     private func close() {
-        if let question = secret.closeWarning(mayDeleteUsers: mayDeleteUsers, close: { next = .close }) { warning = question } else { done() }
+        if let question = secret.closeWarning(wayBack: wayBack, close: { next = .close }) { warning = question } else { done() }
     }
 }
 
@@ -228,24 +230,33 @@ struct SecretPage: View {
 /// points to the view this is the background of.
 struct ShareSheet: UIViewControllerRepresentable {
     let secret: ShownSecret
-    @Binding var isPresented: Bool
+    /// Only the wish. It is false again as soon as the sheet comes in, so nothing depends on hearing when it has gone: iOS
+    /// says nothing when somebody cancels in Reminders, and may say "not completed" while the sheet is still open.
+    @Binding var isRequested: Bool
 
     final class Coordinator {
-        /// While the share sheet or what it opened is on screen.
+        private weak var sheet: UIViewController?
+        /// Below the share sheet and what it opened, once the sheet is there. An activity may take the sheet away and come in
+        /// its place, so this stays, and `close()` looks for itself.
         private weak var presenter: UIViewController?
+        private(set) var isClosed = false
 
         func present(_ sheet: UIViewController, from controller: UIViewController) {
-            controller.present(sheet, animated: true)
-            presenter = sheet.presentingViewController
+            self.sheet = sheet
+            // iOS brings the share sheet in a little later, nobody presents it until then.
+            controller.present(sheet, animated: true) { [weak sheet] in
+                self.presenter = sheet?.presentingViewController ?? self.presenter
+                // Locked in between.
+                if self.isClosed { self.close() }
+            }
         }
-
-        func didFinish() { presenter = nil }
 
         /// From below, so everything goes. The share sheet itself would only close what lies on top of it, like a mail with
         /// the secret in it, and stay.
         func close() {
-            if let presenter, presenter.presentedViewController != nil { presenter.dismiss(animated: false) }
-            presenter = nil
+            isClosed = true
+            guard let presenter = sheet?.presentingViewController ?? presenter, presenter.presentedViewController != nil else { return }
+            presenter.dismiss(animated: false)
         }
     }
 
@@ -258,16 +269,17 @@ struct ShareSheet: UIViewControllerRepresentable {
     }
 
     func updateUIViewController(_ controller: UIViewController, context: Context) {
-        guard isPresented, controller.presentedViewController == nil else { return }
-        let sheet = UIActivityViewController(activityItems: [SharedSecret(secret)], applicationActivities: nil)
-        sheet.excludedActivityTypes = [.copyToPasteboard]
-        sheet.completionWithItemsHandler = { [secret, $isPresented, coordinator = context.coordinator] _, isCompleted, _, _ in
-            coordinator.didFinish()
-            secret.shared(isCompleted: isCompleted)
-            $isPresented.wrappedValue = false
+        guard isRequested, controller.presentedViewController == nil else { return }
+        // The wish must not change during the update.
+        Task { [secret, $isRequested, coordinator = context.coordinator] in
+            guard $isRequested.wrappedValue, !coordinator.isClosed else { return }
+            $isRequested.wrappedValue = false
+            let sheet = UIActivityViewController(activityItems: [SharedSecret(secret)], applicationActivities: nil)
+            sheet.excludedActivityTypes = [.copyToPasteboard]
+            sheet.completionWithItemsHandler = { _, isCompleted, _, _ in secret.shared(isCompleted: isCompleted) }
+            sheet.popoverPresentationController?.sourceView = controller.view
+            coordinator.present(sheet, from: controller)
         }
-        sheet.popoverPresentationController?.sourceView = controller.view
-        context.coordinator.present(sheet, from: controller)
     }
 }
 

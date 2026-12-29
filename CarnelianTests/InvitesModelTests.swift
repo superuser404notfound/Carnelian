@@ -144,6 +144,17 @@ struct InvitesModelTests {
         #expect(model.offers(.delete, scene.session))
     }
 
+    /// Whoever sees the button gets the advice, and nobody else.
+    @Test(arguments: [(true, false), (false, true)]) func theAdviceFollowsTheButtons(_ update: Bool, _ delete: Bool) async throws {
+        let (_, model) = try await scene()
+        let session = try await session(update: update, delete: delete)
+        let link = ShownSecret.Kind.inviteLink(email: "kim@new.example", expiresAt: nil), password = ShownSecret.Kind.password(email: "kim@new.example")
+        #expect(model.offers(.renew, session) == update)
+        #expect(text(link.wayBack(in: session)).contains("somebody who may change users") == !update)
+        #expect(model.offers(.delete, session) == delete)
+        #expect(text(password.wayBack(in: session)).contains("somebody who may delete users") == !delete)
+    }
+
     /// "Done" brings the list back, and a question that still runs would come back with it.
     @Test func theQuestionEndsWithTheNewLink() async throws {
         let (scene, model) = try await scene()

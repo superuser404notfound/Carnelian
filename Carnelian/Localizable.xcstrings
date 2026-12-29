@@ -930,6 +930,9 @@
     "If you need a link later, renew the invite." : {
       "comment" : "On the page of an invite link that is shown only once, and in the question before it closes."
     },
+    "If you need a link later, somebody who may change users has to renew the invite." : {
+      "comment" : "On the page of an invite link that is shown only once, and in the question before it closes, if the user of the app may not renew invites."
+    },
     "If you remove it from all devices, your other devices forget it too. The access tokens of your other devices stay valid on the server." : {
       "comment" : "In the question before removing a server, while the list syncs through iCloud."
     },
@@ -1379,6 +1382,12 @@
     "Renew the invite for %@?" : {
       "comment" : "Title of a question. The placeholder is the name of a person."
     },
+    "Renew the invite to get a new link, or delete it." : {
+      "comment" : "On the page after a new invite whose link is lost."
+    },
+    "Renew the invite to get a new link." : {
+      "comment" : "On the page after a new invite whose link is lost, if the user of the app may not delete invites."
+    },
     "Renewing was interrupted" : {
       "comment" : "Title of a note after unlocking the app. It is not known whether an invite was renewed."
     },
@@ -1554,6 +1563,9 @@
     },
     "Somebody has this email address already" : {
       "comment" : "Title of a notice in the form for a new user. The server did not confirm the user, and somebody else in the list has the address."
+    },
+    "Somebody who may change users has to renew the invite to get a new link." : {
+      "comment" : "On the page after a new invite whose link is lost, if the user of the app may not renew invites."
     },
     "Someone deleted it, or your NetBird user may not see it any more." : {
       "comment" : "In place of the page of a peer or a group."
@@ -2002,8 +2014,8 @@
     "There are no service users in this network yet." : {
       "comment" : "In place of the list of service users. They are for programs, not for people."
     },
-    "There is an invite for %@ on the server now, but Carnelian did not get its link and cannot fetch it later. Renew the invite to get a new link, or delete it." : {
-      "comment" : "On the page after a new invite whose link is lost. The placeholder is an email address."
+    "There is an invite for %@ on the server now, but Carnelian did not get its link and cannot fetch it later." : {
+      "comment" : "On the page after a new invite whose link is lost. The placeholder is an email address. The text goes on with who can get a new link."
     },
     "There is no group to choose." : {
       "comment" : "In the form for a user, in place of the groups. The group All cannot be chosen there."

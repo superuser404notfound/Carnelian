@@ -318,9 +318,24 @@ struct NewUserModelTests {
         scene.show(meText, newUserText(password: nil))
         await form.save()
         #expect(scene.writes == [createUser])
-        let words = try #require(form.outcome(mayDelete: true))
+        let mayNot = try await session(update: true, delete: false)
+        let words = try #require(form.outcome(in: scene.session))
         #expect(text(words.text).hasSuffix("If the server made up a password, it is lost. Then delete the user and create them again."))
-        #expect(text(try #require(form.outcome(mayDelete: false)).text).hasSuffix("If the server made up a password, it is lost. Then somebody who may delete users has to delete them, and you can create them again."))
+        #expect(text(try #require(form.outcome(in: mayNot)).text).hasSuffix("If the server made up a password, it is lost. Then somebody who may delete users has to delete them, and you can create them again."))
+    }
+
+    @Test(arguments: [
+        (true, true, "Renew the invite to get a new link, or delete it."), (true, false, "Renew the invite to get a new link."),
+        (false, true, "Somebody who may change users has to renew the invite to get a new link."),
+        (false, false, "Somebody who may change users has to renew the invite to get a new link."),
+    ]) func theAdviceForALostLinkFollowsTheRights(_ update: Bool, _ delete: Bool, _ advice: String) async throws {
+        let scene = try await scene()
+        scene.server.answer(createInvite, 200, inviteText())
+        scene.server.answer("GET /api/users/invites", 200, "[\(inviteText())]", onceSent: createInvite)
+        let (form, _) = try await form(scene)
+        await form.save()
+        let words = try #require(form.outcome(in: try await session(update: update, delete: delete)))
+        #expect(text(words.text) == "There is an invite for kim@new.example on the server now, but Carnelian did not get its link and cannot fetch it later.\n\n" + advice)
     }
 
     @Test func whoMayNotDeleteIsNotToldTo() async throws {
@@ -329,8 +344,9 @@ struct NewUserModelTests {
         let (form, _) = try await form(scene)
         form.way = .password
         await form.save()
-        #expect(text(try #require(form.outcome(mayDelete: true)).text).hasSuffix("Delete the user and create them again."))
-        #expect(text(try #require(form.outcome(mayDelete: false)).text).hasSuffix("Somebody who may delete users has to delete them. After that you can create them again."))
+        let mayNot = try await session(update: true, delete: false)
+        #expect(text(try #require(form.outcome(in: scene.session)).text).hasSuffix("Delete the user and create them again."))
+        #expect(text(try #require(form.outcome(in: mayNot)).text).hasSuffix("Somebody who may delete users has to delete them. After that you can create them again."))
     }
 
     /// The choice on screen can be another one by now.
