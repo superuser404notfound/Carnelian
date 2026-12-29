@@ -223,6 +223,21 @@ struct GroupPageTests {
         #expect(page.use?.isUsed == true)
     }
 
+    /// Pulled down at the same time. The list is as new as it can be.
+    @Test func anOvertakenLoadIsNoFailedOne() async throws {
+        let scene = try await GroupScene()
+        let page = scene.page("g-lab")
+        let gate = Gate()
+        gate.close()
+        scene.server.hold("GET /api/groups", at: gate)
+        let question = Task { await page.deleteWarning() }
+        await gate.waitForArrival()
+        scene.server.hold("GET /api/groups", at: Gate())
+        await scene.groups.load()
+        gate.open()
+        #expect(try !text(#require(await question.value).consequence).contains("old"))
+    }
+
     /// Even if the list cannot be loaded afterwards.
     @Test func aDeletedGroupLeavesTheList() async throws {
         let scene = try await GroupScene()

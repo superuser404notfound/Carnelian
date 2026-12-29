@@ -16,6 +16,10 @@ import Observation
     @ObservationIgnored private let reads: SessionReads
     @ObservationIgnored private let isAllowed: Bool
     @ObservationIgnored private var attempt = 0
+    /// Whether the latest load brought a list.
+    @ObservationIgnored private var hasLoaded = false
+    /// Loads that a later one overtook. They wait for its result.
+    @ObservationIgnored private var overtaken: [CheckedContinuation<Bool, Never>] = []
     /// Deleted here. An answer from before may still have them.
     @ObservationIgnored private var forgotten: Set<Model.ID> = []
 
@@ -27,24 +31,32 @@ import Observation
     }
 
     /// Always asks the server again, if the user may see the area. If two loads overlap, the later one counts, and none
-    /// goes on after the session. True if this very load brought a new list.
+    /// goes on after the session. True if the server answered with a list since the call.
     @discardableResult func load() async -> Bool {
         guard isAllowed else { return false }
         attempt += 1
         let mine = attempt
         isLoading = true
         let answer = await reads.run(read)
-        guard mine == attempt else { return false }
+        guard mine == attempt else {
+            guard isLoading else { return hasLoaded }
+            return await withCheckedContinuation { overtaken.append($0) }
+        }
         isLoading = false
+        hasLoaded = false
+        defer {
+            overtaken.forEach { $0.resume(returning: hasLoaded) }
+            overtaken = []
+        }
         switch answer {
         case .success(let new):
             (list, problem) = (new.without(forgotten), nil)
             version += 1
-            return true
+            hasLoaded = true
         case .failure(let error): problem = error
         case nil: break
         }
-        return false
+        return hasLoaded
     }
 
     /// After the server confirmed a new entry, so it shows even if the next load fails.

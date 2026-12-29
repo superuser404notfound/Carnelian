@@ -22,7 +22,8 @@ import Observation
     var name: String
     var memberIDs: Set<Peer.ID>
 
-    /// The name that somebody else gave the group meanwhile. Nothing was saved, and the user picks one.
+    /// The name that somebody else gave the group meanwhile. This attempt sent nothing, and the user picks one. What an
+    /// earlier one saved, `saved` says.
     private(set) var otherName: String?
     /// Nil until the user has picked.
     var keepsOwnName: Bool?
@@ -194,11 +195,12 @@ import Observation
         isSaving = true
         defer { isSaving = false }
         problem = nil
+        let mayPageBeOld = saved == .unknown || !isReloaded
         await changes.run(.group, isShown: isShown) { deadline in
             let repository = repository.limited(by: deadline)
             if let original { await send(original, with: repository) } else { await create(with: repository) }
-            // The page behind the form has not seen yet what was found.
-            if report == nil, saved == .some, !isReloaded { isReloaded = await reload() != nil }
+            // The page behind the form has not seen yet what an earlier attempt did, even if nothing is left of it.
+            if report == nil, mayPageBeOld, !isReloaded { isReloaded = await reload() != nil }
             return report?.isEmpty == true
         }
         guard report == nil else { return }
@@ -343,7 +345,8 @@ import Observation
     var closingReport: GroupSaveReport? {
         if let report { return report }
         return switch saved {
-        case .nothing, .notThere: nil
+        // Not worth a notice: the page says itself that the latest load failed. But no new form may open with old values.
+        case .nothing, .notThere: isReloaded ? nil : GroupSaveReport(isReloaded: false)
         case .some: GroupSaveReport(isReloaded: isReloaded, isSavedInPart: true)
         case .unknown: GroupSaveReport(isReloaded: isNew ? false : isReloaded, isUnknown: true, newName: isNew ? sent.name : nil)
         }

@@ -137,8 +137,40 @@ struct RecordStoreTests {
         await store.load()
         #expect(store.list?.items.isEmpty == true)
         gate.open()
-        _ = await first.value
+        // The later one asked after it, so the list is new enough for the first caller, too.
+        #expect(await first.value)
         #expect(store.list?.items.isEmpty == true)
+    }
+
+    /// The first answer comes back while the later one is still on its way.
+    @Test(arguments: [true, false]) func anOvertakenLoadWaitsForTheLaterOne(_ arrives: Bool) async throws {
+        let (store, server) = try await store()
+        let (one, two) = (Gate(), Gate())
+        one.close()
+        two.close()
+        server.answer("GET /api/peers", arrives ? 200 : 500, "[]")
+        server.hold("GET /api/peers", at: one)
+        let first = Task { await store.load() }
+        await one.waitForArrival()
+        server.hold("GET /api/peers", at: two)
+        let second = Task { await store.load() }
+        await two.waitForArrival()
+        one.open()
+        try await Task.sleep(for: .milliseconds(50))
+        #expect(store.isLoading)
+        two.open()
+        #expect(await first.value == arrives)
+        #expect(await second.value == arrives)
+        #expect((store.list != nil) == arrives)
+        // And one that comes back after everything is over.
+        one.close()
+        server.hold("GET /api/peers", at: one)
+        let late = Task { await store.load() }
+        await one.waitForArrival(2)
+        server.hold("GET /api/peers", at: Gate())
+        await store.load()
+        one.open()
+        #expect(await late.value == arrives)
     }
 
     /// A list that was asked for before the deletion still has the entry.

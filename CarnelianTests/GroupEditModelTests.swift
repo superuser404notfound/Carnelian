@@ -259,6 +259,41 @@ struct GroupEditTests {
         #expect(page.group?.name == (isListBack ? "cellar" : "servers"))
     }
 
+    /// The first name was saved and taken back without a clear answer, and the third attempt is never sent.
+    @Test(arguments: [true, false]) func aNameThatWasTakenBackDoesNotStayOnThePage(_ isListBack: Bool) async throws {
+        let scene = try await GroupScene()
+        let (form, page) = try await scene.form()
+        scene.server.answer(put, 500)
+        scene.show(groupText("cellar", ["p1"], id: "g-servers"))
+        form.name = "cellar"
+        form.memberIDs = ["p1", "p2"]
+        await form.save()
+        #expect(form.saved == .some)
+        #expect(page.group?.name == "cellar")
+
+        scene.server.answer("GET /api/groups", 500)
+        form.name = "servers"
+        form.memberIDs = ["p1"]
+        await form.save()
+        #expect(form.saved == .unknown)
+
+        scene.show(groupText("servers", ["p1"]))
+        if !isListBack { scene.server.answer("GET /api/groups", 500) }
+        scene.server.fail(put, URLError(.cannotConnectToHost))
+        form.name = "attic"
+        await form.save()
+        #expect(form.saved == .nothing)
+        #expect(form.problem == .unreachable)
+        #expect(page.group?.name == (isListBack ? "servers" : "cellar"))
+        page.finishEditing()
+        #expect(page.report == nil || !isListBack)
+        guard !isListBack else { return }
+        // "Groups not loaded" says that the name may be old, and no form opens with it.
+        #expect(scene.groups.problem != nil)
+        await page.edit()
+        #expect(page.editing == nil)
+    }
+
     @Test func aConflictStillSaysWhatWasSaved() async throws {
         let scene = try await GroupScene()
         let (form, page) = try await scene.form()
