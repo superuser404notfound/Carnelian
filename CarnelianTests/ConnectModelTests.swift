@@ -387,6 +387,32 @@ struct ConnectCertificateTests {
         #expect(!model.isPinned)
     }
 
+    @Test func aPastedTokenOffersToClearTheClipboard() async throws {
+        let scene = try ConnectScene()
+        let model = await scene.connectToTokenStep()
+        model.tokenText = "nbp_pasted"
+        #expect(model.clipboard == .untouched)
+        await model.signInWithToken()
+        #expect(model.step == .done)
+        #expect(model.clipboard == .mayHaveToken)
+        #expect(scene.clipboardClears == 0)
+        model.clearClipboard()
+        #expect(model.clipboard == .cleared)
+        #expect(scene.clipboardClears == 1)
+        model.clearClipboard()
+        #expect(scene.clipboardClears == 1)
+    }
+
+    /// Nobody pasted anything then.
+    @Test func aBrowserLoginSaysNothingAboutTheClipboard() async throws {
+        let scene = try ConnectScene()
+        scene.server.offerBrowserLogin(at: scene.address.origin)
+        let model = await scene.connectToBrowserStep()
+        await model.signInWithBrowser()
+        #expect(model.step == .done)
+        #expect(model.clipboard == .untouched)
+    }
+
     /// Confirmed a moment ago, then replaced by one that iOS trusts. A pin for that one would ask again at each renewal.
     @Test func aTrustedReplacementInTheFlowIsNotPinned() async throws {
         let scene = try ConnectScene()

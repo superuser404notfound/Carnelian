@@ -6,6 +6,7 @@ import NetBirdKit
 final class SessionReads {
     private(set) var isOver = false
     private var tasks: [UUID: () -> Void] = [:]
+    private let watchers = NSHashTable<AnyObject>.weakObjects()
 
     /// Nil if the session has ended. The caller's own cancellation does not count: SwiftUI cancels a pull when the
     /// view is drawn anew, which would look like a lost connection.
@@ -29,8 +30,16 @@ final class SessionReads {
         return isOver ? nil : answer
     }
 
+    /// Tells the observer when the session ends, by a lock or in any other way, before `end()` returns. At once if it has
+    /// ended already.
+    func watch(_ observer: any LockObserving) {
+        guard !isOver else { return observer.appDidLock() }
+        watchers.add(observer)
+    }
+
     func end() {
         isOver = true
+        for case let observer as any LockObserving in watchers.allObjects { observer.appDidLock() }
         tasks.values.forEach { $0() }
         tasks = [:]
     }

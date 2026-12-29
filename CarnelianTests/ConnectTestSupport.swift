@@ -303,6 +303,7 @@ final class ConnectScene {
     var lockLimit = Duration.seconds(300)
     private(set) var certificateLooks = 0
     let certificateGate = Gate()
+    private(set) var clipboardClears = 0
 
     init(_ address: String = "nas.local", servers: [ServerRecord] = [], signedOut: [ServerRecord] = []) throws {
         self.address = try ServerAddress(parsing: address)
@@ -328,7 +329,8 @@ final class ConnectScene {
             ports: ports,
             loginTimeout: timeout,
             lockLimit: lockLimit,
-            expiry: expiry
+            expiry: expiry,
+            clearClipboard: { [unowned self] in clipboardClears += 1 }
         )
     }
 

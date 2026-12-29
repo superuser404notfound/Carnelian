@@ -57,6 +57,32 @@ struct PrivacyShieldTests {
         #expect(cover.rootViewController?.view.accessibilityViewIsModal == true)
     }
 
+    /// A secret page is a sheet, and the share sheet lies on top of it. UIKit puts both into the window they come from.
+    @Test func coversSheetsAndTheShareSheet() async throws {
+        await app.model.unlock()
+        let cover = try connect()
+        post(UIScene.didActivateNotification)
+        let content = UIWindow(windowScene: scene)
+        let root = UIViewController()
+        content.rootViewController = root
+        content.isHidden = false
+        let page = UIViewController()
+        root.present(page, animated: false)
+        let sheet = UIActivityViewController(activityItems: ["made up"], applicationActivities: nil)
+        sheet.popoverPresentationController?.sourceView = page.view
+        page.present(sheet, animated: false)
+        await wait { sheet.view.window != nil }
+
+        post(UIScene.willDeactivateNotification)
+        #expect(!cover.isHidden)
+        for view in [page.view, sheet.view] {
+            #expect(try #require(view?.window).windowLevel < cover.windowLevel)
+            #expect(view?.window?.windowScene === cover.windowScene)
+        }
+        content.isHidden = true
+        root.dismiss(animated: false)
+    }
+
     /// iOS draws the keyboard above every window, with suggestions for what was typed. It belongs to the key window and
     /// its first responder, so these two decide.
     @Test func takesTheKeyboardAwayAndGivesItBack() async throws {

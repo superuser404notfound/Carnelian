@@ -132,8 +132,9 @@ private struct DismissalObserver: UIViewControllerRepresentable {
 
 extension View {
     /// A sheet, not an alert, because the consequences do not fit into an alert at large text sizes.
-    func confirmChange(item: Binding<ChangeWarning?>) -> some View {
-        sheet(item: item.dismissingChanges) { warning in
+    /// `onDismiss` comes once the question is off the screen, so something else can be shown then.
+    func confirmChange(item: Binding<ChangeWarning?>, onDismiss: @escaping () -> Void = {}) -> some View {
+        sheet(item: item.dismissingChanges, onDismiss: onDismiss) { warning in
             ConfirmChangeSheet(sheet: ChangeSheet(warning: warning, item: item))
         }
     }

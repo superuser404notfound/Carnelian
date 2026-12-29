@@ -343,6 +343,7 @@ struct ConnectView: View {
                 Text(Self.oldTokenNotice)
             }
         }
+        clipboard
         switch model.reminder {
         case .offered:
             Text("Carnelian can remind you before that. For this, iOS asks whether the app may send notifications.", comment: "Text above the button 'Remind me'. 'Before that' refers to the expiry date above.")
@@ -358,6 +359,24 @@ struct ConnectView: View {
             doneButton
         }
     }
+
+    @ViewBuilder private var clipboard: some View {
+        switch model.clipboard {
+        case .untouched: EmptyView()
+        case .mayHaveToken:
+            Notice {
+                Text("If you copied the token, it may still be in the clipboard, where other apps can get at it.", comment: "Notice after signing in with an access token that the user entered. The app does not look into the clipboard. A button to clear it follows.")
+            }
+            PlainButton(LocalizedStringResource("Clear the clipboard", comment: "Button that empties the clipboard of the device, whatever is in it.")) {
+                model.clearClipboard()
+                announce([Self.clipboardCleared])
+            }
+        case .cleared:
+            StatusLabel(Self.clipboardCleared, symbol: "checkmark", tone: .positive)
+        }
+    }
+
+    private static let clipboardCleared = LocalizedStringResource("The clipboard is empty now.", comment: "After the user cleared the clipboard with the button above.")
 
     private var doneButton: some View {
         WorkButton(LocalizedStringResource("Done", comment: "Button that closes a page.")) { dismiss() }
@@ -404,7 +423,7 @@ private struct ExpiryStep: View {
             .font(.body.weight(.medium))
         Group {
             if let end = token.expiresAt {
-                Text(plain: LocalizedStringResource("Expires on \(end.formatted(date: .abbreviated, time: .omitted))", comment: "Below the name of an access token. The placeholder is a date."))
+                Text(plain: LocalizedStringResource("Expires on \(end.formatted(date: .abbreviated, time: .omitted))", comment: "Below the name of an access token, and on an invite. The placeholder is a date."))
             }
             if let used = token.lastUsed {
                 Text(plain: LocalizedStringResource("Last used on \(used.formatted(date: .abbreviated, time: .shortened))", comment: "Below the name of an access token. The placeholder is a date with the time."))

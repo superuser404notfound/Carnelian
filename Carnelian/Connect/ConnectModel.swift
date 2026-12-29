@@ -18,6 +18,7 @@ struct ConnectTools {
     /// How long a browser login may wait in memory while the app is locked.
     var lockLimit = Duration.seconds(300)
     var expiry = TokenExpiry()
+    var clearClipboard: () -> Void = { SecretClipboard.clear() }
 
     /// Whether iOS accepts the server's certificate by itself. Sends no login. Without an answer it does not.
     func isTrusted(_ address: ServerAddress) async -> Bool {
@@ -80,6 +81,11 @@ struct ConnectTools {
         case none, offered, scheduled, refused
     }
 
+    /// Whether the token the user entered may still be in there. The app does not look.
+    enum Clipboard {
+        case untouched, mayHaveToken, cleared
+    }
+
     private(set) var step = Step.address
     private(set) var problem: Problem?
     private(set) var isWorking = false
@@ -89,6 +95,7 @@ struct ConnectTools {
     private(set) var expiresAt: Date?
     /// The token of the login before was made by the app and could not be deleted.
     private(set) var oldTokenMayRemain = false
+    private(set) var clipboard = Clipboard.untouched
 
     var addressText = ""
     /// Dropped when the step is left and when the app locks.
@@ -464,6 +471,7 @@ struct ConnectTools {
         }
 
         expiresAt = login.expiresAt
+        clipboard = issuer == nil ? .mayHaveToken : .untouched
         // Only once the new login is safe.
         func cleanUp() async {
             guard isOldUnreadable || (old?.tokenID != nil && old?.secret != login.secret) else { return }
@@ -576,6 +584,14 @@ struct ConnectTools {
     func remind() async {
         guard step == .done, let address, let expiresAt, reminder == .offered else { return }
         reminder = await tools.expiry.schedule(for: address, on: expiresAt) ? .scheduled : .refused
+    }
+
+    // MARK: Clipboard
+
+    func clearClipboard() {
+        guard clipboard == .mayHaveToken else { return }
+        tools.clearClipboard()
+        clipboard = .cleared
     }
 
     // MARK: Moving on

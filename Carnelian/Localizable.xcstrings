@@ -273,6 +273,9 @@
     "A change was interrupted" : {
       "comment" : "Title of a note after unlocking the app. A change to a peer did not go through to its end."
     },
+    "A copy stays on this device and leaves the clipboard after a minute." : {
+      "comment" : "Below the button 'Copy' on the page with an invite link, a password or an access token."
+    },
     "A group needs a name." : {
       "comment" : "Below the empty name field of a group."
     },
@@ -622,6 +625,9 @@
     "Carnelian sends a change only within 45 seconds after you confirm it. The time was over, so it sent nothing more." : {
       "comment" : "Error advice after a change took too long, for example because the app was in the background."
     },
+    "Carnelian shows this only once. It is gone when you close this page or when the app locks." : {
+      "comment" : "Notice below an invite link, a password or an access token."
+    },
     "Carnelian then changes nothing in this network, it only shows it. This counts for this device. Signing in, signing out and removing the server can still create or delete the app’s own access token." : {
       "comment" : "Note below the switch for read-only mode."
     },
@@ -630,6 +636,9 @@
     },
     "Carnelian then sends your login to whoever has this certificate, and no longer accepts the old one. If you did not replace it yourself, someone may be trying to read the connection." : {
       "comment" : "Text of the question before a confirmed certificate is replaced."
+    },
+    "Carnelian was locked, so this is gone." : {
+      "comment" : "In place of an invite link, a password or an access token."
     },
     "Certificate" : {
       "comment" : "Heading above the row that leads to a server's confirmed TLS certificate."
@@ -664,8 +673,20 @@
     "Choose which value to keep, then save again." : {
       "comment" : "Text of a notice. Two people edited the same peer, user or group."
     },
+    "Clear the clipboard" : {
+      "comment" : "Button that empties the clipboard of the device, whatever is in it."
+    },
     "Clear the search" : {
       "comment" : "VoiceOver label of the button that empties a search field."
+    },
+    "Close anyway" : {
+      "comment" : "Button that closes a page with a secret that was neither copied nor shared."
+    },
+    "Close without the link?" : {
+      "comment" : "Title of the question before the page with an invite link closes."
+    },
+    "Close without the password?" : {
+      "comment" : "Title of the question before the page with a password closes."
     },
     "Confirmed fingerprint" : {
       "comment" : "Heading above the SHA-256 fingerprint of the certificate the user accepted earlier."
@@ -681,6 +702,12 @@
     },
     "Continue" : {
       "comment" : "Button to the next step while connecting to a server."
+    },
+    "Copied" : {
+      "comment" : "Below the button 'Copy', after a secret was copied."
+    },
+    "Copy" : {
+      "comment" : "Button that copies an invite link, a password or an access token."
     },
     "Copy the token right away, the dashboard shows it only once. Then bring it to this device, for example with your password manager, and paste it here." : {
       "comment" : "Step 4 of creating an access token on another device."
@@ -764,7 +791,7 @@
       "comment" : "Choice in the filter that shows the users with any role."
     },
     "Expires on %@" : {
-      "comment" : "Below the name of an access token. The placeholder is a date."
+      "comment" : "Below the name of an access token, and on an invite. The placeholder is a date."
     },
     "Extra DNS labels" : {
       "comment" : "Label of additional DNS names of a peer, as in the NetBird dashboard."
@@ -802,11 +829,20 @@
     "I replaced the certificate" : {
       "comment" : "Button below a certificate warning. Leads to a page that compares both certificates and asks."
     },
+    "If it gets lost, delete the user and create them again." : {
+      "comment" : "On the page of a password that is shown only once, and in the question before it closes."
+    },
     "If something still uses the group, for example a route, the server refuses and keeps it." : {
       "comment" : "In the question before a group is deleted."
     },
     "If their login still works, they may come back as a new user." : {
       "comment" : "In the question before a user is deleted."
+    },
+    "If you copied the token, it may still be in the clipboard, where other apps can get at it." : {
+      "comment" : "Notice after signing in with an access token that the user entered. The app does not look into the clipboard. A button to clear it follows."
+    },
+    "If you need a link later, renew the invite." : {
+      "comment" : "On the page of an invite link that is shown only once, and in the question before it closes."
     },
     "If you remove it from all devices, your other devices forget it too. The access tokens of your other devices stay valid on the server." : {
       "comment" : "In the question before removing a server, while the list syncs through iCloud."
@@ -819,6 +855,9 @@
     },
     "Invitation sent again" : {
       "comment" : "Title of a notice on the page of an invited user."
+    },
+    "Invite link" : {
+      "comment" : "A link with which somebody sets their password and becomes a user. Title of the page that shows it once, and the choice in the form for a new user."
     },
     "Invited" : {
       "comment" : "State of a user who has not signed in yet, and the filter for it."
@@ -904,6 +943,9 @@
     "It was removed or has another address now, so nothing was saved. The token named “%@” is still on the server. Delete it in the NetBird dashboard." : {
       "comment" : "Error advice below 'This server is no longer in your list'. The placeholder is the name of an access token."
     },
+    "It works once, until %@." : {
+      "comment" : "Above a new invite link. The placeholder is a date with the time."
+    },
     "Its login can expire now. If the last sign-in is too long ago, the peer may go offline soon and stay offline until someone signs in on it." : {
       "comment" : "In the question before a peer is saved. 'Login expires' was switched on."
     },
@@ -969,6 +1011,9 @@
     },
     "New group" : {
       "comment" : "Title of the form for a new group, and the button that opens it. 'Group' is a NetBird term."
+    },
+    "New password" : {
+      "comment" : "Title of the page that shows the password of a new user once."
     },
     "New peers of this user join these groups by themselves." : {
       "comment" : "Note below the auto-assigned groups in the form for a user."
@@ -1265,6 +1310,9 @@
     "Send the certificate to this device, for example with AirDrop, and open it. If you have your own certificate authority, take its certificate." : {
       "comment" : "Step 1 of installing a certificate."
     },
+    "Send this link to %@. They choose their password there and then are a user of this network." : {
+      "comment" : "Above a new invite link. The placeholder is an email address."
+    },
     "Serial number" : {
       "comment" : "Label of the serial number of a device."
     },
@@ -1300,6 +1348,18 @@
     },
     "SHA-256 fingerprint" : {
       "comment" : "Heading above a certificate's fingerprint."
+    },
+    "Share" : {
+      "comment" : "Button that opens the share sheet for an invite link or a password."
+    },
+    "Share the link?" : {
+      "comment" : "Title of the question before an invite link is shared."
+    },
+    "Share the password?" : {
+      "comment" : "Title of the question before the password of a new user is shared."
+    },
+    "Share…" : {
+      "comment" : "Button that asks before it opens the share sheet for an invite link, a password or an access token."
     },
     "Show all groups" : {
       "comment" : "Button that clears the search."
@@ -1423,6 +1483,9 @@
     "The change was saved" : {
       "comment" : "Title of a note after a change to a peer or a user worked."
     },
+    "The clipboard is empty now." : {
+      "comment" : "After the user cleared the clipboard with the button above."
+    },
     "The connection dropped before the server answered, so the change may have worked or not." : {
       "comment" : "Notice after a change to a peer without an answer."
     },
@@ -1456,6 +1519,9 @@
     "The invitation was not sent" : {
       "comment" : "Error title. The reason follows."
     },
+    "The link. VoiceOver does not read it out, but you can copy or share it." : {
+      "comment" : "Only spoken by VoiceOver, on a new invite link."
+    },
     "The login was not saved" : {
       "comment" : "Error title. The server accepted the login, but the device did not store it."
     },
@@ -1467,6 +1533,9 @@
     },
     "The new token, link or password was not shown" : {
       "comment" : "Title of a note after unlocking the app. It is an access token, an invite link or a password that only the closed page could show."
+    },
+    "The password. VoiceOver does not read it out, but you can copy or share it." : {
+      "comment" : "Only spoken by VoiceOver, on the password of a new user."
     },
     "The peer gets the address %@." : {
       "comment" : "In the question before a peer is saved. It had no such address before. The placeholder is an IP address."
@@ -1575,6 +1644,9 @@
     },
     "The server is not reachable. You are still signed in. Try again, or sign out and keep the token." : {
       "comment" : "Error advice when the server cannot be reached to delete an access token."
+    },
+    "The server made up this password for %@. They sign in with the email address and this password." : {
+      "comment" : "Above the password of a new user. The placeholder is an email address."
     },
     "The server pointed to another address, and the app does not follow that. Enter the address the server really uses." : {
       "comment" : "Error advice for a refused redirect."
@@ -1900,6 +1972,12 @@
     "Which token is this?" : {
       "comment" : "Title of the step that asks which access token was pasted."
     },
+    "Whoever has this link can use it and get into your network as %@." : {
+      "comment" : "Question before an invite link is shared. The placeholder is an email address."
+    },
+    "Whoever has this password can sign in as %@." : {
+      "comment" : "Question before the password of a new user is shared. The placeholder is an email address."
+    },
     "With an access token" : {
       "comment" : "A way to sign in."
     },
@@ -1937,6 +2015,9 @@
     },
     "You cannot change your own role." : {
       "comment" : "Note below the role in the form for the own user."
+    },
+    "You have neither copied nor shared it, and Carnelian cannot show it again." : {
+      "comment" : "Question before the page with an invite link, a password or an access token closes."
     },
     "You will get a reminder in time." : {
       "comment" : "Text after the reminders were set."
