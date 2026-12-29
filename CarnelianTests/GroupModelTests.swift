@@ -41,7 +41,7 @@ final class GroupScene {
     /// The form behind "Edit".
     func form(_ id: String = "g-servers", ownAddresses: Set<String> = []) async throws -> (GroupEditModel, GroupDetailModel) {
         let page = page(id, ownAddresses: ownAddresses)
-        await page.edit()
+        await page.edit(GroupRights(session))
         return (try #require(page.editing), page)
     }
 
@@ -312,13 +312,59 @@ struct GroupPageTests {
         #expect(scene.writes.isEmpty)
     }
 
+    /// The page and its stores stay when the mode changes, and only the view gets the changed session.
+    @Test func anOpenPageFollowsReadOnlyMode() async throws {
+        let scene = try await GroupScene()
+        let app = scene.peers.model, home = scene.peers.home
+        try app.setReadOnly(true, for: home)
+        let old = try scene.peers.session
+        let groups = GroupStore(session: old)
+        let page = GroupDetailModel(id: "g-lab", groups: groups, peers: PeerStore(session: old), session: old) { [] }
+        await page.refresh()
+        await page.edit(GroupRights(old))
+        #expect(page.editing == nil)
+
+        try app.setReadOnly(false, for: home)
+        await page.edit(GroupRights(try scene.peers.session))
+        let form = try #require(page.editing)
+        scene.server.answer("PUT /api/groups/g-lab", 200, groupText("cellar", ["p2"], id: "g-lab"))
+        form.name = "cellar"
+        await form.save()
+        #expect(form.report?.isEmpty == true)
+        #expect(scene.writes == ["PUT /api/groups/g-lab"])
+        page.finishEditing()
+        let warning = try #require(await page.deleteWarning())
+
+        try app.setReadOnly(true, for: home)
+        await warning.perform()
+        #expect(page.deleteProblem == .readOnly)
+        await page.edit(GroupRights(try scene.peers.session))
+        #expect(page.editing == nil)
+        #expect(scene.writes.count == 1)
+    }
+
+    /// The new form comes from the menu's own stores.
+    @Test func aNewGroupFollowsReadOnlyMode() async throws {
+        let scene = try await GroupScene()
+        try scene.peers.model.setReadOnly(true, for: scene.peers.home)
+        let old = try scene.peers.session
+        let new = NewGroupModel(groups: GroupStore(session: old), peers: PeerStore(session: old), session: old)
+        try scene.peers.model.setReadOnly(false, for: scene.peers.home)
+        await new.start()
+        let form = try #require(new.form)
+        scene.server.answer("POST /api/groups", 200, groupText("cellar", []))
+        form.name = "cellar"
+        await form.save()
+        #expect(scene.writes == ["POST /api/groups"])
+    }
+
     @Test func nobodyIsAskedAfterTheSession() async throws {
         let scene = try await GroupScene()
         let page = scene.page("g-lab")
         await page.refresh()
         scene.peers.model.lock()
         #expect(await page.deleteWarning() == nil)
-        await page.edit()
+        await page.edit(GroupRights(scene.session))
         #expect(page.editing == nil)
         #expect(!page.isPreparing)
     }
@@ -335,7 +381,7 @@ struct GroupPageTests {
             await groups.load()
             let opened = GroupDetailModel(id: "g-lab", groups: groups, peers: PeerStore(session: session), session: session)
             await opened.refresh()
-            await opened.edit()
+            await opened.edit(GroupRights(session))
             (page, form, store) = (opened, opened.editing, groups)
             #expect(form != nil)
         }

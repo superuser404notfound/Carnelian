@@ -203,15 +203,19 @@ struct GroupSurroundings {
     @ObservationIgnored private var useAttempt = 0
     @ObservationIgnored private let groups: GroupStore
     @ObservationIgnored private let peers: PeerStore
-    @ObservationIgnored private let session: ServerSession
+    @ObservationIgnored private let reads: SessionReads
+    @ObservationIgnored private let changes: ConfirmedChanges
     @ObservationIgnored private let ownAddresses: () -> Set<String>
-    private var surroundings: GroupSurroundings { GroupSurroundings(session: session) }
+    @ObservationIgnored private let surroundings: GroupSurroundings
 
+    /// The session itself is only kept for reading. Read-only mode can change while the page is open, and then this one is old.
     init(id: NetBirdGroup.ID, groups: GroupStore, peers: PeerStore, session: ServerSession, ownAddresses: @escaping () -> Set<String> = DeviceAddresses.tunnels) {
         self.id = id
         self.groups = groups
         self.peers = peers
-        self.session = session
+        reads = session.reads
+        changes = session.changes
+        surroundings = GroupSurroundings(session: session)
         self.ownAddresses = ownAddresses
     }
 
@@ -232,7 +236,7 @@ struct GroupSurroundings {
         useAttempt += 1
         let mine = useAttempt
         let new = await surroundings.use(of: id)
-        guard mine == useAttempt, !session.reads.isOver else { return false }
+        guard mine == useAttempt, !reads.isOver else { return false }
         use = new
         return true
     }
@@ -245,7 +249,8 @@ struct GroupSurroundings {
         return rights.changes && !group.isAll && group.isEditable
     }
 
-    func edit() async {
+    /// `rights` are the current ones of the page.
+    func edit(_ rights: GroupRights) async {
         guard !isPreparing, editing == nil else { return }
         isPreparing = true
         defer { isPreparing = false }
@@ -256,11 +261,11 @@ struct GroupSurroundings {
         }
         await peers.load()
         let policies = await surroundings.policies()
-        guard !session.reads.isOver, let group, offersEditing(GroupRights(session)) else { return }
+        guard !reads.isOver, let group, offersEditing(rights) else { return }
         editing = GroupEditModel(
             group: group, groups: groups.list?.items ?? [], peers: peers.list, peersProblem: peers.problem, repository: groups.repository,
             policies: policies, ownAddresses: ownAddresses(),
-            changes: session.changes, isShown: { [reads = session.reads] in !reads.isOver }, reload: GroupEditModel.reload(groups, peers)
+            changes: changes, isShown: { [reads] in !reads.isOver }, reload: GroupEditModel.reload(groups, peers)
         )
     }
 
@@ -289,14 +294,14 @@ struct GroupSurroundings {
         if deleteProblem != nil { notice = nil }
         let isCurrent = await groups.load()
         while await !loadUse() {
-            if session.reads.isOver { return nil }
+            if reads.isOver { return nil }
         }
-        guard !session.reads.isOver, let group, let use, !use.isUsed else { return nil }
+        guard !reads.isOver, let group, let use, !use.isUsed else { return nil }
         return GroupQuestions.delete(group, isCurrent: isCurrent) { [self] in await delete() }
     }
 
     private func delete() async {
-        await session.changes.run(.groupDeletion, isShown: { [reads = session.reads] in !reads.isOver }) { deadline in
+        await changes.run(.groupDeletion, isShown: { [reads] in !reads.isOver }) { deadline in
             await delete(with: groups.repository.limited(by: deadline))
             return isDeleted
         }

@@ -100,7 +100,7 @@ struct GroupView: View {
         .toolbar {
             if model.offersEditing(rights) {
                 ToolbarItem(placement: .primaryAction) {
-                    Button { Task { await model.edit() } } label: {
+                    Button { Task { await model.edit(rights) } } label: {
                         Text("Edit", comment: "Button that opens the form for a peer, a user or a group.")
                     }
                     .disabled(model.isPreparing)

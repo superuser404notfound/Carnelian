@@ -126,7 +126,7 @@ struct UserEditTests {
         let scene = try await UserScene()
         scene.show(meText, userText(isPending: true))
         let page = scene.page()
-        await page.edit()
+        await page.edit(scene.session)
         #expect(page.editing == nil)
     }
 
@@ -205,11 +205,11 @@ struct UserEditTests {
         #expect(scene.writes.count == 1)
         guard !isReloaded else { return }
         // No form with values that may be old.
-        await page.edit()
+        await page.edit(scene.session)
         #expect(page.editing == nil)
         #expect(page.report != nil)
         scene.show(meText, kim("auditor"))
-        await page.edit()
+        await page.edit(scene.session)
         #expect(page.editing?.role == "auditor")
         #expect(page.report == nil)
     }

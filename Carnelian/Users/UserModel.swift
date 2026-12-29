@@ -107,9 +107,12 @@ struct UserFailure: Equatable {
     @ObservationIgnored private let users: UserStore
     @ObservationIgnored private let peerStore: PeerStore
     @ObservationIgnored private let groups: GroupStore
-    @ObservationIgnored private let session: ServerSession
+    @ObservationIgnored private let reads: SessionReads
+    @ObservationIgnored private let changes: ConfirmedChanges
+    @ObservationIgnored private let mayReadAccount: Bool
     @ObservationIgnored private let ownAddresses: () -> Set<String>
 
+    /// The session itself is not kept. Read-only mode can change while the page is open, and then this one is old.
     init(
         id: User.ID, users: UserStore, peers: PeerStore, groups: GroupStore, session: ServerSession,
         ownAddresses: @escaping () -> Set<String> = DeviceAddresses.tunnels
@@ -118,7 +121,9 @@ struct UserFailure: Equatable {
         self.users = users
         peerStore = peers
         self.groups = groups
-        self.session = session
+        reads = session.reads
+        changes = session.changes
+        mayReadAccount = session.user.permissions.allows(.read, "accounts")
         self.ownAddresses = ownAddresses
     }
 
@@ -156,11 +161,11 @@ struct UserFailure: Equatable {
 
     private func loadAccount() async {
         var new: Account?
-        if session.user.permissions.allows(.read, "accounts") {
-            let answer = await session.reads.run { [repository = users.repository] () async throws(APIError) in try await repository.account() }
+        if mayReadAccount {
+            let answer = await reads.run { [repository = users.repository] () async throws(APIError) in try await repository.account() }
             new = try? answer?.get()
         }
-        guard !session.reads.isOver else { return }
+        guard !reads.isOver else { return }
         (account, hasAskedForAccount) = (new, true)
     }
 
@@ -171,7 +176,10 @@ struct UserFailure: Equatable {
 
     // MARK: Editing
 
-    func edit() async {
+    func offersEditing(_ session: ServerSession) -> Bool { user.map { UserRights($0, me: users.me, session: session).edits } ?? false }
+
+    /// `session` is always the current one of the page, here and below.
+    func edit(_ session: ServerSession) async {
         guard !isPreparing, running == nil, editing == nil else { return }
         isPreparing = true
         defer { isPreparing = false }
@@ -182,14 +190,14 @@ struct UserFailure: Equatable {
         }
         let hasGroups = await groups.load()
         await loadAccount()
-        guard !session.reads.isOver, let user else { return }
+        guard !reads.isOver, let user else { return }
         let rights = UserRights(user, me: users.me, session: session)
         guard rights.edits else { return }
         editing = UserEditModel(
             // With an old list, a new group would pass for one that is not there.
             user: user, me: users.me, rights: rights, groups: hasGroups ? groups.list : nil, groupsProblem: groups.problem,
             movesPeers: account?.movesPeersWithGroups, repository: users.repository,
-            changes: session.changes, isShown: { [reads = session.reads] in !reads.isOver }, keep: { [users] in users.add($0) },
+            changes: changes, isShown: { [reads] in !reads.isOver }, keep: { [users] in users.add($0) },
             reload: UserEditModel.reload(users, peerStore)
         )
     }
@@ -198,7 +206,6 @@ struct UserFailure: Equatable {
 
     // MARK: Acting
 
-    /// `session` is the current one of the page, read-only mode can change while it is open.
     func offers(_ action: UserAction, _ session: ServerSession) -> Bool {
         guard let user else { return false }
         let rights = UserRights(user, me: users.me, session: session)
@@ -214,7 +221,7 @@ struct UserFailure: Equatable {
 
     /// Looks again first. Nil if the user is in another state by now, which the page shows then, and if there is nobody
     /// to ask any more.
-    func warning(for action: UserAction) async -> ChangeWarning? {
+    func warning(for action: UserAction, _ session: ServerSession) async -> ChangeWarning? {
         guard !isPreparing, running == nil else { return nil }
         isPreparing = true
         defer { isPreparing = false }
@@ -222,7 +229,7 @@ struct UserFailure: Equatable {
         if failure != nil { notice = nil }
         await users.load()
         let arePeersCurrent = await peerStore.load()
-        guard !session.reads.isOver, offers(action, session), let user else { return nil }
+        guard !reads.isOver, offers(action, session), let user else { return nil }
         let perform: () async -> Void = { [self] in await send(action, for: user) }
         let peers = UserPeers(of: user, list: peerStore.list, isCurrent: arePeersCurrent, ownAddresses: ownAddresses())
         return switch action {
@@ -236,7 +243,7 @@ struct UserFailure: Equatable {
     }
 
     /// Approving and resending, which need no question.
-    func perform(_ action: UserAction) async {
+    func perform(_ action: UserAction, _ session: ServerSession) async {
         guard action == .approve || action == .resend, !isPreparing, running == nil, offers(action, session), let user else { return }
         if failure != nil || report != nil { notice = nil }
         running = action
@@ -245,7 +252,7 @@ struct UserFailure: Equatable {
     }
 
     private func send(_ action: UserAction, for user: User) async {
-        await session.changes.run(action.isDeletion ? .userDeletion : .user, isShown: { [reads = session.reads] in !reads.isOver }) { deadline in
+        await changes.run(action.isDeletion ? .userDeletion : .user, isShown: { [reads] in !reads.isOver }) { deadline in
             await send(action, for: user, with: users.repository.limited(by: deadline))
         }
     }

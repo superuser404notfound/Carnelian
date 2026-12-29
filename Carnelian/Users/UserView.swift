@@ -96,9 +96,9 @@ struct UserView: View {
         .scrollPosition($position)
         .refreshable { await model.refresh() }
         .toolbar {
-            if UserRights(user, me: users.me, session: session).edits {
+            if model.offersEditing(session) {
                 ToolbarItem(placement: .primaryAction) {
-                    Button { Task { await model.edit() } } label: {
+                    Button { Task { await model.edit(session) } } label: {
                         Text("Edit", comment: "Button that opens the form for a peer, a user or a group.")
                     }
                     .disabled(model.isPreparing || model.running != nil)
@@ -196,9 +196,9 @@ struct UserView: View {
     private func button(_ action: UserAction) -> some View {
         Button {
             Task {
-                if action == .approve || action == .resend { return await model.perform(action) }
+                if action == .approve || action == .resend { return await model.perform(action, session) }
                 preparing = action
-                warning = await model.warning(for: action)
+                warning = await model.warning(for: action, session)
                 preparing = nil
                 // The button is gone then, and VoiceOver would say nothing.
                 if warning == nil, model.user != nil, !model.offers(action, session) { announce([Self.hasChanged]) }

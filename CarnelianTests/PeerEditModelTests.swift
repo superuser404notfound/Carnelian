@@ -905,6 +905,26 @@ struct PeerDeleteTests {
         #expect(store.problem != nil)
     }
 
+    /// The page and its stores stay when the mode changes, and only the view gets the changed session.
+    @Test func anOpenPageFollowsReadOnlyMode() async throws {
+        let scene = try await PeerScene()
+        try scene.model.setReadOnly(true, for: scene.home)
+        let (page, _) = try await scene.page()
+        try scene.model.setReadOnly(false, for: scene.home)
+        await page.edit()
+        let form = try #require(page.editing)
+        scene.server.answer("PUT /api/peers/p1", 200, peerText(name: "attic"))
+        form.name = "attic"
+        await form.save()
+        #expect(scene.writes == ["PUT /api/peers/p1"])
+        page.finishEditing()
+        let warning = try #require(await page.deleteWarning())
+        try scene.model.setReadOnly(true, for: scene.home)
+        await warning.perform()
+        #expect(page.deleteProblem == .readOnly)
+        #expect(scene.writes.count == 1)
+    }
+
     @Test func aRefusedDeletionKeepsThePeer() async throws {
         let scene = try await PeerScene()
         scene.server.answer("DELETE /api/peers/p1", 403)

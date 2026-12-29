@@ -104,7 +104,7 @@ struct GroupEditTests {
     @Test func allCannotBeEdited() async throws {
         let scene = try await GroupScene()
         let page = scene.page("g-All")
-        await page.edit()
+        await page.edit(GroupRights(scene.session))
         #expect(page.editing == nil)
         #expect(!page.offersEditing(GroupRights(scene.session)))
         #expect(scene.page("g-servers").offersEditing(GroupRights(scene.session)))
@@ -140,7 +140,7 @@ struct GroupEditTests {
         let session = try peers.session
         let groups = GroupStore(session: session)
         let page = GroupDetailModel(id: "g-servers", groups: groups, peers: PeerStore(session: session), session: session)
-        await page.edit()
+        await page.edit(GroupRights(session))
         let form = try #require(page.editing)
         #expect(!form.knowsPeers)
         #expect(form.candidates.map(\.id) == ["p1"])
@@ -290,7 +290,7 @@ struct GroupEditTests {
         guard !isListBack else { return }
         // "Groups not loaded" says that the name may be old, and no form opens with it.
         #expect(scene.groups.problem != nil)
-        await page.edit()
+        await page.edit(GroupRights(scene.session))
         #expect(page.editing == nil)
     }
 
@@ -364,11 +364,11 @@ struct GroupEditTests {
         #expect(scene.writes.count == 1)
         guard !isReloaded else { return }
         // No form with values that may be old.
-        await page.edit()
+        await page.edit(GroupRights(scene.session))
         #expect(page.editing == nil)
         #expect(page.report != nil)
         scene.show(groupText("cellar", ["p1"], id: "g-servers"))
-        await page.edit()
+        await page.edit(GroupRights(scene.session))
         #expect(page.editing?.name == "cellar")
         #expect(page.report == nil)
     }
