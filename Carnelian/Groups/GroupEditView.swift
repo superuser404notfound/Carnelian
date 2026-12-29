@@ -8,62 +8,30 @@ struct GroupEditView: View {
     let finish: () -> Void
     @State private var search = ""
     @State private var warning: ChangeWarning?
-    @Environment(\.dismiss) private var dismiss
 
     private static let conflictTitle = LocalizedStringResource("Someone else renamed this group", comment: "Title of a notice. Two people changed the name of the same group.")
     private static let nameTitle = LocalizedStringResource("Name", comment: "Label of the field with the name of a server, a peer or a group.")
 
     var body: some View {
-        NavigationStack {
-            FormPage(noticeCount: model.noticeCount) {
-                if model.hasNotice { notice }
-                if let theirs = model.otherName {
-                    ConflictSection(title: Self.nameTitle, mine: Text(name: model.name), theirs: Text(name: theirs), keepsMine: model.keepsOwnName) { model.keepsOwnName = $0 }
-                    if model.keepsOwnName == true, let problem = model.nameProblem { hint(problem) }
-                } else {
-                    name
-                    members
-                }
-            }
-            .disabled(model.isSaving)
-            .scrollDismissesKeyboard(.interactively)
-            .background(Theme.background)
-            .navigationTitle(
-                model.isNew
-                    ? Text("New group", comment: "Title of the form for a new group, and the button that opens it. 'Group' is a NetBird term.")
-                    : Text("Edit group", comment: "Title of the form for a group. 'Group' is a NetBird term.")
-            )
-            .navigationBarTitleDisplayMode(.inline)
-            .solidTopBar()
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
-                    Button(action: dismiss.callAsFunction) {
-                        Text("Cancel", comment: "Button that closes a confirmation without changing anything.")
-                    }
-                    .disabled(model.isSaving)
-                }
-                ToolbarItem(placement: .confirmationAction) {
-                    if model.isSaving {
-                        ProgressView()
-                    } else {
-                        Button(action: save) {
-                            Text("Save", comment: "Button that saves a form.")
-                        }
-                        .disabled(!model.canSave)
-                    }
-                }
+        FormShell(
+            title: model.isNew ? GroupsView.newTitle : LocalizedStringResource("Edit group", comment: "Title of the form for a group. 'Group' is a NetBird term."),
+            canSave: model.canSave, isSaving: model.isSaving, hasChanges: model.hasChanges, isDone: model.report != nil,
+            attemptCount: model.attemptCount, noticeCount: model.noticeCount, result: result, warning: $warning, save: save, finish: finish
+        ) {
+            if model.hasNotice { notice }
+            if let theirs = model.otherName {
+                ConflictSection(title: Self.nameTitle, mine: Text(name: model.name), theirs: Text(name: theirs), keepsMine: model.keepsOwnName) { model.keepsOwnName = $0 }
+                if model.keepsOwnName == true, let problem = model.nameProblem { hint(problem) }
+            } else {
+                name
+                members
             }
         }
-        .tint(Theme.accent)
-        .interactiveDismissDisabled(model.isSaving || model.hasChanges)
-        .confirmChange(item: $warning)
-        // The question goes first, it would be left without its page.
-        .onChange(of: model.report != nil && warning == nil) { if model.report != nil, warning == nil { finish() } }
-        .onChange(of: model.attemptCount) {
-            var sentences = model.otherName == nil ? [model.noticeTitle] + model.noticeSentences : [Self.conflictTitle, model.noticeTitle, ConflictSection.advice]
-            if let problem = model.problem { sentences.append(ErrorText(problem).advice) }
-            AccessibilityNotification.Announcement(sentences.map { String(localized: $0) }.joined(separator: " ")).post()
-        }
+    }
+
+    private func result() -> [LocalizedStringResource] {
+        let sentences = model.otherName == nil ? [model.noticeTitle] + model.noticeSentences : [Self.conflictTitle, model.noticeTitle, ConflictSection.advice]
+        return sentences + (model.problem.map { [ErrorText($0).advice] } ?? [])
     }
 
     private func save() {

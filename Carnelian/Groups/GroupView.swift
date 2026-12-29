@@ -47,12 +47,11 @@ struct GroupView: View {
         }
         // Not before the question is off the screen, it would be left without its page.
         .onChange(of: model.isDeleted && warning == nil) { if model.isDeleted, warning == nil { close() } }
+        .showsReport(model.noticeCount, at: $position) {
+            guard let report = model.report, !report.isEmpty else { return [] }
+            return [report.title] + report.sentences
+        }
         .onChange(of: model.noticeCount) {
-            if let report = model.report, !report.isEmpty {
-                // It stands there, and "Edit" can be tapped from anywhere on the page.
-                withAnimation { position.scrollTo(edge: .top) }
-                announce([report.title] + report.sentences)
-            }
             if let problem = model.deleteProblem { announce([Self.notDeleted, Self.reason(problem)]) }
         }
         .task { await model.refresh() }
@@ -66,10 +65,6 @@ struct GroupView: View {
     private static func reason(_ problem: APIError) -> LocalizedStringResource {
         let text = ErrorText(problem)
         return text.quote == nil ? text.advice : LocalizedStringResource("The server gave this reason:", comment: "Below 'The group was not deleted'. The server's own words follow.")
-    }
-
-    private func announce(_ sentences: [LocalizedStringResource]) {
-        AccessibilityNotification.Announcement(sentences.map { String(localized: $0) }.joined(separator: " ")).post()
     }
 
     private func page(_ group: NetBirdGroup, _ rights: GroupRights) -> some View {
@@ -116,11 +111,7 @@ struct GroupView: View {
 
     @ViewBuilder private var notices: some View {
         if let report = model.report, !report.isEmpty {
-            Notice {
-                Text(plain: report.title)
-                    .font(.headline)
-                ForEach(report.sentences.indices, id: \.self) { Text(plain: report.sentences[$0]) }
-            }
+            ReportNotice(title: report.title, sentences: report.sentences)
         }
         if isAlone, let problem = groups.problem { NotLoaded(GroupsView.notLoaded, problem: problem) }
     }

@@ -8,55 +8,26 @@ struct PeerEditView: View {
     /// The form has nothing left to do.
     let finish: () -> Void
     @State private var warning: ChangeWarning?
-    @Environment(\.dismiss) private var dismiss
 
     var body: some View {
-        NavigationStack {
-            FormPage(noticeCount: model.noticeCount) {
-                if model.conflicts.isEmpty, model.hasNotice { problemNotice }
-                if model.conflicts.isEmpty {
-                    if rights.changesPeers { fields }
-                    if rights.changesGroups { groups }
-                } else {
-                    PeerConflictView(model: model)
-                }
-            }
-            .disabled(model.isSaving)
-            .scrollDismissesKeyboard(.interactively)
-            .background(Theme.background)
-            .navigationTitle(Text("Edit peer", comment: "Title of the form for a peer. 'Peer' is a NetBird term."))
-            .navigationBarTitleDisplayMode(.inline)
-            .solidTopBar()
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
-                    Button(action: dismiss.callAsFunction) {
-                        Text("Cancel", comment: "Button that closes a confirmation without changing anything.")
-                    }
-                    .disabled(model.isSaving)
-                }
-                ToolbarItem(placement: .confirmationAction) {
-                    if model.isSaving {
-                        ProgressView()
-                    } else {
-                        Button(action: save) {
-                            Text("Save", comment: "Button that saves a form.")
-                        }
-                        .disabled(!model.canSave)
-                    }
-                }
+        FormShell(
+            title: LocalizedStringResource("Edit peer", comment: "Title of the form for a peer. 'Peer' is a NetBird term."),
+            canSave: model.canSave, isSaving: model.isSaving, hasChanges: model.hasChanges, isDone: model.report != nil,
+            attemptCount: model.attemptCount, noticeCount: model.noticeCount, result: result, warning: $warning, save: save, finish: finish
+        ) {
+            if model.conflicts.isEmpty, model.hasNotice { problemNotice }
+            if model.conflicts.isEmpty {
+                if rights.changesPeers { fields }
+                if rights.changesGroups { groups }
+            } else {
+                PeerConflictView(model: model)
             }
         }
-        .tint(Theme.accent)
-        .interactiveDismissDisabled(model.isSaving || model.hasChanges)
-        .confirmChange(item: $warning)
-        // The question goes first, it would be left without its page.
-        .onChange(of: model.report != nil && warning == nil) { if model.report != nil, warning == nil { finish() } }
-        .onChange(of: model.attemptCount) {
-            var sentences = [model.saved.title]
-            if !model.conflicts.isEmpty { sentences = [PeerConflictView.title, model.saved.title, ConflictSection.advice] }
-            if let problem = model.problem { sentences.append(ErrorText(problem).advice) }
-            AccessibilityNotification.Announcement(sentences.map { String(localized: $0) }.joined(separator: " ")).post()
-        }
+    }
+
+    private func result() -> [LocalizedStringResource] {
+        let sentences = model.conflicts.isEmpty ? [model.saved.title] : [PeerConflictView.title, model.saved.title, ConflictSection.advice]
+        return sentences + (model.problem.map { [ErrorText($0).advice] } ?? [])
     }
 
     private func save() {

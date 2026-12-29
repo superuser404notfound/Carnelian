@@ -12,7 +12,7 @@ struct GroupsView: View {
     @State private var position = ScrollPosition()
 
     static let notLoaded = LocalizedStringResource("Groups not loaded", comment: "Title of a notice. The reason follows. 'Groups' is a NetBird term.")
-    private static let newTitle = LocalizedStringResource("New group", comment: "Title of the form for a new group, and the button that opens it. 'Group' is a NetBird term.")
+    static let newTitle = LocalizedStringResource("New group", comment: "Title of the form for a new group, and the button that opens it. 'Group' is a NetBird term.")
 
     init(groups: GroupStore, peers: PeerStore, session: ServerSession, selected: NetBirdGroup.ID?, open: @escaping (NetBirdGroup.ID) -> Void) {
         self.groups = groups
@@ -55,11 +55,7 @@ struct GroupsView: View {
                 open(id)
             }
         }
-        .onChange(of: new.noticeCount) {
-            guard let report = new.report else { return }
-            withAnimation { position.scrollTo(edge: .top) }
-            AccessibilityNotification.Announcement(([report.title] + report.sentences).map { String(localized: $0) }.joined(separator: " ")).post()
-        }
+        .showsReport(new.noticeCount, at: $position) { new.report.map { [$0.title] + $0.sentences } ?? [] }
     }
 
     private func page(_ list: ModelList<NetBirdGroup>) -> some View {
@@ -67,11 +63,7 @@ struct GroupsView: View {
         return Page {
             SearchField(LocalizedStringResource("Search by name", comment: "In the search field above a list."), text: $text)
             if let report = new.report {
-                Notice {
-                    Text(plain: report.title)
-                        .font(.headline)
-                    ForEach(report.sentences.indices, id: \.self) { Text(plain: report.sentences[$0]) }
-                }
+                ReportNotice(title: report.title, sentences: report.sentences)
             }
             if let problem = groups.problem { NotLoaded(Self.notLoaded, problem: problem) }
             if let note = list.skippedNote {
