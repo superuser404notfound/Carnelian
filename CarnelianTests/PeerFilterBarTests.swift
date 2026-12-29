@@ -35,67 +35,70 @@ struct PeerFilterBarTests {
         }
     }
 
-    /// The bar is the one that is wider than the window.
-    private func bar(in view: UIView) -> UIScrollView? {
-        if let found = view as? UIScrollView, found.contentSize.width > found.bounds.width, found.bounds.width > 0 { return found }
-        return view.subviews.lazy.compactMap { bar(in: $0) }.first
+    /// Usually over in a fraction of a second. On a busy Mac it can take several.
+    private static let patience = Duration.seconds(30)
+
+    /// The bar is the one that is wider than the window. How far it is scrolled, or nil while there is none.
+    private func offset(in window: UIWindow) -> CGFloat? {
+        scrollView(in: window) { $0.contentSize.width > $0.bounds.width && $0.bounds.width > 0 }?.contentOffset.x
     }
 
-    private func model() throws -> PeerListModel { PeerListModel(list: try ModelList(raw: json(#"[{"id":"a"}]"#))) }
-
-    private func show(_ view: some View) async throws -> UIWindow {
-        let scene = try #require(UIApplication.shared.connectedScenes.first as? UIWindowScene)
-        let window = UIWindow(windowScene: scene)
-        window.frame = CGRect(x: 0, y: 0, width: 390, height: 600)
-        window.rootViewController = UIHostingController(rootView: view)
-        window.isHidden = false
-        try await Task.sleep(for: .milliseconds(500))
+    private func open(_ choice: Choice) async throws -> UIWindow {
+        let model = PeerListModel(list: try ModelList(raw: json(#"[{"id":"a"}]"#)))
+        let window = try show(Host(choice: choice, model: model))
+        await wait(atMost: Self.patience) { offset(in: window) != nil }
         return window
     }
 
-    private func open(_ choice: Choice) async throws -> (UIWindow, UIScrollView) {
-        let window = try await show(Host(choice: choice, model: try model()))
-        return (window, try #require(bar(in: window)))
-    }
-
     @Test func theBarOpensAtTheChosenFilter() async throws {
-        var offsets: [CGFloat] = []
-        for status in [nil, PeerFilter.Status.online, .offline, .loginExpired] {
+        // Looked at last, so it had as much time to move as the others.
+        let unfiltered = try await open(Choice())
+        defer { unfiltered.isHidden = true }
+        var last: CGFloat = 0
+        for status in PeerFilter.Status.allCases {
             let choice = Choice()
             choice.filter.status = status
-            let (window, bar) = try await open(choice)
-            offsets.append(bar.contentOffset.x)
-            window.isHidden = true
+            let window = try await open(choice)
+            defer { window.isHidden = true }
+            await wait(atMost: Self.patience) { offset(in: window) ?? 0 > last }
+            last = try #require(offset(in: window))
         }
-        #expect(offsets[0] <= 0)
-        #expect(offsets == offsets.sorted() && Set(offsets).count == 4, "\(offsets)")
+        #expect(try #require(offset(in: unfiltered)) <= 0)
     }
 
+    /// One bar for each way. SwiftUI drops a scroll that is asked for while another one is still moving.
     @Test func theBarFollowsTheChoice() async throws {
-        let choice = Choice()
-        let (window, bar) = try await open(choice)
-        defer { window.isHidden = true }
-        choice.filter.status = .loginExpired
-        try await Task.sleep(for: .seconds(1))
-        #expect(bar.contentOffset.x > 300)
-        choice.filter.status = nil
-        try await Task.sleep(for: .seconds(1))
-        #expect(bar.contentOffset.x <= 0)
+        let choices = [Choice(), Choice()]
+        choices[1].filter.status = .loginExpired
+        let windows = [try await open(choices[0]), try await open(choices[1])]
+        defer { windows.forEach { $0.isHidden = true } }
+        await wait(atMost: Self.patience) { offset(in: windows[1]) ?? 0 > 300 }
+        choices[0].filter.status = .loginExpired
+        choices[1].filter.status = nil
+        await wait(atMost: Self.patience) { offset(in: windows[0]) ?? 0 > 300 }
+        await wait(atMost: Self.patience) { offset(in: windows[1]) ?? 1 <= 0 }
     }
 
     /// The menu can open a peer and set the filter of the list behind it, which nobody has seen yet.
     @Test func theBarOfAListBehindAPeerOpensAtTheChosenFilter() async throws {
         let choice = Choice()
         let peers = PeerStore(session: try await PeerScene().session)
-        let window = try await show(Columns(choice: choice, peers: peers).environment(\.horizontalSizeClass, .compact))
+        let window = try show(Columns(choice: choice, peers: peers).environment(\.horizontalSizeClass, .compact))
         defer { window.isHidden = true }
         await peers.load()
-        try await Task.sleep(for: .seconds(1))
+        await wait(atMost: Self.patience) { isStill(window, pages: 1) }
         choice.filter.status = .loginExpired
         choice.column = .detail
-        try await Task.sleep(for: .seconds(1.5))
+        // Menu, list and peer. If the way back began earlier, the list might never have been covered.
+        await wait(atMost: Self.patience) { isStill(window, pages: 3) }
         choice.column = .content
-        try await Task.sleep(for: .seconds(1.5))
-        #expect(try #require(bar(in: window)).contentOffset.x > 300)
+        await wait(atMost: Self.patience) { offset(in: window) ?? 0 > 300 }
+    }
+
+    /// The columns are pages of a navigation controller where only one fits. It is not on its way to another page.
+    private func isStill(_ window: UIWindow, pages: Int) -> Bool {
+        func all(_ controller: UIViewController) -> [UIViewController] { [controller] + controller.children.flatMap(all) }
+        let navigation = window.rootViewController.map(all)?.compactMap { $0 as? UINavigationController }.first
+        return navigation?.viewControllers.count == pages && navigation?.transitionCoordinator == nil
     }
 }
