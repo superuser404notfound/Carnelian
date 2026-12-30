@@ -77,6 +77,17 @@ struct UserRightsTests {
         #expect(kim.edits && kim.changesRole && kim.blocks && kim.deletes)
     }
 
+    /// An older or newer server may leave the field out. Then nobody is known to wait.
+    @Test func withoutTheFieldNobodyWaits() async throws {
+        let bare = userText(isBlocked: true).replacing(#""pending_approval":false,"#, with: "")
+        let kim = try user(bare)
+        #expect(kim.isPending == nil)
+        #expect(kim.state == .blocked)
+        let rights = UserRights(kim, me: try user(meText), session: try await session())
+        #expect(!rights.decides && !rights.rejects)
+        #expect(rights.edits && rights.blocks && rights.deletes)
+    }
+
     @Test func rejectingNeedsTheRightToDelete() async throws {
         let kim = try user(userText(isPending: true))
         let session = try await session(#""read":true,"update":true"#)

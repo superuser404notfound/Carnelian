@@ -478,6 +478,20 @@ struct UserPageTests {
         #expect(page.report == UserSaveReport(result: .unknown, isReloaded: false))
     }
 
+    /// Without `pending_approval` the list does not tell whether the approval arrived.
+    @Test func anApprovalWithoutTheFieldIsUnknown() async throws {
+        let scene = try await UserScene()
+        scene.show(meText, userText(isPending: true))
+        await scene.users.load()
+        let page = scene.page()
+        scene.server.fail(approve, URLError(.networkConnectionLost))
+        scene.show(meText, userText().replacing(#""pending_approval":false,"#, with: ""), onceSent: approve)
+        await page.perform(.approve, scene.session)
+        #expect(page.user?.isPending == nil)
+        #expect(page.report == UserSaveReport(result: .unknown, isReloaded: true))
+        #expect(!page.offers(.approve, scene.session) && !page.offers(.reject, scene.session))
+    }
+
     /// They may be the entry that could not be read.
     @Test func aListWithABrokenEntryDoesNotSayThatTheUserIsGone() async throws {
         let scene = try await UserScene()

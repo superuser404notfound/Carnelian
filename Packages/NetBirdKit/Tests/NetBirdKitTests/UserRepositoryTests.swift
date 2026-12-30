@@ -105,6 +105,12 @@ private func everyPrint(of value: Any) -> String {
     #expect(await failure { () throws(APIError) in try await users.renewInvite(id: "i1", days: 3) } == .readOnly)
     #expect(await failure { () throws(APIError) in try await users.createToken(for: "u1", name: "ci", days: 3) } == .readOnly)
     #expect(await failure { () throws(APIError) in try await users.changeOwnPassword(id: "u1", old: old, new: new) } == .readOnly)
+    #expect(await failure { () throws(APIError) in try await users.delete(id: "u1") } == .readOnly)
+    #expect(await failure { () throws(APIError) in try await users.approve(id: "u1") } == .readOnly)
+    #expect(await failure { () throws(APIError) in try await users.reject(id: "u1") } == .readOnly)
+    #expect(await failure { () throws(APIError) in try await users.resendInvitation(id: "u1") } == .readOnly)
+    #expect(await failure { () throws(APIError) in try await users.deleteInvite(id: "i1") } == .readOnly)
+    #expect(await failure { () throws(APIError) in try await users.deleteToken("t1", of: "u1") } == .readOnly)
 }
 
 @Test func aUserChangePastItsDeadlineIsNotSent() async throws {
