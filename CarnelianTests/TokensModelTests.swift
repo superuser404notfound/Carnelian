@@ -168,7 +168,7 @@ struct TokensModelTests {
         for token in tokens {
             let words = text(try #require(model.warning(for: token, session)?.selfLockout))
             #expect(words.contains("does not know which one of these it is"))
-            #expect(words.contains(token.id == "b" ? "Of all your tokens, it was used last" : "The one used last is “phone”"))
+            #expect(words.contains(token.id == "b" ? "It probably is this one. In this list, it was used last." : "The one used last in this list is “phone”."))
         }
         // It cannot be the one of a service user.
         let runners = try await scene.loaded(), deploy = try #require(runners.visible?.first)
@@ -192,6 +192,39 @@ struct TokensModelTests {
         #expect(!String(describing: model.loadProblem).contains("hash"))
         // The login goes nowhere by itself.
         #expect(scene.peers.app.credentials.login(for: scene.peers.home.address) == pasted)
+    }
+
+    /// The first reload fails for another reason, and only the next one brings the 404.
+    @Test func aLateRefusalIsStillExplained() async throws {
+        let scene = try await TokenScene(login: pasted)
+        let line = "DELETE /api/users/user-one/tokens/a", list = "GET /api/users/user-one/tokens"
+        scene.show(tokenText("a", name: "phone"), of: "user-one")
+        let model = try await scene.loaded("user-one")
+        scene.server.answer(line)
+        scene.server.answer(list, 503, onceSent: line)
+        try await delete(model, "a", try scene.session)
+        #expect(!model.isShutOut)
+        scene.server.answer(list, 404, #"{"message":"invalid token: token nbp_hash-of-it not found"}"#)
+        await model.refresh()
+        #expect(model.isShutOut)
+        #expect(model.noticeCount == 1)
+        await model.refresh()
+        #expect(model.noticeCount == 1)
+    }
+
+    /// The login has worked since, so a later refusal has another reason.
+    @Test func aListThatLoadsEndsTheSuspicion() async throws {
+        let scene = try await TokenScene(login: pasted)
+        let line = "DELETE /api/users/user-one/tokens/a", list = "GET /api/users/user-one/tokens"
+        scene.show(tokenText("a", name: "phone"), of: "user-one")
+        let model = try await scene.loaded("user-one")
+        scene.server.answer(line)
+        scene.server.answer(list, 200, "[]", onceSent: line)
+        try await delete(model, "a", try scene.session)
+        scene.server.answer(list, 401)
+        await model.refresh()
+        #expect(!model.isShutOut)
+        #expect(model.loadProblem == .unauthorized)
     }
 
     // MARK: Creating
@@ -284,6 +317,78 @@ struct TokensModelTests {
         #expect(model.finding == .notThere)
         #expect(model.isFormOpen && model.canCreate)
         #expect(scene.posts == 1)
+    }
+
+    /// The server was only slow. The first token comes into the list after the app has said that it is not there.
+    @Test func aTokenThatComesLateIsStillNamed() async throws {
+        let scene = try await TokenScene()
+        scene.show()
+        scene.server.fail(create, URLError(.networkConnectionLost))
+        let model = try await scene.form(), session = try scene.session
+        await model.create(session)
+        #expect(model.finding == .notThere)
+        model.isFormOpen = false
+        let count = model.noticeCount
+        scene.show(tokenText("t-late", name: "deploy"), tokenText("t-else", name: "other"))
+        await model.refresh()
+        #expect(model.lostTokens.map(\.id) == ["t-late"])
+        #expect(model.finding == nil)
+        #expect(model.noticeCount == count + 1)
+        // Said once, and not again after the next list.
+        await model.refresh()
+        #expect(model.noticeCount == count + 1)
+    }
+
+    /// Right before a second one is made, it stops at the first.
+    @Test func aTokenThatComesLateStopsTheSecondTry() async throws {
+        let scene = try await TokenScene()
+        scene.show()
+        scene.server.fail(create, URLError(.networkConnectionLost))
+        let model = try await scene.form(), session = try scene.session
+        await model.create(session)
+        #expect(model.finding == .notThere)
+        scene.show(tokenText("t-late", name: "deploy"))
+        await model.create(session)
+        #expect(scene.posts == 1)
+        #expect(!model.isFormOpen)
+        #expect(model.lostTokens.map(\.id) == ["t-late"])
+    }
+
+    /// The one that did arrive has the same name and is not lost. The one before can still come.
+    @Test func theTokenOfTheSecondTryIsNotTheLostOne() async throws {
+        let scene = try await TokenScene()
+        scene.show()
+        scene.server.fail(create, URLError(.networkConnectionLost), after: create)
+        let model = try await scene.form(), session = try scene.session
+        await model.create(session)
+        #expect(model.finding == .notThere)
+        scene.server.stopFailing(create)
+        scene.server.answer(create, 200, created)
+        await model.create(session)
+        #expect(model.secret?.text == "nbp_made-up")
+        scene.show(tokenText("t-new", name: "deploy"))
+        await model.refresh()
+        #expect(model.lostTokens.isEmpty)
+        scene.show(tokenText("t-new", name: "deploy"), tokenText("t-late", name: "deploy"))
+        await model.refresh()
+        #expect(model.lostTokens.map(\.id) == ["t-late"])
+    }
+
+    /// Two answers lost: what comes first is one of them, and the other can still come.
+    @Test func twoLostTokensAreBothNamed() async throws {
+        let scene = try await TokenScene()
+        scene.show()
+        scene.server.fail(create, URLError(.networkConnectionLost))
+        let model = try await scene.form(), session = try scene.session
+        await model.create(session)
+        await model.create(session)
+        #expect(scene.posts == 2)
+        #expect(model.finding == .notThere)
+        for ids in [["t-1"], ["t-1", "t-2"]] {
+            scene.server.answer("GET /api/users/runner/tokens", 200, "[\(ids.map { tokenText($0, name: "deploy") }.joined(separator: ","))]")
+            await model.refresh()
+            #expect(model.lostIDs == Set(ids))
+        }
     }
 
     /// Without the list nobody knows, and a second try looks there first.
@@ -402,46 +507,67 @@ struct TokensModelTests {
 /// Where the texts about a token that is left behind send people.
 @Suite(.timeLimit(.minutes(1)))
 struct TokenPlaceTests {
-    private func place(_ scene: TokenScene, pin: String? = nil) throws -> TokenPlace {
+    private func place(_ scene: TokenScene, pin: String? = nil, of owner: TokenPlace.Owner = .sessionUser) throws -> String {
         let pins = CertificatePins(keychain: scene.peers.app.keychain)
         if let pin { try pins.confirm(pin, for: scene.peers.home.address) }
-        return TokenPlace(at: scene.peers.home.address, app: scene.peers.model, pins: pins)
+        return text(TokenPlace(at: scene.peers.home.address, of: owner, app: scene.peers.model, pins: pins).text)
     }
 
+    private let here = "As long as you are signed in here, you find your access tokens in Carnelian under Users, on your own page."
+    private let browser = "You can delete access tokens in the NetBird dashboard."
+    private let elsewhere = "Use a device that already trusts the server’s certificate. The browser on this device would only warn you."
+
     @Test func theAppComesFirst() async throws {
-        let auditor = try await TokenScene(pats: #""read":true"#), scene = try await TokenScene()
-        #expect(try place(scene) == .app)
-        #expect(try place(auditor) == .dashboard)
+        let scene = try await TokenScene()
+        #expect(try place(scene) == here)
+        #expect(try place(scene, of: .user("user-one")) == here)
+        // Read-only is a choice of this app, the server would still take it.
         try scene.peers.model.setReadOnly(true, for: scene.peers.home)
-        #expect(try place(scene) == .dashboard)
+        #expect(try place(scene) == browser)
         scene.peers.model.lock()
-        #expect(try place(scene) == .dashboard)
+        #expect(try place(scene) == browser)
+    }
+
+    /// The dashboard would refuse them too, and so would the server anybody else who tried it for them.
+    @Test func whoMayNotDeleteTokensIsNotSentToTheDashboard() async throws {
+        let auditor = try await TokenScene(pats: #""read":true"#)
+        let words = "Your role in this network does not let you delete access tokens. Somebody who manages its users can give you another one."
+        #expect(try place(auditor) == words)
+        try auditor.peers.model.setReadOnly(true, for: auditor.peers.home)
+        #expect(try place(auditor) == words)
+        #expect(try place(auditor, of: .unknown) == "The user it belongs to can delete it in the NetBird dashboard.")
+    }
+
+    @Test func theTokenOfAnotherUserIsNotHere() async throws {
+        let scene = try await TokenScene()
+        let words = "It belongs to another user than the one Carnelian is signed in with. That user can delete it in the NetBird dashboard."
+        #expect(try place(scene, of: .user("user-two")) == words)
+        #expect(try place(scene, pin: String(repeating: "ab", count: 32), of: .user("user-two")) == words + "\n\n" + elsewhere)
+        #expect(try place(scene, of: .unknown).hasSuffix("Otherwise that user can delete it in the NetBird dashboard.\n\n" + elsewhere))
     }
 
     @Test func anotherServerIsNotTheOpenOne() async throws {
         let scene = try await TokenScene()
         let pins = CertificatePins(keychain: scene.peers.app.keychain)
         let other = try ServerAddress(parsing: "other.local")
-        #expect(TokenPlace(at: other, app: scene.peers.model, pins: pins) == .dashboard)
+        #expect(text(TokenPlace(at: other, of: .sessionUser, app: scene.peers.model, pins: pins).text) == browser)
     }
 
     /// The browser of this device would warn there.
     @Test func aConfirmedCertificateNeedsAnotherDevice() async throws {
         let scene = try await TokenScene()
-        #expect(try place(scene, pin: String(repeating: "ab", count: 32)) == .app)
+        #expect(try place(scene, pin: String(repeating: "ab", count: 32)) == here)
         scene.peers.model.lock()
-        #expect(try place(scene) == .dashboardElsewhere)
-        #expect(text(TokenPlace.dashboardElsewhere.text).contains("a device that already trusts the server’s certificate"))
+        #expect(try place(scene) == browser + "\n\n" + elsewhere)
     }
 
     @Test func theProblemsOnTheWayToAServerNameThePlace() {
         for problem: ConnectModel.Problem in [
             .token(.mayExist(name: "x")), .token(.tooLate(name: "x")), .token(.leftBehind(name: "x")), .notSaved(leftover: "x"), .serverGone(leftover: "x"),
         ] {
-            for place in [TokenPlace.app, .dashboard, .dashboardElsewhere] {
+            for place in [TokenPlace.app, .missingRight, .browser(.you, isElsewhere: false), .browser(.other, isElsewhere: true)] {
                 let words = ConnectProblemText(problem, place: place).advice.map(text) ?? ""
                 #expect(words.hasSuffix(text(place.text)), "\(words)")
-                #expect(words.contains("NetBird dashboard") == (place != .app))
             }
         }
     }

@@ -978,6 +978,9 @@
     "I replaced the certificate" : {
       "comment" : "Button below a certificate warning. Leads to a page that compares both certificates and asks."
     },
+    "If it belongs to the user you are signed in with, you find it in Carnelian under Users, on your own page. Otherwise that user can delete it in the NetBird dashboard." : {
+      "comment" : "Where to delete an access token that is left on the server, if the app does not know whose it is. 'Users' is the row in the menu, keep it in English."
+    },
     "If it gets lost, delete the token in the list and create a new one." : {
       "comment" : "On the page of an access token that is shown only once, and in the question before it closes."
     },
@@ -1050,6 +1053,9 @@
     "Issued to" : {
       "comment" : "Heading above the name in a certificate."
     },
+    "It belongs to another user than the one Carnelian is signed in with. That user can delete it in the NetBird dashboard." : {
+      "comment" : "Where to delete an access token that is left on the server. 'It' is the token."
+    },
     "It did not arrive here, and Carnelian could not find out whether the server made one. If you save again, Carnelian looks at the list first." : {
       "comment" : "Notice in the form for a new access token, below 'The token may have been created'."
     },
@@ -1081,9 +1087,6 @@
           }
         }
       }
-    },
-    "It probably is this one. Of all your tokens, it was used last." : {
-      "comment" : "Warning in the question before an access token is deleted, after 'If it is this one, you have to sign in again afterwards.'"
     },
     "It is not in the list any more." : {
       "comment" : "Below 'The token is gone'."
@@ -1122,6 +1125,9 @@
     },
     "It needs at least 8 characters." : {
       "comment" : "Below the field for a new password."
+    },
+    "It probably is this one. In this list, it was used last." : {
+      "comment" : "Warning in the question before an access token is deleted, after 'If it is this one, you have to sign in again afterwards.'"
     },
     "It stays in: %@. It leaves groups only after it has joined all the new ones." : {
       "comment" : "Notice after changing the groups of a peer. The placeholder is one or more names of groups."
@@ -1897,7 +1903,7 @@
     "The new token was not shown" : {
       "comment" : "Title of a note after unlocking the app. Only the closed page could show the access token."
     },
-    "The one used last is “%@”." : {
+    "The one used last in this list is “%@”." : {
       "comment" : "Warning in the question before an access token is deleted. The placeholder is the name of another token, most likely the one the app uses."
     },
     "The password did not arrive" : {
@@ -2074,6 +2080,9 @@
     "The server pointed to another address, and the app does not follow that. Enter the address the server really uses." : {
       "comment" : "Error advice for a refused redirect."
     },
+    "The server refused it and gave no reason." : {
+      "comment" : "Below 'The password was not changed'."
+    },
     "The server refused it. Carnelian does not show the server’s reason, because it does not know this one and there could be a password in it." : {
       "comment" : "Below 'The password was not changed'."
     },
@@ -2149,6 +2158,9 @@
     "The user is not on the server" : {
       "comment" : "Title of a notice in the form for a new user. The server did not confirm the user, and the list does not have them."
     },
+    "The user it belongs to can delete it in the NetBird dashboard." : {
+      "comment" : "Where to delete an access token that is left on the server. 'It' is the token."
+    },
     "The user may have been created" : {
       "comment" : "Title of a notice. The server did not confirm a new user."
     },
@@ -2206,7 +2218,7 @@
     "This deletes the user. If their login still works, they may come back and wait for approval again." : {
       "comment" : "Text of the question before a user who waits for approval is rejected."
     },
-    "This device also forgets the login for the earlier address %@. The access token of that login stays valid there until it expires or somebody deletes it." : {
+    "This device also forgets the login for the earlier address %@. The access token of that login may stay valid there until it expires or somebody deletes it." : {
       "comment" : "In the question before removing a server whose address has changed. The placeholder is the address it had before."
     },
     "This device could not confirm that it is you. Try again." : {
@@ -2257,14 +2269,20 @@
     "This device forgets %@ with its login and its settings. Carnelian also deletes the access token it made for itself on the server." : {
       "comment" : "Text of the question before removing a server. The placeholder is its name."
     },
-    "This device forgets %@ with its login and its settings. It does not hand out the login at the moment, so Carnelian cannot delete the access token. The token stays valid on the server until it expires or somebody deletes it." : {
+    "This device forgets %@ with its login and its settings. It does not hand out the login at the moment, so Carnelian cannot delete the access token. The token may stay valid on the server until it expires or somebody deletes it." : {
       "comment" : "Text of the question before removing a server, when the device's keychain does not hand out the login. The placeholder is its name."
+    },
+    "This device forgets %@ with its login and its settings. The access token you pasted may stay valid on the server until it expires or somebody deletes it." : {
+      "comment" : "Text of the question before removing a server, when the user pasted the access token and nobody knows whether it still works. The placeholder is its name."
     },
     "This device forgets %@ with its login and its settings. The access token you pasted stays valid on the server until it expires or somebody deletes it." : {
       "comment" : "Text of the question before removing a server, when the user pasted the access token. The placeholder is its name."
     },
     "This device forgets the login for %@. Carnelian made its own access token for it. If you keep the token, it stays valid on the server until it expires." : {
       "comment" : "Text of the question before signing out, when the app can delete its access token on the server too. The placeholder is the name of a server."
+    },
+    "This device forgets the login for %@. The access token may stay valid on the server until it expires or somebody deletes it." : {
+      "comment" : "Text of the question before signing out, if nobody knows whether the token still works. The placeholder is the name of a server."
     },
     "This device forgets the login for %@. The access token stays valid on the server until it expires or somebody deletes it." : {
       "comment" : "Text of the question before signing out. The placeholder is the name of a server."
@@ -2428,6 +2446,9 @@
     "Until now it trusted the certificate by itself. It may have expired or been replaced, or someone may be trying to read the connection. Go on only if you know the reason." : {
       "comment" : "Warning below 'This device no longer trusts this server'."
     },
+    "Use a device that already trusts the server’s certificate. The browser on this device would only warn you." : {
+      "comment" : "After a sentence about the NetBird dashboard, if the user confirmed the server's certificate by its fingerprint in this app. The browser does not know that."
+    },
     "Use an access token instead" : {
       "comment" : "Button to the other way to sign in."
     },
@@ -2508,9 +2529,6 @@
     "You are still signed in" : {
       "comment" : "Error title after signing out failed."
     },
-    "You can delete access tokens in the NetBird dashboard, on a device that already trusts the server’s certificate. The browser on this device would only warn you." : {
-      "comment" : "Where to delete an access token, if the user confirmed the server's certificate by its fingerprint in this app. The browser does not know that."
-    },
     "You can delete access tokens in the NetBird dashboard." : {
       "comment" : "Where to delete an access token."
     },
@@ -2546,6 +2564,9 @@
     },
     "Your other devices get the name and the address of each server through iCloud Keychain. Logins never leave this device." : {
       "comment" : "Note below the switch that syncs the list of servers."
+    },
+    "Your role in this network does not let you delete access tokens. Somebody who manages its users can give you another one." : {
+      "comment" : "Where to delete an access token, if the user may not do it. 'Another one' is another role."
     },
     "Your value" : {
       "comment" : "Above one of two values to choose from."

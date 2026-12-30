@@ -39,6 +39,8 @@ struct TokenIssuer {
 
     let transport: any HTTPTransport
     var deadline = WriteDeadline.none
+    /// Told whose login it is, before anything is made for them.
+    var foundUser: (User.ID) -> Void = { _ in }
     /// Says nothing about the device or its owner, because everybody who manages the account can read it.
     let name = "Carnelian " + String((0..<6).map { _ in "abcdefghijkmnpqrstuvwxyz23456789".randomElement()! })
 
@@ -105,6 +107,7 @@ struct TokenIssuer {
     /// Of the user this login belongs to.
     private func tokensPath(_ client: APIClient) async throws(APIError) -> String {
         guard let user = CurrentUser(raw: try await client.get("/api/users/current")) else { throw .unexpectedResponse }
+        foundUser(user.id)
         return "/api/users/\(APIClient.pathComponent(user.id))/tokens"
     }
 }

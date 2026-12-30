@@ -144,6 +144,17 @@ struct PasswordModelTests {
         #expect(text(reason.text).contains("does not show the server’s reason"))
     }
 
+    /// There is nothing to hide then, so nothing is said about it.
+    @Test(arguments: ["{}", #"{"message":""}"#, "", "<html>"]) func aRefusalWithoutAReasonSaysSo(_ body: String) async throws {
+        let scene = try await UserScene()
+        scene.server.answer(line, 422, body)
+        let model = form(scene)
+        await model.save()
+        let reason = try #require(model.reason)
+        #expect(text(reason.text) == "The server refused it and gave no reason.")
+        #expect(reason.quote == nil)
+    }
+
     @Test(arguments: [true, false]) func aLostPasswordAnswerSaysTryBoth(isLost: Bool) async throws {
         let scene = try await UserScene()
         if isLost { scene.server.fail(line, URLError(.networkConnectionLost)) } else { scene.server.answer(line, 502) }

@@ -62,6 +62,7 @@ nonisolated final class FakeServer: Sendable {
     }
     func revoke(_ token: String) { state.withLock { _ = $0.revoked.insert("Token \(token)") } }
     /// With `other`, only once that was sent.
+    func stopFailing(_ line: String) { state.withLock { $0.failures[line] = nil } }
     func fail(_ line: String, _ error: any Error, after other: String? = nil) { state.withLock { $0.failures[line] = (error, other) } }
 
     func offerBrowserLogin(at origin: String, authorizeAt other: String? = nil) {

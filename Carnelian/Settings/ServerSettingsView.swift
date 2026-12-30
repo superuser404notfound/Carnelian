@@ -52,7 +52,7 @@ struct ServerSettingsView: View {
     private var oldToken: some View {
         VStack(spacing: 8) {
             Notice {
-                Text(plain: ConnectView.oldTokenNotice(model.tokenPlace))
+                Text(plain: ConnectView.oldTokenNotice(model.oldTokenPlace))
             }
             PlainButton(LocalizedStringResource("Do not show this again", comment: "Button below the notice about an older access token in the settings of a server."), action: model.confirmOldTokenNotice)
         }

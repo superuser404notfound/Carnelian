@@ -36,7 +36,7 @@ struct ConnectView: View {
             AccessibilityNotification.Announcement([text.title, text.advice].map { String(localized: $0) }.joined(separator: " ")).post()
         }
         .onChange(of: model.oldTokenMayRemain) {
-            if model.oldTokenMayRemain { AccessibilityNotification.Announcement(String(localized: Self.oldTokenNotice(model.tokenPlace))).post() }
+            if model.oldTokenMayRemain { AccessibilityNotification.Announcement(String(localized: Self.oldTokenNotice(model.oldTokenPlace))).post() }
         }
         .sheet(isPresented: $isHelpShown) { TokenHelpView(isPinned: model.isPinned) }
     }
@@ -345,7 +345,7 @@ struct ConnectView: View {
         }
         if model.oldTokenMayRemain {
             Notice {
-                Text(plain: Self.oldTokenNotice(model.tokenPlace))
+                Text(plain: Self.oldTokenNotice(model.oldTokenPlace))
             }
         }
         clipboard

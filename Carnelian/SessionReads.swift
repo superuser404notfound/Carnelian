@@ -1,12 +1,15 @@
 import Foundation
 import NetBirdKit
+import Observation
 
 /// Everything the screens read through one session. A lock and a switch to another server end the session, and then
 /// no request goes on and no late answer gets through. Confirmed changes do not belong in here, they may finish.
-final class SessionReads {
-    private(set) var isOver = false
-    private var tasks: [UUID: () -> Void] = [:]
-    private let watchers = NSHashTable<AnyObject>.weakObjects()
+@Observable final class SessionReads {
+    @ObservationIgnored private(set) var isOver = false
+    /// The server did not take the login the last time. The session stays open, it could be a mistake of the server.
+    private(set) var isRefused = false
+    @ObservationIgnored private var tasks: [UUID: () -> Void] = [:]
+    @ObservationIgnored private let watchers = NSHashTable<AnyObject>.weakObjects()
 
     /// Nil if the session has ended. The caller's own cancellation does not count: SwiftUI cancels a pull when the
     /// view is drawn anew, which would look like a lost connection.
@@ -27,7 +30,13 @@ final class SessionReads {
         tasks[id] = { task.cancel() }
         let answer = await task.value
         tasks[id] = nil
-        return isOver ? nil : answer
+        guard !isOver else { return nil }
+        switch answer {
+        case .success: if isRefused { isRefused = false }
+        case .failure(.unauthorized): isRefused = true
+        case .failure: break
+        }
+        return answer
     }
 
     /// Tells the observer when the session ends, by a lock or in any other way, before `end()` returns. At once if it has

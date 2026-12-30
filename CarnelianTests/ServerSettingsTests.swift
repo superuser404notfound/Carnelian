@@ -386,16 +386,54 @@ struct RemovalTests {
     /// The app only if somebody is signed in there and may do it, and no browser that would warn.
     @Test func theQuestionsNameWhereTheTokenCanBeDeleted() async throws {
         let mayDelete = #"{"id":"user-one","permissions":{"modules":{"users":{"read":true},"pats":{"read":true,"delete":true}}}}"#
-        for (user, pin, place) in [(mayDelete, nil, TokenPlace.app), (userOne, nil, .dashboard), (userOne, String(repeating: "ab", count: 32), .dashboardElsewhere)] {
+        let pin = String(repeating: "ab", count: 32)
+        for (user, pin, isReadOnly, mine, old) in [
+            (mayDelete, nil, false, TokenPlace.app, TokenPlace.browser(.either, isElsewhere: false)),
+            (mayDelete, pin, true, .browser(.you, isElsewhere: true), .browser(.someone, isElsewhere: true)),
+            (userOne, nil, false, .missingRight, .browser(.someone, isElsewhere: false)),
+        ] {
             let scene = try Scene(login: secret)
             scene.base.server.answer("GET /api/users/current", 200, user)
             await scene.open()
             if let pin { try scene.base.pins.confirm(pin, for: scene.home.address) }
+            try scene.model.setReadOnly(isReadOnly, for: scene.home)
             let settings = scene.settings()
             await settings.loadLogin()
-            #expect(text(settings.signOutWarning().consequence).hasSuffix(text(place.text)))
-            #expect(text(settings.removeWarning().consequence).contains(text(place.text)))
-            #expect(text(ConnectView.oldTokenNotice(settings.tokenPlace)).hasSuffix(text(place.text)))
+            #expect(text(settings.signOutWarning().consequence).hasSuffix(text(mine.text)))
+            #expect(text(settings.removeWarning().consequence).contains(text(mine.text)))
+            // Nobody has kept whose the older one is.
+            #expect(settings.oldTokenPlace == old)
+        }
+    }
+
+    /// Deleted in the list of tokens or elsewhere, so nobody can say that it stays valid.
+    @Test func aLoginThatIsRefusedMayBeGone() async throws {
+        let scene = try Scene(login: secret)
+        scene.base.server.answer("GET /api/users/current", 200, userWithAllRights.replacing(#""peers":{"#, with: #""pats":{"delete":true},"peers":{"#))
+        await scene.open()
+        let settings = scene.settings(), session = try #require(scene.session)
+        await settings.loadLogin()
+        let questions = { [settings.signOutWarning(), settings.removeWarning()].map { text($0.consequence) } }
+        #expect(questions().allSatisfy { $0.contains("stays valid on the server until") && !$0.contains("may stay valid") })
+        scene.base.server.revoke("nbp_secret")
+        await UserStore(session: session).load()
+        #expect(questions().allSatisfy { $0.contains("may stay valid on the server until") && !$0.contains("stays valid") })
+        #expect(questions().allSatisfy { $0.contains("You can delete access tokens in the NetBird dashboard.") })
+    }
+
+    /// Nobody has asked that server, or the device does not hand out the login.
+    @Test func aLoginNobodyHasTriedMayBeGone() async throws {
+        let other = try server("other", at: "other.local")
+        let scene = try Scene(others: [other])
+        await scene.open()
+        for failure in [nil, CredentialError.failed(errSecIO)] {
+            scene.base.app.credentials.put(secret, for: other.address)
+            scene.base.app.credentials.fail(failure, for: other.address)
+            let settings = scene.settings(of: other)
+            await settings.loadLogin()
+            for question in [settings.signOutWarning(), settings.removeWarning()] {
+                #expect(text(question.consequence).contains("may stay valid on the server until"))
+            }
         }
     }
 
@@ -527,7 +565,7 @@ struct RemovalTests {
         scene.model.reload()
         #expect(scene.model.servers.servers == [moved])
         scene.base.app.credentials.put(newLogin, for: moved.address)
-        let words = "This device also forgets the login for the earlier address https://nas.local. The access token of that login stays valid there"
+        let words = "This device also forgets the login for the earlier address https://nas.local. The access token of that login may stay valid there"
 
         for isConfirmed in [false, true] {
             // Signing in at the new address does this.

@@ -307,7 +307,7 @@ struct ConfirmedChangesTests {
 
     /// The server did answer, so the text must not say otherwise.
     @Test func aTokenThatCameTooLateIsNamedWithTheReason() throws {
-        let problem = ConnectProblemText(.token(.tooLate(name: "Carnelian abc123")), place: .dashboard)
+        let problem = ConnectProblemText(.token(.tooLate(name: "Carnelian abc123")), place: .browser(.you, isElsewhere: false))
         let advice = text(try #require(problem.advice))
         #expect(text(problem.title) == "That took too long")
         #expect(advice.contains("“Carnelian abc123”") && advice.contains("Delete it before you try again"))

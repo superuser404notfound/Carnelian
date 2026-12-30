@@ -95,6 +95,10 @@ struct ConnectTools {
     private(set) var expiresAt: Date?
     /// The token of the login before was made by the app and could not be deleted.
     private(set) var oldTokenMayRemain = false
+    /// Who signs in here. Nil until the server has said it.
+    private var userID: User.ID?
+    /// Whose the token of the login before is. Nil if nobody knows.
+    private var oldUserID: User.ID?
     private(set) var clipboard = Clipboard.untouched
 
     var addressText = ""
@@ -137,12 +141,21 @@ struct ConnectTools {
         checkPasscode()
     }
 
-    /// Where a token that is left behind can be deleted.
+    /// Where a new token that is left behind can be deleted.
     var tokenPlace: TokenPlace {
-        guard let address = address ?? server?.address else { return .dashboard }
-        // Confirmed on the way, and not stored if the login was not.
-        if confirmed[address] != nil { return .dashboardElsewhere }
-        return TokenPlace(at: address, app: app, pins: tools.pins)
+        guard let address = address ?? server?.address else { return .browser(.you, isElsewhere: false) }
+        // Confirmed on the way, and only stored together with the login. A session from before knows another certificate.
+        if step != .done, confirmed[address] != nil { return .browser(.you, isElsewhere: true) }
+        return TokenPlace(at: address, of: userID.map(TokenPlace.Owner.user) ?? .unknown, app: app, pins: tools.pins)
+    }
+
+    /// The same for the token of the login before, once the new one is saved.
+    var oldTokenPlace: TokenPlace {
+        guard let address = address ?? server?.address else { return .browser(.someone, isElsewhere: false) }
+        let place = TokenPlace(at: address, of: oldUserID.map(TokenPlace.Owner.user) ?? .unknown, app: app, pins: tools.pins)
+        // Known before the new session is open.
+        if let oldUserID, oldUserID != userID, case .browser(_, let isElsewhere) = place { return .browser(.other, isElsewhere: isElsewhere) }
+        return place
     }
 
     // MARK: Address and certificate
@@ -328,6 +341,7 @@ struct ConnectTools {
                 )
                 guard let user = CurrentUser(raw: try await client.get("/api/users/current")) else { throw APIError.unexpectedResponse }
                 guard mine == attempt else { return }
+                userID = user.id
                 // Only for the reminder, so no answer is no reason to stop.
                 let answer = try? await client.get("/api/users/\(APIClient.pathComponent(user.id))/tokens")
                 tokens = answer.map(TokenSummary.list) ?? []
@@ -392,7 +406,7 @@ struct ConnectTools {
             guard mine == attempt else { return }
 
             await commit { deadline in
-                let issuer = TokenIssuer(transport: transport, deadline: deadline)
+                let issuer = TokenIssuer(transport: transport, deadline: deadline) { [self] in userID = $0 }
                 do throws(TokenIssueError) {
                     let login = try await issuer.createToken(with: browser, days: days, address: address)
                     return await save(login, for: address, from: issuer, until: deadline)
@@ -451,7 +465,7 @@ struct ConnectTools {
     /// The order matters if iOS ends the app in between: a pin without login and server means nothing, and a login
     /// without a server is replaced by the next one.
     private func save(_ login: StoredLogin, for address: ServerAddress, from issuer: TokenIssuer? = nil, until deadline: WriteDeadline) async -> Task<Void, Never>? {
-        oldTokenMayRemain = false
+        (oldTokenMayRemain, oldUserID) = (false, nil)
         let old = await app.openLogin(for: address)
         var hadLogin = old != nil
         if !hadLogin { hadLogin = await hasLogin(for: address) }
@@ -549,7 +563,7 @@ struct ConnectTools {
             let client = APIClient(address: address, credential: Credential.token(old.secret), isReadOnly: true, transport: transport)
                 .limited(by: deadline)
             do throws(APIError) {
-                _ = try await client.get("/api/users/current")
+                oldUserID = CurrentUser(raw: try await client.get("/api/users/current"))?.id
                 oldTokenMayRemain = true
             } catch {
                 oldTokenMayRemain = error != .unauthorized

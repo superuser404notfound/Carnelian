@@ -118,6 +118,9 @@ import Observation
     var reason: (text: LocalizedStringResource, quote: String?)? {
         guard let problem else { return nil }
         guard case .rejected(let message) = problem, !Self.knownReasons.contains(message) else { return problem.reasonForInvites }
+        guard !message.isEmpty else {
+            return (LocalizedStringResource("The server refused it and gave no reason.", comment: "Below 'The password was not changed'."), nil)
+        }
         return (LocalizedStringResource("The server refused it. Carnelian does not show the server’s reason, because it does not know this one and there could be a password in it.", comment: "Below 'The password was not changed'."), nil)
     }
 }

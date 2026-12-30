@@ -14,6 +14,7 @@ import Observation
 
     /// A token that was asked for and did not arrive.
     private struct Lost {
+        let id = UUID()
         let name: String
         let idsBefore: Set<AccessToken.ID>
         let skippedBefore: Int
@@ -33,7 +34,7 @@ import Observation
     private(set) var finding: Finding?
     /// Tokens on the server that did not arrive here, so nobody will ever see them.
     private(set) var lostIDs: Set<AccessToken.ID> = []
-    /// The server stopped taking the login right after one of the own tokens was deleted.
+    /// The server stopped taking the login after one of the own tokens was deleted.
     private(set) var isShutOut = false
     /// The new token. Shown in place of the form.
     private(set) var secret: ShownSecret?
@@ -48,7 +49,13 @@ import Observation
 
     static let defaultDays = 90
 
-    private var lost: Lost?
+    /// The attempts whose token has not turned up, the latest last. They stay for later lists: a slow server can still make
+    /// the token after a list without it.
+    private var lost: [Lost] = []
+    /// What did arrive is not lost, whatever its name.
+    @ObservationIgnored private var arrivedIDs: Set<AccessToken.ID> = []
+    /// Until the next list loads, a refused login most likely comes from the deletion.
+    @ObservationIgnored private var mayHaveDeletedOwn = false
     @ObservationIgnored private let users: UserStore
     private let records: RecordStore<AccessToken>
     @ObservationIgnored private let repository: UserRepository
@@ -95,13 +102,22 @@ import Observation
 
     /// A list from after a failed deletion says more than its notice.
     func refresh() async {
-        let before = noticeCount
+        let before = noticeCount, lostBefore = lostIDs
         if await load(), before == noticeCount { failure = nil }
+        if !lostIDs.isSubset(of: lostBefore) { noticeCount += 1 }
     }
 
     @discardableResult private func load() async -> Bool {
         let hasLoaded = await records.load()
-        if hasLoaded { settle() }
+        if hasLoaded {
+            mayHaveDeletedOwn = false
+            settle()
+        } else if mayHaveDeletedOwn, !isShutOut, loadProblem == .unauthorized {
+            // It was the token of this app, and the login goes nowhere by itself.
+            isShutOut = true
+            failure = nil
+            noticeCount += 1
+        }
         return hasLoaded
     }
 
@@ -141,10 +157,11 @@ import Observation
         isRunning = true
         problem = nil
         defer { isRunning = false }
-        if lost != nil {
+        let lostBefore = lostIDs
+        if !lost.isEmpty {
             // The attempt before comes first, or there could be two.
             await load()
-            guard finding == .notThere else { return sayWhatIsLost() }
+            guard finding != .unknown, lostIDs == lostBefore else { return sayWhatIsLost(since: lostBefore) }
         }
         guard !reads.isOver, let list else { return }
         finding = nil
@@ -157,10 +174,11 @@ import Observation
                     // Empties it right away if the app is locked by now.
                     reads.watch(shown)
                     secret = shown
+                    arrivedIDs.insert(token.id)
                     records.add(token)
                     return true
                 case .outcomeUnknown:
-                    lost = Lost(name: name, idsBefore: Set(list.items.map(\.id)), skippedBefore: list.skipped)
+                    lost.append(Lost(name: name, idsBefore: Set(list.items.map(\.id)), skippedBefore: list.skipped))
                     finding = .unknown
                     await load()
                 }
@@ -169,12 +187,12 @@ import Observation
             }
             return false
         }
-        if secret == nil { sayWhatIsLost() }
+        if secret == nil { sayWhatIsLost(since: lostBefore) }
     }
 
     /// The list has the lost token: the form has nothing left to do. Otherwise it stays open and says what is known.
-    private func sayWhatIsLost() {
-        if finding == nil, problem == nil {
+    private func sayWhatIsLost(since before: Set<AccessToken.ID>) {
+        if lostIDs != before {
             isFormOpen = false
             noticeCount += 1
         } else {
@@ -184,15 +202,22 @@ import Observation
 
     /// After every list that arrives.
     private func settle() {
-        guard let lost, let list else { return }
-        // A name can come twice, so one from before does not count.
-        let new = list.items.filter { !lost.idsBefore.contains($0.id) && $0.name == lost.name }.map(\.id)
-        if !new.isEmpty {
-            lostIDs.formUnion(new)
-            (self.lost, finding) = (nil, nil)
-        } else if list.skipped <= lost.skippedBefore {
-            (self.lost, finding) = (nil, .notThere)
+        guard let list, let last = lost.last else { return }
+        var open: [Lost] = []
+        for (index, attempt) in lost.enumerated() {
+            // A name can come twice, so one from before does not count.
+            let known = attempt.idsBefore.union(lostIDs).union(arrivedIDs)
+            let new = list.items.filter { $0.name == attempt.name && !known.contains($0.id) }.map(\.id)
+            guard !new.isEmpty else {
+                open.append(attempt)
+                continue
+            }
+            // With another attempt of the same name, one is enough for this one.
+            let isLastOfName = !lost.dropFirst(index + 1).contains { $0.name == attempt.name }
+            lostIDs.formUnion(isLastOfName ? new[...] : new.prefix(1))
         }
+        lost = open
+        if open.last?.id != last.id { finding = nil } else if finding == .unknown, list.skipped <= last.skippedBefore { finding = .notThere }
     }
 
     /// Once its page is off the screen.
@@ -219,20 +244,17 @@ import Observation
                 try await repository.limited(by: deadline).deleteToken(token.id, of: userID)
                 records.forget(token.id)
                 lostIDs.remove(token.id)
+                mayHaveDeletedOwn = isMe && ownTokenID == nil
                 return true
             } catch {
-                failure = Failure(error: error)
+                let new = Failure(error: error)
+                failure = new
+                mayHaveDeletedOwn = isMe && ownTokenID == nil && new.isUnclear
                 return false
             }
         }
-        if await load() {
-            failure?.isListed = list?.items.contains { $0.id == token.id }
-        } else if isMe, ownTokenID == nil, records.problem == .unauthorized, failure.map(\.isUnclear) ?? true {
-            // It was the token of this app, and the login goes nowhere by itself.
-            isShutOut = true
-            failure = nil
-        }
-        if failure != nil || isShutOut { noticeCount += 1 }
+        if await load() { failure?.isListed = list?.items.contains { $0.id == token.id } }
+        if failure != nil { noticeCount += 1 }
     }
 }
 
@@ -292,8 +314,8 @@ enum TokenQuestions {
         var paragraphs = [LocalizedStringResource("Carnelian signs in with a token you pasted and does not know which one of these it is. If it is this one, you have to sign in again afterwards.", comment: "Warning in the question before an access token is deleted.")]
         if let lastUsed {
             paragraphs.append(lastUsed.id == token.id
-                ? LocalizedStringResource("It probably is this one. Of all your tokens, it was used last.", comment: "Warning in the question before an access token is deleted, after 'If it is this one, you have to sign in again afterwards.'")
-                : LocalizedStringResource("The one used last is “\(lastUsed.displayName.withBreakPoints)”.", comment: "Warning in the question before an access token is deleted. The placeholder is the name of another token, most likely the one the app uses."))
+                ? LocalizedStringResource("It probably is this one. In this list, it was used last.", comment: "Warning in the question before an access token is deleted, after 'If it is this one, you have to sign in again afterwards.'")
+                : LocalizedStringResource("The one used last in this list is “\(lastUsed.displayName.withBreakPoints)”.", comment: "Warning in the question before an access token is deleted. The placeholder is the name of another token, most likely the one the app uses."))
         }
         return LocalizedStringResource(paragraphs: paragraphs)
     }

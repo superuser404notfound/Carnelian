@@ -656,6 +656,8 @@ struct BrowserLoginTests {
 
     // MARK: The token before
 
+    private let userWithTokens = userWithAllRights.replacing(#""peers":{"#, with: #""pats":{"create":true,"read":true,"delete":true},"peers":{"#)
+
     private let earlier = StoredLogin(secret: "nbp_earlier", tokenID: "token-old", expiresAt: nil)
     private let oldDeletion = "DELETE /api/users/user-one/tokens/token-old"
 
@@ -770,6 +772,73 @@ struct BrowserLoginTests {
         await model.signInWithBrowser()
         #expect(model.step == .done)
         #expect(model.oldTokenMayRemain == works)
+    }
+
+    /// NetBird lets nobody at the tokens of other people, so the own page is the wrong place for it.
+    @Test func anOldTokenOfAnotherUserIsNotOnTheOwnPage() async throws {
+        let (scene, home) = try await signedIn(with: earlier)
+        scene.app.transport.answer(200, userWithTokens)
+        scene.server.answer(oldDeletion, 404)
+        // Whoever has the old token, it is not the one who has just signed in.
+        scene.server.answer("GET /api/users/current", 200, #"{"id":"user-before"}"#, onceSent: oldDeletion)
+        let model = await scene.connectToBrowserStep(to: home)
+        await model.signInWithBrowser()
+        #expect(model.step == .done)
+        #expect(model.oldTokenMayRemain)
+        let words = text(ConnectView.oldTokenNotice(model.oldTokenPlace))
+        #expect(!words.contains("your own page"))
+        #expect(words.contains("It belongs to another user than the one Carnelian is signed in with. That user can delete it in the NetBird dashboard."))
+        // The settings do not know whose it was.
+        #expect(text(ServerSettingsModel(app: scene.app.model, tools: scene.tools, server: home).oldTokenPlace.text).hasPrefix("If it belongs to the user you are signed in with"))
+    }
+
+    /// Without an answer to the deletion nobody knows whose it is.
+    @Test func anOldTokenOfAnUnknownUserNamesBothPlaces() async throws {
+        let (scene, home) = try await signedIn(with: earlier)
+        scene.app.transport.answer(200, userWithTokens)
+        scene.server.fail(oldDeletion, URLError(.timedOut))
+        let model = await scene.connectToBrowserStep(to: home)
+        await model.signInWithBrowser()
+        #expect(model.oldTokenMayRemain)
+        #expect(text(model.oldTokenPlace.text) == "If it belongs to the user you are signed in with, you find it in Carnelian under Users, on your own page. Otherwise that user can delete it in the NetBird dashboard.")
+        scene.app.model.lock()
+        #expect(text(model.oldTokenPlace.text) == "The user it belongs to can delete it in the NetBird dashboard.")
+    }
+
+    /// The new token belongs to whoever signed in with the browser, not to the user of the open session.
+    @Test(arguments: [true, false]) func aLostTokenIsWhereItsUserFindsIt(_ isSameUser: Bool) async throws {
+        let (scene, home) = try await signedIn(with: earlier)
+        scene.app.transport.answer(200, userWithTokens)
+        scene.app.model.lock()
+        await scene.app.model.unlock()
+        let model = await scene.connectToBrowserStep(to: home)
+        let user = isSameUser ? "user-one" : "user-two"
+        scene.server.answer("GET /api/users/current", 200, #"{"id":"\#(user)"}"#)
+        scene.server.fail("POST /api/users/\(user)/tokens", URLError(.timedOut))
+        await model.signInWithBrowser()
+        guard case .token(.mayExist)? = model.problem else { throw APIError.unexpectedResponse }
+        let words = text(model.tokenPlace.text)
+        #expect(words.contains("on your own page") == isSameUser, "\(words)")
+        #expect(words.contains("It belongs to another user") != isSameUser, "\(words)")
+    }
+
+    /// The token was deleted elsewhere. The session is still open, but its lists do not load any more.
+    @Test func aDeadLoginDoesNotLeadToItsOwnPage() async throws {
+        let (scene, home) = try await signedIn(with: earlier)
+        scene.app.transport.answer(200, userWithTokens)
+        scene.app.model.lock()
+        await scene.app.model.unlock()
+        guard case .ready(let session) = scene.app.model.phase else { throw APIError.unexpectedResponse }
+        scene.app.transport.answer(401)
+        await UserStore(session: session).load()
+        let model = await scene.connectToBrowserStep(to: home)
+        scene.server.fail("POST /api/users/user-one/tokens", URLError(.timedOut))
+        await model.signInWithBrowser()
+        #expect(text(model.tokenPlace.text) == "You can delete access tokens in the NetBird dashboard.")
+        // It works again, for example after a problem on the server.
+        scene.app.transport.answer(200, "[]")
+        await UserStore(session: session).load()
+        #expect(text(model.tokenPlace.text).contains("on your own page"))
     }
 
     @Test func aPastedOldTokenIsNeverDeleted() async throws {
