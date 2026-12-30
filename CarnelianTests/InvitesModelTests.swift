@@ -73,6 +73,18 @@ struct InvitesModelTests {
         #expect(scene.writes == [delete])
     }
 
+    /// It may be the entry that could not be read.
+    @Test func aListWithABrokenEntryDoesNotSayThatTheInviteIsGone() async throws {
+        let (scene, model) = try await scene()
+        scene.server.fail(delete, URLError(.networkConnectionLost))
+        scene.server.answer("GET /api/users/invites", 200, "[5]", onceSent: delete)
+        await (try question(.delete, model)).perform()
+        let failure = try #require(model.failure)
+        #expect(failure.isListed == nil)
+        #expect(text(failure.title) == "The invite may not have been deleted")
+        #expect(failure.sentences.map(text) == ["Carnelian could not check the whole list, so the invite may still be there."])
+    }
+
     @Test(arguments: [true, false]) func aLockDropsTheNewLink(_ answers: Bool) async throws {
         let (scene, model) = try await scene()
         // Without a token the answer says nothing.

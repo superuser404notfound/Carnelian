@@ -99,7 +99,7 @@ final class InviteStore {
         case unknown
         /// The server did not confirm it, and its list does not have it.
         case notThere
-        /// The same, but somebody from before has the email address.
+        /// The same, but a user or an invite from before has the email address.
         case taken
     }
 
@@ -108,8 +108,9 @@ final class InviteStore {
         case secret(ShownSecret, User.ID?)
         /// Nothing to show, only a page to open.
         case created(User)
-        /// It is on the server, but its link is lost.
+        /// The server did not confirm it, but there is one now. Its link is lost.
         case inviteWithoutLink(email: String)
+        /// The server confirmed them, but sent no password.
         case userWithoutPassword(User)
         /// The server did not confirm it, but there is one now.
         case found(User, mayHavePassword: Bool)
@@ -140,7 +141,7 @@ final class InviteStore {
     /// Nil if the account could not be read.
     @ObservationIgnored let hasBuiltInLogin: Bool?
     /// What was sent last and not confirmed.
-    private var sent: (way: Way?, name: String, email: String, idsBefore: Set<User.ID>)?
+    private var sent: (way: Way?, name: String, email: String, idsBefore: Set<String>)?
     @ObservationIgnored private let users: UserStore
     @ObservationIgnored private let invites: InviteStore
     @ObservationIgnored private let groupStore: GroupStore
@@ -238,7 +239,15 @@ final class InviteStore {
         }
         saved = .nothing
         let (name, email) = (trimmedName, trimmedEmail)
-        sent = (way, name, email, Set((users.list?.items ?? []).map(\.id)))
+        sent = (way, name, email, [])
+        do throws(APIError) {
+            // Somebody else can have made one while the form was open.
+            sent?.idsBefore = Set(way == .link ? try await repository.invites().items.map(\.id) : try await repository.users().items.map(\.id))
+        } catch {
+            // Nothing was sent, and that is not because of the groups.
+            (problem, groupsWereRefused) = (error, false)
+            return
+        }
         do throws(APIError) {
             if isServiceUser {
                 guard case .created(let user) = try await repository.createServiceUser(name: name, role: role) else { return await lookAfterLoss() }
@@ -291,8 +300,11 @@ final class InviteStore {
         let isSame = { (email: String?) in email?.lowercased() == sent.email.lowercased() }
         if sent.way == .link {
             guard await invites.load(), let list = invites.list else { return saved = .unknown }
-            if list.items.contains(where: { isSame($0.email) }) {
+            let found = list.items.filter { isSame($0.email) }
+            if found.contains(where: { !sent.idsBefore.contains($0.id) }) {
                 ending = .inviteWithoutLink(email: sent.email)
+            } else if !found.isEmpty {
+                saved = .taken
             } else {
                 saved = list.skipped == 0 ? .notThere : .unknown
             }
@@ -303,7 +315,7 @@ final class InviteStore {
                 !sent.idsBefore.contains(user.id) && (isServiceUser ? user.isServiceUser == true && user.name == sent.name : isSame(user.email))
             }
             if let found {
-                ending = sent.way == .password && hasBuiltInLogin == true ? .userWithoutPassword(found) : .found(found, mayHavePassword: sent.way == .password)
+                ending = .found(found, mayHavePassword: sent.way == .password)
             } else if !isServiceUser, list.skipped == 0, list.items.contains(where: { isSame($0.email) }) {
                 saved = .taken
             } else {
@@ -323,7 +335,7 @@ final class InviteStore {
         case .inviteWithoutLink(let email)?: (
             LocalizedStringResource("The link did not arrive", comment: "Title of a page. An invite was made, but its link is lost."),
             LocalizedStringResource(paragraphs: [
-                LocalizedStringResource("There is an invite for \(email.withBreakPoints) on the server now, but Carnelian did not get its link and cannot fetch it later.", comment: "On the page after a new invite whose link is lost. The placeholder is an email address. The text goes on with who can get a new link."),
+                LocalizedStringResource("The server did not confirm the invite. One for \(email.withBreakPoints) is in the list now and may be the one, if nobody else made it meanwhile. Carnelian did not get its link and cannot fetch it later.", comment: "On the page after a new invite whose link is lost. The placeholder is an email address. The text goes on with who can get a new link."),
                 Self.newLink(in: session),
             ])
         )
@@ -331,27 +343,33 @@ final class InviteStore {
             LocalizedStringResource("The password did not arrive", comment: "Title of a page. A user was made, but their password is lost."),
             session.deletesUsers
                 ? LocalizedStringResource("\(user.displayName.withBreakPoints) is on the server now, but Carnelian did not get the password and cannot fetch it later. Delete the user and create them again.", comment: "On the page after a new user whose password is lost. The placeholder is the name of the user.")
-                : LocalizedStringResource("\(user.displayName.withBreakPoints) is on the server now, but Carnelian did not get the password and cannot fetch it later. Somebody who may delete users has to delete them. After that you can create them again.", comment: "On the page after a new user whose password is or may be lost, if the user of the app may not delete users. The placeholder is the name of the new user.")
+                : LocalizedStringResource("\(user.displayName.withBreakPoints) is on the server now, but Carnelian did not get the password and cannot fetch it later. Somebody who may delete users has to delete them. After that you can create them again.", comment: "On the page after a new user whose password is lost, if the user of the app may not delete users. The placeholder is the name of the new user.")
         )
         case .found(let user, true)?: (
             Self.maybeCreated,
-            session.deletesUsers
-                ? LocalizedStringResource("The server did not confirm the new user, but \(user.displayName.withBreakPoints) is in the list now. If the server made up a password, it is lost. Then delete the user and create them again.", comment: "On the page after a new user that the server did not confirm. The placeholder is the name of the user.")
-                : LocalizedStringResource("The server did not confirm the new user, but \(user.displayName.withBreakPoints) is in the list now. If the server made up a password, it is lost. Then somebody who may delete users has to delete them, and you can create them again.", comment: "On the page after a new user whose password is or may be lost, if the user of the app may not delete users. The placeholder is the name of the new user.")
+            LocalizedStringResource(paragraphs: [
+                Self.mayBeTheOne(user),
+                // No advice to delete them. It could be somebody a colleague has just made.
+                LocalizedStringResource("If the server made up a password, Carnelian did not get it and cannot fetch it later. Ask whoever else manages this network before you do anything with this user.", comment: "On the page after a new user that the server did not confirm, after 'may be the one, if nobody else created them meanwhile'."),
+            ])
         )
         case .found(let user, false)?: (
             Self.maybeCreated,
-            LocalizedStringResource("The server did not confirm the new user, but \(user.displayName.withBreakPoints) is in the list now.", comment: "On the page after a new user that the server did not confirm. The placeholder is the name of the user.")
+            Self.mayBeTheOne(user)
         )
         case .secret?, .created?, nil: nil
         }
     }
 
+    private static func mayBeTheOne(_ user: User) -> LocalizedStringResource {
+        LocalizedStringResource("The server did not confirm the new user. \(user.displayName.withBreakPoints) is in the list now and may be the one, if nobody else created them meanwhile.", comment: "On the page after a new user that the server did not confirm. The placeholder is the name of the user.")
+    }
+
     private static func newLink(in session: ServerSession) -> LocalizedStringResource {
         switch (session.renewsInvites, session.deletesUsers) {
-        case (true, true): LocalizedStringResource("Renew the invite to get a new link, or delete it.", comment: "On the page after a new invite whose link is lost.")
-        case (true, false): LocalizedStringResource("Renew the invite to get a new link.", comment: "On the page after a new invite whose link is lost, if the user of the app may not delete invites.")
-        case (false, _): LocalizedStringResource("Somebody who may change users has to renew the invite to get a new link.", comment: "On the page after a new invite whose link is lost, if the user of the app may not renew invites.")
+        case (true, true): LocalizedStringResource("If nobody else made it, renew it to get a new link, or delete it.", comment: "On the page after a new invite whose link is lost.")
+        case (true, false): LocalizedStringResource("If nobody else made it, renew it to get a new link.", comment: "On the page after a new invite whose link is lost, if the user of the app may not delete invites.")
+        case (false, _): LocalizedStringResource("If nobody else made it, somebody who may change users has to renew it to get a new link.", comment: "On the page after a new invite whose link is lost, if the user of the app may not renew invites.")
         }
     }
 
@@ -366,6 +384,7 @@ final class InviteStore {
         case (.unknown, .link?): Self.maybeInvited
         case (.unknown, _): Self.maybeCreated
         case (.notThere, .link?): LocalizedStringResource("The invite is not on the server", comment: "Title of a notice in the form for a new user. The server did not confirm the invite, and the list does not have it.")
+        case (.taken, .link?): LocalizedStringResource("There is an invite for this address already", comment: "Title of a notice in the form for a new user. The server did not confirm the invite, and an older one in the list has the address.")
         case (.taken, _): LocalizedStringResource("Somebody has this email address already", comment: "Title of a notice in the form for a new user. The server did not confirm the user, and somebody else in the list has the address.")
         case (.notThere, _): LocalizedStringResource("The user is not on the server", comment: "Title of a notice in the form for a new user. The server did not confirm the user, and the list does not have them.")
         case (_, .link?): LocalizedStringResource("The invite was not created", comment: "Error title above the form for a new user. The reason follows.")
@@ -378,6 +397,7 @@ final class InviteStore {
         var sentences: [LocalizedStringResource] = switch saved {
         case .nothing: []
         case .unknown: [LocalizedStringResource("The server did not confirm it, and Carnelian could not find out whether it worked. If you save again, Carnelian checks the list first.", comment: "Notice in the form for a new user.")]
+        case .taken where concernsInvite: [LocalizedStringResource("The server did not confirm a new invite. One for this address was in the list before you tried.", comment: "Notice in the form for a new user, below 'There is an invite for this address already'.")]
         case .taken: [LocalizedStringResource("The server did not confirm a new user. Somebody with this address was in the list before you tried.", comment: "Notice in the form for a new user, below 'Somebody has this email address already'.")]
         case .notThere: [LocalizedStringResource("The server did not confirm it, and it is not in the list. You can try again.", comment: "Notice in the form for a new user.")]
         }
@@ -493,15 +513,20 @@ final class InviteStore {
         guard !isPreparing, sheet == nil, session.allows(.create, .users) else { return }
         isPreparing = true
         defer { isPreparing = false }
-        // To tell afterwards who is new.
-        await users.load()
+        // To tell afterwards who is new. With an old list, somebody else's user could pass for it.
+        guard await users.load() else {
+            if !session.reads.isOver { noticeCount += 1 }
+            return
+        }
         if !isServiceUser { await loadAccount(session) }
         let hasGroups = isServiceUser ? false : await groups.load()
-        guard !session.reads.isOver else { return }
+        // A page with a secret that iOS took away can be back by now.
+        guard !session.reads.isOver, sheet == nil else { return }
         sheet = .new(NewUserModel(isServiceUser: isServiceUser, account: account, hasGroups: hasGroups, users: users, invites: invites, groups: groups, session: session))
     }
 
     func openInvites(_ session: ServerSession) {
+        guard !isPreparing else { return }
         sheet = .invites(InvitesModel(invites: invites, groups: groups, isLocalLoginDisabled: account?.isLocalLoginDisabled == true, session: session))
     }
 }

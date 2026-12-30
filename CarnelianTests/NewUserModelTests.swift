@@ -200,7 +200,7 @@ struct NewUserModelTests {
         await form.save()
         switch form.ending {
         case .inviteWithoutLink(let email)?: #expect(isInvite && email == "kim@new.example")
-        case .userWithoutPassword(let user)?: #expect(!isInvite && user.id == "u-new")
+        case .found(let user, mayHavePassword: true)?: #expect(!isInvite && user.id == "u-new")
         default: Issue.record("The form does not say that the secret is lost")
         }
         await form.save()
@@ -245,7 +245,7 @@ struct NewUserModelTests {
         let scene = try await scene()
         let (form, sheets) = try await form(scene)
         scene.server.fail(createInvite, URLError(.networkConnectionLost))
-        scene.server.fail("GET /api/users/invites", URLError(.notConnectedToInternet))
+        scene.server.fail("GET /api/users/invites", URLError(.notConnectedToInternet), after: createInvite)
         await form.save()
         #expect(form.saved == .unknown)
         #expect(text(form.noticeTitle) == "The invite may have been created")
@@ -318,16 +318,18 @@ struct NewUserModelTests {
         scene.show(meText, newUserText(password: nil))
         await form.save()
         #expect(scene.writes == [createUser])
-        let mayNot = try await session(update: true, delete: false)
-        let words = try #require(form.outcome(in: scene.session))
-        #expect(text(words.text).hasSuffix("If the server made up a password, it is lost. Then delete the user and create them again."))
-        #expect(text(try #require(form.outcome(in: mayNot)).text).hasSuffix("If the server made up a password, it is lost. Then somebody who may delete users has to delete them, and you can create them again."))
+        // Somebody else may have made them, so nobody is told to delete them.
+        #expect(text(try #require(form.outcome(in: scene.session)).text) == """
+            The server did not confirm the new user. Kim is in the list now and may be the one, if nobody else created them meanwhile.
+
+            If the server made up a password, Carnelian did not get it and cannot fetch it later. Ask whoever else manages this network before you do anything with this user.
+            """)
     }
 
     @Test(arguments: [
-        (true, true, "Renew the invite to get a new link, or delete it."), (true, false, "Renew the invite to get a new link."),
-        (false, true, "Somebody who may change users has to renew the invite to get a new link."),
-        (false, false, "Somebody who may change users has to renew the invite to get a new link."),
+        (true, true, "If nobody else made it, renew it to get a new link, or delete it."), (true, false, "If nobody else made it, renew it to get a new link."),
+        (false, true, "If nobody else made it, somebody who may change users has to renew it to get a new link."),
+        (false, false, "If nobody else made it, somebody who may change users has to renew it to get a new link."),
     ]) func theAdviceForALostLinkFollowsTheRights(_ update: Bool, _ delete: Bool, _ advice: String) async throws {
         let scene = try await scene()
         scene.server.answer(createInvite, 200, inviteText())
@@ -335,7 +337,7 @@ struct NewUserModelTests {
         let (form, _) = try await form(scene)
         await form.save()
         let words = try #require(form.outcome(in: try await session(update: update, delete: delete)))
-        #expect(text(words.text) == "There is an invite for kim@new.example on the server now, but Carnelian did not get its link and cannot fetch it later.\n\n" + advice)
+        #expect(text(words.text) == "The server did not confirm the invite. One for kim@new.example is in the list now and may be the one, if nobody else made it meanwhile. Carnelian did not get its link and cannot fetch it later.\n\n" + advice)
     }
 
     @Test func whoMayNotDeleteIsNotToldTo() async throws {
@@ -354,7 +356,7 @@ struct NewUserModelTests {
         let scene = try await scene()
         let (form, sheets) = try await form(scene)
         scene.server.fail(createInvite, URLError(.networkConnectionLost))
-        scene.server.fail("GET /api/users/invites", URLError(.notConnectedToInternet))
+        scene.server.fail("GET /api/users/invites", URLError(.notConnectedToInternet), after: createInvite)
         await form.save()
         form.way = .password
         #expect(text(form.noticeTitle) == "The invite may have been created")
@@ -393,6 +395,109 @@ struct NewUserModelTests {
         guard case .found(let user, _)? = form.ending else { Issue.record("not found"); return }
         #expect(user.id == "s-new")
         #expect(scene.writes.count == 1)
+        #expect(text(try #require(form.outcome(in: scene.session)).text) == "The server did not confirm the new user. Kim is in the list now and may be the one, if nobody else created them meanwhile.")
+    }
+
+    /// Not the one that was just sent, so nobody is told to renew it.
+    @Test(arguments: [true, false]) func anInviteFromBeforeIsAlreadyThere(_ isKnownToTheForm: Bool) async throws {
+        let scene = try await scene()
+        let old = "[\(inviteText(email: "KIM@new.example"))]"
+        if isKnownToTheForm { scene.server.answer("GET /api/users/invites", 200, old) }
+        let (form, _) = try await form(scene)
+        // A colleague was faster.
+        if !isKnownToTheForm { scene.server.answer("GET /api/users/invites", 200, old) }
+        scene.server.fail(createInvite, URLError(.networkConnectionLost))
+        await form.save()
+        #expect(form.ending == nil)
+        #expect(form.saved == .taken)
+        #expect(text(form.noticeTitle) == "There is an invite for this address already")
+        #expect(form.noticeSentences.map(text) == ["The server did not confirm a new invite. One for this address was in the list before you tried."])
+        #expect(scene.writes == [createInvite])
+        // Another address is a new attempt.
+        form.email = "lee@new.example"
+        await form.save()
+        #expect(form.saved == .notThere)
+        #expect(scene.writes == [createInvite, createInvite])
+    }
+
+    /// The list of the form can be minutes old.
+    @Test func aUserWhoCameWhileTheFormWasOpenIsNotTheNewOne() async throws {
+        let scene = try await scene()
+        let (form, _) = try await form(scene)
+        form.way = .password
+        scene.show(meText, newUserText(password: nil))
+        scene.server.fail(createUser, URLError(.networkConnectionLost))
+        await form.save()
+        #expect(form.ending == nil)
+        #expect(form.saved == .taken)
+    }
+
+    /// Without knowing who was there before, nobody could tell afterwards.
+    @Test(arguments: [true, false]) func withoutTheListFromBeforeNothingIsSent(_ isInvite: Bool) async throws {
+        let scene = try await scene()
+        let (form, _) = try await form(scene)
+        form.way = isInvite ? .link : .password
+        form.autoGroupIDs = ["g-lab"]
+        scene.server.answer(isInvite ? "GET /api/users/invites" : "GET /api/users", 200, "5")
+        await form.save()
+        #expect(scene.writes.isEmpty)
+        #expect(form.saved == .nothing)
+        #expect(form.problem == .unexpectedResponse)
+        #expect(text(form.noticeTitle) == (isInvite ? "The invite was not created" : "The user was not created"))
+        // The groups are not to blame.
+        #expect(form.noticeSentences.map(text) == [text(APIError.unexpectedResponse.reasonForInvites.text)])
+        #expect(form.autoGroupIDs == ["g-lab"])
+        #expect(form.canSave)
+    }
+
+    @Test(arguments: [true, false]) func withoutAFreshListThereIsNoForm(_ isServiceUser: Bool) async throws {
+        let scene = try await scene()
+        #expect(scene.users.list != nil)
+        scene.server.answer("GET /api/users", 500)
+        let sheets = UserSheets(users: scene.users, groups: scene.groups, session: scene.session)
+        await sheets.startNew(isServiceUser: isServiceUser, scene.session)
+        #expect(sheets.sheet == nil)
+        #expect(!sheets.isPreparing)
+        #expect(scene.users.problem != nil)
+        // The list says why, and VoiceOver reads it.
+        #expect(sheets.noticeCount == 1)
+    }
+
+    // MARK: One sheet at a time
+
+    /// iOS took the page of a link away, and it comes back while the next form gets ready.
+    @Test func aNewFormDoesNotReplaceALinkThatCameBack() async throws {
+        let scene = try await scene()
+        scene.server.answer(createInvite, 200, inviteText(token: "nbi_made-up"))
+        let (form, sheets) = try await form(scene)
+        await form.save()
+        sheets.sheet = nil
+        let gate = Gate()
+        gate.close()
+        scene.server.hold("GET /api/users", at: gate)
+        let start = Task { await sheets.startNew(isServiceUser: false, scene.session) }
+        await gate.waitForArrival()
+        sheets.sheetGone()
+        #expect(sheets.sheet?.secret != nil)
+        gate.open()
+        await start.value
+        #expect(sheets.sheet?.secret?.text?.hasSuffix("nbi_made-up") == true)
+        sheets.sheet?.secret?.close()
+    }
+
+    @Test func theInvitesDoNotOpenWhileAFormGetsReady() async throws {
+        let scene = try await scene()
+        let sheets = UserSheets(users: scene.users, groups: scene.groups, session: scene.session)
+        let gate = Gate()
+        gate.close()
+        scene.server.hold("GET /api/users", at: gate)
+        let start = Task { await sheets.startNew(isServiceUser: false, scene.session) }
+        await gate.waitForArrival()
+        sheets.openInvites(scene.session)
+        #expect(sheets.sheet == nil)
+        gate.open()
+        await start.value
+        guard case .new? = sheets.sheet else { Issue.record("no form"); return }
     }
 
     // MARK: Lock

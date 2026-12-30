@@ -373,6 +373,22 @@ struct TokensModelTests {
             == "If it was not made elsewhere, it should be deleted. Only you can do that, with read-only mode off and a role that allows it.")
     }
 
+    /// The list from before says nothing about now.
+    @Test func withoutALookThereIsNoSecondTry() async throws {
+        let scene = try await TokenScene()
+        scene.show()
+        scene.server.fail(create, URLError(.networkConnectionLost))
+        let model = try await scene.form(), session = try scene.session
+        await model.create(session)
+        #expect(model.finding == .notThere)
+        scene.server.answer("GET /api/users/runner/tokens", 500)
+        await model.create(session)
+        #expect(scene.posts == 1)
+        #expect(model.finding == .unknown)
+        #expect(model.isFormOpen)
+        #expect(model.attemptCount == 2)
+    }
+
     /// Right before a second one is made, it stops at the first.
     @Test func aTokenThatComesLateStopsTheSecondTry() async throws {
         let scene = try await TokenScene()
@@ -460,6 +476,42 @@ struct TokensModelTests {
         await model.startNew(session)
         #expect(!model.isFormOpen)
         #expect(model.lostTokens.map(\.id) == ["t-new"])
+    }
+
+    /// iOS took the page of a token away, and it comes back while the next form gets ready.
+    @Test func aNewFormDoesNotReplaceATokenThatCameBack() async throws {
+        let scene = try await TokenScene()
+        scene.show()
+        scene.server.answer(create, 200, created)
+        let model = try await scene.form(), session = try scene.session
+        await model.create(session)
+        model.isFormOpen = false
+        let gate = Gate()
+        gate.close()
+        scene.server.hold("GET /api/users/runner/tokens", at: gate)
+        let start = Task { await model.startNew(session) }
+        await gate.waitForArrival()
+        #expect(model.comesBack())
+        gate.open()
+        await start.value
+        #expect(model.isFormOpen)
+        #expect(model.secret?.text == "nbp_made-up")
+        model.secret?.close()
+    }
+
+    /// It may be the entry that could not be read.
+    @Test func aListWithABrokenEntryDoesNotSayThatTheTokenIsGone() async throws {
+        let scene = try await TokenScene()
+        let line = "DELETE /api/users/runner/tokens/a"
+        scene.show(tokenText("a", name: "deploy"))
+        let model = try await scene.loaded()
+        scene.server.fail(line, URLError(.networkConnectionLost))
+        scene.show("5", onceSent: line)
+        try await delete(model, "a", try scene.session)
+        let failure = try #require(model.failure)
+        #expect(failure.isListed == nil)
+        #expect(text(failure.title) == "The token may not have been deleted")
+        #expect(text(failure.text) == "Carnelian could not check the whole list, so the token may still be there.")
     }
 
     @Test func withoutTheListThereIsNoForm() async throws {

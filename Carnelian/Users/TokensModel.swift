@@ -8,7 +8,8 @@ import Observation
     /// Why a token was not deleted, or may not have been. It stays until the next try or the next list.
     struct Failure {
         let error: APIError
-        /// Whether the token was in the list that was loaded afterwards. Nil if none came.
+        /// Whether the token was in the list that was loaded afterwards. Nil if none came, or if it may be an entry that could
+        /// not be read.
         var isListed: Bool?
     }
 
@@ -160,6 +161,8 @@ import Observation
         let lostBefore = lostIDs
         // The list can have the lost one now, and that is what to look at then.
         guard await load(), !reads.isOver, offersNew(session), lostIDs == lostBefore else { return noticeCount += 1 }
+        // A token whose page iOS took away can be back by now.
+        guard !isFormOpen else { return }
         (name, days, problem, secret) = ("", Self.defaultDays, nil, nil)
         if finding == .notThere { finding = nil }
         isFormOpen = true
@@ -175,7 +178,7 @@ import Observation
         let lostBefore = lostIDs
         if !lost.isEmpty {
             // The attempt before comes first, or there could be two.
-            await load()
+            if await !load() { finding = .unknown }
             guard finding != .unknown, lostIDs == lostBefore else { return sayWhatIsLost(since: lostBefore) }
         }
         guard !reads.isOver, let list else { return }
@@ -284,7 +287,7 @@ import Observation
                 return false
             }
         }
-        if await load() { failure?.isListed = list?.items.contains { $0.id == token.id } }
+        if await load() { failure?.isListed = list?.has(token.id) }
         if failure != nil { noticeCount += 1 }
     }
 }
@@ -320,7 +323,7 @@ extension TokensModel.Failure {
         return switch isListed {
         case false?: LocalizedStringResource("It is not in the list any more.", comment: "Below 'The token is gone'.")
         case true?: LocalizedStringResource("The server did not confirm it, and the token is still in the list. Try again.", comment: "Below 'The token may not have been deleted'.")
-        case nil: LocalizedStringResource("Carnelian could not load the tokens again, so this list may be out of date.", comment: "Below 'The token may not have been deleted'.")
+        case nil: LocalizedStringResource("Carnelian could not check the whole list, so the token may still be there.", comment: "Below 'The token may not have been deleted'.")
         }
     }
 

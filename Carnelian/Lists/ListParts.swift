@@ -1,6 +1,13 @@
 import NetBirdKit
 import SwiftUI
 
+extension ModelList where M.ID == String {
+    /// Nil if it is not there but may be one of the entries that could not be read.
+    func has(_ id: M.ID) -> Bool? {
+        items.contains { $0.id == id } ? true : skipped == 0 ? false : nil
+    }
+}
+
 extension ModelList {
     var skippedNote: LocalizedStringResource? {
         skipped == 0 ? nil : LocalizedStringResource("\(skipped) entries could not be read and are missing here.", comment: "Note above a list. The placeholder is the number of entries in an answer of the server that the app does not understand.")

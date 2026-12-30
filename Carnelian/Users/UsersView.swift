@@ -63,7 +63,9 @@ struct UsersView: View {
             case .invites(let model): InvitesView(model: model, session: session) { sheets.sheet = nil }
             }
         }
-        .showsReport(sheets.noticeCount, at: $position) { sheets.report.map { [$0, UserSheets.mayBeInTheList] } ?? [] }
+        .showsReport(sheets.noticeCount, at: $position) {
+            sheets.report.map { [$0, UserSheets.mayBeInTheList] } ?? (users.problem == nil ? [] : [Self.notLoaded])
+        }
         .showsReport(session.reads.unseenCount, at: $position) { sheets.unseen(session).last.map { [UnseenSecret.title] + $0.sentences(in: session) } ?? [] }
         .task { if !sheets.hasAskedForAccount { await sheets.loadAccount(session) } }
     }
@@ -101,6 +103,7 @@ struct UsersView: View {
                 Card {
                     Button { sheets.openInvites(session) } label: { NavigationRow(symbol: "envelope", title: Text(plain: InvitesView.title)) }
                         .buttonStyle(.plain)
+                        .disabled(sheets.isPreparing)
                 }
             }
             if visible.isEmpty {

@@ -12,7 +12,8 @@ import Observation
     struct Failure {
         let action: Action
         let error: APIError
-        /// Whether the invite was in the list that was loaded afterwards. Nil if none came.
+        /// Whether the invite was in the list that was loaded afterwards. Nil if none came, or if it may be an entry that could
+        /// not be read.
         var isListed: Bool?
     }
 
@@ -149,7 +150,7 @@ import Observation
     }
 
     private func loadAfter(_ invite: UserInvite) async {
-        if await invites.load(), let list = invites.list { failure?.isListed = list.items.contains { $0.id == invite.id } }
+        if await invites.load() { failure?.isListed = invites.list?.has(invite.id) }
         if failure != nil { noticeCount += 1 }
     }
 }
@@ -188,7 +189,7 @@ extension InvitesModel.Failure {
             return switch isListed {
             case false?: [LocalizedStringResource("It is not in the list any more. Someone may have used it, or it was deleted.", comment: "Notice about an invite.")]
             case true?: [LocalizedStringResource("The server did not confirm it, and the invite is still in the list. Try again.", comment: "Notice about an invite.")]
-            case nil: [LocalizedStringResource("Carnelian could not load the invites again, so this list may be out of date.", comment: "Notice about an invite.")]
+            case nil: [LocalizedStringResource("Carnelian could not check the whole list, so the invite may still be there.", comment: "Notice about an invite.")]
             }
         }
         return [error.reasonForInvites.text]

@@ -54,7 +54,7 @@
       "comment" : "On the page after a new user whose password is lost. The placeholder is the name of the user."
     },
     "%@ is on the server now, but Carnelian did not get the password and cannot fetch it later. Somebody who may delete users has to delete them. After that you can create them again." : {
-      "comment" : "On the page after a new user whose password is or may be lost, if the user of the app may not delete users. The placeholder is the name of the new user."
+      "comment" : "On the page after a new user whose password is lost, if the user of the app may not delete users. The placeholder is the name of the new user."
     },
     "%lld active policies use this group: %@. Other policies may still allow access." : {
       "comment" : "In the question before peers leave a group. The first placeholder is a number, the second the names of the policies.",
@@ -548,6 +548,12 @@
     "Carnelian could not check the chosen groups, so it sent nothing. One of them may be gone. Look at the choice again." : {
       "comment" : "Reason why a new user or an invite was not created."
     },
+    "Carnelian could not check the whole list, so the invite may still be there." : {
+      "comment" : "Notice about an invite."
+    },
+    "Carnelian could not check the whole list, so the token may still be there." : {
+      "comment" : "Below 'The token may not have been deleted'."
+    },
     "Carnelian could not fully read %lld entries, so they may use this group." : {
       "comment" : "On the page of a group, below 'Used by'. The placeholder is a number of policies, setup keys and users.",
       "localizations" : {
@@ -623,17 +629,11 @@
     "Carnelian could not load the group again, so this page may show old values." : {
       "comment" : "Notice on the page of a group, after a change that was only saved in part."
     },
-    "Carnelian could not load the invites again, so this list may be out of date." : {
-      "comment" : "Notice about an invite."
-    },
     "Carnelian could not load the peer again, so this page may show old values." : {
       "comment" : "Last sentence of a notice after a change to a peer."
     },
     "Carnelian could not load the peers again, so this may be out of date." : {
       "comment" : "On the page of a user and in the question before they are blocked or deleted, after their peers."
-    },
-    "Carnelian could not load the tokens again, so this list may be out of date." : {
-      "comment" : "Below 'The token may not have been deleted'."
     },
     "Carnelian could not load the user again, so this page may show old values." : {
       "comment" : "Notice on the page of a user, after a change that was saved or saved in part."
@@ -1023,11 +1023,23 @@
     "If it gets lost, you need a new one. Somebody who may delete access tokens should delete the lost one." : {
       "comment" : "On the page of an access token that is shown only once, and in the question before it closes, if it is for a service user and the user of the app may not delete access tokens."
     },
+    "If nobody else made it, renew it to get a new link, or delete it." : {
+      "comment" : "On the page after a new invite whose link is lost."
+    },
+    "If nobody else made it, renew it to get a new link." : {
+      "comment" : "On the page after a new invite whose link is lost, if the user of the app may not delete invites."
+    },
+    "If nobody else made it, somebody who may change users has to renew it to get a new link." : {
+      "comment" : "On the page after a new invite whose link is lost, if the user of the app may not renew invites."
+    },
     "If somebody else may know the old password, look through your access tokens too." : {
       "comment" : "On the page after the own password was changed. A button to the list of access tokens follows."
     },
     "If something still uses the group, for example a route, the server refuses and keeps it." : {
       "comment" : "In the question before a group is deleted."
+    },
+    "If the server made up a password, Carnelian did not get it and cannot fetch it later. Ask whoever else manages this network before you do anything with this user." : {
+      "comment" : "On the page after a new user that the server did not confirm, after 'may be the one, if nobody else created them meanwhile'."
     },
     "If their login still works, they may come back as a new user." : {
       "comment" : "In the question before a user is deleted."
@@ -1538,12 +1550,6 @@
     "Renew the invite for %@?" : {
       "comment" : "Title of a question. The placeholder is the name of a person."
     },
-    "Renew the invite to get a new link, or delete it." : {
-      "comment" : "On the page after a new invite whose link is lost."
-    },
-    "Renew the invite to get a new link." : {
-      "comment" : "On the page after a new invite whose link is lost, if the user of the app may not delete invites."
-    },
     "Renewing was interrupted" : {
       "comment" : "Title of a note after unlocking the app. It is not known whether an invite was renewed."
     },
@@ -1725,9 +1731,6 @@
     },
     "Somebody has this email address already" : {
       "comment" : "Title of a notice in the form for a new user. The server did not confirm the user, and somebody else in the list has the address."
-    },
-    "Somebody who may change users has to renew the invite to get a new link." : {
-      "comment" : "On the page after a new invite whose link is lost, if the user of the app may not renew invites."
     },
     "Someone deleted it, or the server sent it in a way that Carnelian cannot read." : {
       "comment" : "In place of the page of a group."
@@ -1999,6 +2002,9 @@
     "The server did not confirm %@, and Carnelian could not find out whether it is there. Pull down to load the list again." : {
       "comment" : "Notice above the list of groups. The placeholder is the name of a new group."
     },
+    "The server did not confirm a new invite. One for this address was in the list before you tried." : {
+      "comment" : "Notice in the form for a new user, below 'There is an invite for this address already'."
+    },
     "The server did not confirm a new user. Somebody with this address was in the list before you tried." : {
       "comment" : "Notice in the form for a new user, below 'Somebody has this email address already'."
     },
@@ -2038,6 +2044,9 @@
     "The server did not confirm the change. This page shows what it has now." : {
       "comment" : "Notice on the page of a user or a group after a change or a deletion."
     },
+    "The server did not confirm the invite. One for %@ is in the list now and may be the one, if nobody else made it meanwhile. Carnelian did not get its link and cannot fetch it later." : {
+      "comment" : "On the page after a new invite whose link is lost. The placeholder is an email address. The text goes on with who can get a new link."
+    },
     "The server did not confirm the new group, and Carnelian could not find out whether it is there. If you save again, Carnelian checks the list first." : {
       "comment" : "Notice in the form for a new group."
     },
@@ -2047,14 +2056,8 @@
     "The server did not confirm the new group, but %@ is in the list now. Open it and check its peers." : {
       "comment" : "Notice above the list of groups. The placeholder is the name of a group."
     },
-    "The server did not confirm the new user, but %@ is in the list now." : {
+    "The server did not confirm the new user. %@ is in the list now and may be the one, if nobody else created them meanwhile." : {
       "comment" : "On the page after a new user that the server did not confirm. The placeholder is the name of the user."
-    },
-    "The server did not confirm the new user, but %@ is in the list now. If the server made up a password, it is lost. Then delete the user and create them again." : {
-      "comment" : "On the page after a new user that the server did not confirm. The placeholder is the name of the user."
-    },
-    "The server did not confirm the new user, but %@ is in the list now. If the server made up a password, it is lost. Then somebody who may delete users has to delete them, and you can create them again." : {
-      "comment" : "On the page after a new user whose password is or may be lost, if the user of the app may not delete users. The placeholder is the name of the new user."
     },
     "The server did not delete it. You are still signed in. Try again, or sign out and keep the token." : {
       "comment" : "Error advice when the server did not delete an access token."
@@ -2242,8 +2245,8 @@
     "There are no service users in this network yet." : {
       "comment" : "In place of the list of service users. They are for programs, not for people."
     },
-    "There is an invite for %@ on the server now, but Carnelian did not get its link and cannot fetch it later." : {
-      "comment" : "On the page after a new invite whose link is lost. The placeholder is an email address. The text goes on with who can get a new link."
+    "There is an invite for this address already" : {
+      "comment" : "Title of a notice in the form for a new user. The server did not confirm the invite, and an older one in the list has the address."
     },
     "There is no group to choose." : {
       "comment" : "In the form for a user, in place of the groups. The group All cannot be chosen there."
