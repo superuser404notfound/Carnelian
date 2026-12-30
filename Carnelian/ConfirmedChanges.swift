@@ -55,6 +55,8 @@ struct SystemBackgroundTime: BackgroundTime {
         let change: Change
         /// Everything worked as wanted.
         let isDone: Bool
+        /// The page went before anything was sent, for example when the app wanted to ask first. Only the form for a policy knows it.
+        var isUnsent = false
     }
 
     private(set) var note: Note?

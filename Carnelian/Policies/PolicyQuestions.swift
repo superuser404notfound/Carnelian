@@ -175,10 +175,12 @@ enum PolicyQuestions {
         /// No action that the app knows.
         private(set) var isUnknown = false
         private(set) var allowsEveryProtocol = false, opensFullSSH = false, connectsAll = false
+        /// Devices that fail a posture check can get in.
+        private(set) var dropsChecks = false
         /// Groups that may sign in as any user from now on.
         private(set) var anyUserGroupIDs: Set<NetBirdGroup.ID> = []
 
-        var asks: Bool { loses || changesBlock || allowsEveryProtocol || opensFullSSH || connectsAll || !anyUserGroupIDs.isEmpty }
+        var asks: Bool { loses || changesBlock || allowsEveryProtocol || opensFullSSH || connectsAll || dropsChecks || !anyUserGroupIDs.isEmpty }
 
         /// `before` is nil for a new policy. `idsOfAll` are the groups named All.
         init(from before: PolicyDraft?, to after: PolicyDraft, idsOfAll: Set<NetBirdGroup.ID>) {
@@ -202,7 +204,10 @@ enum PolicyQuestions {
             if !isFull(before) {
                 anyUserGroupIDs = Set(after.sshUsers.filter { $0.value == nil }.keys).subtracting(before.sshUsers.filter { $0.value == nil }.keys)
             }
-            loses = before.isEnabled && !after.isEnabled || before.isBidirectional && !after.isBidirectional
+            dropsChecks = !before.postureCheckIDs.isSubset(of: after.postureCheckIDs)
+            // One that is off gives no access.
+            guard before.isEnabled else { return }
+            loses = !after.isEnabled || before.isBidirectional && !after.isBidirectional
                 || !after.postureCheckIDs.isSubset(of: before.postureCheckIDs)
                 || !after.source.keeps(before.source) || !after.destination.keeps(before.destination)
                 || before.protocolName != after.protocolName && (!allowsEveryProtocol || before.protocolName == PolicyDraft.sshProtocol)
@@ -228,8 +233,14 @@ enum PolicyQuestions {
         _ now: Policy?, _ before: PolicyDraft?, _ after: PolicyDraft, shown: Policy, idsOfAll: Set<NetBirdGroup.ID>, _ facts: Facts, perform: @escaping () async -> Void
     ) -> ChangeWarning {
         let risks = Risks(from: before, to: after, idsOfAll: idsOfAll), staysOff = before?.isEnabled != true && !after.isEnabled
+        // What a block does on its way in or out is the same as with the switch alone.
+        let block: (act: Act, effects: Effects)? = if let before, risks.changesBlock, before.isEnabled != after.isEnabled {
+            before.isEnabled ? now.map { (.switchOff, Effects(.switchOff, $0, isCurrent: true)) } : (.switchOn, Effects(.switchOn, shown, isCurrent: true))
+        } else { nil }
         var sentences: [LocalizedStringResource] = []
-        if staysOff {
+        if let block {
+            sentences += block.effects.sentences(block.act)
+        } else if staysOff {
             sentences.append(LocalizedStringResource("This policy is off, so nothing changes for the traffic until someone switches it on.", comment: "In the question before a policy is saved."))
         } else if risks.isUnknown {
             sentences.append(unknownEffect)
@@ -238,17 +249,8 @@ enum PolicyQuestions {
         } else if risks.loses {
             sentences.append(LocalizedStringResource("With these changes, access that this policy gives now can stop working. Other policies may still allow it.", comment: "In the question before a policy is saved."))
         }
-        if risks.connectsAll {
-            sentences.append(LocalizedStringResource("This policy goes from All to All, so every peer in the network can reach every other one.", comment: "In the question before a policy is saved. All is the NetBird group with every peer, do not translate it."))
-        }
-        if risks.allowsEveryProtocol {
-            sentences.append(LocalizedStringResource("This policy allows every protocol on every port then.", comment: "In the question before a policy is saved that was for one protocol."))
-        }
-        if risks.opensFullSSH { sentences.append(PolicyText.fullAccessText) }
-        if !risks.anyUserGroupIDs.isEmpty {
-            let names = facts.names.side(shown.rules ?? [], .source).members.filter { risks.anyUserGroupIDs.contains($0.id) }.map(\.name.withBreakPoints).joined(separator: ", ")
-            sentences.append(LocalizedStringResource("Whoever is in \(names) can sign in on the destinations as any user.", comment: "In the question before a policy for SSH is saved. The placeholder is one or more names of groups."))
-        }
+        // It opens nothing while it is off.
+        if after.isEnabled { sentences += widening(risks, shown, facts.names) }
         if after.protocolName != PolicyDraft.sshProtocol, let rule = now?.rules?.first, let access = PolicyText.sshAccess(rule, facts.names), access != .full {
             sentences.append(LocalizedStringResource("The limit to certain SSH users goes with it: \(String(localized: PolicyText.ssh(access)))", comment: "In the question before a policy for SSH becomes one for another protocol. The placeholder is one or more groups, each with the users it could sign in as."))
         }
@@ -259,7 +261,7 @@ enum PolicyQuestions {
         }
         sentences += sides(shown, facts.names)
         if !facts.isCurrent { sentences.append(outdated) }
-        let canCutOff = !staysOff && (risks.loses || risks.changesBlock)
+        let canCutOff = block?.effects.canCutOff ?? (!staysOff && (risks.loses || risks.changesBlock))
         if canCutOff, facts.ownDevice == .unknown { sentences.append(unknownDevice) }
         let name = PolicyText.name(shown)
         return ChangeWarning(
@@ -272,6 +274,26 @@ enum PolicyQuestions {
                 : LocalizedStringResource("Save changes", comment: "Button that sends confirmed changes to the server."),
             perform: perform
         )
+    }
+
+    /// What the changes open.
+    private static func widening(_ risks: Risks, _ shown: Policy, _ names: PolicyNames) -> [LocalizedStringResource] {
+        var sentences: [LocalizedStringResource] = []
+        if risks.connectsAll {
+            sentences.append(LocalizedStringResource("This policy goes from All to All, so every peer in the network can reach every other one.", comment: "In the question before a policy is saved. All is the NetBird group with every peer, do not translate it."))
+        }
+        if risks.allowsEveryProtocol {
+            sentences.append(LocalizedStringResource("This policy allows every protocol on every port then.", comment: "In the question before a policy is saved that was for one protocol."))
+        }
+        if risks.opensFullSSH { sentences.append(PolicyText.fullAccessText) }
+        if !risks.anyUserGroupIDs.isEmpty {
+            let groups = names.side(shown.rules ?? [], .source).members.filter { risks.anyUserGroupIDs.contains($0.id) }.map(\.name.withBreakPoints).joined(separator: ", ")
+            sentences.append(LocalizedStringResource("Whoever is in \(groups) can sign in on the destinations as any user.", comment: "In the question before a policy for SSH is saved. The placeholder is one or more names of groups."))
+        }
+        if risks.dropsChecks {
+            sentences.append(LocalizedStringResource("Sources no longer have to pass the posture checks that you take away, so this policy can allow access for more devices.", comment: "In the question before a policy is saved. 'Posture checks' is a NetBird term."))
+        }
+        return sentences
     }
 }
 

@@ -77,8 +77,8 @@ import Observation
     var name = ""
     var description = ""
     var isEnabled = true
-    /// Of an SSH policy, which the form does not show.
-    @ObservationIgnored private var sshPorts: [PortRange] = []
+    /// The ports of an SSH policy, which the form does not show, if the user chose them in a conflict. Otherwise the policy keeps its own.
+    @ObservationIgnored private var chosenSSHPorts: [PortRange]?
 
     /// The peer or resource that had to go as the source, because SSH needs groups.
     private(set) var droppedSource: String?
@@ -106,8 +106,10 @@ import Observation
     private var start: PolicyDraft
     /// The policy in the conflict, and what would become of it.
     @ObservationIgnored private var different: (now: Policy, change: PolicyChange)?
-    /// The latest look at the policy, right before it was sent, with the form at that moment.
+    /// What may still arrive on the server after an answer that settled nothing, with the form at that moment.
     @ObservationIgnored private var sent: (draft: PolicyDraft, change: PolicyChange)?
+    /// Whether the attempt that runs came to the point of sending.
+    @ObservationIgnored private var isSending = false
     /// The ending of the attempt that runs. The form may go only once the attempt is over, or it would leave a note.
     @ObservationIgnored private var result: Ending?
     /// Names of what the lists have no more or never had.
@@ -155,7 +157,6 @@ import Observation
 
     private func fill(_ draft: PolicyDraft) {
         (action, protocolName) = (draft.action, draft.protocolName)
-        sshPorts = isSSH ? draft.ports : []
         source = Side(draft.source, other: source.other)
         destination = Side(draft.destination, other: destination.other)
         isBidirectional = draft.isBidirectional
@@ -227,7 +228,7 @@ import Observation
         (draft.description, draft.isEnabled, draft.isBidirectional) = (description, isEnabled, isBidirectional)
         (draft.action, draft.protocolName) = (action, protocolName)
         // A policy that becomes one for SSH gets its port when it is sent.
-        draft.ports = isSSH ? sshPorts : ports
+        draft.ports = isSSH ? chosenSSHPorts ?? (start.protocolName == protocolName ? start.ports : []) : ports
         (draft.source, draft.destination) = (source.chosen, destination.chosen)
         // A group without a decision has no entry, and that is a problem of the draft.
         draft.ssh = isSSH && isLimited ? .limited(sshUsers.compactMapValues(\.names)) : .full
@@ -245,6 +246,8 @@ import Observation
         return portsProblem == nil && problems.isEmpty && (isNew || hasChanges || saved != .nothing)
     }
 
+    /// Nil if the policy would let nobody in.
+    var fullAccessNote: LocalizedStringResource? { action == "accept" && isEnabled ? PolicyText.fullAccessText : nil }
     var portsNote: LocalizedStringResource { portsText.allSatisfy(\.isWhitespace) ? PortsField.allPorts : PortsField.example }
 
     // MARK: Choices
@@ -309,10 +312,14 @@ import Observation
     private func run(_ body: (PolicyRepository) async -> Void) async {
         guard !isSaving, ending == nil else { return }
         isSaving = true
-        (problem, question, result) = (nil, nil, nil)
-        await changes.run(isNew ? .newPolicy : .policy, isShown: isShown) { deadline in
+        (problem, question, result, isSending) = (nil, nil, nil, false)
+        await changes.run(isShown: isShown) { deadline in
+            // Until it is settled, an attempt from before can still arrive.
+            var isOpen = sent != nil
+            if case .nothing = saved {} else { isOpen = true }
             await body(policies.repository.limited(by: deadline))
-            return if case .saved? = result { true } else { false }
+            let isDone = if case .saved? = result { true } else { false }
+            return ConfirmedChanges.Note(change: isNew ? .newPolicy : .policy, isDone: isDone, isUnsent: !isDone && !isOpen && !isSending)
         }
         isSaving = false
         ending = result
@@ -333,28 +340,29 @@ import Observation
             policies.add(policy)
             let draft = follow(policy) ? self.draft ?? draft : draft
             let original = self.original ?? original
-            guard !showConflicts(draft, policy) else { return }
             change = PolicyChange(draft, from: original, onto: policy)
+            if let change, await showConflicts(change, policy) { return }
             guard change != nil else { return problem = .notSafe(policy.limit) }
             now = policy
         }
         let draft = self.draft ?? draft, after = change?.after ?? draft.sentAsNew
-        guard PolicyQuestions.Risks(from: change?.before, to: after, idsOfAll: idsOfAll).asks else { return await send(draft, with: repository) }
+        guard PolicyQuestions.Risks(from: change?.before, to: after, idsOfAll: idsOfAll).asks else { return await send(draft, change, with: repository) }
         let facts = await facts(now, change?.before, after)
         question = PolicyQuestions.save(now, change?.before, after, shown: shown(after), idsOfAll: idsOfAll, facts) { [weak self] in
             // It holds the question itself.
             guard let self else { return }
-            await run { await self.send(draft, with: $0) }
+            await run { await self.send(draft, change, with: $0) }
         }
     }
 
     /// A change that the server did not confirm is there by now. The form goes on from it, so its old values can be saved again.
     private func follow(_ now: Policy) -> Bool {
-        guard saved != .nothing, let sent, let new = PolicyDraft(now), new.isSame(as: sent.change.after) else { return false }
+        guard let sent, let new = PolicyDraft(now), new.isSame(as: sent.change.after) else { return false }
         // Somebody else can have changed these two meanwhile, and that is no change of this form.
         if sent.draft.name == start.name, name == start.name { name = new.name }
         if sent.draft.description == start.description, description == start.description { description = new.description }
         (original, start, saved) = (now, new, .nothing)
+        (chosenSSHPorts, self.sent) = (nil, nil)
         return true
     }
 
@@ -374,8 +382,10 @@ import Observation
         return PolicyQuestions.Facts(names: names, ownDevice: device, isCurrent: isCurrent, isPolicyCurrent: true, changes: lines)
     }
 
-    private func send(_ draft: PolicyDraft, with repository: PolicyRepository) async {
-        guard let original else { return await create(draft, with: repository) }
+    /// `change` is from the latest look at the policy, nil for a new one.
+    private func send(_ draft: PolicyDraft, _ change: PolicyChange?, with repository: PolicyRepository) async {
+        isSending = true
+        guard let original, let change else { return await create(draft, with: repository) }
         do throws(PolicyWriteError) {
             switch try await repository.save(original, draft: draft, overwriting: []) {
             case .saved(let policy):
@@ -385,12 +395,12 @@ import Observation
                 result = .saved(policy.id)
             case .conflict:
                 // It changed since the look right before.
-                guard let now = await look(with: repository), showConflicts(draft, now) else { return problem = .changedAgain }
+                guard let now = await look(with: repository), let change = PolicyChange(draft, from: original, onto: now), await showConflicts(change, now) else { return problem = .changedAgain }
             case .outcomeUnknown(let current):
                 if let current { policies.add(current) }
-                settle(current, draft, nil)
+                settle(current, draft, change, nil)
             // The server can fail after it saved.
-            case .refused(let error): settle(await look(with: repository), draft, error)
+            case .refused(let error): settle(await look(with: repository), draft, change, error)
             }
         } catch {
             await explain(error, with: repository)
@@ -404,15 +414,18 @@ import Observation
     }
 
     /// `current` is what the server had after the change was sent, nil if nobody knows.
-    private func settle(_ current: Policy?, _ draft: PolicyDraft, _ error: APIError?) {
+    private func settle(_ current: Policy?, _ draft: PolicyDraft, _ change: PolicyChange, _ error: APIError?) {
         problem = error.map(Problem.api)
+        let isRefused = if case .rejected? = error { true } else { false }
+        if !isRefused { sent = (draft, change) }
         guard let current, let original else { return saved = .unknown }
         let now = PolicyDraft(current)
         // `original` can be older than what the server had, but the latest look is never older than it.
-        let wanted = sent?.change.after ?? draft, before = sent?.change.before ?? start
-        if let now, now.isSame(as: wanted) { return result = .saved(original.id) }
-        if let now, now.isSame(as: before) { return saved = error == nil ? .notThere : .nothing }
-        result = .differs(.different(shown(wanted), current, names, checks: policies.checks))
+        if let now, now.isSame(as: change.after) { return result = .saved(original.id) }
+        // After a clear no the rest is from somebody else, and the reason and the form stay.
+        if isRefused { return saved = .nothing }
+        if let now, now.isSame(as: change.before) { return saved = error == nil ? .notThere : .nothing }
+        result = .differs(.different(shown(change.after), current, names, checks: policies.checks))
     }
 
     /// Nothing was sent.
@@ -475,11 +488,14 @@ import Observation
     // MARK: Somebody else
 
     /// False if there are none.
-    private func showConflicts(_ draft: PolicyDraft, _ now: Policy) -> Bool {
-        guard let original, let change = PolicyChange(draft, from: original, onto: now) else { return false }
-        sent = (draft, change)
+    private func showConflicts(_ change: PolicyChange, _ now: Policy) async -> Bool {
         guard !change.conflicts.isEmpty else { return false }
+        // The other person can have chosen what is not in the lists yet.
+        await groups.load()
+        await peers.load()
+        await policies.loadChecks()
         learnNames(now)
+        learnNames()
         different = (now, change)
         keepsOwn = [:]
         conflicts = conflicts(change)
@@ -513,7 +529,9 @@ import Observation
         let theirs = conflicts.filter { keepsOwn[$0.id] == false }.reduce(into: Set<String>()) { $0.formUnion($1.fields) }
         (original, start) = (now, change.before)
         (conflicts, keepsOwn, different) = ([], [:], nil)
-        fill(change.taking(theirs))
+        let chosen = change.taking(theirs)
+        fill(chosen)
+        chosenSSHPorts = isSSH && start.protocolName == protocolName ? chosen.ports : nil
     }
 
     // MARK: What is left to say

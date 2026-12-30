@@ -11,6 +11,7 @@ struct PolicyEditModelTests {
     private let loses = "With these changes, access that this policy gives now can stop working. Other policies may still allow it."
     private let changing = "This is what changes:"
     private let stopped = "Nothing was saved"
+    private let staysOff = "This policy is off, so nothing changes for the traffic until someone switches it on."
 
     private func sshText(_ users: String?, from: String = #""sources":[{"id":"g-servers","name":"servers","peers_count":1}]"#, bothWays: Bool = false, ports: String = #"["22"]"#) -> String {
         fullPolicyText(ruleText(from: from, protocolName: ssh, bothWays: bothWays, more: #","ports":\#(ports)\#(users.map { #","authorized_groups":\#($0)"# } ?? "")"#))
@@ -318,8 +319,8 @@ struct PolicyEditModelTests {
             change(form)
             #expect(try await ask(scene, form).prefix(3) == [loses, changing, line])
         }
-        // More sources, another name or a check less do not.
-        for change in [{ $0.toggle(group: "g-lab", .source) }, { $0.name = "shop" }, { $0.checkIDs = [] }, { $0.isBidirectional = true }] as [(PolicyEditModel) -> Void] {
+        // More sources or another name do not.
+        for change in [{ $0.toggle(group: "g-lab", .source) }, { $0.name = "shop" }, { $0.isBidirectional = true }] as [(PolicyEditModel) -> Void] {
             let scene = try await PolicyScene(fullPolicyText(checks: #"["c1"]"#))
             let form = try await form(scene)
             change(form)
@@ -332,9 +333,82 @@ struct PolicyEditModelTests {
     @Test func aPolicyThatStaysOffSaysSo() async throws {
         let scene = try await PolicyScene(fullPolicyText(isOn: false))
         let form = try await form(scene, own: nas)
-        form.portsText = "80"
-        #expect(try await ask(scene, form).prefix(3) == ["This policy is off, so nothing changes for the traffic until someone switches it on.", changing, "Ports: 80"])
+        form.choose(protocol: "all")
+        #expect(try await ask(scene, form).prefix(3) == [staysOff, changing, "Protocol: All protocols"])
         #expect(form.question?.selfLockout == nil)
+        // It gives no access that could be lost.
+        form.choose(protocol: "tcp")
+        form.portsText = "80"
+        scene.server.answer(put, 422, #"{"message":"no"}"#)
+        await form.save()
+        #expect(form.questionCount == 1 && scene.writes == [put])
+    }
+
+    /// The switch and another change in one save.
+    @Test func switchingOnLosesNothing() async throws {
+        let scene = try await PolicyScene(fullPolicyText(isOn: false))
+        let form = try await form(scene, own: nas)
+        form.isEnabled = true
+        form.toggle(group: "g-All", .source)
+        form.toggle(group: "g-All", .destination)
+        form.portsText = "443"
+        let words = try await ask(scene, form)
+        #expect(words.prefix(3) == ["This policy goes from All to All, so every peer in the network can reach every other one.", changing, "State: On"])
+        #expect(!words.contains(loses) && form.question?.selfLockout == nil)
+        // Without the wide part there is nothing to ask.
+        form.toggle(group: "g-All", .destination)
+        scene.server.answer(put, 422, #"{"message":"no"}"#)
+        await form.save()
+        #expect(form.questionCount == 1 && scene.writes == [put])
+    }
+
+    @Test func switchingOffOpensNothing() async throws {
+        let everybody: (PolicyEditModel) -> Void = { form in PolicyNames.End.allCases.forEach { form.toggle(group: "g-All", $0) } }
+        for (policy, change) in [
+            (fullPolicyText(), everybody), (fullPolicyText(), { $0.choose(protocol: "all") }), (sshText(#"{"g-servers":["root"]}"#), { $0.isLimited = false }),
+            (sshText(#"{"g-servers":["root"]}"#), { $0.setUsers(.any, for: "g-servers") }), (fullPolicyText(checks: #"["c1"]"#), { $0.checkIDs = [] }),
+        ] as [(String, (PolicyEditModel) -> Void)] {
+            let scene = try await PolicyScene(policy)
+            let form = try await form(scene, own: nas)
+            change(form)
+            form.isEnabled = false
+            #expect(try await ask(scene, form).prefix(3) == [loses, changing, "State: Off"])
+            #expect(form.question?.selfLockout != nil)
+        }
+    }
+
+    @Test func switchingABlockSaysWhatItDoes() async throws {
+        for (isOn, sentence) in [
+            (true, "This policy blocks traffic. Without it, traffic that it blocked may be allowed."),
+            (false, "This policy blocks traffic. As soon as it is on, its two sides may no longer reach each other, even if another policy allows it."),
+        ] {
+            let scene = try await PolicyScene(fullPolicyText(isOn: isOn, ruleText(action: "drop", isOn: isOn)))
+            let form = try await form(scene, own: nas)
+            form.isEnabled = !isOn
+            form.portsText = "443"
+            #expect(try await ask(scene, form).prefix(2) == [sentence, changing])
+            #expect((form.question?.selfLockout != nil) == !isOn)
+        }
+    }
+
+    @Test func aPostureCheckLessAsks() async throws {
+        let fewer = "Sources no longer have to pass the posture checks that you take away, so this policy can allow access for more devices."
+        for (isOn, first) in [(true, fewer), (false, staysOff)] {
+            let scene = try await PolicyScene(fullPolicyText(isOn: isOn, checks: #"["c1"]"#, ruleText(isOn: isOn)))
+            let form = try await form(scene, own: nas)
+            form.checkIDs = []
+            #expect(try await ask(scene, form).prefix(3) == [first, changing, "Posture checks, removed: current client"])
+            #expect(form.question?.selfLockout == nil)
+        }
+    }
+
+    @Test func fullAccessIsPromisedOnlyWhereItCounts() async throws {
+        for (action, isOn, says) in [("accept", true, true), ("drop", true, false), ("accept", false, false)] {
+            let scene = try await PolicyScene(fullPolicyText(ruleText(action: action, protocolName: ssh, more: #","ports":["22"]"#)))
+            let form = try await form(scene)
+            form.isEnabled = isOn
+            #expect((form.fullAccessNote != nil) == says, "\(action) \(isOn)")
+        }
     }
 
     @Test func allToAllAsks() async throws {
@@ -444,6 +518,18 @@ struct PolicyEditModelTests {
         #expect(try words(form).contains("Effect: Allows"))
     }
 
+    /// The lists of the form are older than what the other person chose.
+    @Test func aConflictNamesWhatIsNewInTheLists() async throws {
+        let scene = try await PolicyScene()
+        let form = try await form(scene)
+        form.portsText = "443"
+        scene.server.answer("GET /api/posture-checks", 200, #"[{"id":"c1","name":"current client"},{"id":"c2","name":"disk locked"}]"#)
+        scene.peers.show(peerText(), peerText("p2", name: "router", groups: ["All", "lab"], ip: "100.64.0.2", ipv6: nil), peerText("p3", name: "printer", groups: ["All"], ip: "100.64.0.3", ipv6: nil))
+        scene.show(fullPolicyText(checks: #"["c2"]"#, ruleText(to: #""destinations":null,"destinationResource":{"id":"p3","type":"peer"}"#)))
+        await form.save()
+        #expect(form.conflicts.map { [text($0.title), text($0.theirs)] } == [["Destinations", "printer"], ["Posture checks", "disk locked"]])
+    }
+
     /// Their protocol with my ports would open all of them.
     @Test func protocolAndPortsAreTakenTogether() async throws {
         let scene = try await PolicyScene()
@@ -547,6 +633,67 @@ struct PolicyEditModelTests {
         guard case .saved("x1")? = form.ending else { Issue.record("not saved"); return }
     }
 
+    /// The policy that becomes one for SSH gets port 22 only once, and a second save must not take it away.
+    @Test func theSSHPortStaysOnASecondSave() async throws {
+        let scene = try await PolicyScene()
+        let form = try await form(scene)
+        form.choose(protocol: ssh)
+        _ = try await ask(scene, form)
+        scene.server.fail(put, URLError(.networkConnectionLost))
+        await (try #require(form.question)).perform()
+        #expect(form.saved == .notThere && scene.writes == [put])
+        #expect(try rule(scene, put)["ports"] == json(#"["22"]"#))
+        // The slow server makes it after all.
+        scene.show(sshText(nil))
+        await form.save()
+        #expect(scene.writes == [put] && form.questionCount == 1)
+        guard case .saved("x1")? = form.ending else { Issue.record("not saved"); return }
+    }
+
+    @Test func anSSHPortFromAConflictStays() async throws {
+        let scene = try await PolicyScene(sshText(nil, ports: #"["2222"]"#))
+        let form = try await form(scene)
+        form.isBidirectional = true
+        scene.show(sshText(nil, ports: #"["2200"]"#))
+        await form.save()
+        #expect(form.conflicts.map(\.id) == ["ports"])
+        form.keepsOwn = ["ports": true]
+        await form.save()
+        await (try #require(form.question)).perform()
+        #expect(try rule(scene, put)["ports"] == json(#"["2222"]"#))
+    }
+
+    /// Only what was sent can arrive late, not what a question was about.
+    @Test func aCancelledQuestionDoesNotHideALateChange() async throws {
+        let scene = try await PolicyScene()
+        let form = try await form(scene)
+        form.portsText = "443"
+        _ = try await ask(scene, form)
+        scene.server.fail(put, URLError(.networkConnectionLost))
+        await (try #require(form.question)).perform()
+        #expect(form.saved == .notThere)
+        form.portsText = "80"
+        await form.save()
+        #expect(form.questionCount == 2)
+        scene.show(fullPolicyText(ruleText(more: #","ports":["443"]"#)))
+        await form.save()
+        #expect(form.conflicts.isEmpty && form.questionCount == 3 && scene.writes == [put])
+        #expect(try words(form).contains("Ports: 80"))
+    }
+
+    @Test func aClearRefusalKeepsTheForm() async throws {
+        let scene = try await PolicyScene()
+        let form = try await form(scene)
+        form.portsText = "443"
+        _ = try await ask(scene, form)
+        // Somebody renames it while the question is open.
+        scene.show(fullPolicyText(name: "site"))
+        scene.server.answer(put, 422, #"{"message":"no such thing"}"#)
+        await (try #require(form.question)).perform()
+        #expect(form.ending == nil && form.canSave && form.portsText == "443")
+        #expect(text(form.noticeTitle) == stopped && form.quote == "“no such thing”")
+    }
+
     @Test func aRefusalIsNotBelievedWithoutALook() async throws {
         for (now, title) in [(fullPolicyText(), stopped), (nil, "The change may not have been saved completely.")] {
             let scene = try await PolicyScene()
@@ -639,6 +786,44 @@ struct PolicyEditModelTests {
         #expect(note == ConfirmedChanges.Note(change: isNew ? .newPolicy : .policy, isDone: works))
         #expect(!text(ChangeNoteView(note: note).text).contains("shop"))
         #expect(scene.policies.lost.finding == nil)
+    }
+
+    /// The app wanted to ask first, so nothing was sent.
+    @Test(arguments: [true, false]) func aLockBeforeTheQuestionSaysThatNothingWasSent(_ isNew: Bool) async throws {
+        let scene = try await PolicyScene(), gate = Gate()
+        let form = isNew ? try await newForm(scene).1 : try await form(scene)
+        if isNew { PolicyNames.End.allCases.forEach { form.toggle(group: "g-All", $0) } } else { form.portsText = "443" }
+        gate.close()
+        scene.server.hold(isNew ? "GET /api/groups" : one, at: gate)
+        let change = Task { await form.save() }
+        await gate.waitForArrival()
+        scene.peers.model.lock()
+        gate.open()
+        await change.value
+        #expect(scene.writes.isEmpty)
+        let note = try #require(scene.peers.app.changes.note)
+        #expect(note == ConfirmedChanges.Note(change: isNew ? .newPolicy : .policy, isDone: false, isUnsent: true))
+        let view = ChangeNoteView(note: note)
+        #expect(text(view.title) == "Nothing was sent")
+        #expect(text(view.text) == "The page was gone before Carnelian sent anything to the server. Open the form again if you still want to save the policy.")
+    }
+
+    /// Then the change from before can still be on its way.
+    @Test func afterALostAnswerTheNoteStaysCareful() async throws {
+        let scene = try await PolicyScene(), gate = Gate()
+        let form = try await form(scene)
+        form.portsText = "443"
+        _ = try await ask(scene, form)
+        scene.server.fail(put, URLError(.networkConnectionLost))
+        await (try #require(form.question)).perform()
+        gate.close()
+        scene.server.hold(one, at: gate)
+        let arrivals = gate.arrivals, change = Task { await form.save() }
+        await gate.waitForArrival(arrivals + 1)
+        scene.peers.model.lock()
+        gate.open()
+        await change.value
+        #expect(scene.peers.app.changes.note == ConfirmedChanges.Note(change: .policy, isDone: false))
     }
 
     @Test func aQuestionDoesNotKeepTheForm() async throws {

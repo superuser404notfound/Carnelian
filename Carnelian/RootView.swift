@@ -221,7 +221,8 @@ struct ChangeNoteView: View {
     }
 
     var title: LocalizedStringResource {
-        switch (note.change, note.isDone) {
+        if note.isUnsent { return LocalizedStringResource("Nothing was sent", comment: "Title of a note after unlocking the app. The app was about to save a policy and sent nothing to the server.") }
+        return switch (note.change, note.isDone) {
         case (.peer, true): LocalizedStringResource("The change was saved", comment: "Title of a note after a change to a peer or a user worked.")
         case (.user, true): LocalizedStringResource("This worked", comment: "Title of a note after unlocking the app. A change to a user or a repeated invitation went through while the app was locked.")
         case (.group, true): LocalizedStringResource("The group was saved", comment: "Title of a note after unlocking the app. A new group or a change to one was saved while the app was locked. 'Group' is a NetBird term.")
@@ -258,7 +259,10 @@ struct ChangeNoteView: View {
 
     /// Read right after the unlock, when it is not known yet what the user may do. So it is worded for everybody.
     var text: LocalizedStringResource {
-        switch (note.change, note.isDone) {
+        if note.isUnsent {
+            return LocalizedStringResource("The page was gone before Carnelian sent anything to the server. Open the form again if you still want to save the policy.", comment: "Note after unlocking the app, below 'Nothing was sent'. 'Policy' is a NetBird term.")
+        }
+        return switch (note.change, note.isDone) {
         case (.peer, true): LocalizedStringResource("Carnelian closed the page before you could see the result. Your change to a peer was saved completely.", comment: "Note after unlocking the app.")
         case (.peer, false): LocalizedStringResource("Carnelian closed the page before you could see the result. Some of your change to a peer may be saved and some not. Open that peer and check its values and groups.", comment: "Note after unlocking the app.")
         case (.peerDeletion, true): LocalizedStringResource("Carnelian closed the page before you could see the result. The peer is no longer on the server.", comment: "Note after unlocking the app.")

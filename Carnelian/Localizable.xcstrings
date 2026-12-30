@@ -1978,6 +1978,9 @@
     "Nothing was saved" : {
       "comment" : "Error title above a form. The reason follows."
     },
+    "Nothing was sent" : {
+      "comment" : "Title of a note after unlocking the app. The app was about to save a policy and sent nothing to the server."
+    },
     "Notifications are off for Carnelian, so there is no reminder. You can allow them in the Settings app." : {
       "comment" : "Text after the user did not allow notifications."
     },
@@ -2500,6 +2503,9 @@
     "Sources" : {
       "comment" : "The side of a policy that may start a connection. Heading and label."
     },
+    "Sources no longer have to pass the posture checks that you take away, so this policy can allow access for more devices." : {
+      "comment" : "In the question before a policy is saved. 'Posture checks' is a NetBird term."
+    },
     "Sources: %@, with %@." : {
       "comment" : "In the question before a policy is switched or deleted. The placeholders are one or more names of groups and what is in them, for example '3 peers'.",
       "localizations" : {
@@ -2753,6 +2759,9 @@
     },
     "The one used last in this list is “%@”." : {
       "comment" : "Warning in the question before an access token is deleted. The placeholder is the name of another token, most likely the one the app uses."
+    },
+    "The page was gone before Carnelian sent anything to the server. Open the form again if you still want to save the policy." : {
+      "comment" : "Note after unlocking the app, below 'Nothing was sent'. 'Policy' is a NetBird term."
     },
     "The page was gone before you could see the result. The list shows whether the policy is still there." : {
       "comment" : "Note after unlocking the app, or after leaving the page too early. 'Policy' is a NetBird term."

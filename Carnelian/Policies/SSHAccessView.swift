@@ -29,7 +29,7 @@ struct SSHAccessView: View {
             Card {
                 ChoiceRow(isChosen: !model.isLimited) { model.isLimited = false } content: {
                     Text(plain: PolicyText.fullAccess)
-                    FormExplanation(PolicyText.fullAccessText)
+                    if let note = model.fullAccessNote { FormExplanation(note) }
                 }
                 RowSeparator()
                 ChoiceRow(isChosen: model.isLimited) { model.isLimited = true } content: {
