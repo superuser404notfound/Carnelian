@@ -2,7 +2,7 @@
 
 A native iPhone and iPad app to manage a self-hosted [NetBird](https://github.com/netbirdio/netbird) network.
 
-**Status:** in development, nothing to install yet. Connecting to a server and managing peers, users and groups works in the simulator against NetBird 0.86.0. Setup keys and policies are next. After that I'll open a TestFlight beta.
+**Status:** in development, nothing to install yet. Connecting to a server and managing peers, users, groups, setup keys and policies works in the simulator against NetBird 0.86.0. Next come translations, an icon and a TestFlight beta.
 
 ## Why
 
@@ -14,13 +14,17 @@ I'm on my phone more often than on my laptop, and I didn't enjoy using the NetBi
 - Several servers, each with its own name and a read-only switch.
 - Peers: search, filter, details, edit, delete. Before a risky change the app names the groups and policies it touches.
 - Groups: create, rename, change members, delete. The page of a group shows which policies, setup keys and users use it.
+- Setup keys: create, change the auto-assigned groups, revoke, delete. A new key works once and lasts 7 days unless you change it.
+- Access policies: create, edit, switch on and off, delete. You can set protocol, ports, direction, posture checks and who may sign in with NetBird SSH. The app asks first when a change could cut off access or open more than you meant.
+- A policy with several rules can only be viewed and deleted. NetBird's API leaves out some of the source groups there, so saving it from the app could remove them.
+- As a single source or destination you can pick a peer. Network resources and exit nodes come later, policies that already use one keep it.
 - Users and service users: search, filter, change role and auto-assigned groups, delete. Users can also be blocked, and approved if they are waiting for it.
 - New users: with an invite link or with a password the server makes up. Both need NetBird's built-in login. You can renew or delete an open invite.
 - Access tokens: create and delete your own and those of service users. NetBird lets nobody touch the tokens of another person.
 - Your own password, if you use NetBird's built-in login.
-- If somebody else changed the same setting of a peer, user or group in the meantime, you see both values and pick one.
+- If somebody else changed the same setting in the meantime, you see both values and pick one.
 
-The app shows a new token, an invite link or a password only once. It is gone when you close the page or when the app locks. If you copied it, it stays in the clipboard for up to a minute.
+The app shows a new token, setup key, invite link or password only once. It is gone when you close the page or when the app locks. If you copied it, it stays in the clipboard for up to a minute.
 
 You only see what your role in NetBird allows.
 
