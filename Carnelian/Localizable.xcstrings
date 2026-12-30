@@ -7,9 +7,29 @@
     "“%@” is in the list now. It may be the one that did not arrive. In that case nobody has seen it, and it cannot be shown any more." : {
       "comment" : "Below 'The new token did not arrive' or 'The new setup key did not arrive'. The placeholder is the name of an access token or a setup key."
     },
+    "“%@” was not deleted" : {
+      "comment" : "Title of a notice. The placeholder is the name of a policy. The reason follows."
+    },
+    "“%@” was not switched off" : {
+      "comment" : "Title of a notice. The placeholder is the name of a policy. The reason follows."
+    },
+    "“%@” was not switched on" : {
+      "comment" : "Title of a notice. The placeholder is the name of a policy. The reason follows."
+    },
     "%@" : {
       "comment" : "A text that is finished already. Do not translate.",
       "shouldTranslate" : false
+    },
+    "%@ (%@)" : {
+      "comment" : "A side of a policy. The placeholders are a name and what it is, for example 'Peer'.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@ (%2$@)"
+          }
+        }
+      }
     },
     "%@ becomes the owner of this network, and you become an admin. Only the new owner can give the role back to you." : {
       "comment" : "In the question before a user is saved. The user of the app gives the role Owner to them. The placeholder is their name."
@@ -31,6 +51,45 @@
     },
     "%@ is on the server now, but Carnelian did not get the password and cannot fetch it later. Somebody who may delete users has to delete them. After that you can create them again." : {
       "comment" : "On the page after a new user whose password is lost, if the user of the app may not delete users. The placeholder is the name of the new user."
+    },
+    "%@, all ports" : {
+      "comment" : "What a policy is for. The placeholder is a protocol such as TCP."
+    },
+    "%@, port %@" : {
+      "comment" : "What a policy is for. The placeholders are a protocol such as TCP and one port or range.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@, port %2$@"
+          }
+        }
+      }
+    },
+    "%@, ports %@" : {
+      "comment" : "What a policy is for. The placeholders are a protocol such as TCP and several ports or ranges.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@, ports %2$@"
+          }
+        }
+      }
+    },
+    "%@, ports unknown" : {
+      "comment" : "What a policy is for. The placeholder is a protocol such as TCP."
+    },
+    "%@: %@" : {
+      "comment" : "A label and its value, for example 'Ports: 80, 443'.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@: %2$@"
+          }
+        }
+      }
     },
     "%lld active policies use this group: %@. Other policies may still allow access." : {
       "comment" : "In the question before peers leave a group. The first placeholder is a number, the second the names of the policies.",
@@ -333,6 +392,29 @@
         }
       }
     },
+    "%lld rules" : {
+      "comment" : "On a policy in the list, if it has more than one rule. The placeholder is their number.",
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld rule"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld rules"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "%lld, limit unknown" : {
       "comment" : "How often a setup key was used, if the server does not tell how often it can be used. The placeholder is a number."
     },
@@ -387,6 +469,9 @@
     "Account" : {
       "comment" : "Heading in the menu, as in the NetBird dashboard. Do not translate."
     },
+    "Actions for %@" : {
+      "comment" : "VoiceOver label of the menu on a policy in the list. The placeholder is its name."
+    },
     "Active" : {
       "comment" : "State of a user, and the filter for it."
     },
@@ -426,6 +511,15 @@
     "All" : {
       "comment" : "Filter that shows every entry of a list. Not the NetBird group of the same name."
     },
+    "All ports" : {
+      "comment" : "In place of the ports of a policy that is for every port."
+    },
+    "All protocols" : {
+      "comment" : "In place of the protocol of a policy that is for every one."
+    },
+    "Allows" : {
+      "comment" : "What a policy does with traffic. A protocol can follow after a colon."
+    },
     "An action was interrupted" : {
       "comment" : "Title of a note after unlocking the app. It is not known whether a change to a user or a repeated invitation went through."
     },
@@ -437,6 +531,9 @@
     },
     "Another group has this name already." : {
       "comment" : "Below the name field of a group."
+    },
+    "any user" : {
+      "comment" : "Next to the name of a group: everybody in it may sign in by SSH as any user of the target."
     },
     "App settings" : {
       "comment" : "Title of the app's own settings, and the button that opens them. Not NetBird's settings."
@@ -468,6 +565,12 @@
     "Blocked" : {
       "comment" : "State of a user without access, and the filter for it."
     },
+    "Blocks" : {
+      "comment" : "What a policy does with traffic. A protocol can follow after a colon."
+    },
+    "Both ways" : {
+      "comment" : "Direction of a policy: both sides can start a connection."
+    },
     "Can reach" : {
       "comment" : "Heading above the peers that a peer may connect to."
     },
@@ -476,6 +579,9 @@
     },
     "Carnelian can remind you before that. For this, iOS asks whether the app may send notifications." : {
       "comment" : "Text above the button 'Remind me'. 'Before that' refers to the expiry date above."
+    },
+    "Carnelian cannot change this policy" : {
+      "comment" : "Title of a notice on the page of a policy. The reason follows."
     },
     "Carnelian cannot read whether your server list syncs through iCloud. Servers that are only in iCloud are missing until you turn it on. Nothing was deleted." : {
       "comment" : "Text when the app cannot read whether the list of servers syncs through iCloud."
@@ -531,6 +637,9 @@
     "Carnelian closed the page before you could see the result. The list shows whether the peer is still there." : {
       "comment" : "Note after unlocking the app."
     },
+    "Carnelian closed the page before you could see the result. The list shows whether the policy is still there." : {
+      "comment" : "Note after unlocking the app. 'Policy' is a NetBird term."
+    },
     "Carnelian closed the page before you could see the result. The list shows whether the setup key is still there." : {
       "comment" : "Note after unlocking the app."
     },
@@ -545,6 +654,9 @@
     },
     "Carnelian closed the page before you could see the result. The peer is no longer on the server." : {
       "comment" : "Note after unlocking the app."
+    },
+    "Carnelian closed the page before you could see the result. The policy is no longer on the server." : {
+      "comment" : "Note after unlocking the app. 'Policy' is a NetBird term."
     },
     "Carnelian closed the page before you could see the result. The setup key is no longer on the server." : {
       "comment" : "Note after unlocking the app."
@@ -585,6 +697,12 @@
     "Carnelian closed the page before you could see the result. Your password may have been changed or not. The next time you sign in, try the new one first and then the old one." : {
       "comment" : "Note after unlocking the app."
     },
+    "Carnelian closed the page before you could see the result. Your policy is on or off now, as you wanted." : {
+      "comment" : "Note after unlocking the app. 'Policy' is a NetBird term."
+    },
+    "Carnelian closed the page before you could see the result. Your policy may be switched or not. Look for it in the list and check whether it is on." : {
+      "comment" : "Note after unlocking the app. 'Policy' is a NetBird term."
+    },
     "Carnelian contacts this server only after you continue." : {
       "comment" : "Below the address of a server that is in the list but has no login here."
     },
@@ -593,6 +711,9 @@
     },
     "Carnelian could not check the chosen groups, so it sent nothing. One of them may be gone. Look at the choice again." : {
       "comment" : "Reason why a new user, an invite or a setup key was not created."
+    },
+    "Carnelian could not check the policy, so it changed nothing. Try again." : {
+      "comment" : "Notice below “… was not switched on”."
     },
     "Carnelian could not check the setup key and the groups, so it changed nothing. Try again." : {
       "comment" : "Reason why the groups of a setup key were not saved."
@@ -675,8 +796,20 @@
         }
       }
     },
+    "Carnelian could not fully read the destinations." : {
+      "comment" : "In the question before a policy is switched or deleted. Destinations are one of its sides."
+    },
     "Carnelian could not fully read the peers of this user, so it does not know whether this device is one of them. If it is, you may lose the connection to this server." : {
       "comment" : "In the question before a user is saved, after their peers leave or may leave groups. 'This device' is the iPhone or iPad."
+    },
+    "Carnelian could not fully read the peers on both sides, so it does not know whether this device is one of them. If it is, you may lose the connection to this server." : {
+      "comment" : "In the question before a policy is switched or deleted. 'This device' is the iPhone or iPad."
+    },
+    "Carnelian could not fully read the sources." : {
+      "comment" : "In the question before a policy is switched or deleted. Sources are one of its sides."
+    },
+    "Carnelian could not load everything again, so this may be out of date." : {
+      "comment" : "In the question before a policy is switched or deleted, after its sides and their peers."
     },
     "Carnelian could not load the group again, so this number may be old." : {
       "comment" : "In the question before a group is deleted, after the number of peers in it."
@@ -722,6 +855,9 @@
         }
       }
     },
+    "Carnelian could not read all of this side." : {
+      "comment" : "On the page of a policy, in place of its sources or destinations or above some of them."
+    },
     "Carnelian could not read all peers of this group." : {
       "comment" : "Above the peers on the page of a group."
     },
@@ -755,11 +891,23 @@
     "Carnelian could not read the policies, so it cannot say which ones this affects." : {
       "comment" : "In a question before a change to a peer or a group."
     },
+    "Carnelian could not read the posture checks." : {
+      "comment" : "On the page of a policy, in place of its posture checks. 'Posture check' is a NetBird term."
+    },
+    "Carnelian could not read the rules." : {
+      "comment" : "In place of what a policy is for, in the list and on its page."
+    },
+    "Carnelian could not read the sources and destinations of this policy." : {
+      "comment" : "In the question before a policy is deleted."
+    },
     "Carnelian could not read these groups." : {
       "comment" : "In place of the auto-assigned groups of a user or a setup key."
     },
     "Carnelian could not read these, so they may use this group: %@." : {
       "comment" : "On the page of a group, below 'Used by'. The placeholder is one or more of Policies, Setup Keys and Users."
+    },
+    "Carnelian could not read who may sign in." : {
+      "comment" : "In place of the SSH access of a policy."
     },
     "Carnelian does not find %lld groups of this user in the list and leaves them as they are. The server may refuse every change to the user because of that." : {
       "comment" : "Notice in the form for a user. The placeholder is a number of auto-assigned groups.",
@@ -810,8 +958,14 @@
     "Carnelian does not find every group in the list and shows an ID for it." : {
       "comment" : "Note below the auto-assigned groups of a user or a setup key."
     },
+    "Carnelian does not find it on the server any more. Someone may have deleted it." : {
+      "comment" : "Notice below “… was not switched on”. 'It' is a policy."
+    },
     "Carnelian does not find this group" : {
       "comment" : "In place of a group's page, when the server sent entries that the app could not read."
+    },
+    "Carnelian does not find this policy" : {
+      "comment" : "In place of a policy's page, when the server sent entries that the app could not read."
     },
     "Carnelian does not find this setup key" : {
       "comment" : "In place of a setup key's page, when the server sent entries that the app could not read."
@@ -819,8 +973,14 @@
     "Carnelian does not find this user" : {
       "comment" : "In place of a user's page, when the server sent entries that the app could not read."
     },
+    "Carnelian does not know the protocol “%@”. The policy can have limits that the server does not show, and saving would remove them." : {
+      "comment" : "Why the app cannot change a policy. The placeholder is the server's word for the protocol."
+    },
     "Carnelian does not know when this login expires, so it cannot remind you." : {
       "comment" : "Text of the last step without an expiry date."
+    },
+    "Carnelian does not know whether this policy allows or blocks traffic. Access may be lost, and traffic that was blocked may be allowed." : {
+      "comment" : "In the question before a policy is switched or deleted."
     },
     "Carnelian does not look at routes, DNS, networks and invites here." : {
       "comment" : "Note below the list of what uses a group. Those can use it too."
@@ -984,11 +1144,17 @@
     "Delete peer" : {
       "comment" : "Button that removes a peer from the network. 'Peer' is a NetBird term."
     },
+    "Delete policy" : {
+      "comment" : "Button that deletes a policy. 'Policy' is a NetBird term."
+    },
     "Delete setup key" : {
       "comment" : "Button that deletes a setup key. 'Setup key' is a NetBird term."
     },
     "Delete the invite for %@?" : {
       "comment" : "Title of a question. The placeholder is the name of a person."
+    },
+    "Delete the policy “%@”?" : {
+      "comment" : "Title of a question. The placeholder is the name of a policy."
     },
     "Delete the setup key “%@”?" : {
       "comment" : "Title of a question. The placeholder is the name of a setup key."
@@ -1005,8 +1171,40 @@
     "Deleting was interrupted" : {
       "comment" : "Title of a note after unlocking the app. It is not known whether something, for example a peer or an access token, was deleted."
     },
+    "Destinations" : {
+      "comment" : "The side of a policy that is reached. Heading and label."
+    },
+    "Destinations: %@, with %lld peers." : {
+      "comment" : "In the question before a policy is switched or deleted. The placeholders are one or more names of groups and the number of peers in them.",
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Destinations: %1$@, with %2$lld peer."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Destinations: %1$@, with %2$lld peers."
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "Destinations: %@. Carnelian could not read how many peers these are." : {
+      "comment" : "In the question before a policy is switched or deleted. The placeholder is one or more names of groups."
+    },
     "Device" : {
       "comment" : "Heading on the page of a peer."
+    },
+    "Direction" : {
+      "comment" : "Label on the page of a policy."
     },
     "DNS name" : {
       "comment" : "Label of a peer's name in the NetBird DNS."
@@ -1031,6 +1229,9 @@
     },
     "Edit user" : {
       "comment" : "Title of the form for a user. 'User' is a NetBird term."
+    },
+    "Effect" : {
+      "comment" : "Label on the page of a policy. The value is Allows or Blocks."
     },
     "Email" : {
       "comment" : "Label of the email address of a user."
@@ -1068,6 +1269,9 @@
     "Every role" : {
       "comment" : "Choice in the filter that shows the users with any role."
     },
+    "Exit node" : {
+      "comment" : "Kind of a side of a policy. NetBird term. Do not translate."
+    },
     "Expired" : {
       "comment" : "State of an invite, an access token or a setup key that does not work any more."
     },
@@ -1095,11 +1299,25 @@
     "Finish the setup in the web dashboard, then come back." : {
       "comment" : "Error advice for a NetBird server without a first user."
     },
+    "From %@ to %@" : {
+      "comment" : "On a policy in the list. The placeholders are names of groups or peers, or 'Unknown'.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "From %1$@ to %2$@"
+          }
+        }
+      }
+    },
     "From an integration" : {
       "comment" : "Mark of a group that a connected directory service manages."
     },
     "From the login" : {
       "comment" : "Mark of a group that the login service gives to its users."
+    },
+    "Full access" : {
+      "comment" : "SSH access of a policy without a limit to certain users."
     },
     "Go to Settings > General > About > Certificate Trust Settings and switch on full trust for it." : {
       "comment" : "Step 3 of installing a certificate. Use Apple's names from the iOS Settings app."
@@ -1253,6 +1471,12 @@
     },
     "It did not arrive here, and the list has no new token with this name. You can try again." : {
       "comment" : "Below 'The token is not in the list'."
+    },
+    "It gives SSH access and has a single peer as its source. Such access can be temporary and for one user only. The server does not show that limit, and saving would remove it." : {
+      "comment" : "Why the app cannot change a policy."
+    },
+    "It has several rules. The server can leave source groups out of the later ones in its answer, and saving would take these groups out of the policy." : {
+      "comment" : "Why the app cannot change a policy."
     },
     "It is in %lld groups: %@." : {
       "comment" : "In the question before a peer is deleted. The first placeholder is a number, the second the names of the groups.",
@@ -1434,6 +1658,9 @@
     "Network Admin" : {
       "comment" : "Role of a NetBird user, as in the dashboard. Do not translate."
     },
+    "Network resource" : {
+      "comment" : "Kind of a side of a policy. NetBird term, something behind a peer. Do not translate."
+    },
     "Networking" : {
       "comment" : "Heading in the menu, as in the NetBird dashboard. Do not translate."
     },
@@ -1526,6 +1753,12 @@
     "No peer selected" : {
       "comment" : "On the iPad, next to the list of peers, before one is chosen. 'Peer' is a NetBird term."
     },
+    "No policy matches" : {
+      "comment" : "In place of the list of policies, when the search or the filter finds none."
+    },
+    "No policy selected" : {
+      "comment" : "On the iPad, next to the list of policies, before one is chosen. 'Policy' is a NetBird term."
+    },
     "No policy, setup key or user uses this group." : {
       "comment" : "On the page of a group, below 'Used by'."
     },
@@ -1548,7 +1781,7 @@
       "comment" : "In the question before a setup key is deleted."
     },
     "None" : {
-      "comment" : "In place of the groups of a user or a setup key without auto-assigned ones."
+      "comment" : "In place of the auto-assigned groups of a user or a setup key, or of the posture checks of a policy, if there are none."
     },
     "Not all groups were changed" : {
       "comment" : "Title of a notice after changing the groups of a peer."
@@ -1622,6 +1855,9 @@
     "Only an address with https is possible. The link has a secret in it." : {
       "comment" : "Below the field for the address of the dashboard, if it starts with http://."
     },
+    "Only from source to destination" : {
+      "comment" : "Direction of a policy: only the sources can start a connection."
+    },
     "Only HTTPS is possible" : {
       "comment" : "Error title. The user typed an address with http."
     },
@@ -1673,6 +1909,9 @@
     "Paste an access token" : {
       "comment" : "Title of the step with the token field."
     },
+    "Peer" : {
+      "comment" : "Kind of a side of a policy. NetBird term, one device. Do not translate."
+    },
     "Peers" : {
       "comment" : "NetBird term, the devices in the network. Do not translate."
     },
@@ -1696,6 +1935,21 @@
     },
     "Policies" : {
       "comment" : "NetBird term, the access rules. Do not translate."
+    },
+    "Policies not loaded" : {
+      "comment" : "Title of a notice. The reason follows. 'Policies' is a NetBird term."
+    },
+    "Policy" : {
+      "comment" : "Below the name of a policy that uses a group. NetBird term, do not translate."
+    },
+    "Ports" : {
+      "comment" : "Label on the page of a policy."
+    },
+    "Posture checks" : {
+      "comment" : "NetBird term, what a device has to fulfil before a policy counts for it. Do not translate."
+    },
+    "Protocol" : {
+      "comment" : "Label on the page of a policy, for example TCP."
     },
     "Read-only mode" : {
       "comment" : "Name of the switch that keeps the app from changing anything on a server, and the note in the menu while it is on."
@@ -1783,6 +2037,9 @@
     "Result unknown" : {
       "comment" : "Error title. A change was sent, but no answer came back."
     },
+    "Result unknown for “%@”" : {
+      "comment" : "Title of a notice. A policy was switched or deleted, but no answer came back. The placeholder is its name."
+    },
     "Reusable" : {
       "comment" : "Type of a setup key that works more than once, as in the NetBird dashboard. Do not translate."
     },
@@ -1808,6 +2065,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "User"
+          }
+        }
+      }
+    },
+    "Rule %lld of %lld" : {
+      "comment" : "Heading on the page of a policy with several rules, for example 'Rule 1 of 2'.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Rule %1$lld of %2$lld"
           }
         }
       }
@@ -1838,6 +2106,9 @@
     },
     "Search by name" : {
       "comment" : "In the search field above a list."
+    },
+    "Search by name or group" : {
+      "comment" : "In the search field above the list of policies."
     },
     "Search name or address" : {
       "comment" : "In the search field above the peers in the form for a group."
@@ -1920,6 +2191,9 @@
     "Show all peers" : {
       "comment" : "Button that clears the search and the filter."
     },
+    "Show all policies" : {
+      "comment" : "Button that clears the search and the filter."
+    },
     "Show all setup keys" : {
       "comment" : "Button that clears the search and the filter."
     },
@@ -1981,10 +2255,10 @@
       "comment" : "Below 'This setup key is gone', in the form for its groups."
     },
     "Someone deleted it, or the server sent it in a way that Carnelian cannot read." : {
-      "comment" : "In place of the page of a group or a setup key."
+      "comment" : "In place of the page of a group, a policy or a setup key."
     },
     "Someone deleted it, or your NetBird user may not see it any more." : {
-      "comment" : "In place of the page of a peer, a group or a setup key."
+      "comment" : "In place of the page of a peer, a group, a policy or a setup key."
     },
     "Someone deleted them, or the server sent them in a way that Carnelian cannot read." : {
       "comment" : "In place of the page of a user."
@@ -1992,14 +2266,26 @@
     "Someone deleted them, or your NetBird user may not see them any more." : {
       "comment" : "In place of the page of a user."
     },
+    "Someone else changed the policy, and Carnelian cannot switch it safely now." : {
+      "comment" : "Notice below “… was not switched on”."
+    },
+    "Someone else changed the policy, so Carnelian sent nothing. It could not load the new version. Load the policies again and look at it first." : {
+      "comment" : "Notice below “… was not switched on”."
+    },
     "Someone else changed this peer" : {
       "comment" : "Title of a notice. Two people edited the same peer."
+    },
+    "Someone else changed this policy since you saw it, so Carnelian has not switched it. This is different now:" : {
+      "comment" : "In the question that comes again before a policy is switched. The parts that changed follow, each with its new value."
     },
     "Someone else changed this setup key" : {
       "comment" : "Title of a notice. Two people edited the same setup key."
     },
     "Someone else changed this user" : {
       "comment" : "Title of a notice. Two people edited the same user."
+    },
+    "Someone else has already done it and changed the policy too. You see how it is now." : {
+      "comment" : "Notice below “… was not switched on”. Somebody else switched the policy at the same time."
     },
     "Someone else renamed this group" : {
       "comment" : "Title of a notice. Two people changed the name of the same group."
@@ -2010,17 +2296,64 @@
     "Something uses this group now, so you cannot delete it here." : {
       "comment" : "Only spoken by VoiceOver, after a tap on 'Delete group'."
     },
+    "Sources" : {
+      "comment" : "The side of a policy that may start a connection. Heading and label."
+    },
+    "Sources: %@, with %lld peers." : {
+      "comment" : "In the question before a policy is switched or deleted. The placeholders are one or more names of groups and the number of peers in them.",
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Sources: %1$@, with %2$lld peer."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Sources: %1$@, with %2$lld peers."
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "Sources: %@. Carnelian could not read how many peers these are." : {
+      "comment" : "In the question before a policy is switched or deleted. The placeholder is one or more names of groups."
+    },
     "SSH access" : {
-      "comment" : "Setting of a peer: SSH through NetBird."
+      "comment" : "Setting of a peer, and heading and label of who may sign in with a policy: SSH through NetBird."
     },
     "SSH access through NetBird is switched off for this peer." : {
       "comment" : "In the question before a peer is saved."
     },
+    "State" : {
+      "comment" : "Label of whether a rule of a policy is on or off."
+    },
     "Stored certificate damaged" : {
       "comment" : "Error title. The fingerprint the device stored for a server cannot be used."
     },
+    "Switch off policy" : {
+      "comment" : "Button that switches a policy off. 'Policy' is a NetBird term."
+    },
+    "Switch off the policy “%@”?" : {
+      "comment" : "Title of a question. The placeholder is the name of a policy."
+    },
+    "Switch on policy" : {
+      "comment" : "Button that switches a policy on. 'Policy' is a NetBird term."
+    },
+    "Switch on the policy “%@”?" : {
+      "comment" : "Title of a question. The placeholder is the name of a policy."
+    },
     "Switches to another server" : {
       "comment" : "VoiceOver hint on the name of the open server at the top of the menu."
+    },
+    "Switching was interrupted" : {
+      "comment" : "Title of a note after unlocking the app. It is not known whether a policy was switched on or off."
     },
     "Sync the server list" : {
       "comment" : "Switch in the app settings."
@@ -2041,6 +2374,9 @@
           }
         }
       }
+    },
+    "The answer of the server does not show who may sign in. It can be one user only." : {
+      "comment" : "In place of the SSH access of a policy."
     },
     "The app waits five minutes for the login page. Try again." : {
       "comment" : "Error advice after five minutes without a login."
@@ -2074,6 +2410,9 @@
     },
     "The copy is no longer in the clipboard, and you have not shared it. Carnelian cannot show it again." : {
       "comment" : "Question before the page with an invite link, a password, an access token or a setup key closes. A copy leaves the clipboard after a minute."
+    },
+    "The device you are using seems to be on one side of this policy. You may lose the connection to this server." : {
+      "comment" : "Warning in the question before a policy is switched or deleted. The address of a peer on that side is also an address of this iPhone or iPad."
     },
     "The DNS name changes with the name. Whatever uses %@ no longer finds this peer." : {
       "comment" : "In the question before a peer is saved. The placeholder is a DNS name."
@@ -2256,6 +2595,15 @@
     "The peers they already have stay in these groups." : {
       "comment" : "In the question before a user is saved, after the auto-assigned groups that are removed."
     },
+    "The policy counts only for sources that pass all of these." : {
+      "comment" : "Note below the posture checks on the page of a policy."
+    },
+    "The policy was deleted" : {
+      "comment" : "Title of a note after unlocking the app. Deleting a policy worked while the app was locked. 'Policy' is a NetBird term."
+    },
+    "The policy was switched" : {
+      "comment" : "Title of a note after unlocking the app. Switching a policy on or off worked while the app was locked. 'Policy' is a NetBird term."
+    },
     "The server answered in a way Carnelian does not expect. Someone else may have changed this user meanwhile." : {
       "comment" : "Reason why a change to a user did not work."
     },
@@ -2331,11 +2679,17 @@
     "The server did not confirm the change, so it may have worked or not. Carnelian could not load the group again, so this page may show old values." : {
       "comment" : "Notice on the page of a group after a change or a deletion."
     },
+    "The server did not confirm the change, so it may have worked or not. Carnelian could not load the policies again, so you may see old values." : {
+      "comment" : "Notice after a policy was switched or deleted."
+    },
     "The server did not confirm the change, so it may have worked or not. Carnelian could not load the setup key again, so this page may show old values." : {
       "comment" : "Notice on the page of a setup key after a change or a deletion."
     },
     "The server did not confirm the change, so it may have worked or not. Carnelian could not load the user again, so this page may show old values." : {
       "comment" : "Notice on the page of a user after a change or a deletion."
+    },
+    "The server did not confirm the change. Carnelian loaded the policies again, so you see what the server has now." : {
+      "comment" : "Notice after a policy was switched or deleted."
     },
     "The server did not confirm the change. This page shows what it has now." : {
       "comment" : "Notice on the page of a user, a group or a setup key after a change or a deletion."
@@ -2367,11 +2721,17 @@
     "The server did not delete the access token that Carnelian made for itself." : {
       "comment" : "Reason why a server was not removed."
     },
+    "The server did not find the policy, although it is still in the list. Try again." : {
+      "comment" : "Notice below “… was not switched on”."
+    },
     "The server did not find the setup key, although it is still in the list. Try again." : {
       "comment" : "Below 'The setup key was not revoked' or 'The setup key was not deleted'."
     },
     "The server did not find the user, although they are still in the list. Try again." : {
       "comment" : "Below a title such as 'The user was not blocked'."
+    },
+    "The server did not send everything about it, or sent something that Carnelian cannot read." : {
+      "comment" : "Why the app cannot change a policy."
     },
     "The server did not send everything about this group, so Carnelian cannot change it safely. Use the NetBird dashboard." : {
       "comment" : "Notice on the page of a group that can only be shown."
@@ -2426,6 +2786,9 @@
     },
     "The server makes up a password, and you give it to them." : {
       "comment" : "Below the choice 'With a password' in the form for a new user."
+    },
+    "The server names nobody here." : {
+      "comment" : "On the page of a policy, in place of its sources or destinations."
     },
     "The server pointed to another address, and the app does not follow that. Enter the address the server really uses." : {
       "comment" : "Error advice for a refused redirect."
@@ -2489,6 +2852,9 @@
     },
     "The sign-in took too long" : {
       "comment" : "Error title. The user did not finish on the login page."
+    },
+    "The sources can sign in on the destinations as any user." : {
+      "comment" : "Note below 'Full access' on the page of a policy for SSH."
     },
     "The time was over before Carnelian could ask the server to delete its access token, so nothing was sent." : {
       "comment" : "Reason why a server was not removed. It took too long, for example because the app was in the background."
@@ -2577,6 +2943,9 @@
     "There are no peers in this network yet." : {
       "comment" : "In place of the list of peers. 'Peer' is a NetBird term."
     },
+    "There are no policies in this network yet." : {
+      "comment" : "In place of the list of policies. 'Policy' is a NetBird term."
+    },
     "There are no service users in this network yet." : {
       "comment" : "In place of the list of service users. They are for programs, not for people."
     },
@@ -2600,6 +2969,9 @@
     },
     "They lose the access that policies give them only through this group, and may not reach any other peer after that." : {
       "comment" : "In the question before a user is saved, after the peers they already have leave the group All."
+    },
+    "This cannot be undone." : {
+      "comment" : "Last sentence of the question before a policy is deleted."
     },
     "This command shows the fingerprint on your server. Put in the name of your certificate file:" : {
       "comment" : "Text above a command line for the user's own server."
@@ -2760,6 +3132,27 @@
     "This peer is still in: %@." : {
       "comment" : "Notice after changing the groups of a peer. The placeholder is one or more names of groups."
     },
+    "This policy allows access from its sources to its destinations as soon as it is on." : {
+      "comment" : "In the question before a policy is switched on, if somebody else changed it."
+    },
+    "This policy blocks traffic. As soon as it is on, its two sides may no longer reach each other, even if another policy allows it." : {
+      "comment" : "In the question before a policy is switched on."
+    },
+    "This policy blocks traffic. Without it, traffic that it blocked may be allowed." : {
+      "comment" : "In the question before a policy is switched off or deleted."
+    },
+    "This policy has several rules. The server can leave source groups out of the later ones, so there may be more sources than you see here." : {
+      "comment" : "On the page of a policy and in the question before it is deleted."
+    },
+    "This policy is gone" : {
+      "comment" : "In place of a policy's page. It is not on the server any more."
+    },
+    "This policy is off, so deleting it changes nothing for the traffic." : {
+      "comment" : "In the question before a policy is deleted."
+    },
+    "This policy no longer allows access between its two sides. Other policies may still allow it." : {
+      "comment" : "In the question before a policy is switched off or deleted."
+    },
     "This seems to be the device you are using. You may lose the connection to this server." : {
       "comment" : "Warning in a question. The address of the peer is also an address of this iPhone or iPad."
     },
@@ -2845,7 +3238,7 @@
       "comment" : "Error title. The answer could not be read."
     },
     "Unknown" : {
-      "comment" : "In place of something that the server does not tell, for example the state of a peer, a user or a setup key."
+      "comment" : "In place of something that the server does not tell, for example the state of a peer, a user, a policy or a setup key."
     },
     "Unlock" : {
       "comment" : "Button on the lock screen. Asks for Face ID, Touch ID or the passcode."
@@ -2965,6 +3358,9 @@
     },
     "You can delete access tokens in the NetBird dashboard." : {
       "comment" : "Where to delete an access token."
+    },
+    "You can only delete it here." : {
+      "comment" : "On the page of a policy, after the reason why the app cannot change it."
     },
     "You can still remove %@ from all your devices. If the token was not deleted, it stays valid on the server until it expires or somebody deletes it." : {
       "comment" : "Text of the question whether to remove a server although the app's access token could not be deleted. The placeholder is the name of the server."

@@ -37,14 +37,11 @@ enum Area: CaseIterable {
         case .setupKeys: "setup_keys"
         }
     }
-
-    /// Policies have no screen yet and stay hidden.
-    var isBuilt: Bool { self != .policies }
 }
 
 /// What is open next to the list of its area, by the ID the server gave it.
 enum MenuSelection: Hashable {
-    case peer(String), user(String), group(String), setupKey(String)
+    case peer(String), user(String), group(String), policy(String), setupKey(String)
 }
 
 struct AreaSection: Identifiable {
@@ -72,7 +69,7 @@ func visibleAreas(for permissions: Permissions) -> [AreaSection] {
         AreaSection(id: .networking, areas: [.policies]),
         AreaSection(id: .account, areas: [.setupKeys]),
     ].compactMap { section in
-        let areas = section.areas.filter { $0.isBuilt && permissions.allows(.read, $0.module) }
+        let areas = section.areas.filter { permissions.allows(.read, $0.module) }
         return areas.isEmpty ? nil : AreaSection(id: section.id, areas: areas)
     }
 }

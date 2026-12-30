@@ -32,7 +32,7 @@ struct PeerView: View {
                 MessageView(
                     symbol: "questionmark.circle",
                     title: LocalizedStringResource("This peer is gone", comment: "In place of a peer's page. It is not in the network any more."),
-                    text: LocalizedStringResource("Someone deleted it, or your NetBird user may not see it any more.", comment: "In place of the page of a peer, a group or a setup key.")
+                    text: LocalizedStringResource("Someone deleted it, or your NetBird user may not see it any more.", comment: "In place of the page of a peer, a group, a policy or a setup key.")
                 )
             }
         }

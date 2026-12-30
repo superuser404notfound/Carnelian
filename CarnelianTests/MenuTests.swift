@@ -23,7 +23,7 @@ struct AreaTests {
     private func areas(_ text: String?) throws -> [Area] { visibleAreas(for: try permissions(text)).flatMap(\.areas) }
 
     @Test func onlyBuiltAreasShow() throws {
-        #expect(try areas(all) == [.peers, .users, .groups, .setupKeys])
+        #expect(try areas(all) == [.peers, .users, .groups, .policies, .setupKeys])
     }
 
     @Test func orderFollowsTheWeb() {
@@ -34,14 +34,14 @@ struct AreaTests {
         #expect(try areas(#"{"modules":{"peers":{"create":true,"read":false,"update":true,"delete":true}}}"#).isEmpty)
     }
 
-    @Test(arguments: [#"{"modules":{}}"#, "{}", #"{"modules":{"policies":{"read":true}}}"#])
+    @Test(arguments: [#"{"modules":{}}"#, "{}", #"{"modules":{"routes":{"read":true}}}"#])
     func aMissingModuleIsNotPermitted(_ text: String) throws {
         #expect(try areas(text).isEmpty)
     }
 
     /// An older server. It may still say no to a request.
     @Test func withoutAnyPermissionsTheAreasAreReadOnly() throws {
-        #expect(try areas(nil) == [.peers, .users, .groups, .setupKeys])
+        #expect(try areas(nil) == [.peers, .users, .groups, .policies, .setupKeys])
         #expect(try !permissions(nil).allows(.update, Area.peers.module))
     }
 
@@ -139,6 +139,18 @@ struct BreakPointTests {
 }
 
 @Suite struct MenuPlaceTests {
+    /// The filter goes with the area, what was open stays for the way back.
+    @Test func aPolicyOpensAndItsFilterDoesNotStay() {
+        var place = MenuPlace(area: .policies)
+        place.policyFilter = PolicyFilter(status: .off, text: "old")
+        place.open(.policy("x1"))
+        #expect(place.selection == .policy("x1") && place.column == .detail)
+        #expect(place.policyFilter == PolicyFilter(status: .off, text: "old"))
+        place.open(.groups)
+        place.open(.policies)
+        #expect(place.policyFilter == PolicyFilter() && place.selection == .policy("x1") && place.column == .content)
+    }
+
     @Test func anExpiringKeyOpensNextToTheValidOnes() {
         var place = MenuPlace(area: .peers)
         place.setupKeyFilter.text = "old"

@@ -12,6 +12,7 @@ struct MenuPlace {
     var column = NavigationSplitViewColumn.sidebar
     var filter = PeerFilter()
     var userFilter = UserFilter()
+    var policyFilter = PolicyFilter()
     var setupKeyFilter = SetupKeyFilter()
 
     init(area: Area?) { self.area = area }
@@ -20,6 +21,7 @@ struct MenuPlace {
         self.area = area
         filter = PeerFilter()
         userFilter = UserFilter()
+        policyFilter = PolicyFilter()
         setupKeyFilter = SetupKeyFilter()
         path = []
         column = .content

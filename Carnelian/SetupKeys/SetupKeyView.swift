@@ -40,13 +40,13 @@ struct SetupKeyView: View {
                 MessageView(
                     symbol: "questionmark.circle",
                     title: LocalizedStringResource("Carnelian does not find this setup key", comment: "In place of a setup key's page, when the server sent entries that the app could not read."),
-                    text: LocalizedStringResource("Someone deleted it, or the server sent it in a way that Carnelian cannot read.", comment: "In place of the page of a group or a setup key.")
+                    text: LocalizedStringResource("Someone deleted it, or the server sent it in a way that Carnelian cannot read.", comment: "In place of the page of a group, a policy or a setup key.")
                 )
             } else if !model.isDeleted {
                 MessageView(
                     symbol: "questionmark.circle",
                     title: Self.isGone,
-                    text: LocalizedStringResource("Someone deleted it, or your NetBird user may not see it any more.", comment: "In place of the page of a peer, a group or a setup key.")
+                    text: LocalizedStringResource("Someone deleted it, or your NetBird user may not see it any more.", comment: "In place of the page of a peer, a group, a policy or a setup key.")
                 )
             }
         }
@@ -145,7 +145,7 @@ struct SetupKeyView: View {
             Card {
                 if let groups = model.groups {
                     if groups.isEmpty {
-                        RowLabel { Text("None", comment: "In place of the groups of a user or a setup key without auto-assigned ones.") }
+                        RowLabel { Text("None", comment: "In place of the auto-assigned groups of a user or a setup key, or of the posture checks of a policy, if there are none.") }
                     }
                     ForEach(groups) { group in
                         if group != groups.first { RowSeparator() }

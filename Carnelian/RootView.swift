@@ -232,7 +232,7 @@ struct ChangeNoteView: View {
         case (.userDeletion, true): LocalizedStringResource("The user was deleted", comment: "Title of a note after unlocking the app. Deleting a user worked while the app was locked. 'User' is a NetBird term.")
         case (.groupDeletion, true): LocalizedStringResource("The group was deleted", comment: "Title of a note after unlocking the app. Deleting a group worked while the app was locked. 'Group' is a NetBird term.")
         case (.inviteDeletion, true): LocalizedStringResource("The invite was deleted", comment: "Title of a note after unlocking the app. Deleting an invite worked while the app was locked.")
-        case (.peerDeletion, false), (.userDeletion, false), (.groupDeletion, false), (.inviteDeletion, false), (.tokenDeletion, false), (.setupKeyDeletion, false): LocalizedStringResource("Deleting was interrupted", comment: "Title of a note after unlocking the app. It is not known whether something, for example a peer or an access token, was deleted.")
+        case (.peerDeletion, false), (.userDeletion, false), (.groupDeletion, false), (.inviteDeletion, false), (.tokenDeletion, false), (.setupKeyDeletion, false), (.policyDeletion, false): LocalizedStringResource("Deleting was interrupted", comment: "Title of a note after unlocking the app. It is not known whether something, for example a peer or an access token, was deleted.")
         case (.newUser, true): LocalizedStringResource("The user was created", comment: "Title of a notice, also of a note after unlocking the app. 'User' is a NetBird term.")
         case (.inviteRenewal, true): LocalizedStringResource("The new link was not shown", comment: "Title of a note after unlocking the app. An invite was renewed, and only the closed page could show its link.")
         case (.inviteRenewal, false): LocalizedStringResource("Renewing was interrupted", comment: "Title of a note after unlocking the app. It is not known whether an invite was renewed.")
@@ -247,6 +247,9 @@ struct ChangeNoteView: View {
         case (.setupKeyRevocation, true): LocalizedStringResource("The setup key was revoked", comment: "Title of a note after unlocking the app. Revoking a setup key worked while the app was locked.")
         case (.setupKeyRevocation, false): LocalizedStringResource("Revoking was interrupted", comment: "Title of a note after unlocking the app. It is not known whether a setup key was revoked.")
         case (.setupKeyDeletion, true): LocalizedStringResource("The setup key was deleted", comment: "Title of a note after unlocking the app. Deleting a setup key worked while the app was locked.")
+        case (.policySwitch, true): LocalizedStringResource("The policy was switched", comment: "Title of a note after unlocking the app. Switching a policy on or off worked while the app was locked. 'Policy' is a NetBird term.")
+        case (.policySwitch, false): LocalizedStringResource("Switching was interrupted", comment: "Title of a note after unlocking the app. It is not known whether a policy was switched on or off.")
+        case (.policyDeletion, true): LocalizedStringResource("The policy was deleted", comment: "Title of a note after unlocking the app. Deleting a policy worked while the app was locked. 'Policy' is a NetBird term.")
         case (.newSetupKey, true): LocalizedStringResource("The new setup key was not shown", comment: "Title of a note after unlocking the app. Only the closed page could show the key.")
         }
     }
@@ -286,6 +289,10 @@ struct ChangeNoteView: View {
         case (.setupKeyRevocation, false): LocalizedStringResource("Carnelian closed the page before you could see the result. The setup key may still work. Look for it in the list and check whether it is revoked.", comment: "Note after unlocking the app.")
         case (.setupKeyDeletion, true): LocalizedStringResource("Carnelian closed the page before you could see the result. The setup key is no longer on the server.", comment: "Note after unlocking the app.")
         case (.setupKeyDeletion, false): LocalizedStringResource("Carnelian closed the page before you could see the result. The list shows whether the setup key is still there.", comment: "Note after unlocking the app.")
+        case (.policySwitch, true): LocalizedStringResource("Carnelian closed the page before you could see the result. Your policy is on or off now, as you wanted.", comment: "Note after unlocking the app. 'Policy' is a NetBird term.")
+        case (.policySwitch, false): LocalizedStringResource("Carnelian closed the page before you could see the result. Your policy may be switched or not. Look for it in the list and check whether it is on.", comment: "Note after unlocking the app. 'Policy' is a NetBird term.")
+        case (.policyDeletion, true): LocalizedStringResource("Carnelian closed the page before you could see the result. The policy is no longer on the server.", comment: "Note after unlocking the app. 'Policy' is a NetBird term.")
+        case (.policyDeletion, false): LocalizedStringResource("Carnelian closed the page before you could see the result. The list shows whether the policy is still there.", comment: "Note after unlocking the app. 'Policy' is a NetBird term.")
         case (.newSetupKey, true): LocalizedStringResource("Carnelian closed the page before you could see a new setup key, and it cannot be shown any more. It should be deleted in the list of setup keys, by somebody who may do that.", comment: "Note after unlocking the app.")
         case (.newSetupKey, false): LocalizedStringResource("Carnelian closed the page before you could see the result. There may be a new setup key that nobody has seen. If the list of setup keys has it, it should be deleted there, by somebody who may do that.", comment: "Note after unlocking the app.")
         }

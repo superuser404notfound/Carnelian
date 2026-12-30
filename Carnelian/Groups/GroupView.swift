@@ -8,17 +8,22 @@ struct GroupView: View {
     /// The list next to this page shows it already.
     let isAlone: Bool
     let openPeer: (Peer.ID) -> Void
+    let openPolicy: (Policy.ID) -> Void
     /// The group was deleted here.
     let close: () -> Void
     @State private var model: GroupDetailModel
     @State private var warning: ChangeWarning?
     @State private var position = ScrollPosition()
 
-    init(id: NetBirdGroup.ID, groups: GroupStore, peers: PeerStore, session: ServerSession, isAlone: Bool, openPeer: @escaping (Peer.ID) -> Void, close: @escaping () -> Void) {
+    init(
+        id: NetBirdGroup.ID, groups: GroupStore, peers: PeerStore, session: ServerSession, isAlone: Bool,
+        openPeer: @escaping (Peer.ID) -> Void, openPolicy: @escaping (Policy.ID) -> Void, close: @escaping () -> Void
+    ) {
         self.groups = groups
         self.session = session
         self.isAlone = isAlone
         self.openPeer = openPeer
+        self.openPolicy = openPolicy
         self.close = close
         _model = State(initialValue: GroupDetailModel(id: id, groups: groups, peers: peers, session: session))
     }
@@ -35,13 +40,13 @@ struct GroupView: View {
                 MessageView(
                     symbol: "questionmark.circle",
                     title: Self.isNotFound,
-                    text: LocalizedStringResource("Someone deleted it, or the server sent it in a way that Carnelian cannot read.", comment: "In place of the page of a group or a setup key.")
+                    text: LocalizedStringResource("Someone deleted it, or the server sent it in a way that Carnelian cannot read.", comment: "In place of the page of a group, a policy or a setup key.")
                 )
             } else if !model.isDeleted {
                 MessageView(
                     symbol: "questionmark.circle",
                     title: Self.isGone,
-                    text: LocalizedStringResource("Someone deleted it, or your NetBird user may not see it any more.", comment: "In place of the page of a peer, a group or a setup key.")
+                    text: LocalizedStringResource("Someone deleted it, or your NetBird user may not see it any more.", comment: "In place of the page of a peer, a group, a policy or a setup key.")
                 )
             }
         }
@@ -175,6 +180,11 @@ struct GroupView: View {
                     ForEach(rows.indices, id: \.self) { index in
                         if index > 0 { RowSeparator() }
                         switch rows[index] {
+                        case .policy(let policy):
+                            Button { openPolicy(policy.id) } label: {
+                                NavigationRow(title: Text(name: policy.displayName), subtitle: Text("Policy", comment: "Below the name of a policy that uses a group. NetBird term, do not translate."))
+                            }
+                            .buttonStyle(.plain)
                         case .names(let area, let names): Detail(area.title) { Text(name: names.joined(separator: ", ")) }
                         case .text(let text): RowLabel { Text(plain: text) }
                         }
@@ -190,12 +200,13 @@ struct GroupView: View {
     }
 
     private enum UseRow {
+        case policy(Policy)
         case names(Area, [String])
         case text(LocalizedStringResource)
     }
 
     private func rows(_ use: GroupUse) -> [UseRow] {
-        var rows = [(Area.policies, use.usage.policyNames), (.setupKeys, use.usage.setupKeyNames), (.users, use.usage.userNames)]
+        var rows = use.policies.map(UseRow.policy) + [(Area.setupKeys, use.usage.setupKeyNames), (.users, use.usage.userNames)]
             .filter { !$0.1.isEmpty }
             .map { UseRow.names($0, $1.sorted { $0.isListed(before: $1) ?? false }) }
         if use.isComplete, !use.isUsed {

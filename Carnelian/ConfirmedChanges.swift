@@ -39,6 +39,9 @@ struct SystemBackgroundTime: BackgroundTime {
         /// Its groups.
         case setupKey
         case setupKeyRevocation, setupKeyDeletion
+        /// On or off.
+        case policySwitch
+        case policyDeletion
         /// Like `newToken`.
         case newSetupKey
     }

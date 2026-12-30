@@ -9,6 +9,7 @@ struct MenuView: View {
     @State private var peers: PeerStore
     @State private var users: UserStore
     @State private var groups: GroupStore
+    @State private var policies: PolicyStore
     @State private var setupKeys: SetupKeyStore
     @State private var place: MenuPlace
     @State private var detailPage = DetailPage()
@@ -22,6 +23,7 @@ struct MenuView: View {
         _peers = State(initialValue: PeerStore(session: session))
         _users = State(initialValue: UserStore(session: session))
         _groups = State(initialValue: GroupStore(session: session))
+        _policies = State(initialValue: PolicyStore(session: session))
         _setupKeys = State(initialValue: SetupKeyStore(session: session))
         _place = State(initialValue: MenuPlace(area: visibleAreas(for: session.user.permissions).first?.areas.first))
     }
@@ -29,7 +31,7 @@ struct MenuView: View {
     var body: some View {
         NavigationSplitView(preferredCompactColumn: $place.column) {
             MenuList(
-                session: session, peers: peers, users: users, groups: groups, setupKeys: setupKeys, selected: width == .compact ? nil : place.area,
+                session: session, peers: peers, users: users, groups: groups, policies: policies, setupKeys: setupKeys, selected: width == .compact ? nil : place.area,
                 openServers: openServers, open: { place.open($0); load($0) }, openExpired: { place.openExpired($0) },
                 openWaiting: { place.openWaiting($0); load(.users) }, openExpiring: { place.openExpiring($0); load(.setupKeys) }
             )
@@ -54,12 +56,17 @@ struct MenuView: View {
                     GroupsView(
                         groups: groups, peers: peers, session: session, selected: width == .compact ? nil : selectedGroup, open: { place.open(.group($0)) }
                     )
+                case .policies?:
+                    PoliciesView(
+                        policies: policies, groups: groups, peers: peers, session: session, filter: $place.policyFilter, selected: width == .compact ? nil : selectedPolicy,
+                        isCovered: width == .compact && place.column != .content, open: { place.open(.policy($0)) }
+                    )
                 case .setupKeys?:
                     SetupKeysView(
                         keys: setupKeys, groups: groups, session: session, filter: $place.setupKeyFilter, selected: width == .compact ? nil : selectedSetupKey,
                         isCovered: width == .compact && place.column != .content, open: { place.open(.setupKey($0)) }, openNew: { place.open(newSetupKey: $0) }
                     )
-                case .policies?, nil:
+                case nil:
                     MessageView(symbol: "hand.raised", title: Self.nothingToShow)
                 }
             }
@@ -83,6 +90,7 @@ struct MenuView: View {
             await peers.load()
             await users.load()
             await groups.load()
+            await policies.load()
             await setupKeys.load()
         }
     }
@@ -101,6 +109,10 @@ struct MenuView: View {
         if case .group(let id)? = place.selection { id } else { nil }
     }
 
+    private var selectedPolicy: Policy.ID? {
+        if case .policy(let id)? = place.selection { id } else { nil }
+    }
+
     private var selectedSetupKey: SetupKey.ID? {
         if case .setupKey(let id)? = place.selection { id } else { nil }
     }
@@ -108,12 +120,14 @@ struct MenuView: View {
     /// Next to a list stands only what belongs to it.
     @ViewBuilder private var detail: some View {
         switch (place.area, place.selection) {
-        case (.peers?, .peer?), (.users?, .user?), (.groups?, .group?), (.setupKeys?, .setupKey?):
+        case (.peers?, .peer?), (.users?, .user?), (.groups?, .group?), (.policies?, .policy?), (.setupKeys?, .setupKey?):
             if let selection = place.selection { page(selection, isAlone: width == .compact) }
         case (.users?, _):
             MessageView(symbol: Area.users.symbol, title: LocalizedStringResource("No user selected", comment: "On the iPad, next to the list of users, before one is chosen. 'User' is a NetBird term."))
         case (.groups?, _):
             MessageView(symbol: Area.groups.symbol, title: LocalizedStringResource("No group selected", comment: "On the iPad, next to the list of groups, before one is chosen. 'Group' is a NetBird term."))
+        case (.policies?, _):
+            MessageView(symbol: Area.policies.symbol, title: LocalizedStringResource("No policy selected", comment: "On the iPad, next to the list of policies, before one is chosen. 'Policy' is a NetBird term."))
         case (.setupKeys?, _):
             MessageView(symbol: Area.setupKeys.symbol, title: LocalizedStringResource("No setup key selected", comment: "On the iPad, next to the list of setup keys, before one is chosen. 'Setup key' is a NetBird term."))
         default:
@@ -128,13 +142,20 @@ struct MenuView: View {
                 .id(id)
                 .background(Theme.background)
         case .group(let id):
-            GroupView(id: id, groups: groups, peers: peers, session: session, isAlone: isAlone, openPeer: { place.path.append(.peer($0)) }, close: closeDetail)
+            GroupView(id: id, groups: groups, peers: peers, session: session, isAlone: isAlone, openPeer: { place.path.append(.peer($0)) }, openPolicy: { place.path.append(.policy($0)) }, close: closeDetail)
                 .id(id)
                 .background(Theme.background)
         case .user(let id):
             UserView(id: id, users: users, peers: peers, groups: groups, session: session, isAlone: isAlone, openPeer: { place.path.append(.peer($0)) }, close: closeDetail)
                 .id(id)
                 .background(Theme.background)
+        case .policy(let id):
+            PolicyView(
+                id: id, policies: policies, groups: groups, peers: peers, session: session, isAlone: isAlone,
+                openGroup: { place.path.append(.group($0)) }, openPeer: { place.path.append(.peer($0)) }, close: closeDetail
+            )
+            .id(id)
+            .background(Theme.background)
         case .setupKey(let id):
             SetupKeyView(id: id, keys: setupKeys, groups: groups, session: session, isAlone: isAlone, openGroup: { place.path.append(.group($0)) }, close: closeDetail)
                 .id(id)
@@ -148,7 +169,8 @@ struct MenuView: View {
         case .groups: Task { await groups.load() }
         case .users: Task { await users.load() }
         case .setupKeys: Task { await setupKeys.load() }
-        case .peers, .policies: break
+        case .policies: Task { await policies.load() }
+        case .peers: break
         }
     }
 
@@ -213,6 +235,7 @@ private struct MenuList: View {
     let peers: PeerStore
     let users: UserStore
     let groups: GroupStore
+    let policies: PolicyStore
     let setupKeys: SetupKeyStore
     let selected: Area?
     let openServers: () -> Void
@@ -252,6 +275,7 @@ private struct MenuList: View {
             await peers.load()
             await users.load()
             await groups.load()
+            await policies.load()
             await setupKeys.load()
         }
         .background(Theme.background)
@@ -342,7 +366,7 @@ private struct MenuList: View {
         case .user(let id): openWaiting(id)
         case .peer(let id): openExpired(id)
         case .setupKey(let id): openExpiring(id)
-        case .group: break
+        case .group, .policy: break
         }
     }
 
@@ -363,6 +387,7 @@ private struct MenuList: View {
         // An old number could be wrong, and only the list says that it is old.
         if area == .users, users.problem == nil, let list = users.list { return Text(verbatim: UserListModel(list: list).count(of: .people).formatted()) }
         if area == .groups, groups.problem == nil, let list = groups.list?.items { return Text(verbatim: list.count.formatted()) }
+        if area == .policies, policies.problem == nil, let list = policies.list?.items { return Text(verbatim: list.count.formatted()) }
         if area == .setupKeys, setupKeys.problem == nil, let list = setupKeys.list?.items { return Text(verbatim: list.count.formatted()) }
         guard area == .peers, let list = peers.list?.items else { return nil }
         let online = list.count { $0.isConnected == true }

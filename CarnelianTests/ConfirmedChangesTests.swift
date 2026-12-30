@@ -60,7 +60,7 @@ struct ConfirmedChangesTests {
         let notes = ConfirmedChanges.Change.allCases.flatMap { change in
             [true, false].map { ChangeNoteView(note: ConfirmedChanges.Note(change: change, isDone: $0)) }
         }
-        #expect(notes.count == 34)
+        #expect(notes.count == 38)
         #expect(notes.allSatisfy { !text($0.title).isEmpty && !text($0.text).isEmpty })
         #expect(Set(notes.map { text($0.text) }).count == notes.count)
         for change in ConfirmedChanges.Change.allCases {
@@ -75,6 +75,8 @@ struct ConfirmedChangesTests {
             (.setupKey, "groups of your setup key were saved", "groups of your setup key may be saved or not"),
             (.setupKeyRevocation, "The setup key is revoked", "The setup key may still work"),
             (.setupKeyDeletion, "The setup key is no longer on the server", "whether the setup key is still there"),
+            (.policySwitch, "Your policy is on or off now", "check whether it is on"),
+            (.policyDeletion, "The policy is no longer on the server", "whether the policy is still there"),
             (.newSetupKey, "a new setup key, and it cannot be shown", "There may be a new setup key"),
         ] as [(ConfirmedChanges.Change, String, String)] {
             #expect(text(ChangeNoteView(note: ConfirmedChanges.Note(change: change, isDone: true)).text).contains(done))

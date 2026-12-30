@@ -1,0 +1,174 @@
+import Foundation
+import NetBirdKit
+import Testing
+@testable import Carnelian
+
+/// One rule as the server sends it, from the group servers to the group lab. `users` and `more` start with a comma.
+nonisolated func ruleText(
+    from: String = #""sources":[{"id":"g-servers","name":"servers","peers_count":1}]"#, to: String = #""destinations":[{"id":"g-lab","name":"lab","peers_count":1}]"#,
+    action: String = "accept", protocolName: String = "tcp", isOn: Bool = true, bothWays: Bool = false, more: String = #","ports":["80","443"]"#
+) -> String {
+    #"{"id":"r","name":"r","description":"","enabled":\#(isOn),"action":"\#(action)","protocol":"\#(protocolName)","bidirectional":\#(bothWays),\#(from),\#(to)\#(more)}"#
+}
+
+nonisolated func fullPolicyText(id: String = "x1", name: String = "web", isOn: Bool = true, checks: String = "null", _ rules: String...) -> String {
+    #"{"id":"\#(id)","name":"\#(name)","description":"","enabled":\#(isOn),"source_posture_checks":\#(checks),"rules":[\#((rules.isEmpty ? [ruleText(isOn: isOn)] : rules).joined(separator: ","))]}"#
+}
+
+func policy(_ text: String = fullPolicyText()) throws -> Policy { try #require(Policy(raw: json(text))) }
+
+private let temporary = ruleText(from: #""sources":null,"sourceResource":{"id":"p1","type":"peer"}"#, protocolName: "netbird-ssh", more: #","ports":["22"]"#)
+
+@Suite(.timeLimit(.minutes(1)))
+struct PolicyTextTests {
+    private let names = PolicyNames(groups: nil, peers: nil)
+
+    private func groups(_ entries: String...) throws -> ModelList<NetBirdGroup> { try ModelList(raw: json("[\(entries.joined(separator: ","))]")) }
+    private func rule(_ text: String) throws -> Policy.Rule { try #require(policy(fullPolicyText(text)).rules?.first) }
+
+    // MARK: On or off
+
+    @Test func aRuleThatIsOffCountsAsOff() throws {
+        #expect(try policy().isOn == true)
+        #expect(try policy(fullPolicyText(isOn: true, ruleText(isOn: false))).isOn == false)
+        #expect(try policy(fullPolicyText(isOn: false, ruleText(isOn: true))).isOn == false)
+    }
+
+    @Test func unknownStateIsNotOff() throws {
+        #expect(try policy(#"{"id":"x"}"#).isOn == nil)
+        #expect(try policy(#"{"id":"x","enabled":true}"#).isOn == nil)
+        #expect(try policy(#"{"id":"x","enabled":true,"rules":[]}"#).isOn == nil)
+        #expect(try policy(#"{"id":"x","rules":[{"enabled":true}]}"#).isOn == nil)
+        #expect(try policy(#"{"id":"x","enabled":true,"rules":[{"enabled":false},{}]}"#).isOn == nil)
+        // One word is enough for these.
+        #expect(try policy(#"{"id":"x","enabled":false}"#).isOn == false)
+        #expect(try policy(#"{"id":"x","enabled":true,"rules":[{"enabled":false}]}"#).isOn == false)
+        #expect(try policy(fullPolicyText(ruleText(), ruleText(isOn: false))).isOn == true)
+        let list = try ModelList<Policy>(raw: json(#"[{"id":"x","enabled":true}]"#))
+        #expect([nil, .on, .off].map(PolicyListModel(list: list, names: names).count) == [1, 0, 0])
+    }
+
+    // MARK: Traffic
+
+    @Test func noPortsMeansAll() throws {
+        for more in ["", #","ports":[]"#, #","ports":null,"port_ranges":null"#] {
+            #expect(text(PolicyText.summary(try rule(ruleText(more: more)))) == "Allows: TCP, all ports")
+            #expect(text(PolicyText.ports(PolicyText.portTexts(try rule(ruleText(more: more))))) == "All ports")
+        }
+        // What cannot be read is not all.
+        let broken = try rule(ruleText(more: #","ports":[5]"#))
+        #expect(text(PolicyText.summary(broken)) == "Allows: TCP, ports unknown")
+        #expect(text(PolicyText.ports(PolicyText.portTexts(broken))) == "Unknown")
+    }
+
+    @Test func theTrafficIsNamed() throws {
+        #expect(text(PolicyText.summary(try rule(ruleText()))) == "Allows: TCP, ports 80, 443")
+        #expect(text(PolicyText.summary(try rule(ruleText(action: "drop", protocolName: "udp", more: #","port_ranges":[{"start":1000,"end":2000}]"#)))) == "Blocks: UDP, port 1000-2000")
+        #expect(text(PolicyText.summary(try rule(ruleText(protocolName: "all", more: "")))) == "Allows: All protocols")
+        #expect(text(PolicyText.summary(try rule(ruleText(protocolName: "icmp", more: "")))) == "Allows: ICMP")
+        #expect(text(PolicyText.summary(try rule(ruleText(protocolName: "netbird-ssh", more: #","ports":["22"]"#)))) == "Allows: NetBird SSH, port 22")
+        #expect(text(PolicyText.direction(true)) == "Both ways")
+        #expect(text(PolicyText.direction(false)) == "Only from source to destination")
+        #expect(text(PolicyText.direction(nil)) == "Unknown")
+    }
+
+    @Test func anUnknownProtocolIsShownAsItIs() throws {
+        let vnc = try policy(fullPolicyText(ruleText(protocolName: "netbird-vnc", more: "")))
+        #expect(text(PolicyText.protocolTitle("netbird-vnc")) == "netbird-vnc")
+        #expect(text(PolicyText.protocolTitle(nil)) == "Unknown")
+        #expect(text(PolicyText.effect("log")) == "log")
+        #expect(vnc.limit == .unknownProtocol("netbird-vnc"))
+        #expect(text(PolicyText.reason(try #require(vnc.limit))).hasPrefix("Carnelian does not know the protocol “netbird-vnc”."))
+    }
+
+    // MARK: SSH access
+
+    @Test func fullSSHAccessIsNamed() throws {
+        let access = PolicyText.sshAccess(try rule(ruleText(protocolName: "netbird-ssh")), names)
+        #expect(access == .full)
+        #expect(access.map { text(PolicyText.ssh($0)) } == "Full access")
+        #expect(PolicyText.sshAccess(try rule(ruleText()), names) == nil)
+        // The server can hide a limit to one user here.
+        let hidden = PolicyText.sshAccess(try rule(temporary), names)
+        #expect(hidden == .hidden)
+        #expect(hidden.map { text(PolicyText.ssh($0)) } == "The answer of the server does not show who may sign in. It can be one user only.")
+        #expect(PolicyText.sshAccess(try rule(ruleText(protocolName: "netbird-ssh", more: #","authorized_groups":{"g-servers":5}"#)), names) == .unreadable)
+    }
+
+    @Test func anyUserIsSpelledOut() throws {
+        let sources = #""sources":[{"id":"g-servers","name":"servers"},{"id":"g-ops","name":"ops"}]"#
+        let access = PolicyText.sshAccess(try rule(ruleText(from: sources, protocolName: "netbird-ssh", more: #","authorized_groups":{"g-servers":[],"g-ops":["root","deploy"]}"#)), names)
+        #expect(access == .limited([PolicyText.Entry(group: "ops", users: ["deploy", "root"]), PolicyText.Entry(group: "servers", users: [])]))
+        #expect(access.map { text(PolicyText.ssh($0)) } == "ops: deploy, root; servers: any user")
+    }
+
+    // MARK: Limits
+
+    @Test func everyLimitHasItsReason() throws {
+        for (rules, limit, words) in [
+            ([ruleText(), ruleText()], .severalRules, "It has several rules."), ([temporary], .hiddenUser, "It gives SSH access and has a single peer as its source."),
+            ([ruleText(from: #""sources":null"#)], .unreadable, "The server did not send everything"),
+        ] as [([String], PolicyLimit, String)] {
+            let one = try policy(#"{"id":"x","name":"n","description":"","enabled":true,"source_posture_checks":null,"rules":[\#(rules.joined(separator: ","))]}"#)
+            #expect(one.limit == limit)
+            #expect(text(PolicyText.reason(limit)).hasPrefix(words))
+        }
+        #expect(try policy().limit == nil)
+        #expect(try policy(#"{"id":"x"}"#).limit == .unreadable)
+    }
+
+    // MARK: Sides
+
+    @Test func theSidesHaveTheirPeers() throws {
+        let rules = try #require(policy(fullPolicyText(ruleText(from: #""sources":[{"id":"g-a","name":"old"},{"id":"g-b","name":"b"}]"#))).rules)
+        // p2 is in both and counts once.
+        let known = PolicyNames(groups: try groups(groupText("a", ["p1", "p2"]), groupText("b", ["p2"])), peers: nil)
+        let side = known.side(rules, .source)
+        #expect(side.members.map(\.name) == ["a", "b"] && side.peerCount == 2)
+        #expect(side.members.map(\.isListed) == [true, true])
+        // The list of members is cut short.
+        #expect(PolicyNames(groups: try groups(groupText("a", ["p1"], count: 9), groupText("b", ["p2"])), peers: nil).side(rules, .source).peerCount == nil)
+        // Without the groups there are the names and the numbers of the policy itself.
+        let bare = names.side(rules, .destination)
+        #expect(bare.members == [PolicySide.Member(id: "g-lab", name: "lab", kind: .group, isListed: false)])
+        #expect(bare.peerCount == 1)
+        #expect(names.side(rules, .source).peerCount == nil)
+        #expect(!names.side([try rule(ruleText(from: #""sources":[5]"#))], .source).isReadable)
+    }
+
+    @Test func aResourceSaysWhatItIs() throws {
+        let peers = try ModelList<Peer>(raw: json("[\(peerText())]"))
+        let side = PolicyNames(groups: nil, peers: peers).side([try rule(temporary)], .source)
+        #expect(side.members == [PolicySide.Member(id: "p1", name: "nas", kind: .peer, isListed: true)])
+        for (type, title) in [("exit_node", "Exit node"), ("subnet", "Network resource"), ("peer", "Peer")] {
+            #expect(PolicyText.kind(type == "peer" ? .peer : .resource(type)).map(text) == title)
+        }
+        #expect(PolicyText.kind(.group) == nil)
+    }
+
+    @Test func aMissingCheckKeepsItsID() throws {
+        let list = try ModelList<PostureCheck>(raw: json(#"[{"id":"c1","name":"current client"}]"#))
+        #expect(PolicyText.checks(try policy(fullPolicyText(checks: #"["c1","c2"]"#)), list) == ["c2", "current client"])
+        #expect(PolicyText.checks(try policy(), list) == [])
+        #expect(PolicyText.checks(try policy(#"{"id":"x"}"#), list) == nil)
+    }
+
+    // MARK: The list
+
+    @Test func theListIsSearchedByNameAndGroup() throws {
+        let list = try ModelList<Policy>(raw: json("[\(fullPolicyText(id: "x1", name: "web")),\(fullPolicyText(id: "x2", name: "Backup", isOn: false, ruleText(to: #""destinations":[{"id":"g-nas","name":"storage"}]"#, isOn: false)))]"))
+        func found(_ filter: PolicyFilter) -> [String] { PolicyListModel(list: list, filter: filter, names: names).visible.map(\.id) }
+        #expect(found(PolicyFilter()) == ["x2", "x1"])
+        #expect(found(PolicyFilter(text: "STOR")) == ["x2"])
+        #expect(found(PolicyFilter(text: "web lab")) == ["x1"])
+        #expect(found(PolicyFilter(status: .on)) == ["x1"])
+        #expect(found(PolicyFilter(status: .off, text: "servers")) == ["x2"])
+        #expect(text(PolicyText.fromTo(list.items[0], names)) == "From servers to lab")
+    }
+
+    /// Those that could not be read are policies too.
+    @Test func noneIsOnlySaidWhenItIsKnown() throws {
+        #expect(try ModelList<Policy>(raw: json("[]")).saysThereIsNone)
+        #expect(try !ModelList<Policy>(raw: json("[5]")).saysThereIsNone)
+    }
+}

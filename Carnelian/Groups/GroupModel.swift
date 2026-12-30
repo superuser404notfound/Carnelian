@@ -93,8 +93,10 @@ struct GroupMember: Identifiable, Equatable {
 }
 
 /// Where a group is used, as far as the app looks and may read.
-struct GroupUse: Equatable {
+struct GroupUse {
     let usage: GroupUsage
+    /// By name.
+    let policies: [Policy]
     /// The areas that could not be read at all, also because the user may not.
     let unread: [Area]
     /// Single entries that could not be read.
@@ -102,6 +104,9 @@ struct GroupUse: Equatable {
 
     init(of id: NetBirdGroup.ID, policies: ModelList<Policy>?, setupKeys: ModelList<SetupKey>?, users: ModelList<User>?) {
         usage = GroupUsage.of(group: id, policies: policies?.items, setupKeys: setupKeys?.items, users: users?.items).usage
+        // One at a time, because the usage has only their names.
+        self.policies = (policies?.items ?? []).filter { !GroupUsage.of(group: id, policies: [$0], setupKeys: [], users: []).usage.policyNames.isEmpty }
+            .sorted { $0.displayName.isListed(before: $1.displayName) ?? ($0.id < $1.id) }
         unread = [(Area.policies, policies == nil), (.setupKeys, setupKeys == nil), (.users, users == nil)].filter(\.1).map(\.0)
         unreadEntries = usage.unreadable + (policies?.skipped ?? 0) + (setupKeys?.skipped ?? 0) + (users?.skipped ?? 0)
     }

@@ -174,7 +174,7 @@ extension SetupKey {
 
 /// In the words of the pages.
 @MainActor extension SetupKey {
-    static let unknown = LocalizedStringResource("Unknown", comment: "In place of something that the server does not tell, for example the state of a peer, a user or a setup key.")
+    static let unknown = LocalizedStringResource("Unknown", comment: "In place of something that the server does not tell, for example the state of a peer, a user, a policy or a setup key.")
 
     var typeText: LocalizedStringResource {
         switch isReusable {

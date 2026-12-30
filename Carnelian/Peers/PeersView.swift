@@ -140,7 +140,7 @@ struct PeerStatusLabel: View {
             switch peer.isConnected {
             case true?: StatusLabel(PeerFilter.Status.online.title, symbol: "circle.fill", tone: .positive)
             case false?: offline
-            case nil: StatusLabel(LocalizedStringResource("Unknown", comment: "In place of something that the server does not tell, for example the state of a peer, a user or a setup key."), symbol: "questionmark.circle", tone: .neutral)
+            case nil: StatusLabel(LocalizedStringResource("Unknown", comment: "In place of something that the server does not tell, for example the state of a peer, a user, a policy or a setup key."), symbol: "questionmark.circle", tone: .neutral)
             }
         }
     }

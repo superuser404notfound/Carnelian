@@ -158,7 +158,7 @@ struct UserView: View {
             Card {
                 if let names = model.groupNames {
                     if names.isEmpty {
-                        RowLabel { Text("None", comment: "In place of the groups of a user or a setup key without auto-assigned ones.") }
+                        RowLabel { Text("None", comment: "In place of the auto-assigned groups of a user or a setup key, or of the posture checks of a policy, if there are none.") }
                     }
                     ForEach(names.indices, id: \.self) { index in
                         if index > 0 { RowSeparator() }
