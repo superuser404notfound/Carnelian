@@ -1,4 +1,5 @@
-/// IDs a policy names although the server does not list them. The server would drop them and say nothing: a group takes
+/// IDs a policy names that were not found in the list of the server. Mostly they are deleted, but a group made a moment ago
+/// is not in there either, nor is an entry that cannot be read. The server would drop them and say nothing: a group takes
 /// its access with it, and without a posture check the policy is open to devices that fail it.
 public enum MissingReference: Error, Equatable, Sendable {
     case groups(Set<String>), postureChecks(Set<String>)
@@ -7,6 +8,10 @@ public enum MissingReference: Error, Equatable, Sendable {
 /// Why a policy was not written. Nothing was changed.
 public enum PolicyWriteError: Error, Equatable, Sendable {
     case api(APIError)
+    /// The draft cannot be sent like this.
+    case problems(Set<PolicyDraft.Problem>)
+    /// `PolicyDraft` does not represent the policy, as it was or as it is now.
+    case notRepresentable
     case missing(MissingReference)
 }
 
@@ -35,14 +40,12 @@ public struct PolicyRepository: Sendable {
         try ModelList(raw: await client.get("/api/posture-checks"))
     }
 
-    /// An error means that nothing was created. Throws `.unexpectedResponse` without writing for a draft with problems.
+    /// An error means that nothing was created.
     /// `.missing` also comes when the user may not read the groups or posture checks, then nobody can tell.
     /// `.outcomeUnknown` also stands for a policy that came back different from the draft.
     public func create(_ draft: PolicyDraft) async throws(PolicyWriteError) -> CreateOutcome<Policy> {
-        try await Self.wrapped { () throws(APIError) in
-            guard !client.isReadOnly else { throw .readOnly }
-            guard draft.problems.isEmpty else { throw .unexpectedResponse }
-        }
+        guard !client.isReadOnly else { throw .api(.readOnly) }
+        guard draft.problems.isEmpty else { throw .problems(draft.problems) }
         let new = draft.sentAsNew
         let known = try await Self.wrapped { () throws(APIError) in try await self.known(for: new) }
         try known.check(new, had: PolicyDraft())
@@ -55,36 +58,33 @@ public struct PolicyRepository: Sendable {
     }
 
     /// `original` is the policy the draft was made from. The changes go on top of what the server has now.
-    /// `overwrite` skips the question about fields that somebody else changed too, everything else of theirs stays.
+    /// `shown` are the conflicts the user saw before choosing the own values, empty at first. One that was not among them,
+    /// or has another value by now, comes back as a conflict again. Everything else of the other person stays.
     ///
-    /// An error means that nothing was changed. Throws `.unexpectedResponse` without writing for a draft with problems and
-    /// when the policy, then or now, is one that `PolicyDraft` does not represent.
+    /// An error means that nothing was changed.
     /// `.missing` is about the policy as it would be sent. If the user may not read the groups or posture checks, only
     /// those the policy has already can be sent.
     ///
     /// A conflict has the server's name of the field and both values: `sources` and `destinations` as a list of IDs or as
-    /// a resource, `ports` as texts like "80" and "1000-2000", `authorized_groups` with null for full access. If the
-    /// protocol is among the changes of either side, it can come together with `ports` and `authorized_groups`.
+    /// a resource, `ports` as texts like "80" and "1000-2000", `authorized_groups` with null for full access.
+    /// It can be about a field that only the other person changed, where the two changes together would allow what nobody
+    /// chose. If one changed who or what is reached and the other the action, the posture checks or `enabled`, it is
+    /// always one. `mine` is then what the draft has, and that is what would be sent.
     public func save(
         _ original: Policy,
         draft: PolicyDraft,
-        overwrite: Bool
+        overwriting shown: [FieldConflict]
     ) async throws(PolicyWriteError) -> SaveOutcome<Policy> {
-        let start = try await Self.wrapped { () throws(APIError) in
-            guard !client.isReadOnly else { throw .readOnly }
-            guard draft.problems.isEmpty, let start = PolicyDraft(original) else { throw .unexpectedResponse }
-            return start.sent
-        }
+        guard !client.isReadOnly else { throw .api(.readOnly) }
+        guard let start = PolicyDraft(original)?.sent else { throw .notRepresentable }
+        guard draft.problems.isEmpty else { throw .problems(draft.problems) }
         let mine = start.protocolName == PolicyDraft.sshProtocol ? draft.sent : draft.sentAsNew
-        let (known, fresh, now) = try await Self.wrapped { () throws(APIError) in
-            // Before the policy, which has to be as fresh as possible.
-            let known = try await self.known(for: mine)
-            let (fresh, now) = try await self.writable(id: original.id)
-            return (known, fresh, now)
-        }
+        // Before the policy, which has to be as fresh as possible.
+        let known = try await Self.wrapped { () throws(APIError) in try await self.known(for: mine) }
+        let (fresh, now) = try await writable(id: original.id)
 
         let merge = PolicyMerge(start: start, mine: mine, now: now)
-        guard overwrite || merge.conflicts.isEmpty else { return .conflict(merge.conflicts) }
+        guard merge.conflicts.allSatisfy(shown.contains) else { return .conflict(merge.conflicts) }
         guard !merge.merged.isSame(as: now) else { return .saved(fresh) }
         try known.check(merge.merged, had: now)
 
@@ -92,19 +92,26 @@ public struct PolicyRepository: Sendable {
         let fields = PolicyField.allCases.filter {
             [.name, .description, .enabled].contains($0) || $0.value(in: merge.merged) != $0.value(in: now)
         }
-        return try await Self.wrapped { () throws(APIError) in try await put(merge.merged, changing: fields, on: fresh) }
+        return try await put(merge.merged, changing: fields, on: fresh, had: now)
     }
 
     /// Switches the policy with its rule and leaves everything else as the server has it. Nothing is written when it is
     /// so already.
-    /// An error means that nothing was changed. Throws `.unexpectedResponse` without writing when the policy is one that
-    /// `PolicyDraft` does not represent.
-    public func setEnabled(_ original: Policy, to isEnabled: Bool) async throws(APIError) -> SaveOutcome<Policy> {
-        guard !client.isReadOnly else { throw .readOnly }
-        var (fresh, draft) = try await writable(id: original.id)
-        guard draft.isEnabled != isEnabled else { return .saved(fresh) }
+    /// Switching on gives a conflict when the policy differs from `original` in more than its name and description, because
+    /// then it is another one than the user saw. Load it again, show it, and switch that one.
+    /// An error means that nothing was changed. `.missing` never comes.
+    public func setEnabled(_ original: Policy, to isEnabled: Bool) async throws(PolicyWriteError) -> SaveOutcome<Policy> {
+        guard !client.isReadOnly else { throw .api(.readOnly) }
+        let (fresh, now) = try await writable(id: original.id)
+        guard now.isEnabled != isEnabled else { return .saved(fresh) }
+        if isEnabled {
+            guard let seen = PolicyDraft(original)?.sent else { throw .notRepresentable }
+            let others = PolicyField.changed(from: seen, to: now).intersection(PolicyField.reach.union(PolicyField.effect))
+            guard others.isEmpty else { return .conflict(PolicyMerge.conflicts(in: others, mine: seen, now: now)) }
+        }
+        var draft = now
         draft.isEnabled = isEnabled
-        return try await put(draft, changing: [.enabled], on: fresh)
+        return try await put(draft, changing: [.enabled], on: fresh, had: now)
     }
 
     /// After `.outcomeUnknown` and `.serverFailure` the policy may be gone all the same, so load again.
@@ -114,23 +121,27 @@ public struct PolicyRepository: Sendable {
 
     // MARK: - Helpers
 
-    private func writable(id: String) async throws(APIError) -> (Policy, PolicyDraft) {
-        let policy = try await policy(id: id)
-        guard let draft = PolicyDraft(policy) else { throw .unexpectedResponse }
+    private func writable(id: String) async throws(PolicyWriteError) -> (Policy, PolicyDraft) {
+        let policy = try await Self.wrapped { () throws(APIError) in try await self.policy(id: id) }
+        guard let draft = PolicyDraft(policy) else { throw .notRepresentable }
         return (policy, draft.sent)
     }
 
     private func put(
         _ draft: PolicyDraft,
         changing fields: [PolicyField],
-        on fresh: Policy
-    ) async throws(APIError) -> SaveOutcome<Policy> {
-        try await client.put(
-            Self.path(fresh.id), id: fresh.id,
-            body: draft.body(changing: fields, in: RequestShape.policy.request(from: fresh.raw)),
-            // All of it. A posture check that went missing right now is no change of the user, but it opens the policy.
-            shows: { Self.shows($0, draft) }
-        ) { () throws(APIError) in try await policy(id: fresh.id) }
+        on fresh: Policy,
+        had now: PolicyDraft
+    ) async throws(PolicyWriteError) -> SaveOutcome<Policy> {
+        try await Self.wrapped { () throws(APIError) in
+            try await client.put(
+                Self.path(fresh.id), id: fresh.id,
+                body: draft.body(changing: fields, in: RequestShape.policy.request(from: fresh.raw)),
+                // All of it. A posture check that went missing right now is no change of the user, but it opens the policy.
+                shows: { Self.shows($0, draft) },
+                isUntouched: { Self.shows($0, now) }
+            ) { () throws(APIError) in try await policy(id: fresh.id) }
+        }
     }
 
     private static func shows(_ policy: Policy, _ draft: PolicyDraft) -> Bool {

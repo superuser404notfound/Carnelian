@@ -20,11 +20,14 @@ public struct PolicyDraft: Equatable, Sendable {
         case badRange
         /// Limited SSH access where a source group has no entry, or nothing at all, which would be full access.
         case noSSHGroup
-        /// Limited SSH access needs groups as the source.
+        /// SSH access needs groups as the source, see `init(_:)`.
         case sshNeedsGroups
     }
 
     public static let sshProtocol = "netbird-ssh"
+    /// What a policy for one of these allows is all in the server's answer. `netbird-vnc` for example is bound to a user
+    /// and a session, and neither is shown.
+    private static let knownProtocols: Set<String> = ["all", "icmp", "tcp", "udp", sshProtocol]
 
     public var name, description: String
     /// Policy and rule both. If one of them is off, nothing is allowed.
@@ -53,22 +56,24 @@ public struct PolicyDraft: Equatable, Sendable {
     /// Nil if the app cannot represent it safely, then it must not be written either:
     /// - It has several rules. The server stores only the first and can leave groups out of the others in its answer.
     /// - A side is empty or unreadable, or anything else that a change has to send back is.
+    /// - It can have a limit that the server does not show and that every change would remove. Temporary SSH access is for
+    ///   one user and has a peer as its source. Protocols the app does not know can have one too.
     /// - SSH users belong to something else than a source group. They do let people in, but no form shows them.
     public init?(_ policy: Policy) {
         guard let name = policy.name, let description = policy.description, let isPolicyOn = policy.isEnabled,
               // Null is none. Missing is unknown, and without its checks a policy is open.
               policy.raw["source_posture_checks"] != nil, let checks = policy.postureCheckIDs,
               let rules = policy.rules, rules.count == 1, let rule = rules.first,
-              let isRuleOn = rule.isEnabled, let action = rule.action, let protocolName = rule.protocolName,
+              let isRuleOn = rule.isEnabled, let action = rule.action,
+              let protocolName = rule.protocolName, Self.knownProtocols.contains(protocolName),
               let isBidirectional = rule.isBidirectional,
               let ports = Self.ports(of: rule),
               let source = Self.side(groups: rule.raw["sources"], resource: rule.raw["sourceResource"]),
               let destination = Self.side(groups: rule.raw["destinations"], resource: rule.raw["destinationResource"]),
               let users = rule.authorizedGroups
         else { return nil }
-        if !users.isEmpty {
-            guard protocolName == Self.sshProtocol, case .groups(let ids) = source, ids.isSuperset(of: users.keys) else { return nil }
-        }
+        if protocolName == Self.sshProtocol, case .resource = source { return nil }
+        guard users.isEmpty || protocolName == Self.sshProtocol, source.groupIDs.isSuperset(of: users.keys) else { return nil }
 
         (self.name, self.description) = (name, description)
         isEnabled = isPolicyOn && isRuleOn
@@ -109,12 +114,10 @@ public struct PolicyDraft: Equatable, Sendable {
             if !(1...65_535).contains(range.start) || !(1...65_535).contains(range.end) { problems.insert(.badPort) }
             if range.start > range.end { problems.insert(.badRange) }
         }
-        if case .limited(let users) = sent.ssh {
-            if case .groups(let ids) = source {
-                if users.isEmpty || !ids.isSubset(of: users.keys) { problems.insert(.noSSHGroup) }
-            } else {
-                problems.insert(.sshNeedsGroups)
-            }
+        if protocolName == Self.sshProtocol, case .resource = source {
+            problems.insert(.sshNeedsGroups)
+        } else if case .limited(let users) = sent.ssh, users.isEmpty || !source.groupIDs.isSubset(of: users.keys) {
+            problems.insert(.noSSHGroup)
         }
         return problems
     }
@@ -150,7 +153,7 @@ public struct PolicyDraft: Equatable, Sendable {
     var groupIDs: Set<String> { source.groupIDs.union(destination.groupIDs) }
 
     func isSame(as other: PolicyDraft) -> Bool {
-        PolicyField.allCases.allSatisfy { $0.value(in: self) == $0.value(in: other) }
+        PolicyField.changed(from: self, to: other).isEmpty
     }
 
     /// Puts the fields on a policy in the shape of a request. Everything else in it stays.
@@ -205,6 +208,15 @@ enum PolicyField: String, CaseIterable {
     case postureChecks = "source_posture_checks"
     case protocolName = "protocol"
     case ssh = "authorized_groups"
+
+    /// Who and what a policy is about.
+    static let reach: Set<PolicyField> = [.sources, .destinations, .ports, .protocolName, .bidirectional, .ssh]
+    /// What it does with them.
+    static let effect: Set<PolicyField> = [.action, .postureChecks, .enabled]
+
+    static func changed(from one: PolicyDraft, to other: PolicyDraft) -> Set<PolicyField> {
+        Set(allCases.filter { $0.value(in: one) != $0.value(in: other) })
+    }
 
     /// Sorted, so two drafts that mean the same have the same value.
     func value(in draft: PolicyDraft) -> JSONValue {
@@ -261,38 +273,41 @@ enum PolicyField: String, CaseIterable {
 
 /// The user's changes on top of what the server has now, field by field.
 ///
-/// Some fields say who gets in only together. Merged one by one, two harmless changes could open more than either
-/// person wanted, so those are asked about together.
+/// Most fields say who gets in only together. Merged one by one, two harmless changes could open more than either
+/// person wanted, so then the user is asked about a field that only the other person changed.
 struct PolicyMerge {
     let merged: PolicyDraft
-    /// Changed by both, and not to the same.
+    /// `mine` can be what the user started with.
     let conflicts: [FieldConflict]
 
     /// `start` is what the user began with, `mine` what they want, `now` what the server has. All as they are sent.
     init(start: PolicyDraft, mine: PolicyDraft, now: PolicyDraft) {
-        func differs(_ field: PolicyField, _ one: PolicyDraft, _ other: PolicyDraft) -> Bool {
-            field.value(in: one) != field.value(in: other)
-        }
         func taking(_ fields: Set<PolicyField>) -> PolicyDraft {
             var draft = now
             for field in fields { field.copy(from: mine, to: &draft) }
             return draft.sent
         }
 
-        var fields = Set(PolicyField.allCases.filter { differs($0, mine, start) })
+        let changes = PolicyField.changed(from: start, to: mine), theirs = PolicyField.changed(from: start, to: now)
+        var fields = changes
+        // Another source for a rule that was to block it, and now lets it in. Or the other way round.
+        if !changes.isDisjoint(with: PolicyField.reach) { fields.formUnion(theirs.intersection(PolicyField.effect)) }
+        if !changes.isDisjoint(with: PolicyField.effect) { fields.formUnion(theirs.intersection(PolicyField.reach)) }
         // Ports and SSH users belong to their protocol.
         let access: Set<PolicyField> = [.protocolName, .ports, .ssh]
-        if !fields.isDisjoint(with: access), differs(.protocolName, mine, start) || differs(.protocolName, now, start) {
-            fields.formUnion(access)
-        }
+        if !fields.isDisjoint(with: access), changes.union(theirs).contains(.protocolName) { fields.formUnion(access) }
         // For example a new source group here, and limited SSH access without it there.
         if !taking(fields).problems.isDisjoint(with: [.noSSHGroup, .sshNeedsGroups]) {
             fields.formUnion(access.union([.sources]))
         }
 
         merged = taking(fields)
-        conflicts = fields.filter { differs($0, now, mine) && differs($0, now, start) }
-            .map { FieldConflict(field: $0.rawValue, mine: $0.value(in: mine), theirs: $0.value(in: now)) }
+        let open = fields.intersection(theirs).intersection(PolicyField.changed(from: now, to: mine))
+        conflicts = Self.conflicts(in: open, mine: mine, now: now)
+    }
+
+    static func conflicts(in fields: Set<PolicyField>, mine: PolicyDraft, now: PolicyDraft) -> [FieldConflict] {
+        fields.map { FieldConflict(field: $0.rawValue, mine: $0.value(in: mine), theirs: $0.value(in: now)) }
             .sorted { $0.field < $1.field }
     }
 }

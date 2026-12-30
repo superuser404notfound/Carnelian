@@ -23,6 +23,8 @@ import Testing
     }
 
     private static let groups = list("a", "b", "c", "d")
+    /// Agreed to once, about something that does not come up again.
+    private static let shown = [FieldConflict(field: "name", mine: .string("x"), theirs: .string("y"))]
 
     private static func ports(_ ranges: ClosedRange<Int>...) -> [PortRange] {
         ranges.map { PortRange(start: $0.lowerBound, end: $0.upperBound) }
@@ -54,7 +56,7 @@ import Testing
         var draft = try start.draft
         change(&draft)
         let transport = ScriptedTransport(lists + [.ok(start.text), .ok(answer.text)])
-        let outcome = try await repository(transport).save(start.policy, draft: draft, overwrite: false)
+        let outcome = try await repository(transport).save(start.policy, draft: draft, overwriting: [])
         guard case .saved = outcome else { Issue.record("\(outcome)"); return nil }
         guard case .array(let rules) = await transport.bodies.first?["rules"] else { return nil }
         #expect(rules.count == 1)
@@ -92,13 +94,13 @@ import Testing
             (several, [], []),
             (one, [Self.groups, .ok(several.text)], ["GET /api/groups", "GET /api/policies/p1"]),
         ] as [(PolicyText, [Answer], [String])] {
-            for overwrite in [true, false] {
+            for shown in [Self.shown, []] {
                 let transport = ScriptedTransport(answers)
                 let policies = try repository(transport)
                 let policy = try original.policy
                 #expect(await writeFailure { () throws(PolicyWriteError) in
-                    try await policies.save(policy, draft: draft, overwrite: overwrite)
-                } == .api(.unexpectedResponse))
+                    try await policies.save(policy, draft: draft, overwriting: shown)
+                } == .notRepresentable)
                 #expect(await transport.log == log)
             }
         }
@@ -106,7 +108,7 @@ import Testing
             let transport = ScriptedTransport([.ok(several.text)])
             let policies = try repository(transport)
             let policy = try original.policy
-            #expect(await failure { () throws(APIError) in try await policies.setEnabled(policy, to: false) } == .unexpectedResponse)
+            #expect(await writeFailure { () throws(PolicyWriteError) in try await policies.setEnabled(policy, to: false) } == .notRepresentable)
             #expect(await transport.log == ["GET /api/policies/p1"])
         }
     }
@@ -120,11 +122,11 @@ import Testing
         var draft = try PolicyText.ssh.draft
         draft.ssh = .limited([:])
         #expect(await writeFailure { () throws(PolicyWriteError) in
-            try await policies.save(original, draft: draft, overwrite: true)
-        } == .api(.unexpectedResponse))
+            try await policies.save(original, draft: draft, overwriting: Self.shown)
+        } == .problems([.noSSHGroup]))
         #expect(await writeFailure { () throws(PolicyWriteError) in
             try await policies.create(Self.new { ($0.protocolName, $0.ssh) = ("netbird-ssh", .limited([:])) })
-        } == .api(.unexpectedResponse))
+        } == .problems([.noSSHGroup]))
         #expect(await transport.log == [])
 
         let rule = try await savedRule(.ssh, answer: PolicyText.ssh.with {
@@ -155,8 +157,8 @@ import Testing
         draft.source = .groups(["c"])
         #expect(draft.problems == [.noSSHGroup])
         #expect(await writeFailure { () throws(PolicyWriteError) in
-            try await policies.save(original, draft: draft, overwrite: true)
-        } == .api(.unexpectedResponse))
+            try await policies.save(original, draft: draft, overwriting: Self.shown)
+        } == .problems([.noSSHGroup]))
         #expect(await transport.log == [])
     }
 
@@ -168,8 +170,8 @@ import Testing
         draft.source = .groups(["a", "c"])
         #expect(draft.problems == [.noSSHGroup])
         #expect(await writeFailure { () throws(PolicyWriteError) in
-            try await policies.save(original, draft: draft, overwrite: false)
-        } == .api(.unexpectedResponse))
+            try await policies.save(original, draft: draft, overwriting: [])
+        } == .problems([.noSSHGroup]))
         #expect(await transport.log == [])
     }
 
@@ -210,7 +212,7 @@ import Testing
         var draft = try PolicyText().draft
         draft.destination = .groups(["b", "gone"])
         #expect(await writeFailure { () throws(PolicyWriteError) in
-            try await policies.save(original, draft: draft, overwrite: true)
+            try await policies.save(original, draft: draft, overwriting: Self.shown)
         } == .missing(.groups(["gone"])))
         #expect(await transport.log == ["GET /api/groups", "GET /api/policies/p1"])
 
@@ -233,7 +235,7 @@ import Testing
             var draft = try start.draft
             (draft.name, draft.postureCheckIDs) = ("new", ["c1"])
             #expect(await writeFailure { () throws(PolicyWriteError) in
-                try await policies.save(original, draft: draft, overwrite: false)
+                try await policies.save(original, draft: draft, overwriting: [])
             } == .missing(.postureChecks(["c1"])))
             #expect(await transport.log == ["GET /api/groups", "GET /api/posture-checks", "GET /api/policies/p1"])
         }
@@ -259,7 +261,7 @@ import Testing
             let transport = ScriptedTransport(lists)
             let policies = try repository(transport)
             let error = await writeFailure { () throws(PolicyWriteError) in
-                try await policies.save(original, draft: draft, overwrite: false)
+                try await policies.save(original, draft: draft, overwriting: [])
             }
             guard case .api = error else { Issue.record("\(String(describing: error))"); return }
             #expect(await transport.log.allSatisfy { $0.hasPrefix("GET") })
@@ -281,7 +283,7 @@ import Testing
             let transport = ScriptedTransport(forbidden + [.ok(start.text)])
             let policies = try repository(transport)
             #expect(await writeFailure { () throws(PolicyWriteError) in
-                try await policies.save(original, draft: draft, overwrite: false)
+                try await policies.save(original, draft: draft, overwriting: [])
             } == .missing(missing))
             #expect(await transport.requests.count == 3)
         }
@@ -322,7 +324,7 @@ import Testing
         let transport = ScriptedTransport([
             Self.groups, .ok(start.text), .ok(PolicyText().with { ($0.name, $0.description, $0.enabled) = ("new", "other", "false") }.text),
         ])
-        let outcome = try await repository(transport).save(start.policy, draft: draft, overwrite: false)
+        let outcome = try await repository(transport).save(start.policy, draft: draft, overwriting: [])
         guard case .saved(let saved) = outcome else { Issue.record("\(outcome)"); return }
         #expect(saved.name == "new")
         #expect(await transport.log == ["GET /api/groups", "GET /api/policies/p1", "PUT /api/policies/p1"])
@@ -341,16 +343,16 @@ import Testing
     }
 
     @Test func unknownFieldsStay() async throws {
-        let start = PolicyText().with { ($0.proto, $0.action, $0.ports) = ("new-protocol", "log", #"["80"]"#) }
+        let start = PolicyText().with { ($0.proto, $0.action, $0.ports) = ("tcp", "log", #"["80"]"#) }
         let transport = ScriptedTransport([Self.groups, .ok(start.text), .ok(start.with { $0.bidirectional = "false" }.text)])
         var draft = try start.draft
         draft.isBidirectional = false
-        let outcome = try await repository(transport).save(start.policy, draft: draft, overwrite: false)
+        let outcome = try await repository(transport).save(start.policy, draft: draft, overwriting: [])
         guard case .saved = outcome else { Issue.record("\(outcome)"); return }
         #expect(await transport.bodies == [try Self.json(#"""
         {"name":"web","description":"text","enabled":true,"source_posture_checks":null,"x_future":7,"rules":[
          {"id":"p1","name":"web","description":"text","enabled":true,"action":"log","bidirectional":false,"ports":["80"],
-          "protocol":"new-protocol","sources":["a"],"destinations":["b"],"x_rule":8}]}
+          "protocol":"tcp","sources":["a"],"destinations":["b"],"x_rule":8}]}
         """#)])
     }
 
@@ -374,10 +376,12 @@ import Testing
 
     @Test func aBackwardsRangeIsNotSent() async throws {
         let policies = try repository(ScriptedTransport([]))
-        for ports in [[PortRange(start: 90, end: 80)], [PortRange(start: 70_000, end: 70_000)]] {
+        for (ports, problem) in [
+            ([PortRange(start: 90, end: 80)], .badRange), ([PortRange(start: 70_000, end: 70_000)], .badPort),
+        ] as [([PortRange], PolicyDraft.Problem)] {
             #expect(await writeFailure { () throws(PolicyWriteError) in
                 try await policies.create(Self.new { ($0.protocolName, $0.ports) = ("tcp", ports) })
-            } == .api(.unexpectedResponse))
+            } == .problems([problem]))
         }
     }
 
@@ -436,7 +440,7 @@ import Testing
         for (now, change) in [(start, { _ in }), (start.with { $0.name = "new" }, { $0.name = "new" })] as [(PolicyText, (inout PolicyDraft) -> Void)] {
             change(&draft)
             let transport = ScriptedTransport([Self.groups, Self.list("c1", "c2"), .ok(now.text)])
-            let outcome = try await repository(transport).save(start.policy, draft: draft, overwrite: false)
+            let outcome = try await repository(transport).save(start.policy, draft: draft, overwriting: [])
             guard case .saved = outcome else { Issue.record("\(outcome)"); return }
             #expect(await transport.bodies.isEmpty)
         }
@@ -450,21 +454,22 @@ import Testing
         var draft = try start.draft
         change(&draft)
         let transport = ScriptedTransport([Self.groups, .ok(now.text)])
-        let outcome = try await repository(transport).save(start.policy, draft: draft, overwrite: false)
+        let outcome = try await repository(transport).save(start.policy, draft: draft, overwriting: [])
         #expect(await transport.bodies.isEmpty)
         guard case .conflict(let conflicts) = outcome else { Issue.record("\(outcome)"); return nil }
         return conflicts
     }
 
-    /// The rule of a save that takes over what the conflict was about.
+    /// The rule of a save after the user saw the conflicts and kept the own version.
     private func overwritten(
         _ start: PolicyText, now: PolicyText, _ change: (inout PolicyDraft) -> Void
     ) async throws -> JSONValue? {
         var draft = try start.draft
         change(&draft)
+        let shown = try #require(await conflicts(start, now: now, change))
         // The outcome does not matter, only what is sent.
         let transport = ScriptedTransport([Self.groups, .ok(now.text), .status(422)])
-        _ = try await repository(transport).save(start.policy, draft: draft, overwrite: true)
+        _ = try await repository(transport).save(start.policy, draft: draft, overwriting: shown)
         guard case .array(let rules) = await transport.bodies.first?["rules"] else { return nil }
         return rules.first
     }
@@ -487,14 +492,14 @@ import Testing
 
     @Test func otherChangesOfOthersStay() async throws {
         let start = PolicyText().with { $0.ports = #"["80"]"# }
-        let now = start.with { ($0.sources, $0.description, $0.checks) = (PolicyText.groups("a", "d"), "theirs", #"["c9"]"#) }
+        let now = start.with { ($0.sources, $0.description) = (PolicyText.groups("a", "d"), "theirs") }
         var draft = try start.draft
         draft.ports = Self.ports(443...443)
         let transport = ScriptedTransport([Self.groups, .ok(now.text), .ok(now.with { $0.ports = #"["443"]"# }.text)])
-        let outcome = try await repository(transport).save(start.policy, draft: draft, overwrite: false)
+        let outcome = try await repository(transport).save(start.policy, draft: draft, overwriting: [])
         guard case .saved = outcome else { Issue.record("\(outcome)"); return }
         #expect(await transport.bodies == [try Self.json(#"""
-        {"name":"web","description":"theirs","enabled":true,"source_posture_checks":["c9"],"x_future":7,"rules":[
+        {"name":"web","description":"theirs","enabled":true,"source_posture_checks":null,"x_future":7,"rules":[
          {"id":"p1","name":"web","description":"theirs","enabled":true,"action":"accept","bidirectional":true,
           "protocol":"tcp","ports":["443"],"sources":["a","d"],"destinations":["b"],"x_rule":8}]}
         """#)])
@@ -535,6 +540,99 @@ import Testing
         #expect(try rule?["ports"] == Self.json(#"["443"]"#))
     }
 
+    /// The user agreed to overwrite a name. The limit on SSH came after that.
+    @Test func overwritingCoversOnlyWhatWasShown() async throws {
+        let full = PolicyText.ssh.with { $0.users = nil }
+        let renamed = full.with { $0.name = "theirs" }
+        let change: (inout PolicyDraft) -> Void = { ($0.name, $0.source) = ("mine", .groups(["a", "c"])) }
+        let shown = try #require(await conflicts(full, now: renamed, change))
+        let name = FieldConflict(field: "name", mine: .string("mine"), theirs: .string("theirs"))
+        #expect(shown == [name])
+
+        var draft = try full.draft
+        change(&draft)
+        for (now, expected) in [
+            (renamed.with { $0.users = #"{"a":["root"]}"# },
+             [FieldConflict(field: "authorized_groups", mine: .null, theirs: try Self.json(#"{"a":["root"]}"#)), name]),
+            // The same field with another value.
+            (full.with { $0.name = "third" }, [FieldConflict(field: "name", mine: .string("mine"), theirs: .string("third"))]),
+        ] {
+            let transport = ScriptedTransport([Self.groups, .ok(now.text)])
+            let outcome = try await repository(transport).save(full.policy, draft: draft, overwriting: shown)
+            guard case .conflict(let conflicts) = outcome else { Issue.record("\(outcome)"); continue }
+            #expect(conflicts == expected)
+            #expect(await transport.bodies.isEmpty)
+        }
+        #expect(try await overwritten(full, now: renamed, change)?["name"] == .string("mine"))
+        // Seen, and settled by the other person since. Nothing new to ask.
+        let transport = ScriptedTransport([Self.groups, .ok(full.text), .status(422)])
+        _ = try await repository(transport).save(full.policy, draft: draft, overwriting: shown)
+        #expect(await transport.bodies.count == 1)
+    }
+
+    /// Who is reached on one side, what happens to them on the other.
+    @Test func reachAndEffectAreAskedAboutTogether() async throws {
+        typealias Change = (inout PolicyDraft) -> Void
+        let drop = PolicyText().with { $0.action = "drop" }
+        let checked = PolicyText().with { $0.checks = #"["c1"]"# }
+        let off = PolicyText().with { $0.enabled = "false" }
+        let addSource: Change = { $0.source = .groups(["a", "c"]) }
+        let addDestination: Change = { $0.destination = .groups(["b", "c"]) }
+        let wider = #"["a","c"]"#
+        for (start, now, change, field, mine, theirs) in [
+            (drop, PolicyText(), addSource, "action", #""drop""#, #""accept""#),
+            (drop, PolicyText(), addDestination, "action", #""drop""#, #""accept""#),
+            (off, PolicyText(), addSource, "enabled", "false", "true"),
+            (off, PolicyText(), { $0.isBidirectional = false }, "enabled", "false", "true"),
+            (off, PolicyText(), { $0.protocolName = "udp" }, "enabled", "false", "true"),
+            (off, PolicyText(), { $0.ports = Self.ports(80...80) }, "enabled", "false", "true"),
+            // The other way round.
+            (drop, drop.with { $0.sources = PolicyText.groups("a", "c") }, { $0.action = "accept" }, "sources", #"["a"]"#, wider),
+            (off, off.with { $0.sources = PolicyText.groups("a", "c") }, { $0.isEnabled = true }, "sources", #"["a"]"#, wider),
+            (checked, checked.with { $0.bidirectional = "false" }, { $0.postureCheckIDs = [] }, "bidirectional", "true", "false"),
+        ] as [(PolicyText, PolicyText, Change, String, String, String)] {
+            #expect(try await conflicts(start, now: now, change) == [
+                FieldConflict(field: field, mine: Self.json(mine), theirs: Self.json(theirs)),
+            ])
+        }
+
+        var draft = try checked.draft
+        addSource(&draft)
+        let transport = ScriptedTransport([Self.groups, Self.list("c1"), .ok(PolicyText().text)])
+        let outcome = try await repository(transport).save(checked.policy, draft: draft, overwriting: [])
+        guard case .conflict(let conflicts) = outcome else { Issue.record("\(outcome)"); return }
+        #expect(try conflicts == [FieldConflict(field: "source_posture_checks", mine: Self.json(#"["c1"]"#), theirs: .array([]))])
+        #expect(await transport.bodies.isEmpty)
+
+        // The own version is the whole of it: still off, with the new source.
+        let rule = try await overwritten(off, now: PolicyText(), addSource)
+        #expect(rule?["enabled"] == .bool(false))
+        #expect(try rule?["sources"] == Self.json(wider))
+    }
+
+    @Test func aNameNeverAsksAboutTheRest() async throws {
+        let now = PolicyText().with { ($0.enabled, $0.action, $0.sources) = ("false", "drop", PolicyText.groups("a", "c")) }
+        var draft = try PolicyText().draft
+        draft.name = "new"
+        let transport = ScriptedTransport([Self.groups, .ok(now.text), .ok(now.with { $0.name = "new" }.text)])
+        let outcome = try await repository(transport).save(PolicyText().policy, draft: draft, overwriting: [])
+        guard case .saved = outcome else { Issue.record("\(outcome)"); return }
+    }
+
+    // MARK: - Hidden limits
+
+    @Test func temporaryAccessIsNeverWritten() async throws {
+        let original = try PolicyText.temporary.policy
+        for isOn in [true, false] {
+            let policies = try repository(ScriptedTransport([.ok(PolicyText.temporary.text)]))
+            #expect(await writeFailure { () throws(PolicyWriteError) in try await policies.setEnabled(original, to: isOn) } == .notRepresentable)
+        }
+        let policies = try repository(ScriptedTransport([]))
+        #expect(await writeFailure { () throws(PolicyWriteError) in
+            try await policies.save(original, draft: Self.new(), overwriting: [])
+        } == .notRepresentable)
+    }
+
     // MARK: - Lost and refused
 
     @Test func aLostSaveLooksAgain() async throws {
@@ -543,13 +641,13 @@ import Testing
         draft.name = "new"
         for answer in [.failure(.timedOut), .status(502), .ok("{}"), .ok(PolicyText().text)] as [Answer] {
             let transport = ScriptedTransport([Self.groups, .ok(PolicyText().text), answer, .ok(done.text)])
-            let outcome = try await repository(transport).save(PolicyText().policy, draft: draft, overwrite: false)
+            let outcome = try await repository(transport).save(PolicyText().policy, draft: draft, overwriting: [])
             guard case .outcomeUnknown(let current) = outcome else { Issue.record("\(outcome)"); return }
             #expect(current?.name == "new")
             #expect(await transport.requests.count == 4)
         }
         let refused = ScriptedTransport([Self.groups, .ok(PolicyText().text), .status(422)])
-        let outcome = try await repository(refused).save(PolicyText().policy, draft: draft, overwrite: false)
+        let outcome = try await repository(refused).save(PolicyText().policy, draft: draft, overwriting: [])
         guard case .refused(.rejected(message: "")) = outcome else { Issue.record("\(outcome)"); return }
     }
 
@@ -560,7 +658,7 @@ import Testing
         var draft = try start.draft
         draft.name = "new"
         let transport = ScriptedTransport([Self.groups, Self.list("c1"), .ok(start.text), .ok(open.text), .ok(open.text)])
-        let outcome = try await repository(transport).save(start.policy, draft: draft, overwrite: false)
+        let outcome = try await repository(transport).save(start.policy, draft: draft, overwriting: [])
         guard case .outcomeUnknown(let current) = outcome else { Issue.record("\(outcome)"); return }
         #expect(current?.postureCheckIDs == [])
     }
@@ -624,6 +722,51 @@ import Testing
         guard case .outcomeUnknown(current: nil) = unclear else { Issue.record("\(unclear)"); return }
     }
 
+    /// The policy is neither as before nor as asked, so nobody knows whether the change was in.
+    @Test func aThirdStateAfterAServerErrorIsUnknown() async throws {
+        let third = PolicyText().with { $0.sources = PolicyText.groups("d") }
+        let several = PolicyText().with { $0.rules = "[\($0.rule),\($0.rule)]" }
+        for after in [third, several] {
+            let switching = ScriptedTransport([.ok(PolicyText().text), .status(500), .ok(after.text)])
+            let switched = try await repository(switching).setEnabled(PolicyText().policy, to: false)
+            guard case .outcomeUnknown(let current) = switched else { Issue.record("\(switched)"); continue }
+            #expect(try current?.raw == after.policy.raw)
+
+            var draft = try PolicyText().draft
+            draft.name = "new"
+            let saving = ScriptedTransport([Self.groups, .ok(PolicyText().text), .status(500), .ok(after.text)])
+            let saved = try await repository(saving).save(PolicyText().policy, draft: draft, overwriting: [])
+            guard case .outcomeUnknown(_?) = saved else { Issue.record("\(saved)"); continue }
+        }
+    }
+
+    /// What the user wanted to switch on is not what is there now.
+    @Test func switchingOnSomethingElseAsks() async throws {
+        let off = PolicyText().with { $0.enabled = "false" }
+        for (now, field) in [
+            (off.with { $0.sources = PolicyText.groups("a", "c") }, "sources"), (off.with { $0.destinations = PolicyText.groups("c") }, "destinations"),
+            (off.with { $0.ports = #"["80"]"# }, "ports"), (off.with { $0.proto = "udp" }, "protocol"),
+            (off.with { $0.bidirectional = "false" }, "bidirectional"), (off.with { $0.action = "drop" }, "action"),
+            (off.with { $0.checks = #"["c1"]"# }, "source_posture_checks"),
+        ] {
+            let transport = ScriptedTransport([.ok(now.text)])
+            let outcome = try await repository(transport).setEnabled(off.policy, to: true)
+            guard case .conflict(let conflicts) = outcome else { Issue.record("\(field) \(outcome)"); continue }
+            #expect(conflicts.map(\.field) == [field])
+            #expect(await transport.requests.count == 1)
+        }
+        let limited = PolicyText.ssh.with { $0.enabled = "false" }
+        let transport = ScriptedTransport([.ok(limited.with { $0.users = nil }.text)])
+        let outcome = try await repository(transport).setEnabled(limited.policy, to: true)
+        guard case .conflict(let conflicts) = outcome else { Issue.record("\(outcome)"); return }
+        #expect(try conflicts == [FieldConflict(field: "authorized_groups", mine: Self.json(#"{"a":["root"]}"#), theirs: .null)])
+
+        // Another name is no reason, and then the same policy goes on.
+        let renamed = off.with { ($0.name, $0.description) = ("theirs", "theirs") }
+        let naming = ScriptedTransport([.ok(renamed.text), .ok(renamed.with { $0.enabled = "true" }.text)])
+        guard case .saved = try await repository(naming).setEnabled(off.policy, to: true) else { Issue.record("Not saved"); return }
+    }
+
     // MARK: - All of them
 
     @Test func deletesByID() async throws {
@@ -645,8 +788,8 @@ import Testing
         var draft = try PolicyText().draft
         draft.name = "new"
         #expect(await writeFailure { () throws(PolicyWriteError) in try await policies.create(draft) } == .api(error))
-        #expect(await writeFailure { () throws(PolicyWriteError) in try await policies.save(original, draft: draft, overwrite: false) } == .api(error))
-        #expect(await failure { () throws(APIError) in try await policies.setEnabled(original, to: false) } == error)
+        #expect(await writeFailure { () throws(PolicyWriteError) in try await policies.save(original, draft: draft, overwriting: []) } == .api(error))
+        #expect(await writeFailure { () throws(PolicyWriteError) in try await policies.setEnabled(original, to: false) } == .api(error))
         #expect(await failure { () throws(APIError) in try await policies.delete(id: "p1") } == error)
     }
 }

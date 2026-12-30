@@ -35,11 +35,14 @@ extension APIClient {
 
     /// `shows` tells whether the server has the change, `look` loads the object again. An error means that nothing was
     /// changed.
+    /// After a 500 without the change, `isUntouched` tells a refusal from a state that says nothing. Left out, every such
+    /// state counts as a refusal.
     func put<M: RawModel>(
         _ path: String,
         id: String,
         body: JSONValue,
         shows: (M) -> Bool,
+        isUntouched: (M) -> Bool = { _ in true },
         look: () async throws(APIError) -> M
     ) async throws(APIError) -> SaveOutcome<M> {
         do {
@@ -52,7 +55,8 @@ extension APIClient {
             // The server builds its answer after saving, so it can fail with the change already made.
             case .serverFailure:
                 guard let current = try? await look() else { return .outcomeUnknown(current: nil) }
-                return shows(current) ? .saved(current) : .refused(error)
+                if shows(current) { return .saved(current) }
+                return isUntouched(current) ? .refused(error) : .outcomeUnknown(current: current)
             default: throw error
             }
         }

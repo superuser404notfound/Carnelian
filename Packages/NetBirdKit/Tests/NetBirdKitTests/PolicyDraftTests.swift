@@ -48,6 +48,13 @@ struct PolicyText {
         return copy
     }
 
+    /// As `POST /peers/{id}/temporary-access` makes it. The server stores its only user too, but does not show it.
+    static let temporary = PolicyText().with {
+        ($0.proto, $0.bidirectional, $0.ranges) = ("netbird-ssh", "false", #"[{"start":22,"end":22}]"#)
+        ($0.sources, $0.sourceResource) = ("null", #"{"id":"temp","type":"peer"}"#)
+        ($0.destinations, $0.destinationResource) = ("null", #"{"id":"peer","type":"peer"}"#)
+    }
+
     static let ssh = PolicyText().with {
         ($0.proto, $0.ports, $0.users) = ("netbird-ssh", #"["22"]"#, #"{"a":["root"]}"#)
     }
@@ -153,10 +160,23 @@ struct PolicyText {
             ($0.sources, $0.sourceResource) = ("null", #"{"id":"peer","type":"peer"}"#)
         }.policy) == nil)
         #expect(PolicyDraft(try PolicyText.ssh.with { $0.proto = "tcp" }.policy) == nil)
-        // With full access nothing is lost.
-        #expect(try PolicyText.ssh.with {
-            ($0.sources, $0.sourceResource, $0.users) = ("null", #"{"id":"peer","type":"peer"}"#, nil)
-        }.draft.ssh == .full)
+    }
+
+    /// Temporary access lets in one user, and the answer does not say so. A PUT would let everybody in.
+    @Test func whatHidesItsUserIsReadOnly() throws {
+        #expect(PolicyDraft(try PolicyText.temporary.policy) == nil)
+        for proto in ["netbird-vnc", "new-protocol", ""] {
+            #expect(PolicyDraft(try PolicyText().with { $0.proto = proto }.policy) == nil, "\(proto)")
+        }
+        for proto in ["all", "icmp", "tcp", "udp", "netbird-ssh"] {
+            #expect(PolicyDraft(try PolicyText().with { $0.proto = proto }.policy) != nil, "\(proto)")
+        }
+        // Temporary access to a port has no such user.
+        #expect(PolicyDraft(try PolicyText.temporary.with { $0.proto = "tcp" }.policy) != nil)
+        // The other side does not matter.
+        #expect(PolicyDraft(try PolicyText.ssh.with {
+            ($0.destinations, $0.destinationResource) = ("null", #"{"id":"peer","type":"peer"}"#)
+        }.policy) != nil)
     }
 
     /// With one of the two off, nothing is allowed.
@@ -177,7 +197,7 @@ struct PolicyText {
         #expect(problems(80, 0) == [.badPort, .badRange])
         #expect(problems(0, 0) == [.badPort])
         #expect(problems(65_536, 65_536) == [.badPort])
-        #expect(problems(90, 80, "new-protocol") == [.badRange])
+        #expect(problems(90, 80, "udp") == [.badRange])
         // Not sent.
         #expect(problems(90, 80, "all").isEmpty)
         #expect(problems(90, 80, "icmp").isEmpty)
@@ -194,5 +214,7 @@ struct PolicyText {
         #expect(problems(.groups(["c"]), ["a": ["root"]]) == [.noSSHGroup])
         #expect(problems(.resource(id: "peer", type: "peer"), ["a": []]) == [.sshNeedsGroups])
         #expect(problems(.groups(["a"]), [:], "tcp").isEmpty)
+        // Also with full access.
+        #expect(Self.new { ($0.protocolName, $0.source) = ("netbird-ssh", .resource(id: "peer", type: "peer")) }.problems == [.sshNeedsGroups])
     }
 }

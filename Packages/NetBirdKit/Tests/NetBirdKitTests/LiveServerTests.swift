@@ -394,7 +394,7 @@ struct LiveServerTests {
         func save(_ policy: Policy, _ change: (inout PolicyDraft) -> Void) async throws -> Policy {
             var draft = try #require(PolicyDraft(policy))
             change(&draft)
-            let outcome = try await policies.save(policy, draft: draft, overwrite: false)
+            let outcome = try await policies.save(policy, draft: draft, overwriting: [])
             guard case .saved = outcome else { Issue.record("\(outcome)"); throw NoAnswer() }
             let stored = try await policies.policy(id: policy.id)
             #expect(try #require(PolicyDraft(stored)).isSame(as: draft.sent))
@@ -441,19 +441,24 @@ struct LiveServerTests {
             #expect(ranged.postureCheckIDs == [check])
             var stale = try #require(PolicyDraft(first))
             stale.ports = []
-            let conflict = try await policies.save(first, draft: stale, overwrite: false)
+            let conflict = try await policies.save(first, draft: stale, overwriting: [])
             guard case .conflict(let fields) = conflict else { Issue.record("\(conflict)"); return }
             #expect(fields.map(\.field) == ["ports"])
             var bad = try #require(PolicyDraft(ranged))
             bad.destination = .groups([two, gone])
-            await #expect(throws: PolicyWriteError.missing(.groups([gone]))) { try await policies.save(ranged, draft: bad, overwrite: true) }
+            await #expect(throws: PolicyWriteError.missing(.groups([gone]))) { try await policies.save(ranged, draft: bad, overwriting: []) }
             #expect(try await policies.policy(id: first.id).raw == ranged.raw)
             let icmp = try await save(ranged) { $0.protocolName = "icmp" }
             #expect(icmp.rules?.first?.portRanges == [])
 
-            // Off and on, with everything else as it was.
+            // Off and on, with everything else as it was. Not on as the page had it at first.
             for isOn in [false, true] {
-                let switched = try await policies.setEnabled(first, to: isOn)
+                if isOn {
+                    let old = try await policies.setEnabled(first, to: true)
+                    guard case .conflict(let fields) = old else { Issue.record("\(old)"); return }
+                    #expect(fields.map(\.field) == ["enabled", "ports", "protocol"])
+                }
+                let switched = try await policies.setEnabled(isOn ? policies.policy(id: first.id) : first, to: isOn)
                 guard case .saved(let policy) = switched else { Issue.record("\(switched)"); return }
                 #expect(policy.isEnabled == isOn)
                 #expect(policy.rules?.first?.isEnabled == isOn)
@@ -495,6 +500,46 @@ struct LiveServerTests {
         }
         #expect(try await policies.policies().items.map(\.raw) == before.map(\.raw))
         #expect(try await policies.postureChecks().items.map(\.raw) == checksBefore.map(\.raw))
+    }
+
+    /// The server binds such a policy to one user and does not show it. Any PUT would remove that.
+    /// Nobody has the private key of the new peer, so nobody gets in.
+    @Test func refusesToWriteTemporaryAccess() async throws {
+        let policies = PolicyRepository(client: client)
+        let policiesBefore = try await policies.policies().items
+        let peersBefore = Set(try await peers.peers().items.map(\.id))
+        let groupsBefore = try await peers.groups().items.map(\.raw)
+        let target = try #require(await peers.peers().items.first { $0.name == "peer-one" }).id
+
+        try await restoring {
+            let key = Data((0..<32).map { _ in UInt8.random(in: 0...255) }).base64EncodedString()
+            _ = try await client.write(.post, "/api/peers/" + APIClient.pathComponent(target) + "/temporary-access", body: .object([
+                "name": .string("carnelian-live-temp"), "wg_pub_key": .string(key), "rules": .array([.string("netbird-ssh/22")]),
+            ]))
+            let old = Set(policiesBefore.map(\.id))
+            let policy = try #require(await policies.policies().items.first { !old.contains($0.id) })
+            let rule = try #require(policy.rules?.first)
+            #expect(rule.protocolName == PolicyDraft.sshProtocol)
+            #expect(rule.sourceResource?.type == "peer")
+            // Looks like full access.
+            #expect(rule.authorizedGroups == [:])
+            #expect(rule.raw.object?.keys.contains { $0.lowercased().contains("user") } == false)
+
+            #expect(PolicyDraft(policy) == nil)
+            await #expect(throws: PolicyWriteError.notRepresentable) { try await policies.setEnabled(policy, to: false) }
+            await #expect(throws: PolicyWriteError.notRepresentable) {
+                try await policies.save(policy, draft: PolicyDraft(), overwriting: [])
+            }
+            #expect(try await policies.policy(id: policy.id).raw == policy.raw)
+        } restore: {
+            // Deleting the peer may take its policies along.
+            for id in Set(try await peers.peers().items.map(\.id)).subtracting(peersBefore) { try await peers.delete(id: id) }
+            let old = Set(policiesBefore.map(\.id))
+            for policy in try await policies.policies().items where !old.contains(policy.id) { try await policies.delete(id: policy.id) }
+        }
+        #expect(Set(try await peers.peers().items.map(\.id)) == peersBefore)
+        #expect(try await peers.groups().items.map(\.raw) == groupsBefore)
+        #expect(try await policies.policies().items.map(\.raw) == policiesBefore.map(\.raw))
     }
 
     // MARK: - Login pages
