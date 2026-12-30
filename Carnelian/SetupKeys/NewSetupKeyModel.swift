@@ -207,8 +207,8 @@ import Observation
 
     var noticeSentences: [LocalizedStringResource] {
         switch saved {
-        case .unknown: [LocalizedStringResource("The server did not confirm it, and Carnelian could not find out whether it worked. If you save again, Carnelian checks the list first.", comment: "Notice in the form for a new user or a new setup key.")]
-        case .notThere: [LocalizedStringResource("The server did not confirm it. A slow server can still create it, so Carnelian checks the list first if you save again.", comment: "Notice in the form for a new setup key, below 'The setup key is not in the list so far'.")]
+        case .unknown: [LocalizedStringResource("The server did not confirm it, and Carnelian could not find out whether it worked. If you save again, Carnelian checks the list first.", comment: "Notice in the form for a new user, a new setup key or a new policy.")]
+        case .notThere: [LocalizedStringResource("The server did not confirm it. A slow server can still create it, so Carnelian checks the list first if you save again.", comment: "Notice in the form for a new setup key or a new policy that is not in the list so far.")]
         case .taken: [LocalizedStringResource("The server did not confirm it. The setup key with this name was in the list before you tried. A slow server can still create the new one, so Carnelian checks the list first if you save again.", comment: "Notice in the form for a new setup key, below 'There is no new setup key with this name yet'.")]
         case .nothing where !droppedGroups.isEmpty: [SetupKeyGroupsModel.dropped(droppedGroups)]
         case .nothing where groupsWereRefused: [LocalizedStringResource("Carnelian could not check the chosen groups, so it sent nothing. One of them may be gone. Look at the choice again.", comment: "Reason why a new user, an invite or a setup key was not created.")]
@@ -244,15 +244,15 @@ import Observation
     }
 
     /// Below `NewSetupKeyModel.mayExist`. Nil if everything turned up.
-    static func text(_ finding: SetupKeyStore.Finding?) -> LocalizedStringResource? {
+    static func text(_ finding: LostFinding?) -> LocalizedStringResource? {
         switch finding {
         case .unknown?: mayBeInTheList
-        case .notThere?: LocalizedStringResource("The server did not confirm it, and it is not in the list so far. A slow server can still create it. In that case it shows up here.", comment: "Notice above the list of setup keys, after the form for a new one was closed.")
+        case .notThere?: LocalizedStringResource("The server did not confirm it, and it is not in the list so far. A slow server can still create it. In that case it shows up here.", comment: "Notice above the list of setup keys or policies, after the form for a new one was closed.")
         case nil: nil
         }
     }
 
-    static let mayBeInTheList = LocalizedStringResource("The server did not confirm it, and Carnelian could not find out whether it worked. Load this list again before you try once more.", comment: "Notice above the list of setup keys, after the form for a new one was closed.")
+    static let mayBeInTheList = LocalizedStringResource("The server did not confirm it, and Carnelian could not find out whether it worked. Load this list again before you try once more.", comment: "Notice above the list of setup keys or policies, after the form for a new one was closed.")
 
     /// `session` is always the current one of the page, here and below.
     func start(_ session: ServerSession) async {

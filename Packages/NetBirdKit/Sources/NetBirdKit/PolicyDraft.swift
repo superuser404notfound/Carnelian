@@ -144,7 +144,7 @@ public struct PolicyDraft: Equatable, Sendable {
     }
 
     /// `sent`, for a policy that was no SSH policy before. The dashboard always sends this port.
-    var sentAsNew: PolicyDraft {
+    public var sentAsNew: PolicyDraft {
         var draft = sent
         if protocolName == Self.sshProtocol { draft.ports = [PortRange(start: 22, end: 22)] }
         return draft
@@ -152,7 +152,10 @@ public struct PolicyDraft: Equatable, Sendable {
 
     var groupIDs: Set<String> { source.groupIDs.union(destination.groupIDs) }
 
-    func isSame(as other: PolicyDraft) -> Bool {
+    func sent(inPlaceOf old: PolicyDraft) -> PolicyDraft { old.protocolName == Self.sshProtocol ? sent : sentAsNew }
+
+    /// Means the same. The order of ports and SSH users does not count.
+    public func isSame(as other: PolicyDraft) -> Bool {
         PolicyField.changed(from: self, to: other).isEmpty
     }
 
@@ -266,6 +269,33 @@ enum PolicyField: String, CaseIterable {
         case .groups(let ids): sorted(ids)
         case .resource(let id, let type): .object(["id": .string(id), "type": .string(type)])
         }
+    }
+}
+
+/// What `PolicyRepository.save` would do with a draft while the server has `before`. For the questions of a form.
+public struct PolicyChange: Equatable, Sendable {
+    /// What the server has and what it would get, with the own values where there is a conflict.
+    public let before, after: PolicyDraft
+    /// As `save` would give them.
+    public let conflicts: [FieldConflict]
+
+    /// Nil if a policy cannot be written.
+    public init?(_ draft: PolicyDraft, from original: Policy, onto now: Policy) {
+        guard let start = PolicyDraft(original)?.sent, let now = PolicyDraft(now)?.sent else { return nil }
+        self.init(start: start, mine: draft.sent(inPlaceOf: start), now: now)
+    }
+
+    /// All as they are sent.
+    init(start: PolicyDraft, mine: PolicyDraft, now: PolicyDraft) {
+        let merge = PolicyMerge(start: start, mine: mine, now: now)
+        (before, after, conflicts) = (now, merge.merged, merge.conflicts)
+    }
+
+    /// `after` with the values of `before` in some fields. A field has the name it has in a conflict.
+    public func taking(_ fields: Set<String>) -> PolicyDraft {
+        var draft = after
+        for field in fields.compactMap(PolicyField.init) { field.copy(from: before, to: &draft) }
+        return draft
     }
 }
 

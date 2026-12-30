@@ -13,6 +13,7 @@ struct PolicyView: View {
     /// The policy was deleted here.
     let close: () -> Void
     @State private var model: PolicyModel
+    @State private var sheet: PolicyFormSheet
     @State private var position = ScrollPosition()
     /// The way back led here again, after the policy was deleted on another page.
     @State private var isBack = false
@@ -32,6 +33,7 @@ struct PolicyView: View {
         self.openPeer = openPeer
         self.close = close
         _model = State(initialValue: PolicyModel(policies: policies, groups: groups, peers: peers, session: session))
+        _sheet = State(initialValue: PolicyFormSheet(policies: policies, groups: groups, peers: peers))
     }
 
     /// Who may change policies reads it in the reason why the app cannot change this one.
@@ -73,9 +75,13 @@ struct PolicyView: View {
         .navigationBarTitleDisplayMode(.inline)
         .solidTopBar()
         .confirmChange(item: $model.question)
+        .sheet(item: $sheet.form) { form in
+            PolicyEditView(model: form) { _ in sheet.form = nil }
+        }
         // Not before the question is off the screen, it would be left without its page.
         .onChange(of: isDeleted && model.question == nil) { if isDeleted, model.question == nil { close() } }
         .showsReport(model.noticeCount, at: $position) { model.notice.map { [$0.title] + $0.sentences } ?? [] }
+        .showsReport(sheet.noticeCount, at: $position) { sheet.report.map { [$0.title] + $0.sentences } ?? [] }
         .onAppear {
             model.appeared()
             isBack = isDeleted
@@ -94,6 +100,7 @@ struct PolicyView: View {
                 if let description = policy.description, !description.isEmpty { Text(name: description) }
             }
             if let notice = model.notice { PolicyNoticeView(notice: notice) }
+            if let report = sheet.report { ReportNotice(title: report.title, sentences: report.sentences) }
             if isAlone, let problem = policies.problem { NotLoaded(PoliciesView.notLoaded, problem: problem) }
             if PolicyRights(session).changes, let limit = policy.limit { limitNotice(limit) }
             let rules = policy.rules ?? []
@@ -112,11 +119,29 @@ struct PolicyView: View {
         }
         .scrollPosition($position)
         .refreshable { await model.refresh() }
+        .toolbar {
+            if PolicyFormSheet.offersEditing(policy, session) {
+                ToolbarItem(placement: .primaryAction) {
+                    Button {
+                        Task {
+                            await sheet.edit(id, session)
+                            // The button is gone then, and VoiceOver would say nothing.
+                            if sheet.form == nil, let now = model.policy(id), now.limit != nil { announce([Self.cannotChange]) }
+                        }
+                    } label: {
+                        Text("Edit", comment: "Button that opens the form for a peer, a user, a group, a policy or a setup key.")
+                    }
+                    .disabled(sheet.isPreparing || model.isWorking)
+                }
+            }
+        }
     }
+
+    private static let cannotChange = LocalizedStringResource("Carnelian cannot change this policy", comment: "Title of a notice on the page of a policy. The reason follows.")
 
     private func limitNotice(_ limit: PolicyLimit) -> some View {
         Notice {
-            Text("Carnelian cannot change this policy", comment: "Title of a notice on the page of a policy. The reason follows.")
+            Text(plain: Self.cannotChange)
                 .font(.headline)
             Text(plain: PolicyText.reason(limit))
             if PolicyRights(session).deletes {

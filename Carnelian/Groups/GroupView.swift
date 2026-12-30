@@ -121,7 +121,7 @@ struct GroupView: View {
                             if model.editing == nil { sayTooLate(isOffered: model.offersEditing(rights)) }
                         }
                     } label: {
-                        Text("Edit", comment: "Button that opens the form for a peer, a user, a group or a setup key.")
+                        Text("Edit", comment: "Button that opens the form for a peer, a user, a group, a policy or a setup key.")
                     }
                     .disabled(model.isPreparing)
                 }

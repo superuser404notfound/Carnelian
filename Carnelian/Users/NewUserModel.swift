@@ -396,7 +396,7 @@ final class InviteStore {
         if isDashboardNotStored { return [DashboardField.notStored] }
         var sentences: [LocalizedStringResource] = switch saved {
         case .nothing: []
-        case .unknown: [LocalizedStringResource("The server did not confirm it, and Carnelian could not find out whether it worked. If you save again, Carnelian checks the list first.", comment: "Notice in the form for a new user or a new setup key.")]
+        case .unknown: [LocalizedStringResource("The server did not confirm it, and Carnelian could not find out whether it worked. If you save again, Carnelian checks the list first.", comment: "Notice in the form for a new user, a new setup key or a new policy.")]
         case .taken where concernsInvite: [LocalizedStringResource("The server did not confirm a new invite. One for this address was in the list before you tried.", comment: "Notice in the form for a new user, below 'There is an invite for this address already'.")]
         case .taken: [LocalizedStringResource("The server did not confirm a new user. Somebody with this address was in the list before you tried.", comment: "Notice in the form for a new user, below 'Somebody has this email address already'.")]
         case .notThere: [LocalizedStringResource("The server did not confirm it, and it is not in the list. You can try again.", comment: "Notice in the form for a new user.")]

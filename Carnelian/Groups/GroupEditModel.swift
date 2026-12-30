@@ -340,7 +340,7 @@ import Observation
         switch saved {
         case .nothing: LocalizedStringResource("Nothing was saved", comment: "Error title above a form. The reason follows.")
         case .some: GroupSaveReport.savedInPart
-        case .unknown: isNew ? GroupSaveReport.maybeCreated : LocalizedStringResource("The change may not have been saved completely.", comment: "Title of a notice after a change to a peer, a user, a group or a setup key.")
+        case .unknown: isNew ? GroupSaveReport.maybeCreated : LocalizedStringResource("The change may not have been saved completely.", comment: "Title of a notice after a change to a peer, a user, a group, a setup key or a policy.")
         case .notThere: LocalizedStringResource("The group is not on the server", comment: "Title of a notice in the form for a new group. The server did not confirm it, and the list does not have it.")
         }
     }

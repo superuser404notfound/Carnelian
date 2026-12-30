@@ -77,21 +77,21 @@ public struct PolicyRepository: Sendable {
         guard !client.isReadOnly else { throw .api(.readOnly) }
         guard let start = PolicyDraft(original)?.sent else { throw .notRepresentable }
         guard draft.problems.isEmpty else { throw .problems(draft.problems) }
-        let mine = start.protocolName == PolicyDraft.sshProtocol ? draft.sent : draft.sentAsNew
+        let mine = draft.sent(inPlaceOf: start)
         // Before the policy, which has to be as fresh as possible.
         let known = try await Self.wrapped { () throws(APIError) in try await self.known(for: mine) }
         let (fresh, now) = try await writable(id: original.id)
 
-        let merge = PolicyMerge(start: start, mine: mine, now: now)
-        guard merge.conflicts.allSatisfy(shown.contains) else { return .conflict(merge.conflicts) }
-        guard !merge.merged.isSame(as: now) else { return .saved(fresh) }
-        try known.check(merge.merged, had: now)
+        let change = PolicyChange(start: start, mine: mine, now: now)
+        guard change.conflicts.allSatisfy(shown.contains) else { return .conflict(change.conflicts) }
+        guard !change.after.isSame(as: now) else { return .saved(fresh) }
+        try known.check(change.after, had: now)
 
         // The rule gets these from the policy even if only something else changed, as in the dashboard.
         let fields = PolicyField.allCases.filter {
-            [.name, .description, .enabled].contains($0) || $0.value(in: merge.merged) != $0.value(in: now)
+            [.name, .description, .enabled].contains($0) || $0.value(in: change.after) != $0.value(in: now)
         }
-        return try await put(merge.merged, changing: fields, on: fresh, had: now)
+        return try await put(change.after, changing: fields, on: fresh, had: now)
     }
 
     /// Switches the policy with its rule and leaves everything else as the server has it. Nothing is written when it is

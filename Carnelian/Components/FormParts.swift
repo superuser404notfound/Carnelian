@@ -54,6 +54,19 @@ struct Field<Content: View>: View {
     }
 }
 
+/// A quiet text below a part of a form.
+struct FormExplanation: View {
+    let text: LocalizedStringResource
+
+    init(_ text: LocalizedStringResource) { self.text = text }
+
+    var body: some View {
+        Text(plain: text)
+            .font(.subheadline)
+            .foregroundStyle(Theme.secondaryInk)
+    }
+}
+
 /// A value below its heading, inside a card.
 struct Detail<Content: View>: View {
     let heading: LocalizedStringResource
@@ -221,6 +234,7 @@ struct ChoiceRow<Content: View>: View {
 /// The value of the user and the one that somebody else saved meanwhile.
 struct ConflictSection: View {
     let title: LocalizedStringResource
+    var mineTitle = LocalizedStringResource("Your value", comment: "Above one of two values to choose from.")
     let mine, theirs: Text
     /// Nil until the user has picked.
     let keepsMine: Bool?
@@ -231,7 +245,7 @@ struct ConflictSection: View {
     var body: some View {
         SettingsSection(title: title) {
             Card {
-                choice(true, LocalizedStringResource("Your value", comment: "Above one of two values to choose from."), mine)
+                choice(true, mineTitle, mine)
                 RowSeparator()
                 choice(false, LocalizedStringResource("Now on the server", comment: "Above one of two values to choose from."), theirs)
             }

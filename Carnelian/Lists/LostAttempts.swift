@@ -1,0 +1,83 @@
+import NetBirdKit
+import Observation
+
+/// New entries that were asked for and that the server did not confirm. A store keeps them, because the form that asked is gone
+/// by the time they turn up.
+@Observable final class LostAttempts<Model: RawModel> where Model.ID == String {
+    private struct Attempt {
+        let name: String
+        let idsBefore: Set<Model.ID>
+        let skippedBefore: Int
+    }
+
+    /// They stay for later lists: a slow server can still make the entry after a list without it.
+    private var open: [Attempt] = []
+    /// Entries on the server that are most likely the ones that did not arrive.
+    private(set) var ids: Set<Model.ID> = []
+    private(set) var finding: LostFinding?
+    /// Counts what is new to say above the list.
+    private(set) var noticeCount = 0
+    /// What did arrive is not lost, whatever its name.
+    @ObservationIgnored private var arrivedIDs: Set<Model.ID> = []
+    /// A list can have a new entry before its own answer comes, and until then it would look like a lost one.
+    @ObservationIgnored private var isCreating = false
+    @ObservationIgnored private let name: (Model) -> String?
+
+    init(name: @escaping (Model) -> String?) { self.name = name }
+
+    func clear() { (open, ids, finding) = ([], [], nil) }
+    func forget(_ id: Model.ID) { ids.remove(id) }
+
+    /// Nil if the server did not confirm it. `list` is from right before.
+    func create<Made, Failure: Error>(
+        _ name: String, before list: ModelList<Model>, id: (Made) -> Model.ID, _ make: () async throws(Failure) -> CreateOutcome<Made>
+    ) async throws(Failure) -> Made? {
+        isCreating = true
+        defer { isCreating = false }
+        guard case .created(let made) = try await make() else {
+            open.append(Attempt(name: name, idsBefore: Set(list.items.map(\.id)), skippedBefore: list.skipped))
+            finding = .unknown
+            return nil
+        }
+        arrivedIDs.insert(id(made))
+        return made
+    }
+
+    /// Lost entries with one of `names` are not counted as news, the caller says it itself.
+    func settle(_ list: ModelList<Model>, quietFor names: Set<String>) {
+        guard !isCreating, !open.isEmpty else { return }
+        var left: [Attempt] = []
+        for (index, attempt) in open.enumerated() {
+            // A name can come twice, so one from before does not count.
+            let known = attempt.idsBefore.union(ids).union(arrivedIDs)
+            let new = list.items.filter { name($0) == attempt.name && !known.contains($0.id) }.map(\.id)
+            guard !new.isEmpty else {
+                left.append(attempt)
+                continue
+            }
+            // With another attempt of the same name, one is enough for this one.
+            let isLastOfName = !open.dropFirst(index + 1).contains { $0.name == attempt.name }
+            ids.formUnion(isLastOfName ? new[...] : new.prefix(1))
+            if !names.contains(attempt.name) { noticeCount += 1 }
+        }
+        open = left
+        if left.isEmpty { finding = nil } else if finding == .unknown, left.allSatisfy({ list.skipped <= $0.skippedBefore }) { finding = .notThere }
+    }
+
+    var isMissingSome: Bool { !open.isEmpty }
+
+    /// Whether an entry that could not be read may be a lost one with one of the names. Without a list any may.
+    func mayHave(_ names: Set<String>, in list: ModelList<Model>?) -> Bool {
+        open.contains { attempt in names.contains(attempt.name) && list.map { $0.skipped > attempt.skippedBefore } != false }
+    }
+
+    /// The form is gone, and the list has to say it from now on.
+    func formClosed() { if finding != nil { noticeCount += 1 } }
+}
+
+/// What the lists said about those that have not turned up.
+enum LostFinding {
+    /// Only a list can settle it, and none has.
+    case unknown
+    case notThere
+}

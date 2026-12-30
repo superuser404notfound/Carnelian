@@ -185,7 +185,7 @@ import Observation
         case .gone?: SetupKeyView.isGone
         case .revoked?: LocalizedStringResource("This setup key was revoked", comment: "Title of a notice in the form for the groups of a setup key. Somebody else revoked it meanwhile.")
         default: isUnclear
-            ? LocalizedStringResource("The change may not have been saved completely.", comment: "Title of a notice after a change to a peer, a user, a group or a setup key.")
+            ? LocalizedStringResource("The change may not have been saved completely.", comment: "Title of a notice after a change to a peer, a user, a group, a setup key or a policy.")
             : LocalizedStringResource("Nothing was saved", comment: "Error title above a form. The reason follows.")
         }
     }

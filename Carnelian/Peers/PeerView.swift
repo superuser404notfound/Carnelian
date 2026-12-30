@@ -94,7 +94,7 @@ struct PeerView: View {
             if rights.changesPeers && peer.isEditable || rights.changesGroups {
                 ToolbarItem(placement: .primaryAction) {
                     Button { Task { await model.edit() } } label: {
-                        Text("Edit", comment: "Button that opens the form for a peer, a user, a group or a setup key.")
+                        Text("Edit", comment: "Button that opens the form for a peer, a user, a group, a policy or a setup key.")
                     }
                     .disabled(model.isPreparing)
                 }

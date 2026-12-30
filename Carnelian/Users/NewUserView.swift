@@ -16,7 +16,7 @@ struct NewUserView: View {
             : LocalizedStringResource("New user", comment: "Title of the form for a new user, and the button that opens it. 'User' is a NetBird term.")
     }
 
-    private static let nameTitle = LocalizedStringResource("Name", comment: "Label of the field with the name of a server, a peer, a group or a setup key.")
+    private static let nameTitle = LocalizedStringResource("Name", comment: "Label of the field with the name of a server, a peer, a group, a policy or a setup key.")
     private static let emailTitle = LocalizedStringResource("Email address", comment: "Label of the field for the email address of a new user.")
 
     var body: some View {

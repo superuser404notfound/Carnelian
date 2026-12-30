@@ -42,6 +42,9 @@ struct SystemBackgroundTime: BackgroundTime {
         /// On or off.
         case policySwitch
         case policyDeletion
+        /// A change from the form.
+        case policy
+        case newPolicy
         /// Like `newToken`.
         case newSetupKey
     }

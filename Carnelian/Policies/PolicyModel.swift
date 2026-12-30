@@ -2,13 +2,14 @@ import Foundation
 import NetBirdKit
 import Observation
 
-/// The policies of one session, and the way to change them.
-@Observable final class PolicyStore {
+/// The policies of one session, and the way to change them. It also keeps the new ones that the server did not confirm.
+@Observable final class PolicyStore: LockObserving {
     let repository: PolicyRepository
     private let records: RecordStore<Policy>
     private let checkRecords: RecordStore<PostureCheck>
     /// By this user, from the list or from a page. Both can be on screen.
     private(set) var deletedIDs: Set<Policy.ID> = []
+    let lost = LostAttempts<Policy>(name: \.name)
 
     init(session: ServerSession) {
         let repository = PolicyRepository(client: session.client)
@@ -16,20 +17,39 @@ import Observation
         records = RecordStore(session: session, area: .policies) { () async throws(APIError) in try await repository.policies() }
         // The server has them under the same permission.
         checkRecords = RecordStore(session: session, area: .policies) { () async throws(APIError) in try await repository.postureChecks() }
+        session.reads.watch(self)
     }
+
+    func appDidLock() { lost.clear() }
 
     var list: ModelList<Policy>? { records.list }
     var problem: APIError? { records.problem }
     var version: Int { records.version }
     var isLoading: Bool { records.isLoading }
 
-    @discardableResult func load() async -> Bool { await records.load() }
+    /// Lost policies with one of `names` are not counted as news, the caller says it itself.
+    @discardableResult func load(quietFor names: Set<String> = []) async -> Bool {
+        let hasLoaded = await records.load()
+        if hasLoaded, let list { lost.settle(list, quietFor: names) }
+        return hasLoaded
+    }
     /// Also in place of an older entry.
     func add(_ policy: Policy) { records.add(policy) }
     func forget(_ id: Policy.ID) {
         deletedIDs.insert(id)
         records.forget(id)
+        lost.forget(id)
     }
+
+    /// Nil if the server did not confirm it. `list` is from right before.
+    func create(_ draft: PolicyDraft, before list: ModelList<Policy>, with repository: PolicyRepository) async throws(PolicyWriteError) -> Policy? {
+        guard let policy = try await lost.create(draft.name, before: list, id: \.id, { () async throws(PolicyWriteError) in try await repository.create(draft) }) else { return nil }
+        records.add(policy)
+        return policy
+    }
+
+    /// New ones that may be those the server did not confirm, as long as they are there.
+    var lostPolicies: [Policy] { (list?.items ?? []).filter { lost.ids.contains($0.id) }.sorted { $0.displayName.isListed(before: $1.displayName) ?? ($0.id < $1.id) } }
 
     /// For their names.
     var checks: ModelList<PostureCheck>? { checkRecords.list }
@@ -79,7 +99,7 @@ struct PolicyNotice {
                 ? LocalizedStringResource("“\(name)” is off, but it has changed", comment: "Title of a notice after a policy was switched off. The placeholder is its name. What changed follows.")
                 : LocalizedStringResource("“\(name)” is on, but it has changed", comment: "Title of a notice after a policy was switched on. The placeholder is its name. What changed follows.")
         case .unknown, .gone(isUnknown: true):
-            return LocalizedStringResource("Result unknown for “\(name)”", comment: "Title of a notice. A policy was switched or deleted, but no answer came back. The placeholder is its name.")
+            return LocalizedStringResource("Result unknown for “\(name)”", comment: "Title of a notice. A policy was changed, switched or deleted, but no answer came back. The placeholder is its name.")
         default: break
         }
         return switch act {

@@ -29,7 +29,7 @@ import Observation
             case .only(let values):
                 LocalizedStringResource("Only this was saved: \(Self.list(values))", comment: "Title of a notice after a change to a peer. The placeholder is one or more new values, like an IP address or 'SSH access: Off'.")
             case .unknown:
-                LocalizedStringResource("The change may not have been saved completely.", comment: "Title of a notice after a change to a peer, a user, a group or a setup key.")
+                LocalizedStringResource("The change may not have been saved completely.", comment: "Title of a notice after a change to a peer, a user, a group, a setup key or a policy.")
             }
         }
 

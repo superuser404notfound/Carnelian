@@ -227,7 +227,7 @@ struct ChangeNoteView: View {
         case (.group, true): LocalizedStringResource("The group was saved", comment: "Title of a note after unlocking the app. A new group or a change to one was saved while the app was locked. 'Group' is a NetBird term.")
         case (.peer, false): LocalizedStringResource("A change was interrupted", comment: "Title of a note after unlocking the app. A change to a peer did not go through to its end.")
         case (.user, false): LocalizedStringResource("An action was interrupted", comment: "Title of a note after unlocking the app. It is not known whether a change to a user or a repeated invitation went through.")
-        case (.group, false): LocalizedStringResource("Saving was interrupted", comment: "Title of a note after unlocking the app. It is not known whether a new group or a change to one was saved.")
+        case (.group, false), (.policy, false): LocalizedStringResource("Saving was interrupted", comment: "Title of a note after unlocking the app. It is not known whether a group or a policy was saved.")
         case (.peerDeletion, true): LocalizedStringResource("The peer was deleted", comment: "Title of a note after unlocking the app. Deleting a peer worked while the app was locked.")
         case (.userDeletion, true): LocalizedStringResource("The user was deleted", comment: "Title of a note after unlocking the app. Deleting a user worked while the app was locked. 'User' is a NetBird term.")
         case (.groupDeletion, true): LocalizedStringResource("The group was deleted", comment: "Title of a note after unlocking the app. Deleting a group worked while the app was locked. 'Group' is a NetBird term.")
@@ -241,7 +241,7 @@ struct ChangeNoteView: View {
         case (.tokenDeletion, true): LocalizedStringResource("The token was deleted", comment: "Title of a note after unlocking the app. Deleting an access token worked while the app was locked.")
         case (.password, true): LocalizedStringResource("The password was changed", comment: "Title of a page after the own password was changed, also of a note after unlocking the app.")
         case (.password, false): LocalizedStringResource("Changing the password was interrupted", comment: "Title of a note after unlocking the app. It is not known whether the own password was changed.")
-        case (.secret, false), (.newUser, false), (.newToken, false), (.newSetupKey, false): LocalizedStringResource("Creating was interrupted", comment: "Title of a note after unlocking the app. It is not known whether an access token, a setup key, an invite link or a user was made.")
+        case (.secret, false), (.newUser, false), (.newToken, false), (.newSetupKey, false), (.newPolicy, false): LocalizedStringResource("Creating was interrupted", comment: "Title of a note after unlocking the app. It is not known whether an access token, a setup key, an invite link, a user or a policy was made.")
         case (.setupKey, true): LocalizedStringResource("The setup key was changed", comment: "Title of a note after unlocking the app. The auto-assigned groups of a setup key were saved while the app was locked.")
         case (.setupKey, false): LocalizedStringResource("Changing the setup key was interrupted", comment: "Title of a note after unlocking the app. It is not known whether the auto-assigned groups of a setup key were saved.")
         case (.setupKeyRevocation, true): LocalizedStringResource("The setup key was revoked", comment: "Title of a note after unlocking the app. Revoking a setup key worked while the app was locked.")
@@ -250,6 +250,8 @@ struct ChangeNoteView: View {
         case (.policySwitch, true): LocalizedStringResource("The policy was switched", comment: "Title of a note after unlocking the app. Switching a policy on or off worked while the app was locked. 'Policy' is a NetBird term.")
         case (.policySwitch, false): LocalizedStringResource("Switching was interrupted", comment: "Title of a note after unlocking the app. It is not known whether a policy was switched on or off.")
         case (.policyDeletion, true): LocalizedStringResource("The policy was deleted", comment: "Title of a note after unlocking the app. Deleting a policy worked while the app was locked. 'Policy' is a NetBird term.")
+        case (.policy, true): LocalizedStringResource("The policy was saved", comment: "Title of a note after unlocking the app. A change to a policy worked while the app was locked. 'Policy' is a NetBird term.")
+        case (.newPolicy, true): LocalizedStringResource("The policy was created", comment: "Title of a note after unlocking the app. A new policy was made while the app was locked. 'Policy' is a NetBird term.")
         case (.newSetupKey, true): LocalizedStringResource("The new setup key was not shown", comment: "Title of a note after unlocking the app. Only the closed page could show the key.")
         }
     }
@@ -293,6 +295,10 @@ struct ChangeNoteView: View {
         case (.policySwitch, false): LocalizedStringResource("The page was gone before you could see the result. Your policy may be switched or not. Look for it in the list and check whether it is on.", comment: "Note after unlocking the app, or after leaving the page too early. 'Policy' is a NetBird term.")
         case (.policyDeletion, true): LocalizedStringResource("The page was gone before you could see the result. The policy is no longer on the server.", comment: "Note after unlocking the app, or after leaving the page too early. 'Policy' is a NetBird term.")
         case (.policyDeletion, false): LocalizedStringResource("The page was gone before you could see the result. The list shows whether the policy is still there.", comment: "Note after unlocking the app, or after leaving the page too early. 'Policy' is a NetBird term.")
+        case (.policy, true): LocalizedStringResource("The page was gone before you could see the result. Your change to a policy is on the server.", comment: "Note after unlocking the app, or after leaving the page too early. 'Policy' is a NetBird term.")
+        case (.policy, false): LocalizedStringResource("The page was gone before you could see the result. Your change to a policy may be saved or not. Look for the policy in the list and check what it allows.", comment: "Note after unlocking the app, or after leaving the page too early. 'Policy' is a NetBird term.")
+        case (.newPolicy, true): LocalizedStringResource("The page was gone before you could see the result. The new policy is on the server.", comment: "Note after unlocking the app, or after leaving the page too early. 'Policy' is a NetBird term.")
+        case (.newPolicy, false): LocalizedStringResource("The page was gone before you could see the result. The new policy may be on the server or not. Look for it in the list before you try again.", comment: "Note after unlocking the app, or after leaving the page too early. 'Policy' is a NetBird term.")
         case (.newSetupKey, true): LocalizedStringResource("Carnelian closed the page before you could see a new setup key, and it cannot be shown any more. It should be deleted in the list of setup keys, by somebody who may do that.", comment: "Note after unlocking the app.")
         case (.newSetupKey, false): LocalizedStringResource("Carnelian closed the page before you could see the result. There may be a new setup key that nobody has seen. If the list of setup keys has it, it should be deleted there, by somebody who may do that.", comment: "Note after unlocking the app.")
         }

@@ -95,11 +95,11 @@ struct PolicyTextTests {
         #expect(PolicyText.sshAccess(try rule(ruleText(protocolName: "netbird-ssh", more: #","authorized_groups":{"g-servers":5}"#)), names) == .unreadable)
     }
 
-    /// Nobody gets in by a policy that is off or blocks.
+    /// Nobody gets in by a policy that is off or blocks. The server sets up the sign-in only on the destinations, also with both ways.
     @Test func fullAccessIsExplainedOnlyWhereItCounts() throws {
         func note(_ rule: String, isOn: Bool? = true) throws -> String? { PolicyText.fullAccessNote(try self.rule(rule), isPolicyOn: isOn).map(text) }
         #expect(try note(ruleText(protocolName: "netbird-ssh")) == "The sources can sign in on the destinations as any user.")
-        #expect(try note(ruleText(protocolName: "netbird-ssh", bothWays: true)) == "Both sides can sign in on each other as any user.")
+        #expect(try note(ruleText(protocolName: "netbird-ssh", bothWays: true)) == "The sources can sign in on the destinations as any user.")
         #expect(try note(ruleText(action: "drop", protocolName: "netbird-ssh")) == nil)
         #expect(try note(ruleText(protocolName: "netbird-ssh", isOn: false)) == nil)
         #expect(try note(ruleText(protocolName: "netbird-ssh"), isOn: false) == nil)

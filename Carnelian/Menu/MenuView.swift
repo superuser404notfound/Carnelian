@@ -59,7 +59,7 @@ struct MenuView: View {
                 case .policies?:
                     PoliciesView(
                         policies: policies, groups: groups, peers: peers, session: session, filter: $place.policyFilter, selected: width == .compact ? nil : selectedPolicy,
-                        isCovered: width == .compact && place.column != .content, open: { place.open(.policy($0)) }
+                        isCovered: width == .compact && place.column != .content, open: { place.open(.policy($0)) }, openNew: { place.open(newPolicy: $0) }
                     )
                 case .setupKeys?:
                     SetupKeysView(

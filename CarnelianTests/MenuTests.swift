@@ -197,6 +197,16 @@ struct BreakPointTests {
         #expect(place.column == .detail)
     }
 
+    @Test func aNewPolicyIsSelectedAfterwards() {
+        var place = MenuPlace(area: .policies)
+        place.policyFilter = PolicyFilter(status: .off, text: "old")
+        place.selection = .policy("x-old")
+        place.path = [.group("g-lab")]
+        place.open(newPolicy: "x-new")
+        #expect(place.policyFilter == PolicyFilter())
+        #expect(place.selection == .policy("x-new") && place.path.isEmpty && place.column == .detail)
+    }
+
     @Test func theOtherAttentionRowsKeepTheirLists() {
         var place = MenuPlace(area: nil)
         place.openWaiting("u1")

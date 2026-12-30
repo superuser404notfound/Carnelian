@@ -96,7 +96,7 @@ struct SetupKeyView: View {
             if model.offersEditing(session) {
                 ToolbarItem(placement: .primaryAction) {
                     Button { Task { await model.edit(session) } } label: {
-                        Text("Edit", comment: "Button that opens the form for a peer, a user, a group or a setup key.")
+                        Text("Edit", comment: "Button that opens the form for a peer, a user, a group, a policy or a setup key.")
                     }
                     .disabled(model.isPreparing)
                 }

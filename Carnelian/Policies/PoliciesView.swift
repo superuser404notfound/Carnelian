@@ -12,14 +12,18 @@ struct PoliciesView: View {
     /// On the iPhone the list already exists behind the menu, and stays behind an open policy.
     let isCovered: Bool
     let open: (Policy.ID) -> Void
+    /// Also if the filter would hide it.
+    let openNew: (Policy.ID) -> Void
     @State private var model: PolicyModel
+    @State private var new: PolicyFormSheet
     @State private var position = ScrollPosition()
 
+    static let newTitle = LocalizedStringResource("New policy", comment: "Button that opens the form for a new policy, and its title. 'Policy' is a NetBird term.")
     static let notLoaded = LocalizedStringResource("Policies not loaded", comment: "Title of a notice. The reason follows. 'Policies' is a NetBird term.")
 
     init(
         policies: PolicyStore, groups: GroupStore, peers: PeerStore, session: ServerSession, filter: Binding<PolicyFilter>, selected: Policy.ID?, isCovered: Bool,
-        open: @escaping (Policy.ID) -> Void
+        open: @escaping (Policy.ID) -> Void, openNew: @escaping (Policy.ID) -> Void
     ) {
         self.policies = policies
         self.groups = groups
@@ -29,7 +33,9 @@ struct PoliciesView: View {
         self.selected = selected
         self.isCovered = isCovered
         self.open = open
+        self.openNew = openNew
         _model = State(initialValue: PolicyModel(policies: policies, groups: groups, peers: peers, session: session))
+        _new = State(initialValue: PolicyFormSheet(policies: policies, groups: groups, peers: peers))
     }
 
     var body: some View {
@@ -48,9 +54,35 @@ struct PoliciesView: View {
         .navigationBarTitleDisplayMode(.inline)
         .solidTopBar()
         .confirmChange(item: $model.question)
+        .toolbar {
+            if PolicyRights(session).creates {
+                ToolbarItem(placement: .primaryAction) {
+                    Button { Task { await new.startNew(session) } } label: {
+                        Label { Text(plain: Self.newTitle) } icon: { Image(systemName: "plus") }
+                    }
+                    .disabled(new.isPreparing)
+                }
+            }
+        }
+        .sheet(item: $new.form) { form in
+            PolicyEditView(model: form) { id in
+                new.form = nil
+                if let id { openNew(id) }
+            }
+        }
         .onAppear(perform: model.appeared)
         .onDisappear(perform: model.disappeared)
         .showsReport(model.noticeCount, at: $position) { model.notice.map { [$0.title] + $0.sentences } ?? [] }
+        .showsReport(policies.lost.noticeCount, at: $position) { lost.flatMap(\.self) }
+    }
+
+    /// Titles, each with its sentences.
+    private var lost: [[LocalizedStringResource]] {
+        let found = policies.lostPolicies.map(\.displayName.withBreakPoints).joined(separator: ", ")
+        return (found.isEmpty ? [] : [[
+            LocalizedStringResource("A new policy was not confirmed", comment: "Title of a notice above the list of policies. The server made a policy, but the app did not get the answer."),
+            LocalizedStringResource("This may be the one: \(found). Open it and check what it allows.", comment: "Below 'A new policy was not confirmed'. The placeholder is one or more names of policies."),
+        ]]) + (NewSetupKeySheet.text(policies.lost.finding).map { [[PolicyEditModel.mayExist, $0]] } ?? [])
     }
 
     private func page(_ model: PolicyListModel) -> some View {
@@ -62,6 +94,7 @@ struct PoliciesView: View {
                 statuses: PolicyFilter.Status.allCases, chosen: $filter.status, isCovered: isCovered, title: { ($0 == .on).title }, count: model.count
             ) { EmptyView() }
             if let notice = self.model.notice { PolicyNoticeView(notice: notice) }
+            ForEach(lost.indices, id: \.self) { ReportNotice(title: lost[$0][0], sentences: Array(lost[$0].dropFirst())) }
             if let problem = policies.problem { NotLoaded(Self.notLoaded, problem: problem) }
             if let note = model.list.skippedNote {
                 Notice { Text(plain: note) }

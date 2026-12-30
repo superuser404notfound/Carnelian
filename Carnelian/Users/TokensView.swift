@@ -171,7 +171,7 @@ private struct NewTokenView: View {
 
     static let title = ShownSecret.Kind.accessTokenTitle
     static let unknownTitle = LocalizedStringResource("The token may have been created", comment: "Title of a notice. The server did not confirm a new access token.")
-    private static let nameTitle = LocalizedStringResource("Name", comment: "Label of the field with the name of a server, a peer, a group or a setup key.")
+    private static let nameTitle = LocalizedStringResource("Name", comment: "Label of the field with the name of a server, a peer, a group, a policy or a setup key.")
     private static let daysTitle = LocalizedStringResource("Days until the token expires", comment: "Label of a number field.")
 
     var body: some View {

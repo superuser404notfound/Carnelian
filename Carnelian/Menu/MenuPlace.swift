@@ -48,6 +48,11 @@ struct MenuPlace {
         open(.setupKey(id))
     }
 
+    mutating func open(newPolicy id: Policy.ID) {
+        policyFilter = PolicyFilter()
+        open(.policy(id))
+    }
+
     /// The list of the users who wait for approval, with one of them open next to it.
     mutating func openWaiting(_ id: User.ID?) {
         open(.users)

@@ -343,7 +343,7 @@ import Observation
         switch saved {
         case .nothing: LocalizedStringResource("Nothing was saved", comment: "Error title above a form. The reason follows.")
         case .some: UserSaveReport.savedInPart
-        case .unknown: LocalizedStringResource("The change may not have been saved completely.", comment: "Title of a notice after a change to a peer, a user, a group or a setup key.")
+        case .unknown: LocalizedStringResource("The change may not have been saved completely.", comment: "Title of a notice after a change to a peer, a user, a group, a setup key or a policy.")
         }
     }
 

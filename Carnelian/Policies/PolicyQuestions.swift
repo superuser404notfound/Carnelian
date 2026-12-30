@@ -1,7 +1,7 @@
 import Foundation
 import NetBirdKit
 
-/// The questions before a policy is switched or deleted.
+/// The questions before a policy is switched, deleted or saved.
 enum PolicyQuestions {
     enum Act: Equatable {
         case switchOn, switchOff, delete
@@ -27,7 +27,7 @@ enum PolicyQuestions {
         } else {
             sentences += effects.sentences(act) + sides(policy, facts.names)
             if !facts.isCurrent {
-                sentences.append(LocalizedStringResource("Carnelian could not load everything again, so this may be out of date.", comment: "In the question before a policy is switched or deleted, after its sides and their peers."))
+                sentences.append(outdated)
             }
             if effects.canCutOff, facts.ownDevice == .unknown { sentences.append(unknownDevice) }
         }
@@ -59,6 +59,9 @@ enum PolicyQuestions {
 
     static let lockout = LocalizedStringResource("The device you are using seems to be on one side of this policy. You may lose the connection to this server.", comment: "Warning in the question before a policy is switched or deleted. The address of a peer on that side is also an address of this iPhone or iPad.")
     static let unknownDevice = LocalizedStringResource("Carnelian could not fully read the peers on both sides, so it does not know whether this device is one of them. If it is, you may lose the connection to this server.", comment: "In the question before a policy is switched or deleted. 'This device' is the iPhone or iPad.")
+
+    static let outdated = LocalizedStringResource("Carnelian could not load everything again, so this may be out of date.", comment: "In the question before a policy is switched or deleted, after its sides and their peers.")
+    static let unknownEffect = LocalizedStringResource("Carnelian does not know whether this policy allows or blocks traffic. Access may be lost, and traffic that was blocked may be allowed.", comment: "In the question before a policy is switched or deleted.")
 
     /// What the act does to the traffic.
     private struct Effects {
@@ -101,7 +104,7 @@ enum PolicyQuestions {
                 sentences.append(sentence)
             }
             if isUnknown {
-                sentences.append(LocalizedStringResource("Carnelian does not know whether this policy allows or blocks traffic. Access may be lost, and traffic that was blocked may be allowed.", comment: "In the question before a policy is switched or deleted."))
+                sentences.append(unknownEffect)
             }
             return sentences
         }
@@ -158,5 +161,132 @@ enum PolicyQuestions {
         guard resources > 0 else { return peerText }
         let resourceText = LocalizedStringResource("\(resources) network resources", comment: "The number of network resources in a group. 'Network resource' is a NetBird term.")
         return peers == 0 ? resourceText : LocalizedStringResource("\(String(localized: peerText)) and \(String(localized: resourceText))", comment: "What is in a group, for example '3 peers and 1 network resource'.")
+    }
+
+    // MARK: Saving
+
+    /// Why a policy is not saved without a question. Everything as it is sent.
+    struct Risks {
+        /// Access that is there now can go away.
+        private(set) var loses = false
+        /// The policy blocks before or after, or nobody knows what it does. Then every change can open or cut something.
+        private(set) var changesBlock = false
+        /// No action that the app knows.
+        private(set) var isUnknown = false
+        private(set) var allowsEveryProtocol = false, opensFullSSH = false, connectsAll = false
+        /// Groups that may sign in as any user from now on.
+        private(set) var anyUserGroupIDs: Set<NetBirdGroup.ID> = []
+
+        var asks: Bool { loses || changesBlock || allowsEveryProtocol || opensFullSSH || connectsAll || !anyUserGroupIDs.isEmpty }
+
+        /// `before` is nil for a new policy. `idsOfAll` are the groups named All.
+        init(from before: PolicyDraft?, to after: PolicyDraft, idsOfAll: Set<NetBirdGroup.ID>) {
+            func isFull(_ draft: PolicyDraft) -> Bool { draft.protocolName == PolicyDraft.sshProtocol && draft.ssh == .full }
+            func goesToAll(_ draft: PolicyDraft) -> Bool { [draft.source, draft.destination].allSatisfy { !$0.groups.isDisjoint(with: idsOfAll) } }
+            guard let before else {
+                (opensFullSSH, connectsAll) = (isFull(after), goesToAll(after))
+                return
+            }
+            var same = after
+            (same.name, same.description) = (before.name, before.description)
+            guard !same.isSame(as: before) else { return }
+            let actions: Set = [before.action, after.action]
+            changesBlock = actions != ["accept"]
+            isUnknown = !actions.isSubset(of: ["accept", "drop"])
+            guard !changesBlock else { return }
+
+            opensFullSSH = isFull(after) && !isFull(before)
+            connectsAll = goesToAll(after) && !goesToAll(before)
+            allowsEveryProtocol = after.protocolName == "all" && before.protocolName != "all"
+            if !isFull(before) {
+                anyUserGroupIDs = Set(after.sshUsers.filter { $0.value == nil }.keys).subtracting(before.sshUsers.filter { $0.value == nil }.keys)
+            }
+            loses = before.isEnabled && !after.isEnabled || before.isBidirectional && !after.isBidirectional
+                || !after.postureCheckIDs.isSubset(of: before.postureCheckIDs)
+                || !after.source.keeps(before.source) || !after.destination.keeps(before.destination)
+                || before.protocolName != after.protocolName && (!allowsEveryProtocol || before.protocolName == PolicyDraft.sshProtocol)
+                || before.protocolName == after.protocolName && !PortsText.covers(after.ports, before.ports)
+                || losesUsers(from: before, to: after)
+        }
+
+        /// Of the groups that stay a source. The others are lost anyway.
+        private func losesUsers(from before: PolicyDraft, to after: PolicyDraft) -> Bool {
+            guard before.protocolName == PolicyDraft.sshProtocol, after.protocolName == before.protocolName, after.ssh != .full else { return false }
+            let old = before.sshUsers, new = after.sshUsers
+            return before.source.groups.intersection(after.source.groups).contains { id in
+                // Full access before, or any user.
+                guard let users = new[id].flatMap(\.self) else { return false }
+                guard before.ssh != .full, let was = old[id].flatMap(\.self) else { return true }
+                return !was.isSubset(of: users)
+            }
+        }
+    }
+
+    /// Before a policy is saved. `now` and `before` are what the server has, nil for a new one. `shown` is `after` to look at.
+    static func save(
+        _ now: Policy?, _ before: PolicyDraft?, _ after: PolicyDraft, shown: Policy, idsOfAll: Set<NetBirdGroup.ID>, _ facts: Facts, perform: @escaping () async -> Void
+    ) -> ChangeWarning {
+        let risks = Risks(from: before, to: after, idsOfAll: idsOfAll), staysOff = before?.isEnabled != true && !after.isEnabled
+        var sentences: [LocalizedStringResource] = []
+        if staysOff {
+            sentences.append(LocalizedStringResource("This policy is off, so nothing changes for the traffic until someone switches it on.", comment: "In the question before a policy is saved."))
+        } else if risks.isUnknown {
+            sentences.append(unknownEffect)
+        } else if risks.changesBlock {
+            sentences.append(LocalizedStringResource("This policy blocks traffic. With these changes, access can be lost, and traffic that was blocked can be allowed.", comment: "In the question before a policy is saved."))
+        } else if risks.loses {
+            sentences.append(LocalizedStringResource("With these changes, access that this policy gives now can stop working. Other policies may still allow it.", comment: "In the question before a policy is saved."))
+        }
+        if risks.connectsAll {
+            sentences.append(LocalizedStringResource("This policy goes from All to All, so every peer in the network can reach every other one.", comment: "In the question before a policy is saved. All is the NetBird group with every peer, do not translate it."))
+        }
+        if risks.allowsEveryProtocol {
+            sentences.append(LocalizedStringResource("This policy allows every protocol on every port then.", comment: "In the question before a policy is saved that was for one protocol."))
+        }
+        if risks.opensFullSSH { sentences.append(PolicyText.fullAccessText) }
+        if !risks.anyUserGroupIDs.isEmpty {
+            let names = facts.names.side(shown.rules ?? [], .source).members.filter { risks.anyUserGroupIDs.contains($0.id) }.map(\.name.withBreakPoints).joined(separator: ", ")
+            sentences.append(LocalizedStringResource("Whoever is in \(names) can sign in on the destinations as any user.", comment: "In the question before a policy for SSH is saved. The placeholder is one or more names of groups."))
+        }
+        if after.protocolName != PolicyDraft.sshProtocol, let rule = now?.rules?.first, let access = PolicyText.sshAccess(rule, facts.names), access != .full {
+            sentences.append(LocalizedStringResource("The limit to certain SSH users goes with it: \(String(localized: PolicyText.ssh(access)))", comment: "In the question before a policy for SSH becomes one for another protocol. The placeholder is one or more groups, each with the users it could sign in as."))
+        }
+        if let changes = facts.changes {
+            sentences += [LocalizedStringResource("This is what changes:", comment: "In the question before a policy is saved. The parts that change follow, each with its new value or what is added and removed.")] + changes
+        } else if let rule = shown.rules?.first {
+            sentences.append(PolicyText.summary(rule))
+        }
+        sentences += sides(shown, facts.names)
+        if !facts.isCurrent { sentences.append(outdated) }
+        let canCutOff = !staysOff && (risks.loses || risks.changesBlock)
+        if canCutOff, facts.ownDevice == .unknown { sentences.append(unknownDevice) }
+        let name = PolicyText.name(shown)
+        return ChangeWarning(
+            title: before == nil
+                ? LocalizedStringResource("Create the policy “\(name)”?", comment: "Title of a question. The placeholder is the name of a policy.")
+                : LocalizedStringResource("Save the changes to the policy “\(name)”?", comment: "Title of a question. The placeholder is the name of a policy."),
+            consequence: LocalizedStringResource(paragraphs: sentences), selfLockout: canCutOff && facts.ownDevice == .isIn ? lockout : nil,
+            actionTitle: before == nil
+                ? LocalizedStringResource("Create policy", comment: "Button that creates a policy. 'Policy' is a NetBird term.")
+                : LocalizedStringResource("Save changes", comment: "Button that sends confirmed changes to the server."),
+            perform: perform
+        )
+    }
+}
+
+private extension PolicyDraft {
+    /// Of a limited one, by group. Nil is any user. The server takes a star for that, too.
+    var sshUsers: [NetBirdGroup.ID: Set<String>?] {
+        guard protocolName == Self.sshProtocol, case .limited(let users) = ssh else { return [:] }
+        return users.mapValues { $0.isEmpty || $0.contains("*") ? nil : Set($0) }
+    }
+}
+
+private extension PolicyDraft.Side {
+    var groups: Set<NetBirdGroup.ID> { if case .groups(let ids) = self { ids } else { [] } }
+
+    /// Whether everybody of `old` is certainly still there.
+    func keeps(_ old: PolicyDraft.Side) -> Bool {
+        if case .groups(let ids) = old { ids.isSubset(of: groups) } else { self == old }
     }
 }

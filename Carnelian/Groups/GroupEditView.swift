@@ -10,7 +10,7 @@ struct GroupEditView: View {
     @State private var warning: ChangeWarning?
 
     private static let conflictTitle = LocalizedStringResource("Someone else renamed this group", comment: "Title of a notice. Two people changed the name of the same group.")
-    private static let nameTitle = LocalizedStringResource("Name", comment: "Label of the field with the name of a server, a peer, a group or a setup key.")
+    private static let nameTitle = LocalizedStringResource("Name", comment: "Label of the field with the name of a server, a peer, a group, a policy or a setup key.")
 
     var body: some View {
         FormShell(
@@ -122,7 +122,7 @@ struct GroupEditView: View {
             }
             SettingsSection(title: Area.peers.title) {
                 VStack(spacing: 12) {
-                    SearchField(LocalizedStringResource("Search name or address", comment: "In the search field above the peers in the form for a group."), text: $search)
+                    SearchField(LocalizedStringResource("Search name or address", comment: "In the search field above the peers in the form for a group or a policy."), text: $search)
                     if visible.isEmpty {
                         Text("No peer matches", comment: "In place of the list of peers, when the search or the filter finds none.")
                             .font(.headline)

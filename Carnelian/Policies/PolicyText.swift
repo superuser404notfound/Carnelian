@@ -252,14 +252,14 @@ enum PolicyText {
             .sorted { $0.group.isListed(before: $1.group) ?? false })
     }
 
-    /// Nil for a rule that lets nobody in.
+    /// NetBird sets up its SSH server for a policy only on the destinations, whatever the direction. Nil for a rule that lets
+    /// nobody in.
     static func fullAccessNote(_ rule: Policy.Rule, isPolicyOn: Bool?) -> LocalizedStringResource? {
         guard rule.action == "accept", rule.isEnabled != false, isPolicyOn != false else { return nil }
-        return rule.isBidirectional == true
-            ? LocalizedStringResource("Both sides can sign in on each other as any user.", comment: "Note below 'Full access' on the page of a policy for SSH that counts in both directions.")
-            : LocalizedStringResource("The sources can sign in on the destinations as any user.", comment: "Note below 'Full access' on the page of a policy for SSH.")
+        return fullAccessText
     }
 
+    static let fullAccessText = LocalizedStringResource("The sources can sign in on the destinations as any user.", comment: "Below 'Full access' on the page of a policy for SSH, in its form and in the question before it is saved.")
     static let fullAccess = LocalizedStringResource("Full access", comment: "SSH access of a policy without a limit to certain users.")
 
     static func users(_ users: [String]) -> LocalizedStringResource {
@@ -329,6 +329,63 @@ enum PolicyText {
 
     static let different = LocalizedStringResource("This is different now:", comment: "Somebody else changed a policy. The parts that changed follow, each with its new value or what was added and removed.")
 
+    // MARK: One field
+
+    static let nameTitle = LocalizedStringResource("Name", comment: "Label of the field with the name of a server, a peer, a group, a policy or a setup key.")
+    static let descriptionTitle = LocalizedStringResource("Description", comment: "Label of the field with the description of a policy.")
+
+    /// `field` is the server's name for it, as in a `FieldConflict`.
+    static func title(ofField field: String) -> LocalizedStringResource {
+        switch field {
+        case "name": nameTitle
+        case "description": descriptionTitle
+        case "enabled": stateTitle
+        case "action": effectTitle
+        case "protocol": protocolLabel
+        case "ports": portsTitle
+        case "bidirectional": directionTitle
+        case "sources": sideTitle(.source)
+        case "destinations": sideTitle(.destination)
+        case "source_posture_checks": checksTitle
+        case "authorized_groups": sshTitle
+        default: .finished(field.withBreakPoints)
+        }
+    }
+
+    /// All of it, for a policy with one rule. A list that is cut short could hide the difference.
+    static func value(ofField field: String, _ policy: Policy, _ names: PolicyNames, checks list: ModelList<PostureCheck>?) -> LocalizedStringResource {
+        func all(_ names: [String]) -> LocalizedStringResource { names.isEmpty ? none : .finished(names.map(\.withBreakPoints).joined(separator: ", ")) }
+        func text(_ text: String?) -> LocalizedStringResource { text.map { all($0.isEmpty ? [] : [$0]) } ?? SetupKey.unknown }
+        switch field {
+        case "name": return text(policy.name)
+        case "description": return text(policy.description)
+        case "enabled": return policy.isOn?.title ?? SetupKey.unknown
+        case "source_posture_checks": return checks(policy, list).map(all) ?? SetupKey.unknown
+        default: break
+        }
+        guard let rule = policy.rules?.first else { return SetupKey.unknown }
+        switch field {
+        case "action": return effect(rule.action)
+        case "protocol": return protocolTitle(rule.protocolName)
+        case "ports": return ports(portTexts(rule)?.sorted { $0.isListed(before: $1) ?? false })
+        case "bidirectional": return direction(rule.isBidirectional)
+        case "sources": return all(names.side([rule], .source).members.map(\.name))
+        case "destinations": return all(names.side([rule], .destination).members.map(\.name))
+        case "authorized_groups": return sshAccess(rule, names).map(ssh) ?? SetupKey.unknown
+        default: return SetupKey.unknown
+        }
+    }
+
+    /// The protocol with what belongs to it.
+    static func trafficWithUsers(_ policy: Policy, _ names: PolicyNames) -> LocalizedStringResource {
+        guard let rule = policy.rules?.first else { return SetupKey.unknown }
+        return switch sshAccess(rule, names) {
+        case nil: traffic(rule)
+        case .full?: LocalizedStringResource("\(String(localized: protocolTitle(rule.protocolName))), full access", comment: "What a policy is for. The placeholder is the protocol NetBird SSH. Everybody may sign in as any user.")
+        case let access?: pair(protocolTitle(rule.protocolName), ssh(access))
+        }
+    }
+
     // MARK: Posture checks
 
     /// By name, the ID stands in for one that is not in the list. Nil if the server did not send them.
@@ -360,4 +417,30 @@ enum PolicyText {
 
 extension PolicyNames {
     func group(_ id: NetBirdGroup.ID) -> String? { groups[id]?.displayName }
+}
+
+extension PolicyDraft {
+    /// As the server would show it, for the texts that are made from a policy.
+    func shown(id: String, groupName: (NetBirdGroup.ID) -> String) -> Policy {
+        func texts(_ texts: some Sequence<String>) -> JSONValue { .array(texts.map(JSONValue.string)) }
+        var rule: [String: JSONValue] = [
+            "enabled": .bool(isEnabled), "action": .string(action), "protocol": .string(protocolName), "bidirectional": .bool(isBidirectional),
+            "ports": texts(PolicyDraft.portTexts(ports)),
+        ]
+        for (end, side) in [(PolicyNames.End.source, source), (.destination, destination)] {
+            switch side {
+            case .groups(let ids): rule[end.groups] = .array(ids.sorted().map { .object(["id": .string($0), "name": .string(groupName($0))]) })
+            case .resource(let id, let type): rule[end.resource] = .object(["id": .string(id), "type": .string(type)])
+            }
+        }
+        if case .limited(let users) = ssh { rule["authorized_groups"] = .object(users.mapValues(texts)) }
+        let policy: [String: JSONValue] = [
+            "id": .string(id.isEmpty ? "new" : id), "name": .string(name), "description": .string(description), "enabled": .bool(isEnabled),
+            "source_posture_checks": texts(postureCheckIDs.sorted()), "rules": .array([.object(rule)]),
+        ]
+        guard let shown = Policy(raw: .object(policy)) else { preconditionFailure("It has an ID") }
+        return shown
+    }
+
+    private static func portTexts(_ ports: [PortRange]) -> [String] { ports.map { PortsText.text([$0]) } }
 }
