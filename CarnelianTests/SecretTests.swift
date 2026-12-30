@@ -18,6 +18,7 @@ private let link = Secret("https://nb.example.com/invite?token=nbi_made-up")
 @Observable private final class Sharing {
     let secret: ShownSecret
     var isRequested = false
+    var warning: ChangeWarning?
 
     init(_ secret: ShownSecret) { self.secret = secret }
 
@@ -49,8 +50,9 @@ private struct SharingHost: View {
     var body: some View {
         ZStack {
             Color.white
-            if state.secret.text != nil { ShareSheet(secret: state.secret, isRequested: $state.isRequested) }
+            if state.secret.text != nil { ShareSheet(secret: state.secret, isRequested: $state.isRequested, isAsking: state.warning != nil) }
         }
+        .confirmChange(item: $state.warning)
     }
 }
 
@@ -258,11 +260,11 @@ struct SecretTests {
     }
 
     private struct PageHost: View {
-        let secret: ShownSecret
+        let state: Sharing
         @State private var isOpen = true
 
         var body: some View {
-            Color.white.sheet(isPresented: $isOpen) { SharingHost(state: Sharing(secret)).interactiveDismissDisabled() }
+            Color.white.sheet(isPresented: $isOpen) { SharingHost(state: state).interactiveDismissDisabled() }
         }
     }
 
@@ -277,7 +279,7 @@ struct SecretTests {
     /// With something on top, UIKit does not ask the page whether it may close, but what is below it. On an iPad a tap beside
     /// the share sheet can get through to that.
     @Test func aTapBesideTheShareSheetDoesNotCloseThePage() async throws {
-        let secret = shown(), window = try show(PageHost(secret: secret))
+        let secret = shown(), window = try show(PageHost(state: Sharing(secret)))
         defer { window.isHidden = true }
         let root = try #require(window.rootViewController)
         await wait(atMost: .seconds(20)) { root.presentedViewController.map { $0.viewIfLoaded?.window != nil && !$0.isBeingPresented } ?? false }
@@ -288,6 +290,22 @@ struct SecretTests {
         #expect(try !closesByTap(page))
         // Other sheets close by a tap again afterwards.
         coordinator.close()
+        #expect(!root.isModalInPresentation)
+    }
+
+    /// The question before sharing or closing lies on top of the page, too.
+    @Test func aTapBesideAQuestionDoesNotCloseThePage() async throws {
+        let state = Sharing(shown()), window = try show(PageHost(state: state))
+        defer { window.isHidden = true }
+        let root = try #require(window.rootViewController)
+        await wait(atMost: .seconds(20)) { root.presentedViewController.map { $0.viewIfLoaded?.window != nil && !$0.isBeingPresented } ?? false }
+        let page = try #require(root.presentedViewController)
+        state.warning = state.secret.closeWarning {}
+        await wait(atMost: .seconds(20)) { page.presentedViewController.map { $0.viewIfLoaded?.window != nil && !$0.isBeingPresented } ?? false }
+        #expect(page.presentedViewController != nil)
+        #expect(try !closesByTap(page))
+        state.lock()
+        await wait { !root.isModalInPresentation }
         #expect(!root.isModalInPresentation)
     }
 

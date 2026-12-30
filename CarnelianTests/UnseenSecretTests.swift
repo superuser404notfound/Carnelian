@@ -74,6 +74,13 @@ struct UnseenSecretTests {
         #expect(secret.comesBack())
         await wait { secret.text == nil }
         #expect(losses == 1)
+        #expect(text(secret.goneText) == "This page was closed for too long, so this is gone.")
+        // The lock comes first here, and the page is only late.
+        let locked = ShownSecret(Secret("made-up"), kind: .password(email: "kim@new.example"), patience: .milliseconds(50))
+        locked.appDidLock()
+        locked.forgetUnlessBack()
+        try await Task.sleep(for: .milliseconds(200))
+        #expect(text(locked.goneText) == "Carnelian was locked, so this is gone.")
     }
 
     // MARK: Links and passwords

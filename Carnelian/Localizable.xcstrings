@@ -19,6 +19,9 @@
     "The user it belongs to can delete it in the NetBird dashboard, if their role allows it." : {
       "comment" : "Where to delete an access token that is left on the server. 'It' is the token."
     },
+    "This page was closed for too long, so this is gone." : {
+      "comment" : "In place of an invite link, a password or an access token, if iOS closed the page by itself and it came back late."
+    },
     "Your role in this network does not let you delete access tokens. Somebody who manages its users can give you another role." : {
       "comment" : "Where to delete an access token, if the user may not do it."
     },

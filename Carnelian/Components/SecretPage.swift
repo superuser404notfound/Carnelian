@@ -14,7 +14,7 @@ import SwiftUI
     }
 
     let kind: Kind
-    /// Nil after a lock.
+    /// Nil after a lock, or once the page was away for too long.
     var text: String? { secret?.text }
     /// The user copied it, or something in the share sheet took it. Nobody knows whether it arrived anywhere.
     var wasTaken: Bool { wasShared || isCopied }
@@ -30,6 +30,7 @@ import SwiftUI
     /// The page has gone, and no new one has come yet.
     @ObservationIgnored private var isAway = false
     @ObservationIgnored private var departures = 0
+    @ObservationIgnored private var wasAwayTooLong = false
     /// How long it may wait for its page to come back.
     @ObservationIgnored private let patience: Duration
 
@@ -52,6 +53,13 @@ import SwiftUI
     /// Nobody has it, and nobody has closed the page. iOS can take a sheet away by itself.
     var isPending: Bool { text != nil && !wasTaken && !isClosed }
 
+    /// In place of the secret. A page can come back after its time is up, if another sheet was in its way.
+    var goneText: LocalizedStringResource {
+        wasAwayTooLong
+            ? LocalizedStringResource("This page was closed for too long, so this is gone.", comment: "In place of an invite link, a password or an access token, if iOS closed the page by itself and it came back late.")
+            : LocalizedStringResource("Carnelian was locked, so this is gone.", comment: "In place of an invite link, a password or an access token.")
+    }
+
     func pageAppeared() { isAway = false }
     /// The user is done with it.
     func close() { isClosed = true }
@@ -73,6 +81,7 @@ import SwiftUI
             try? await Task.sleep(for: patience)
             guard let self, isAway, departures == self.departures, isPending else { return }
             onLoss(copyEnds != nil)
+            wasAwayTooLong = true
             secret = nil
         }
     }
@@ -234,7 +243,7 @@ struct SecretPage: View {
                 if let text = secret.text {
                     shown(text)
                 } else {
-                    Text("Carnelian was locked, so this is gone.", comment: "In place of an invite link, a password or an access token.")
+                    Text(plain: secret.goneText)
                 }
             }
             .background(Theme.background)
@@ -280,7 +289,7 @@ struct SecretPage: View {
         PlainButton(LocalizedStringResource("Share…", comment: "Button that asks before it opens the share sheet for an invite link, a password or an access token.")) {
             warning = secret.shareWarning { next = .share }
         }
-        .background { ShareSheet(secret: secret, isRequested: $wantsToShare) }
+        .background { ShareSheet(secret: secret, isRequested: $wantsToShare, isAsking: warning != nil) }
         if isCopied { StatusLabel(Self.copied, symbol: "checkmark", tone: .positive) }
         Text("A copy stays on this device and leaves the clipboard after a minute.", comment: "Below the button 'Copy' on the page with an invite link, a password or an access token.")
             .foregroundStyle(Theme.secondaryInk)
@@ -305,6 +314,8 @@ struct ShareSheet: UIViewControllerRepresentable {
     /// Only the wish. It is false again as soon as the sheet comes in, so nothing depends on hearing when it has gone: iOS
     /// says nothing when somebody cancels in Reminders, and may say "not completed" while the sheet is still open.
     @Binding var isRequested: Bool
+    /// The question before sharing or closing lies on top of the page.
+    var isAsking = false
 
     final class Coordinator {
         private weak var sheet: UIViewController?
@@ -317,9 +328,9 @@ struct ShareSheet: UIViewControllerRepresentable {
 
         /// With something on top of a sheet, UIKit does not ask the sheet whether a tap beside it may close it, but the
         /// controller below (`-[UIPresentationController _isModal]` in iOS 27.2). On an iPad such a tap sometimes gets past the
-        /// share sheet, and it took the page with the secret away. Nobody says when the share sheet has gone, so this stays
-        /// as long as the page.
-        private func keepPage(of controller: UIViewController) {
+        /// share sheet, and it took the page with the secret away. A question on top of the page is the same. Nobody says when
+        /// the share sheet has gone, so this stays as long as the page.
+        func keepPage(of controller: UIViewController) {
             guard below == nil, let below = controller.presentingViewController else { return }
             wasModal = below.isModalInPresentation
             below.isModalInPresentation = true
@@ -361,6 +372,7 @@ struct ShareSheet: UIViewControllerRepresentable {
     }
 
     func updateUIViewController(_ controller: UIViewController, context: Context) {
+        if isAsking { context.coordinator.keepPage(of: controller) }
         guard isRequested, controller.presentedViewController == nil else { return }
         // The wish must not change during the update.
         Task { [secret, $isRequested, coordinator = context.coordinator] in
