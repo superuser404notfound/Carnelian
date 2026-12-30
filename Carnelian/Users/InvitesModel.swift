@@ -110,12 +110,12 @@ import Observation
             do throws(APIError) {
                 switch try await invites.repository.limited(by: deadline).renewInvite(id: invite.id, days: InviteLink.defaultDays) {
                 case .created(let (expiresAt, token)):
+                    let email = invite.email ?? invite.displayName
                     let shown = ShownSecret(
-                        Secret(InviteLink.url(token: token, dashboard: address).absoluteString),
-                        kind: .inviteLink(email: invite.email ?? invite.displayName, expiresAt: expiresAt)
+                        Secret(InviteLink.url(token: token, dashboard: address).absoluteString), kind: .inviteLink(email: email, expiresAt: expiresAt)
                     )
                     // Empties it right away if the app is locked by now.
-                    reads.watch(shown)
+                    reads.watch(shown, as: UnseenSecret(id: invite.id, name: email, kind: shown.kind))
                     secret = shown
                     return true
                 case .outcomeUnknown: failure = Failure(action: .renew, error: .outcomeUnknown)

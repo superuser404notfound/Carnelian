@@ -257,6 +257,40 @@ struct SecretTests {
         #expect(coming.viewIfLoaded?.window == nil)
     }
 
+    private struct PageHost: View {
+        let secret: ShownSecret
+        @State private var isOpen = true
+
+        var body: some View {
+            Color.white.sheet(isPresented: $isOpen) { SharingHost(state: Sharing(secret)).interactiveDismissDisabled() }
+        }
+    }
+
+    /// What a tap beside a sheet asks before it closes it. Private, so only the tests look there.
+    private func closesByTap(_ page: UIViewController) throws -> Bool {
+        let controller = try #require(page.presentationController), question = NSSelectorFromString("_shouldDismiss")
+        let answer = try #require(controller.method(for: question))
+        try #require(controller.responds(to: question))
+        return unsafeBitCast(answer, to: (@convention(c) (AnyObject, Selector) -> Bool).self)(controller, question)
+    }
+
+    /// With something on top, UIKit does not ask the page whether it may close, but what is below it. On an iPad a tap beside
+    /// the share sheet can get through to that.
+    @Test func aTapBesideTheShareSheetDoesNotCloseThePage() async throws {
+        let secret = shown(), window = try show(PageHost(secret: secret))
+        defer { window.isHidden = true }
+        let root = try #require(window.rootViewController)
+        await wait(atMost: .seconds(20)) { root.presentedViewController.map { $0.viewIfLoaded?.window != nil && !$0.isBeingPresented } ?? false }
+        let page = try #require(root.presentedViewController), sheet = UIViewController(), coordinator = ShareSheet.Coordinator()
+        #expect(try !closesByTap(page))
+        coordinator.present(sheet, from: page)
+        await wait(atMost: .seconds(20)) { sheet.viewIfLoaded?.window != nil && !sheet.isBeingPresented }
+        #expect(try !closesByTap(page))
+        // Other sheets close by a tap again afterwards.
+        coordinator.close()
+        #expect(!root.isModalInPresentation)
+    }
+
     /// Mail or Messages lie on top of the share sheet, with the secret filled in. Some take its place instead.
     @Test(arguments: [true, false]) func everythingAboveTheShareSheetGoesWithIt(_ isOnTop: Bool) async throws {
         let window = try show(Color.white)

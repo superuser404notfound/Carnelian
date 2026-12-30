@@ -7,13 +7,13 @@ private let own = StoredLogin(secret: "nbp_own", tokenID: "t-own", expiresAt: Da
 private let pasted = StoredLogin(secret: "nbp_own", tokenID: nil, expiresAt: nil)
 private let everything = #""create":true,"read":true,"delete":true"#
 
-nonisolated private func tokenText(_ id: String, name: String, days: Double = 30, used: String? = nil) -> String {
+nonisolated func tokenText(_ id: String, name: String, days: Double = 30, used: String? = nil) -> String {
     let expiry = Date(timeIntervalSinceNow: days * 86400).formatted(.iso8601)
     return #"{"id":"\#(id)","name":"\#(name)","expiration_date":"\#(expiry)"\#(used.map { #","last_used":"\#($0)""# } ?? "")}"#
 }
 
 /// Ada uses the app. Runner is a service user, Kim a person.
-private final class TokenScene {
+final class TokenScene {
     let peers: PeerScene
     let users: UserStore
     var server: FakeServer { peers.server }

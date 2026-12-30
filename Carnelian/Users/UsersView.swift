@@ -57,13 +57,14 @@ struct UsersView: View {
                 }
             }
         }
-        .sheet(item: $sheets.sheet) { sheet in
+        .sheet(item: $sheets.sheet, onDismiss: sheets.sheetGone) { sheet in
             switch sheet {
             case .new(let model): NewUserView(model: model, session: session, openInvites: { sheets.openInvites(session) }) { finish($0) }
             case .invites(let model): InvitesView(model: model, session: session) { sheets.sheet = nil }
             }
         }
         .showsReport(sheets.noticeCount, at: $position) { sheets.report.map { [$0, UserSheets.mayBeInTheList] } ?? [] }
+        .showsReport(session.reads.unseenCount, at: $position) { sheets.unseen(session).last.map { [UnseenSecret.title] + $0.sentences(in: session) } ?? [] }
         .task { if !sheets.hasAskedForAccount { await sheets.loadAccount(session) } }
     }
 
@@ -91,6 +92,7 @@ struct UsersView: View {
                 statuses: UserFilter.Status.allCases, chosen: $filter.status, isCovered: isCovered, title: \.title, count: model.count
             ) { RoleMenu(roles: model.roles, role: $filter.role) }
             if let report = sheets.report { ReportNotice(title: report, sentences: [UserSheets.mayBeInTheList]) }
+            UnseenNotices(unseen: sheets.unseen(session), session: session)
             if let problem = users.problem { NotLoaded(Self.notLoaded, problem: problem) }
             if let note = model.list.skippedNote {
                 Notice { Text(plain: note) }

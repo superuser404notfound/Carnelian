@@ -2,7 +2,7 @@ import LinkPresentation
 import NetBirdKit
 import SwiftUI
 
-/// A secret while it is on screen, and nowhere else. Give it to `SessionReads.watch(_:)` before anything else, so a lock
+/// A secret while it is on screen, and nowhere else. Give it to `SessionReads.watch(_:as:)` before anything else, so a lock
 /// takes it away however long somebody holds this.
 @Observable final class ShownSecret: Identifiable, LockObserving {
     /// What it is and for whom. Nothing secret in here, it stays after a lock.
@@ -26,14 +26,58 @@ import SwiftUI
     private var secret: Secret?
 
     @ObservationIgnored private let now: () -> Date
+    @ObservationIgnored private var isClosed = false
+    /// The page has gone, and no new one has come yet.
+    @ObservationIgnored private var isAway = false
+    @ObservationIgnored private var departures = 0
+    /// How long it may wait for its page to come back.
+    @ObservationIgnored private let patience: Duration
 
-    init(_ secret: Secret, kind: Kind, now: @escaping () -> Date = { .now }) {
+    /// The secret went, and nobody has it. Not called after a lock.
+    @ObservationIgnored var onLoss: (_ wasCopied: Bool) -> Void = { _ in }
+
+    init(_ secret: Secret, kind: Kind, patience: Duration = .seconds(10), now: @escaping () -> Date = { .now }) {
         self.secret = secret
         self.kind = kind
+        self.patience = patience
         self.now = now
     }
 
+    isolated deinit { if isPending { onLoss(copyEnds != nil) } }
+
     func appDidLock() { secret = nil }
+
+    // MARK: The page
+
+    /// Nobody has it, and nobody has closed the page. iOS can take a sheet away by itself.
+    var isPending: Bool { text != nil && !wasTaken && !isClosed }
+
+    func pageAppeared() { isAway = false }
+    /// The user is done with it.
+    func close() { isClosed = true }
+
+    /// For whoever still holds this when the page has gone. True if it has to open again, which is not tried forever.
+    func comesBack() -> Bool {
+        guard isPending else { return false }
+        forgetUnlessBack()
+        return departures <= 5
+    }
+
+    /// The page has gone. Without a new one the secret goes too.
+    func forgetUnlessBack() {
+        // The list below can go with the page, and then both say so.
+        guard !isAway else { return }
+        isAway = true
+        departures += 1
+        Task { [weak self, departures, patience] in
+            try? await Task.sleep(for: patience)
+            guard let self, isAway, departures == self.departures, isPending else { return }
+            onLoss(copyEnds != nil)
+            secret = nil
+        }
+    }
+
+    // MARK: Taking it
 
     func copy(to pasteboard: any PasteboardAccess = UIPasteboard.general) {
         guard let text else { return }
@@ -206,11 +250,12 @@ struct SecretPage: View {
             if !Task.isCancelled { isCopied = false }
         }
         .interactiveDismissDisabled()
+        .onAppear { secret.pageAppeared() }
         .confirmChange(item: $warning) {
             guard let next else { return }
             self.next = nil
             switch next {
-            case .close: done()
+            case .close: finish()
             case .share: wantsToShare = true
             }
         }
@@ -242,7 +287,12 @@ struct SecretPage: View {
     }
 
     private func close() {
-        if let question = secret.closeWarning(wayBack: wayBack, close: { next = .close }) { warning = question } else { done() }
+        if let question = secret.closeWarning(wayBack: wayBack, close: { next = .close }) { warning = question } else { finish() }
+    }
+
+    private func finish() {
+        secret.close()
+        done()
     }
 }
 
@@ -261,9 +311,28 @@ struct ShareSheet: UIViewControllerRepresentable {
         /// its place, so this stays, and `close()` looks for itself.
         private weak var presenter: UIViewController?
         private(set) var isClosed = false
+        private weak var below: UIViewController?
+        private var wasModal = false
+
+        /// With something on top of a sheet, UIKit does not ask the sheet whether a tap beside it may close it, but the
+        /// controller below (`-[UIPresentationController _isModal]` in iOS 27.2). On an iPad such a tap sometimes gets past the
+        /// share sheet, and it took the page with the secret away. Nobody says when the share sheet has gone, so this stays
+        /// as long as the page.
+        private func keepPage(of controller: UIViewController) {
+            guard below == nil, let below = controller.presentingViewController else { return }
+            wasModal = below.isModalInPresentation
+            below.isModalInPresentation = true
+            self.below = below
+        }
+
+        private func releasePage() {
+            below?.isModalInPresentation = wasModal
+            below = nil
+        }
 
         func present(_ sheet: UIViewController, from controller: UIViewController) {
             self.sheet = sheet
+            keepPage(of: controller)
             // iOS brings the share sheet in a little later, nobody presents it until then.
             controller.present(sheet, animated: true) { [weak sheet] in
                 self.presenter = sheet?.presentingViewController ?? self.presenter
@@ -276,6 +345,7 @@ struct ShareSheet: UIViewControllerRepresentable {
         /// the secret in it, and stay.
         func close() {
             isClosed = true
+            releasePage()
             guard let presenter = sheet?.presentingViewController ?? presenter, presenter.presentedViewController != nil else { return }
             presenter.dismiss(animated: false)
         }

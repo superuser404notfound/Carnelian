@@ -248,12 +248,12 @@ final class InviteStore {
                 guard case .created(let (invite, token)) = try await repository.createInvite(name: name, email: email, role: role, autoGroupIDs: autoGroupIDs.sorted(), days: days)
                 else { return await lookAfterLoss() }
                 invites.add(invite)
-                show(Secret(InviteLink.url(token: token, dashboard: dashboard).absoluteString), .inviteLink(email: email, expiresAt: invite.expiresAt), nil)
+                show(Secret(InviteLink.url(token: token, dashboard: dashboard).absoluteString), .inviteLink(email: email, expiresAt: invite.expiresAt), of: invite.id)
             } else {
                 guard case .created(let (user, password)) = try await repository.createUser(name: name, email: email, role: role, autoGroupIDs: autoGroupIDs.sorted())
                 else { return await lookAfterLoss() }
                 users.add(user)
-                if let password { show(password, .password(email: email), user.id) } else {
+                if let password { show(password, .password(email: email), of: user.id, isUser: true) } else {
                     // Another login service shows none, and there is nothing wrong with that.
                     ending = hasBuiltInLogin == true ? .userWithoutPassword(user) : .created(user)
                 }
@@ -265,11 +265,11 @@ final class InviteStore {
         }
     }
 
-    private func show(_ secret: Secret, _ kind: ShownSecret.Kind, _ id: User.ID?) {
+    private func show(_ secret: Secret, _ kind: ShownSecret.Kind, of id: String, isUser: Bool = false) {
         let shown = ShownSecret(secret, kind: kind)
         // Empties it right away if the app is locked by now.
-        reads.watch(shown)
-        ending = .secret(shown, id)
+        reads.watch(shown, as: UnseenSecret(id: id, name: sent?.email ?? trimmedEmail, kind: kind))
+        ending = .secret(shown, isUser ? id : nil)
     }
 
     /// A chosen group is gone, or is called All by now.
@@ -407,10 +407,21 @@ final class InviteStore {
             case .invites(let model): ObjectIdentifier(model)
             }
         }
+
+        var secret: ShownSecret? {
+            switch self {
+            case .new(let model): if case .secret(let secret, _)? = model.ending { secret } else { nil }
+            case .invites(let model): model.secret
+            }
+        }
     }
 
     var sheet: Sheet? {
         didSet {
+            if sheet == nil, let old = oldValue, let secret = old.secret, secret.isPending {
+                returning = old
+                secret.forgetUnlessBack()
+            }
             // Closed before anybody knew. The next whole list of what was sent ends the notice.
             guard case .new(let form)? = oldValue, form.ending == nil, form.saved == .unknown else { return }
             notice = (form.concernsInvite, version(ofInvites: form.concernsInvite))
@@ -421,6 +432,27 @@ final class InviteStore {
         guard let notice, notice.version == version(ofInvites: notice.isInvite) else { return nil }
         return notice.isInvite ? NewUserModel.maybeInvited : NewUserModel.maybeCreated
     }
+    /// It went with a secret that nobody has yet.
+    @ObservationIgnored private var returning: Sheet?
+
+    /// Once the sheet is off the screen, whoever took it away.
+    func sheetGone() {
+        let gone = returning
+        returning = nil
+        if sheet == nil, let gone, gone.secret?.comesBack() == true { sheet = gone }
+    }
+
+    /// Links and passwords, as long as they are of use to somebody.
+    func unseen(_ session: ServerSession) -> [UnseenSecret] {
+        session.reads.unseen.filter { entry in
+            switch entry.kind {
+            case .inviteLink: invites.list?.items.contains { $0.id == entry.id } ?? true
+            case .password: users.list?.items.contains { $0.id == entry.id } ?? true
+            case .accessToken: false
+            }
+        }
+    }
+
     private var notice: (isInvite: Bool, version: Int)?
     private func version(ofInvites isInvite: Bool) -> Int { isInvite ? invites.completeVersion : users.completeVersion }
     private(set) var noticeCount = 0

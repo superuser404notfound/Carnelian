@@ -8,6 +8,9 @@ import Observation
     @ObservationIgnored private(set) var isOver = false
     /// The server did not take the login the last time. The session stays open, it could be a mistake of the server.
     private(set) var isRefused = false
+    /// Secrets of this session that went without anybody having them.
+    private(set) var unseen: [UnseenSecret] = []
+    private(set) var unseenCount = 0
     @ObservationIgnored private var tasks: [UUID: () -> Void] = [:]
     @ObservationIgnored private let watchers = NSHashTable<AnyObject>.weakObjects()
 
@@ -45,6 +48,21 @@ import Observation
         guard !isOver else { return observer.appDidLock() }
         watchers.add(observer)
     }
+
+    /// Comes before anything else that is done with the secret. If it goes and nobody has it, `entry` is what remains.
+    func watch(_ secret: ShownSecret, as entry: UnseenSecret) {
+        forgetUnseen(entry.id)
+        secret.onLoss = { [weak self] wasCopied in
+            guard let self, !isOver else { return }
+            var entry = entry
+            entry.wasCopied = wasCopied
+            unseen.append(entry)
+            unseenCount += 1
+        }
+        watch(secret)
+    }
+
+    func forgetUnseen(_ id: UnseenSecret.ID) { if unseen.contains(where: { $0.id == id }) { unseen.removeAll { $0.id == id } } }
 
     func end() {
         isOver = true

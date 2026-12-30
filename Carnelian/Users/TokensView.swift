@@ -38,11 +38,13 @@ struct TokensView: View {
         .confirmChange(item: $warning)
         .sheet(isPresented: $model.isFormOpen, onDismiss: formClosed) { NewTokenView(model: model, session: session) }
         .showsReport(model.noticeCount, at: $position) { report }
+        .showsReport(model.unseenCount, at: $position) { model.unseen.last.map { [UnseenSecret.title] + $0.sentences(in: session) } ?? [] }
         .task { await model.refresh() }
     }
 
     /// Somebody may have used the new token while its page was open.
     private func formClosed() {
+        if model.comesBack() { return }
         model.forgetSecret()
         Task { await model.refresh() }
     }
@@ -88,6 +90,7 @@ struct TokensView: View {
             }
             if let problem = model.loadProblem { NotLoaded(Self.notLoaded, problem: problem) }
         }
+        UnseenNotices(unseen: model.unseen, session: session)
         if !model.lostTokens.isEmpty { ReportNotice(title: Self.lostTitle, sentences: lostSentences) }
         if model.finding == .unknown { ReportNotice(title: NewTokenView.unknownTitle, sentences: [Self.unknownText]) }
         if let note = model.list?.skippedNote { Notice { Text(plain: note) } }

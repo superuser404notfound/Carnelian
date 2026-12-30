@@ -38,7 +38,9 @@ import Observation
     private(set) var isShutOut = false
     /// The new token. Shown in place of the form.
     private(set) var secret: ShownSecret?
-    var isFormOpen = false
+    var isFormOpen = false {
+        didSet { if !isFormOpen, let secret, secret.isPending { secret.forgetUnlessBack() } }
+    }
     var name = ""
     var days: Int? = TokensModel.defaultDays
     /// Counts what is new to say in the list, and in the form.
@@ -172,7 +174,7 @@ import Observation
                 case .created(let (token, text)):
                     let shown = ShownSecret(text, kind: .accessToken(user: owner, expiresAt: token.expiresAt))
                     // Empties it right away if the app is locked by now.
-                    reads.watch(shown)
+                    reads.watch(shown, as: UnseenSecret(id: token.id, name: token.displayName, kind: shown.kind, tokenOwner: userID))
                     secret = shown
                     arrivedIDs.insert(token.id)
                     records.add(token)
@@ -202,6 +204,10 @@ import Observation
 
     /// After every list that arrives.
     private func settle() {
+        if let list, list.skipped == 0 {
+            let ids = Set(list.items.map(\.id))
+            for entry in unseen where !ids.contains(entry.id) { reads.forgetUnseen(entry.id) }
+        }
         guard let list, let last = lost.last else { return }
         var open: [Lost] = []
         for (index, attempt) in lost.enumerated() {
@@ -219,6 +225,17 @@ import Observation
         lost = open
         if open.last?.id != last.id { finding = nil } else if finding == .unknown, list.skipped <= last.skippedBefore { finding = .notThere }
     }
+
+    /// The sheet with the new token, or the list below it, is off the screen. True if it has to come back.
+    func comesBack() -> Bool {
+        guard secret?.comesBack() == true else { return false }
+        isFormOpen = true
+        return true
+    }
+
+    /// Tokens whose page went before anybody had them.
+    var unseen: [UnseenSecret] { reads.unseen.filter { $0.tokenOwner == userID } }
+    var unseenCount: Int { reads.unseenCount }
 
     /// Once its page is off the screen.
     func forgetSecret() { secret = nil }
@@ -243,6 +260,7 @@ import Observation
             do throws(APIError) {
                 try await repository.limited(by: deadline).deleteToken(token.id, of: userID)
                 records.forget(token.id)
+                reads.forgetUnseen(token.id)
                 lostIDs.remove(token.id)
                 mayHaveDeletedOwn = isMe && ownTokenID == nil
                 return true

@@ -320,6 +320,9 @@
     "A login expires soon" : {
       "comment" : "Title of a notification. It must not name the server."
     },
+    "A page closed by itself" : {
+      "comment" : "Title of a notice. The page showed something only once, and the user had not taken it yet."
+    },
     "A peer needs a name." : {
       "comment" : "Below the empty name field of a peer."
     },
@@ -1128,6 +1131,15 @@
     },
     "It probably is this one. In this list, it was used last." : {
       "comment" : "Warning in the question before an access token is deleted, after 'If it is this one, you have to sign in again afterwards.'"
+    },
+    "It showed the access token “%@”." : {
+      "comment" : "Below 'A page closed by itself'. The placeholder is the name of the token."
+    },
+    "It showed the invite link for %@." : {
+      "comment" : "Below 'A page closed by itself'. The placeholder is an email address."
+    },
+    "It showed the password of %@." : {
+      "comment" : "Below 'A page closed by itself'. The placeholder is an email address."
     },
     "It stays in: %@. It leaves groups only after it has joined all the new ones." : {
       "comment" : "Notice after changing the groups of a peer. The placeholder is one or more names of groups."

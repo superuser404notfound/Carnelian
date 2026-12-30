@@ -70,7 +70,7 @@ struct UserView: View {
         .sheet(item: $model.editing) { form in
             UserEditView(model: form) { model.finishEditing() }
         }
-        .sheet(item: $openedTokens) { tokens in
+        .sheet(item: $openedTokens, onDismiss: tokensClosed) { tokens in
             TokensView(model: tokens, session: session) { openedTokens = nil }
         }
         .sheet(item: $password, onDismiss: openTokensNext) { form in
@@ -94,6 +94,8 @@ struct UserView: View {
                 UserStatusLabel(user: user)
             }
             if let report = model.report { ReportNotice(title: report.title, sentences: report.sentences) }
+            // Also without the list of tokens, which may have gone together with this page.
+            UnseenNotices(unseen: session.reads.unseen.filter { $0.tokenOwner == user.id }, session: session)
             if isAlone, let problem = users.problem { NotLoaded(UsersView.notLoaded, problem: problem) }
             // Nothing else can be done with them, so it stands where one looks first.
             if user.state == .pending { actions([.approve, .reject]) }
@@ -209,6 +211,8 @@ struct UserView: View {
         let list = tokens ?? TokensModel(userID: model.id, users: users, session: session)
         (tokens, openedTokens) = (list, list)
     }
+
+    private func tokensClosed() { if let tokens, tokens.comesBack() { openedTokens = tokens } }
 
     private func openTokensNext() {
         guard opensTokensNext else { return }
