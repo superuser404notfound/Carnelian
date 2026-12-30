@@ -2,7 +2,7 @@
 
 A native iPhone and iPad app to manage a self-hosted [NetBird](https://github.com/netbirdio/netbird) network.
 
-**Status:** in development, nothing to install yet. Connecting to a server and managing peers works in the simulator against NetBird 0.86.0. Users, groups, setup keys and policies are next. After that I'll open a TestFlight beta.
+**Status:** in development, nothing to install yet. Connecting to a server and managing peers, users and groups works in the simulator against NetBird 0.86.0. Setup keys and policies are next. After that I'll open a TestFlight beta.
 
 ## Why
 
@@ -13,7 +13,16 @@ I'm on my phone more often than on my laptop, and I didn't enjoy using the NetBi
 - Sign in with your browser or paste an access token. After a browser login the app creates its own token (90 days unless you change it) and drops the browser login. Tokens of service users don't work, use one of a normal user.
 - Several servers, each with its own name and a read-only switch.
 - Peers: search, filter, details, edit, delete. Before a risky change the app names the groups and policies it touches.
-- If somebody else changed the same peer in the meantime, you see both values and pick one.
+- Groups: create, rename, change members, delete. The page of a group shows which policies, setup keys and users use it.
+- Users and service users: search, filter, change role and auto-assigned groups, delete. Users can also be blocked, and approved if they are waiting for it.
+- New users: with an invite link or with a password the server makes up. Both need NetBird's built-in login. You can renew or delete an open invite.
+- Access tokens: create and delete your own and those of service users. NetBird lets nobody touch the tokens of another person.
+- Your own password, if you use NetBird's built-in login.
+- If somebody else changed the same setting of a peer, user or group in the meantime, you see both values and pick one.
+
+The app shows a new token, an invite link or a password only once. It is gone when you close the page or when the app locks. If you copied it, it stays in the clipboard for up to a minute.
+
+You only see what your role in NetBird allows.
 
 ## The plan
 
@@ -52,7 +61,11 @@ iOS allows this only for private IP addresses, `localhost`, `.local` names and n
 
 ### Removing a server
 
-"Remove from this device" deletes the login and hides the server here. Your other devices keep it. "Remove from all devices" takes it off the synced list as well, and your other devices delete their login for it the next time they sync. Access tokens stay valid on the server either way, delete them there if you no longer need them.
+"Remove from this device" deletes the login and hides the server here. Your other devices keep it. "Remove from all devices" takes it off the synced list as well, and your other devices delete their login for it the next time they sync.
+
+Both also try to delete the access token the app made for itself on this device. If that doesn't work, the app asks before it removes the server and leaves the token behind.
+
+Tokens you pasted and the tokens of your other devices stay valid. Delete them on the server if you no longer need them.
 
 ## Build it
 
