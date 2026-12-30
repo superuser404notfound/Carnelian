@@ -27,10 +27,15 @@ struct SystemBackgroundTime: BackgroundTime {
         case peer, peerDeletion, user, userDeletion, group, groupDeletion, inviteDeletion
         /// A new user without anything secret.
         case newUser
-        /// A new token, invite link or user with a password. Only the page that is gone could show the secret.
+        /// A new invite link or user with a password. Only the page that is gone could show the secret.
         case secret
         /// The same, but the link from before may be dead, too.
         case inviteRenewal
+        /// Like `secret`, but this one works for whoever finds it, so it has to go.
+        case newToken
+        case tokenDeletion
+        /// The own one of the user of the app.
+        case password
     }
 
     /// About a change whose page was gone before the user could see how it ended. Says nothing about names or the server, because it stays

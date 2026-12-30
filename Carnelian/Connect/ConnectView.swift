@@ -27,7 +27,7 @@ struct ConnectView: View {
         .onChange(of: scenePhase) { if scenePhase == .active { model.checkPasscode() } }
         .onChange(of: model.problem) {
             guard let problem = model.problem else { return }
-            let text = ConnectProblemText(problem)
+            let text = ConnectProblemText(problem, place: model.tokenPlace)
             let parts = [String(localized: text.title), text.advice.map { String(localized: $0) }, text.quote].compactMap(\.self)
             AccessibilityNotification.Announcement(parts.joined(separator: " ")).post()
         }
@@ -36,7 +36,7 @@ struct ConnectView: View {
             AccessibilityNotification.Announcement([text.title, text.advice].map { String(localized: $0) }.joined(separator: " ")).post()
         }
         .onChange(of: model.oldTokenMayRemain) {
-            if model.oldTokenMayRemain { AccessibilityNotification.Announcement(String(localized: Self.oldTokenNotice)).post() }
+            if model.oldTokenMayRemain { AccessibilityNotification.Announcement(String(localized: Self.oldTokenNotice(model.tokenPlace))).post() }
         }
         .sheet(isPresented: $isHelpShown) { TokenHelpView(isPinned: model.isPinned) }
     }
@@ -112,7 +112,7 @@ struct ConnectView: View {
             Heading(LocalizedStringResource("Add a server", comment: "Title of the first step, and the button that leads to it."))
         }
         if model.problem == .noPasscode {
-            ConnectProblemView(.noPasscode)
+            ConnectProblemView(.noPasscode, place: model.tokenPlace)
         } else {
             if model.server == nil {
                 Text("Enter the address of your NetBird server. It is the one you open the dashboard with.", comment: "Text above the address field.")
@@ -329,7 +329,12 @@ struct ConnectView: View {
 
     /// It can appear a moment after the step.
     /// The settings of the server keep it until the user has confirmed it there.
-    static let oldTokenNotice = LocalizedStringResource("An older Carnelian token may still exist on the server. You can delete it in the NetBird dashboard.", comment: "Notice after signing in again, also in the settings of the server. The app could not delete the access token it used before.")
+    static func oldTokenNotice(_ place: TokenPlace) -> LocalizedStringResource {
+        LocalizedStringResource(paragraphs: [
+            LocalizedStringResource("An older Carnelian token may still exist on the server.", comment: "Notice after signing in again, also in the settings of the server. The app could not delete the access token it used before."),
+            place.text,
+        ])
+    }
 
     @ViewBuilder private var doneStep: some View {
         Heading(LocalizedStringResource("You are signed in", comment: "Title of the last step."))
@@ -340,7 +345,7 @@ struct ConnectView: View {
         }
         if model.oldTokenMayRemain {
             Notice {
-                Text(Self.oldTokenNotice)
+                Text(plain: Self.oldTokenNotice(model.tokenPlace))
             }
         }
         clipboard
@@ -383,7 +388,7 @@ struct ConnectView: View {
     }
 
     @ViewBuilder private var problem: some View {
-        if let problem = model.problem { ConnectProblemView(problem) }
+        if let problem = model.problem { ConnectProblemView(problem, place: model.tokenPlace) }
     }
 }
 
@@ -408,7 +413,7 @@ private struct ExpiryStep: View {
                 ChoiceRow(isChosen: token.id == chosen) { chosen = token.id } content: { row(token) }
             }
         }
-        if let problem = model.problem { ConnectProblemView(problem) }
+        if let problem = model.problem { ConnectProblemView(problem, place: model.tokenPlace) }
         WorkButton(LocalizedStringResource("Continue", comment: "Button to the next step while connecting to a server."), isWorking: model.isWorking) {
             await model.finish(choosing: tokens.first { $0.id == chosen })
         }

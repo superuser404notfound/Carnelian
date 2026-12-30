@@ -1,0 +1,300 @@
+import Foundation
+import NetBirdKit
+import Observation
+
+/// The access tokens of one user, and the way to make and delete them. The page of the user keeps it, so what is left to say
+/// about a token is still there when the list opens again.
+@Observable final class TokensModel: Identifiable {
+    /// Why a token was not deleted, or may not have been. It stays until the next try or the next list.
+    struct Failure {
+        let error: APIError
+        /// Whether the token was in the list that was loaded afterwards. Nil if none came.
+        var isListed: Bool?
+    }
+
+    /// A token that was asked for and did not arrive.
+    private struct Lost {
+        let name: String
+        let idsBefore: Set<AccessToken.ID>
+        let skippedBefore: Int
+    }
+
+    /// What the list said about it.
+    enum Finding {
+        /// Only the list can settle it, and it has not.
+        case unknown
+        case notThere
+    }
+
+    let userID: User.ID
+    private(set) var failure: Failure?
+    /// Why the server made no token.
+    private(set) var problem: APIError?
+    private(set) var finding: Finding?
+    /// Tokens on the server that did not arrive here, so nobody will ever see them.
+    private(set) var lostIDs: Set<AccessToken.ID> = []
+    /// The server stopped taking the login right after one of the own tokens was deleted.
+    private(set) var isShutOut = false
+    /// The new token. Shown in place of the form.
+    private(set) var secret: ShownSecret?
+    var isFormOpen = false
+    var name = ""
+    var days: Int? = TokensModel.defaultDays
+    /// Counts what is new to say in the list, and in the form.
+    private(set) var noticeCount = 0
+    private(set) var attemptCount = 0
+    private(set) var isRunning = false
+    private(set) var isPreparing = false
+
+    static let defaultDays = 90
+
+    private var lost: Lost?
+    @ObservationIgnored private let users: UserStore
+    private let records: RecordStore<AccessToken>
+    @ObservationIgnored private let repository: UserRepository
+    @ObservationIgnored private let reads: SessionReads
+    @ObservationIgnored private let changes: ConfirmedChanges
+    /// From the login this session was opened with. It asks the keychain nothing, so there is no second Face ID prompt.
+    @ObservationIgnored private let ownTokenID: AccessToken.ID?
+
+    /// The session itself is not kept. Read-only mode can change while the page is open, and then this one is old.
+    init(userID: User.ID, users: UserStore, session: ServerSession) {
+        self.userID = userID
+        self.users = users
+        let repository = users.repository
+        self.repository = repository
+        records = RecordStore(isAllowed: session.allows(.read, module: UserRights.tokens), reads: session.reads) { () async throws(APIError) in
+            try await repository.tokens(of: userID)
+        }
+        reads = session.reads
+        changes = session.changes
+        ownTokenID = session.ownTokenID
+    }
+
+    // MARK: The list
+
+    var user: User? { users.list?.items.first { $0.id == userID } }
+    var isMe: Bool { users.me?.id == userID }
+    var list: ModelList<AccessToken>? { records.list }
+    var loadProblem: APIError? { records.problem }
+    var isLoading: Bool { records.isLoading }
+
+    /// The next one to expire comes first, those without a date last.
+    var visible: [AccessToken]? {
+        list?.items.sorted {
+            let (one, other) = ($0.expiresAt ?? .distantFuture, $1.expiresAt ?? .distantFuture)
+            return one == other ? $0.displayName.isListed(before: $1.displayName) ?? ($0.id < $1.id) : one < other
+        }
+    }
+
+    /// The tokens nobody will ever see, as far as they are still there.
+    var lostTokens: [AccessToken] { (visible ?? []).filter { lostIDs.contains($0.id) } }
+
+    /// Carnelian made it for itself, and this session signs in with it.
+    func isInUse(_ token: AccessToken) -> Bool { token.id == ownTokenID }
+
+    /// A list from after a failed deletion says more than its notice.
+    func refresh() async {
+        let before = noticeCount
+        if await load(), before == noticeCount { failure = nil }
+    }
+
+    @discardableResult private func load() async -> Bool {
+        let hasLoaded = await records.load()
+        if hasLoaded { settle() }
+        return hasLoaded
+    }
+
+    // MARK: What the user may do
+
+    private func rights(_ session: ServerSession) -> UserRights? { user.map { UserRights($0, me: users.me, session: session) } }
+
+    /// `session` is always the current one of the page, here and below.
+    func offersNew(_ session: ServerSession) -> Bool { rights(session)?.createsTokens == true }
+
+    func offersDeleting(_ token: AccessToken, _ session: ServerSession) -> Bool { !isInUse(token) && rights(session)?.deletesTokens == true }
+
+    // MARK: A new token
+
+    private var trimmedName: String { name.trimmingCharacters(in: .whitespacesAndNewlines) }
+    var hasRightDays: Bool { days.map(UserRepository.tokenDays.contains) ?? false }
+    var canCreate: Bool { !isRunning && secret == nil && !trimmedName.isEmpty && hasRightDays }
+    var hasChanges: Bool { !name.isEmpty || days != Self.defaultDays }
+
+    /// Loads first, to tell afterwards which token is new. Without a list there is no form.
+    func startNew(_ session: ServerSession) async {
+        guard !isPreparing, !isRunning, !isFormOpen, offersNew(session) else { return }
+        isPreparing = true
+        defer { isPreparing = false }
+        let lostBefore = lostIDs
+        // The list can have the lost one now, and that is what to look at then.
+        guard await load(), !reads.isOver, offersNew(session), lostIDs == lostBefore else { return noticeCount += 1 }
+        (name, days, problem, secret) = ("", Self.defaultDays, nil, nil)
+        if finding == .notThere { finding = nil }
+        isFormOpen = true
+    }
+
+    /// Goes through to the end, also when the app locks meanwhile. A token that arrives then is dropped. Never sends a
+    /// second time by itself.
+    func create(_ session: ServerSession) async {
+        guard canCreate, let days, offersNew(session) else { return }
+        isRunning = true
+        problem = nil
+        defer { isRunning = false }
+        if lost != nil {
+            // The attempt before comes first, or there could be two.
+            await load()
+            guard finding == .notThere else { return sayWhatIsLost() }
+        }
+        guard !reads.isOver, let list else { return }
+        finding = nil
+        let name = trimmedName, owner = isMe ? nil : user?.displayName
+        await changes.run(.newToken, isShown: { [reads] in !reads.isOver }) { deadline in
+            do throws(APIError) {
+                switch try await repository.limited(by: deadline).createToken(for: userID, name: name, days: days) {
+                case .created(let (token, text)):
+                    let shown = ShownSecret(text, kind: .accessToken(user: owner, expiresAt: token.expiresAt))
+                    // Empties it right away if the app is locked by now.
+                    reads.watch(shown)
+                    secret = shown
+                    records.add(token)
+                    return true
+                case .outcomeUnknown:
+                    lost = Lost(name: name, idsBefore: Set(list.items.map(\.id)), skippedBefore: list.skipped)
+                    finding = .unknown
+                    await load()
+                }
+            } catch {
+                problem = error
+            }
+            return false
+        }
+        if secret == nil { sayWhatIsLost() }
+    }
+
+    /// The list has the lost token: the form has nothing left to do. Otherwise it stays open and says what is known.
+    private func sayWhatIsLost() {
+        if finding == nil, problem == nil {
+            isFormOpen = false
+            noticeCount += 1
+        } else {
+            attemptCount += 1
+        }
+    }
+
+    /// After every list that arrives.
+    private func settle() {
+        guard let lost, let list else { return }
+        // A name can come twice, so one from before does not count.
+        let new = list.items.filter { !lost.idsBefore.contains($0.id) && $0.name == lost.name }.map(\.id)
+        if !new.isEmpty {
+            lostIDs.formUnion(new)
+            (self.lost, finding) = (nil, nil)
+        } else if list.skipped <= lost.skippedBefore {
+            (self.lost, finding) = (nil, .notThere)
+        }
+    }
+
+    /// Once its page is off the screen.
+    func forgetSecret() { secret = nil }
+
+    // MARK: Deleting
+
+    func warning(for token: AccessToken, _ session: ServerSession) -> ChangeWarning? {
+        guard !isRunning, offersDeleting(token, session) else { return nil }
+        let mayBeInUse = isMe && ownTokenID == nil
+        let used = (list?.items ?? []).compactMap { token in token.lastUsed.map { (token, $0) } }
+        return TokenQuestions.delete(token, mayBeInUse: mayBeInUse, lastUsed: used.max { $0.1 < $1.1 }?.0) { [self] in
+            await delete(token)
+        }
+    }
+
+    private func delete(_ token: AccessToken) async {
+        guard !isRunning, !isInUse(token) else { return }
+        isRunning = true
+        failure = nil
+        defer { isRunning = false }
+        await changes.run(.tokenDeletion, isShown: { [reads] in !reads.isOver }) { deadline in
+            do throws(APIError) {
+                try await repository.limited(by: deadline).deleteToken(token.id, of: userID)
+                records.forget(token.id)
+                lostIDs.remove(token.id)
+                return true
+            } catch {
+                failure = Failure(error: error)
+                return false
+            }
+        }
+        if await load() {
+            failure?.isListed = list?.items.contains { $0.id == token.id }
+        } else if isMe, ownTokenID == nil, records.problem == .unauthorized, failure.map(\.isUnclear) ?? true {
+            // It was the token of this app, and the login goes nowhere by itself.
+            isShutOut = true
+            failure = nil
+        }
+        if failure != nil || isShutOut { noticeCount += 1 }
+    }
+}
+
+extension AccessToken {
+    var displayName: String { name.flatMap { $0.isEmpty ? nil : $0 } ?? id }
+
+    func isExpired(now: Date = .now) -> Bool { expiresAt.map { $0 <= now } ?? false }
+
+    /// The server leaves the time out until the first use.
+    var isUnused: Bool {
+        guard let used = raw["last_used"], used != .null else { return true }
+        return used.text?.hasPrefix("0001-01-01") == true
+    }
+}
+
+extension TokensModel.Failure {
+    /// The server can fail after it did its work.
+    var isUnclear: Bool {
+        if case .serverFailure = error { return true }
+        return error == .outcomeUnknown
+    }
+
+    var title: LocalizedStringResource {
+        guard isUnclear || error == .notFound else { return LocalizedStringResource("The token was not deleted", comment: "Error title. The server did not delete an access token. The reason follows.") }
+        return isListed == false
+            ? LocalizedStringResource("The token is gone", comment: "Title of a notice. The server did not confirm that it deleted an access token, or did not find it.")
+            : LocalizedStringResource("The token may not have been deleted", comment: "Title of a notice. The server did not confirm that it deleted an access token.")
+    }
+
+    var text: LocalizedStringResource {
+        guard isUnclear || error == .notFound else { return error.reasonForInvites.text }
+        return switch isListed {
+        case false?: LocalizedStringResource("It is not in the list any more.", comment: "Below 'The token is gone'.")
+        case true?: LocalizedStringResource("The server did not confirm it, and the token is still in the list. Try again.", comment: "Below 'The token may not have been deleted'.")
+        case nil: LocalizedStringResource("Carnelian could not load the tokens again, so this list may be out of date.", comment: "Below 'The token may not have been deleted'.")
+        }
+    }
+
+    var quote: String? { isUnclear ? nil : error.reasonForInvites.quote }
+}
+
+/// The question before a token is deleted.
+enum TokenQuestions {
+    static let deleteTitle = LocalizedStringResource("Delete token", comment: "Button that deletes an access token.")
+
+    /// `mayBeInUse`: the app signs in with a pasted token and does not know which of the user's tokens it is.
+    static func delete(_ token: AccessToken, mayBeInUse: Bool, lastUsed: AccessToken?, perform: @escaping () async -> Void) -> ChangeWarning {
+        ChangeWarning(
+            title: LocalizedStringResource("Delete the token “\(token.displayName.withBreakPoints)”?", comment: "Title of a question. The placeholder is the name of an access token."),
+            consequence: LocalizedStringResource("Whatever signs in with it stops working at once.", comment: "Text of the question before an access token is deleted."),
+            selfLockout: mayBeInUse ? lockout(token, lastUsed) : nil,
+            actionTitle: deleteTitle, perform: perform
+        )
+    }
+
+    private static func lockout(_ token: AccessToken, _ lastUsed: AccessToken?) -> LocalizedStringResource {
+        var paragraphs = [LocalizedStringResource("Carnelian signs in with a token you pasted and does not know which one of these it is. If it is this one, you have to sign in again afterwards.", comment: "Warning in the question before an access token is deleted.")]
+        if let lastUsed {
+            paragraphs.append(lastUsed.id == token.id
+                ? LocalizedStringResource("It probably is this one. Of all your tokens, it was used last.", comment: "Warning in the question before an access token is deleted, after 'If it is this one, you have to sign in again afterwards.'")
+                : LocalizedStringResource("The one used last is “\(lastUsed.displayName.withBreakPoints)”.", comment: "Warning in the question before an access token is deleted. The placeholder is the name of another token, most likely the one the app uses."))
+        }
+        return LocalizedStringResource(paragraphs: paragraphs)
+    }
+}

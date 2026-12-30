@@ -211,17 +211,19 @@ private struct DaysRow: View {
     }
 }
 
-/// What came of a new user, if there is no secret to show.
-private struct Outcome: View {
-    let title, text, action: LocalizedStringResource
-    let perform, close: () -> Void
+/// What came of a form, if there is no secret to show.
+struct Outcome: View {
+    let title, text: LocalizedStringResource
+    var action: LocalizedStringResource?
+    var perform: () -> Void = {}
+    let close: () -> Void
 
     var body: some View {
         NavigationStack {
             Page {
                 Heading(title)
                 Text(plain: text)
-                WorkButton(action) { perform() }
+                if let action { WorkButton(action) { perform() } }
             }
             .background(Theme.background)
             .navigationBarTitleDisplayMode(.inline)

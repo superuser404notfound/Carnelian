@@ -213,6 +213,12 @@ struct UserFailure: Equatable {
 
     func finishEditing() { editing = nil }
 
+    /// Only the own one, and only if the built-in login has it. Not offered while that is not known.
+    func offersPassword(_ session: ServerSession) -> Bool {
+        guard let user, user.id == users.me?.id, user.isPending != true, !session.isReadOnly else { return false }
+        return user.loginSourceID == "local" && account?.hasBuiltInLogin == true && account?.isLocalLoginDisabled != true
+    }
+
     // MARK: Acting
 
     func offers(_ action: UserAction, _ session: ServerSession) -> Bool {

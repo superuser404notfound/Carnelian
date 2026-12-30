@@ -27,10 +27,14 @@ import Observation
     @ObservationIgnored private var forgotten: [Model.ID: Int] = [:]
 
     /// `load` asks the server for the whole list.
-    init(session: ServerSession, area: Area, load: @escaping @Sendable () async throws(APIError) -> ModelList<Model>) {
+    init(isAllowed: Bool, reads: SessionReads, load: @escaping @Sendable () async throws(APIError) -> ModelList<Model>) {
         read = load
-        reads = session.reads
-        isAllowed = session.allows(.read, area)
+        self.reads = reads
+        self.isAllowed = isAllowed
+    }
+
+    convenience init(session: ServerSession, area: Area, load: @escaping @Sendable () async throws(APIError) -> ModelList<Model>) {
+        self.init(isAllowed: session.allows(.read, area), reads: session.reads, load: load)
     }
 
     /// Always asks the server again, if the user may see the area. If two loads overlap, the later one counts, and none

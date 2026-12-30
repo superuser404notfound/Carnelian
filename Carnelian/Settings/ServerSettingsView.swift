@@ -52,7 +52,7 @@ struct ServerSettingsView: View {
     private var oldToken: some View {
         VStack(spacing: 8) {
             Notice {
-                Text(ConnectView.oldTokenNotice)
+                Text(plain: ConnectView.oldTokenNotice(model.tokenPlace))
             }
             PlainButton(LocalizedStringResource("Do not show this again", comment: "Button below the notice about an older access token in the settings of a server."), action: model.confirmOldTokenNotice)
         }
@@ -215,22 +215,22 @@ struct ServerProblemView: View {
             )
         case .signOut(.tokenNotDeleted(.unauthorized)):
             (
-                LocalizedStringResource("The token was not deleted", comment: "Error title. The server did not delete the app's access token, and the login is still on this device."),
+                LocalizedStringResource("The token was not deleted", comment: "Error title. The server did not delete an access token. The reason follows."),
                 LocalizedStringResource("The server does not accept this login any more, so it cannot delete the token with it. It may have expired. You can still sign out and keep the token.", comment: "Error advice when an access token cannot delete itself because the server refuses it.")
             )
         case .signOut(.tokenNotDeleted(.unreachable)):
             (
-                LocalizedStringResource("The token was not deleted", comment: "Error title. The server did not delete the app's access token, and the login is still on this device."),
+                LocalizedStringResource("The token was not deleted", comment: "Error title. The server did not delete an access token. The reason follows."),
                 LocalizedStringResource("The server is not reachable. You are still signed in. Try again, or sign out and keep the token.", comment: "Error advice when the server cannot be reached to delete an access token.")
             )
         case .signOut(.tokenNotDeleted(.deadlinePassed)):
             (
-                LocalizedStringResource("The token was not deleted", comment: "Error title. The server did not delete the app's access token, and the login is still on this device."),
+                LocalizedStringResource("The token was not deleted", comment: "Error title. The server did not delete an access token. The reason follows."),
                 LocalizedStringResource("The time was over before Carnelian could ask the server, so nothing was sent. You are still signed in. Try again, or sign out and keep the token.", comment: "Error advice when deleting an access token took too long, for example because the app was in the background.")
             )
         case .signOut(.tokenNotDeleted):
             (
-                LocalizedStringResource("The token was not deleted", comment: "Error title. The server did not delete the app's access token, and the login is still on this device."),
+                LocalizedStringResource("The token was not deleted", comment: "Error title. The server did not delete an access token. The reason follows."),
                 LocalizedStringResource("The server did not delete it. You are still signed in. Try again, or sign out and keep the token.", comment: "Error advice when the server did not delete an access token.")
             )
         }

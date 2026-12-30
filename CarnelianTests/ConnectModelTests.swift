@@ -446,7 +446,7 @@ struct ConnectCertificateTests {
         await model.checkAddress()
         #expect(model.step == .address)
         #expect(model.problem == .certificateDamaged)
-        #expect(text(ConnectProblemText(.certificateDamaged).title) == "Stored certificate damaged")
+        #expect(text(ConnectProblemText(.certificateDamaged, place: .dashboard).title) == "Stored certificate damaged")
     }
 
     private func listed() async throws -> (ConnectScene, ServerRecord) {
@@ -657,7 +657,7 @@ struct ConnectTokenTests {
         #expect(model.problem == .serviceUserToken)
         #expect(model.step == .token)
         #expect(scene.saved == nil)
-        let advice = try #require(ConnectProblemText(.serviceUserToken).advice)
+        let advice = try #require(ConnectProblemText(.serviceUserToken, place: .dashboard).advice)
         #expect(text(advice).contains("service user") && text(advice).contains("normal user"))
     }
 

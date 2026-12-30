@@ -1,0 +1,448 @@
+import Foundation
+import NetBirdKit
+import Testing
+@testable import Carnelian
+
+private let own = StoredLogin(secret: "nbp_own", tokenID: "t-own", expiresAt: Date(timeIntervalSinceNow: 90 * 86400))
+private let pasted = StoredLogin(secret: "nbp_own", tokenID: nil, expiresAt: nil)
+private let everything = #""create":true,"read":true,"delete":true"#
+
+nonisolated private func tokenText(_ id: String, name: String, days: Double = 30, used: String? = nil) -> String {
+    let expiry = Date(timeIntervalSinceNow: days * 86400).formatted(.iso8601)
+    return #"{"id":"\#(id)","name":"\#(name)","expiration_date":"\#(expiry)"\#(used.map { #","last_used":"\#($0)""# } ?? "")}"#
+}
+
+/// Ada uses the app. Runner is a service user, Kim a person.
+private final class TokenScene {
+    let peers: PeerScene
+    let users: UserStore
+    var server: FakeServer { peers.server }
+    var session: ServerSession { get throws { try peers.session } }
+
+    init(login: StoredLogin = own, pats: String = everything, role: String = "owner") async throws {
+        peers = try await PeerScene(user: userWithAllRights.replacing(#""peers":{"#, with: #""pats":{\#(pats)},"peers":{"#))
+        peers.app.credentials.put(login, for: peers.home.address)
+        peers.model.lock()
+        await peers.model.unlock()
+        users = UserStore(session: try peers.session)
+        server.answer("GET /api/users", 200, "[\(userText("user-one", name: "Ada", role: role, isCurrent: true)),\(userText()),\(userText("runner", name: "Runner", isService: true))]")
+        await users.load()
+    }
+
+    func show(_ tokens: String..., of user: String = "runner", onceSent line: String? = nil) {
+        let (list, body) = ("GET /api/users/\(user)/tokens", "[\(tokens.joined(separator: ","))]")
+        if let line { server.answer(list, 200, body, onceSent: line) } else { server.answer(list, 200, body) }
+    }
+
+    func model(_ user: String = "runner") throws -> TokensModel { TokensModel(userID: user, users: users, session: try session) }
+
+    func loaded(_ user: String = "runner") async throws -> TokensModel {
+        let model = try model(user)
+        await model.refresh()
+        return model
+    }
+
+    /// The form, filled in.
+    func form(_ user: String = "runner", name: String = "deploy") async throws -> TokensModel {
+        let model = try model(user)
+        await model.startNew(try session)
+        #expect(model.isFormOpen)
+        model.name = name
+        return model
+    }
+
+    var posts: Int { server.lines.count { $0.hasPrefix("POST") } }
+}
+
+@Suite(.timeLimit(.minutes(1)))
+struct TokensModelTests {
+    private let create = "POST /api/users/runner/tokens"
+    private let created = #"{"plain_token":"nbp_made-up","personal_access_token":{"id":"t-new","name":"deploy","expiration_date":"2027-03-29T08:00:00Z"}}"#
+
+    private func delete(_ model: TokensModel, _ id: String, _ session: ServerSession) async throws {
+        let token = try #require(model.list?.items.first { $0.id == id })
+        let question = try #require(model.warning(for: token, session))
+        await question.perform()
+    }
+
+    // MARK: The list
+
+    @Test func theNextToExpireComesFirst() async throws {
+        let scene = try await TokenScene()
+        scene.show(tokenText("c", name: "late", days: 300), #"{"id":"d","name":"never"}"#, tokenText("a", name: "old", days: -3), tokenText("b", name: "soon", days: 3))
+        let tokens = try #require(await scene.loaded().visible)
+        #expect(tokens.map(\.displayName) == ["old", "soon", "late", "never"])
+        #expect(tokens.map { $0.isExpired() } == [true, false, false, false])
+    }
+
+    @Test func nullIsAnEmptyList() async throws {
+        let scene = try await TokenScene()
+        scene.server.answer("GET /api/users/runner/tokens", 200, "null")
+        let model = try await scene.loaded()
+        #expect(model.visible?.isEmpty == true)
+        #expect(model.loadProblem == nil)
+    }
+
+    /// "Never used" only if the server says so, not for a time the app cannot read.
+    @Test(arguments: [(nil, true), ("0001-01-01T00:00:00Z", true), ("yesterday", false), ("2026-12-29T08:19:42.81961384Z", false)] as [(String?, Bool)])
+    func aTokenWithoutUseSaysSo(_ used: String?, _ isUnused: Bool) async throws {
+        let scene = try await TokenScene()
+        scene.show(tokenText("a", name: "a", used: used))
+        let token = try #require(await scene.loaded().visible?.first)
+        #expect(token.isUnused == isUnused)
+        #expect((token.lastUsed != nil) == (used?.hasPrefix("2026") == true))
+    }
+
+    // MARK: Rights
+
+    @Test func tokensOfOtherPeopleAreNotOffered() async throws {
+        let scene = try await TokenScene()
+        let session = try scene.session
+        let token = try #require(AccessToken(raw: json(tokenText("x", name: "x"))))
+        for (user, isOffered) in [("user-one", true), ("runner", true), ("u-kim", false)] {
+            let entry = try #require(scene.users.list?.items.first { $0.id == user })
+            #expect(UserRights(entry, me: scene.users.me, session: session).readsTokens == isOffered)
+            let model = try scene.model(user)
+            #expect(model.offersNew(session) == isOffered)
+            #expect(model.offersDeleting(token, session) == isOffered)
+        }
+    }
+
+    @Test func anAuditorCannotCreateTokens() async throws {
+        let scene = try await TokenScene(pats: #""read":true"#, role: "auditor")
+        scene.show(tokenText("a", name: "a"), of: "user-one")
+        let model = try await scene.loaded("user-one"), session = try scene.session
+        let token = try #require(model.visible?.first)
+        #expect(!model.offersNew(session))
+        #expect(!model.offersDeleting(token, session))
+        #expect(model.warning(for: token, session) == nil)
+        await model.startNew(session)
+        #expect(!model.isFormOpen)
+        model.name = "x"
+        await model.create(session)
+        #expect(scene.peers.writes.isEmpty)
+    }
+
+    /// Read-only mode can change while the page is open.
+    @Test func theCurrentSessionCounts() async throws {
+        let scene = try await TokenScene()
+        scene.show(tokenText("a", name: "a"))
+        let model = try await scene.loaded(), token = try #require(model.visible?.first)
+        let before = try scene.session
+        #expect(model.offersNew(before) && model.offersDeleting(token, before))
+        try scene.peers.model.setReadOnly(true, for: scene.peers.home)
+        let after = try scene.session
+        #expect(!model.offersNew(after) && !model.offersDeleting(token, after))
+    }
+
+    @Test func withoutTheRightNothingIsLoaded() async throws {
+        let scene = try await TokenScene(pats: "")
+        let model = try await scene.loaded("user-one")
+        #expect(model.list == nil)
+        #expect(!scene.server.lines.contains("GET /api/users/user-one/tokens"))
+    }
+
+    // MARK: The token of the app
+
+    @Test func theOwnTokenCannotBeDeletedHere() async throws {
+        let scene = try await TokenScene()
+        scene.show(tokenText("t-own", name: "Carnelian"), tokenText("a", name: "script"), of: "user-one")
+        let model = try await scene.loaded("user-one"), session = try scene.session
+        let tokens = try #require(model.list?.items)
+        #expect(tokens.map(model.isInUse) == [true, false])
+        #expect(model.warning(for: tokens[0], session) == nil)
+        #expect(!model.offersDeleting(tokens[0], session))
+        // The app knows which one it uses, so there is nothing to warn about.
+        let other = try #require(model.warning(for: tokens[1], session))
+        #expect(other.selfLockout == nil)
+    }
+
+    @Test func aPastedTokenWarns() async throws {
+        let scene = try await TokenScene(login: pasted)
+        let used = "2026-12-29T08:00:00Z", before = "2026-12-01T08:00:00Z"
+        scene.show(tokenText("a", name: "laptop", used: before), tokenText("b", name: "phone", used: used), tokenText("c", name: "spare"), of: "user-one")
+        scene.show(tokenText("d", name: "deploy"))
+        let model = try await scene.loaded("user-one"), session = try scene.session
+        let tokens = try #require(model.list?.items)
+        #expect(!tokens.contains(where: model.isInUse))
+        for token in tokens {
+            let words = text(try #require(model.warning(for: token, session)?.selfLockout))
+            #expect(words.contains("does not know which one of these it is"))
+            #expect(words.contains(token.id == "b" ? "Of all your tokens, it was used last" : "The one used last is “phone”"))
+        }
+        // It cannot be the one of a service user.
+        let runners = try await scene.loaded(), deploy = try #require(runners.visible?.first)
+        let question = try #require(runners.warning(for: deploy, session))
+        #expect(question.selfLockout == nil)
+    }
+
+    @Test func deletingThePastedTokenSaysWhatHappened() async throws {
+        let scene = try await TokenScene(login: pasted)
+        let line = "DELETE /api/users/user-one/tokens/a"
+        scene.show(tokenText("a", name: "phone"), of: "user-one")
+        let model = try await scene.loaded("user-one")
+        scene.server.answer(line)
+        // The answer of 0.86.0, with the hash in it.
+        scene.server.answer("GET /api/users/user-one/tokens", 404, #"{"message":"invalid token: token nbp_hash-of-it not found"}"#, onceSent: line)
+        try await delete(model, "a", try scene.session)
+        #expect(model.isShutOut)
+        #expect(model.failure == nil)
+        #expect(model.loadProblem == .unauthorized)
+        #expect(model.noticeCount == 1)
+        #expect(!String(describing: model.loadProblem).contains("hash"))
+        // The login goes nowhere by itself.
+        #expect(scene.peers.app.credentials.login(for: scene.peers.home.address) == pasted)
+    }
+
+    // MARK: Creating
+
+    @Test func theDaysAreLimited() async throws {
+        let scene = try await TokenScene()
+        scene.show()
+        let model = try await scene.form(), session = try scene.session
+        #expect(model.days == 90)
+        for (days, isRight) in [(nil, false), (0, false), (1, true), (365, true), (366, false), (-1, false)] as [(Int?, Bool)] {
+            model.days = days
+            #expect(model.canCreate == isRight, "\(String(describing: days))")
+            if !isRight { await model.create(session) }
+        }
+        #expect(scene.posts == 0)
+        (model.days, model.name) = (90, "  ")
+        #expect(!model.canCreate)
+    }
+
+    @Test func aNewTokenIsShownOnce() async throws {
+        let scene = try await TokenScene()
+        scene.show()
+        scene.server.answer(create, 200, created)
+        let model = try await scene.form(name: " deploy "), session = try scene.session
+        model.days = 30
+        await model.create(session)
+        let sent = try #require(scene.server.sent.last { $0.line == create })
+        #expect(try json(sent.body) == json(#"{"name":"deploy","expires_in":30}"#))
+        let secret = try #require(model.secret)
+        #expect(secret.text == "nbp_made-up")
+        #expect(secret.kind == .accessToken(user: "Runner", expiresAt: Date(timeIntervalSince1970: 1_806_307_200)))
+        #expect(!model.canCreate)
+        // A lock empties it, however long somebody holds it.
+        scene.peers.model.lock()
+        #expect(secret.text == nil)
+        model.forgetSecret()
+        #expect(model.secret == nil)
+    }
+
+    @Test func aTokenThatComesAfterTheLockIsNotKept() async throws {
+        let scene = try await TokenScene()
+        scene.show()
+        scene.server.answer(create, 200, created)
+        let gate = Gate()
+        gate.close()
+        scene.server.hold(create, at: gate)
+        let model = try await scene.form(), session = try scene.session
+        let creation = Task { await model.create(session) }
+        await gate.waitForArrival()
+        scene.peers.model.lock()
+        gate.open()
+        await creation.value
+        #expect(model.secret?.text == nil)
+        #expect(scene.peers.app.changes.note == ConfirmedChanges.Note(change: .newToken, isDone: true))
+    }
+
+    /// 200 without a token is the same: there may be one, and it is nowhere.
+    @Test(arguments: ["lost", "500", "empty"]) func aLostAnswerNamesTheTokenToDelete(_ kind: String) async throws {
+        let scene = try await TokenScene()
+        // One with the same name was there before.
+        let old = tokenText("t-old", name: "deploy")
+        scene.show(old)
+        switch kind {
+        case "lost": scene.server.fail(create, URLError(.networkConnectionLost))
+        case "500": scene.server.answer(create, 500)
+        default: scene.server.answer(create, 200, #"{"personal_access_token":{"id":"t-new","name":"deploy"}}"#)
+        }
+        let model = try await scene.form(), session = try scene.session
+        scene.show(old, tokenText("t-new", name: "deploy"), tokenText("t-else", name: "other"), onceSent: create)
+        await model.create(session)
+        #expect(model.lostTokens.map(\.id) == ["t-new"])
+        #expect(model.finding == nil)
+        #expect(!model.isFormOpen)
+        #expect(model.noticeCount == 1)
+        #expect(model.secret == nil)
+        #expect(scene.posts == 1)
+
+        // The advice is done with once the token is gone.
+        scene.server.answer("DELETE /api/users/runner/tokens/t-new")
+        try await delete(model, "t-new", session)
+        #expect(model.lostTokens.isEmpty)
+    }
+
+    @Test func aTokenThatWasNotMadeCanBeTriedAgain() async throws {
+        let scene = try await TokenScene()
+        scene.show()
+        scene.server.fail(create, URLError(.networkConnectionLost))
+        let model = try await scene.form(), session = try scene.session
+        await model.create(session)
+        #expect(model.finding == .notThere)
+        #expect(model.isFormOpen && model.canCreate)
+        #expect(scene.posts == 1)
+    }
+
+    /// Without the list nobody knows, and a second try looks there first.
+    @Test func anUnknownResultIsNeverRepeatedBlindly() async throws {
+        let scene = try await TokenScene()
+        scene.show()
+        scene.server.fail(create, URLError(.networkConnectionLost))
+        let list = "GET /api/users/runner/tokens"
+        let model = try await scene.form(), session = try scene.session
+        scene.server.answer(list, 500, "{}", onceSent: create)
+        await model.create(session)
+        #expect(model.finding == .unknown)
+        #expect(model.isFormOpen)
+        await model.create(session)
+        #expect(model.finding == .unknown)
+        #expect(scene.posts == 1)
+        #expect(model.attemptCount == 2)
+
+        scene.show(tokenText("t-new", name: "deploy"))
+        await model.create(session)
+        #expect(model.lostTokens.map(\.id) == ["t-new"])
+        #expect(!model.isFormOpen)
+        #expect(scene.posts == 1)
+    }
+
+    @Test func aFormThatOpensAfterALossShowsTheTokenFirst() async throws {
+        let scene = try await TokenScene()
+        scene.show()
+        scene.server.fail(create, URLError(.networkConnectionLost))
+        let model = try await scene.form(), session = try scene.session
+        scene.server.answer("GET /api/users/runner/tokens", 500, "{}", onceSent: create)
+        await model.create(session)
+        model.isFormOpen = false
+        scene.show(tokenText("t-new", name: "deploy"))
+        await model.startNew(session)
+        #expect(!model.isFormOpen)
+        #expect(model.lostTokens.map(\.id) == ["t-new"])
+    }
+
+    @Test func withoutTheListThereIsNoForm() async throws {
+        let scene = try await TokenScene()
+        scene.server.answer("GET /api/users/runner/tokens", 500)
+        let model = try scene.model()
+        await model.startNew(try scene.session)
+        #expect(!model.isFormOpen)
+        #expect(model.noticeCount == 1)
+    }
+
+    @Test func aRefusedTokenHasTheReason() async throws {
+        let scene = try await TokenScene()
+        scene.show()
+        scene.server.answer(create, 422, #"{"message":"no more tokens"}"#)
+        let model = try await scene.form()
+        await model.create(try scene.session)
+        #expect(model.problem == .rejected(message: "no more tokens"))
+        #expect(model.isFormOpen && model.attemptCount == 1)
+    }
+
+    // MARK: Deleting
+
+    @Test func aDeletedTokenGoesFromTheList() async throws {
+        let scene = try await TokenScene()
+        scene.show(tokenText("a", name: "a"), tokenText("b", name: "b"))
+        scene.server.answer("DELETE /api/users/runner/tokens/a")
+        let model = try await scene.loaded(), session = try scene.session
+        let first = try #require(model.visible?.first)
+        let question = try #require(model.warning(for: first, session))
+        #expect(text(question.consequence) == "Whatever signs in with it stops working at once.")
+        #expect(scene.peers.writes.isEmpty)
+        await question.perform()
+        // The list still has it, that answer is older than the deletion for all we know.
+        #expect(scene.peers.writes == ["DELETE /api/users/runner/tokens/a"])
+        #expect(model.failure == nil)
+        #expect(model.noticeCount == 0)
+    }
+
+    @Test func aFailedDeletionSaysWhatTheListHas() async throws {
+        let scene = try await TokenScene()
+        let line = "DELETE /api/users/runner/tokens/a"
+        scene.show(tokenText("a", name: "a"))
+        scene.server.answer(line, 500)
+        let model = try await scene.loaded(), session = try scene.session
+        try await delete(model, "a", session)
+        #expect(model.failure?.isListed == true)
+        #expect(model.failure.map { text($0.title) } == "The token may not have been deleted")
+        scene.show(onceSent: line)
+        try await delete(model, "a", session)
+        #expect(model.failure?.isListed == false)
+        #expect(model.failure.map { text($0.title) } == "The token is gone")
+        #expect(model.noticeCount == 2)
+        // A newer list knows better, one that does not come changes nothing.
+        scene.server.answer("GET /api/users/runner/tokens", 500)
+        await model.refresh()
+        #expect(model.failure != nil)
+        scene.show()
+        await model.refresh()
+        #expect(model.failure == nil)
+    }
+
+    // MARK: Words
+
+    @Test func aTokenSaysWhatItCanDo() async throws {
+        let scene = try await TokenScene()
+        let session = try scene.session
+        let (mine, runners) = (ShownSecret.Kind.accessToken(user: nil, expiresAt: nil), ShownSecret.Kind.accessToken(user: "Runner", expiresAt: .now))
+        #expect(text(mine.purpose[0]) == "Whoever has this token can do everything in NetBird that you can do.")
+        #expect(text(runners.purpose[0]) == "Whoever has this token can do everything in NetBird that Runner can do.")
+        #expect(mine.purpose.count == 1 && runners.purpose.count == 2)
+        #expect(text(mine.wayBack(in: session)) == "If it gets lost, delete the token in the list and create a new one.")
+        try scene.peers.model.setReadOnly(true, for: scene.peers.home)
+        let readOnly = try scene.session
+        #expect(text(mine.wayBack(in: readOnly)).contains("Somebody who may delete access tokens"))
+    }
+}
+
+/// Where the texts about a token that is left behind send people.
+@Suite(.timeLimit(.minutes(1)))
+struct TokenPlaceTests {
+    private func place(_ scene: TokenScene, pin: String? = nil) throws -> TokenPlace {
+        let pins = CertificatePins(keychain: scene.peers.app.keychain)
+        if let pin { try pins.confirm(pin, for: scene.peers.home.address) }
+        return TokenPlace(at: scene.peers.home.address, app: scene.peers.model, pins: pins)
+    }
+
+    @Test func theAppComesFirst() async throws {
+        let auditor = try await TokenScene(pats: #""read":true"#), scene = try await TokenScene()
+        #expect(try place(scene) == .app)
+        #expect(try place(auditor) == .dashboard)
+        try scene.peers.model.setReadOnly(true, for: scene.peers.home)
+        #expect(try place(scene) == .dashboard)
+        scene.peers.model.lock()
+        #expect(try place(scene) == .dashboard)
+    }
+
+    @Test func anotherServerIsNotTheOpenOne() async throws {
+        let scene = try await TokenScene()
+        let pins = CertificatePins(keychain: scene.peers.app.keychain)
+        let other = try ServerAddress(parsing: "other.local")
+        #expect(TokenPlace(at: other, app: scene.peers.model, pins: pins) == .dashboard)
+    }
+
+    /// The browser of this device would warn there.
+    @Test func aConfirmedCertificateNeedsAnotherDevice() async throws {
+        let scene = try await TokenScene()
+        #expect(try place(scene, pin: String(repeating: "ab", count: 32)) == .app)
+        scene.peers.model.lock()
+        #expect(try place(scene) == .dashboardElsewhere)
+        #expect(text(TokenPlace.dashboardElsewhere.text).contains("a device that already trusts the server’s certificate"))
+    }
+
+    @Test func theProblemsOnTheWayToAServerNameThePlace() {
+        for problem: ConnectModel.Problem in [
+            .token(.mayExist(name: "x")), .token(.tooLate(name: "x")), .token(.leftBehind(name: "x")), .notSaved(leftover: "x"), .serverGone(leftover: "x"),
+        ] {
+            for place in [TokenPlace.app, .dashboard, .dashboardElsewhere] {
+                let words = ConnectProblemText(problem, place: place).advice.map(text) ?? ""
+                #expect(words.hasSuffix(text(place.text)), "\(words)")
+                #expect(words.contains("NetBird dashboard") == (place != .app))
+            }
+        }
+    }
+}

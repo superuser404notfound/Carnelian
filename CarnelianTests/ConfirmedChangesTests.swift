@@ -60,7 +60,7 @@ struct ConfirmedChangesTests {
         let notes = ConfirmedChanges.Change.allCases.flatMap { change in
             [true, false].map { ChangeNoteView(note: ConfirmedChanges.Note(change: change, isDone: $0)) }
         }
-        #expect(notes.count == 20)
+        #expect(notes.count == 26)
         #expect(notes.allSatisfy { !text($0.title).isEmpty && !text($0.text).isEmpty })
         #expect(Set(notes.map { text($0.text) }).count == notes.count)
         for change in ConfirmedChanges.Change.allCases {
@@ -307,10 +307,10 @@ struct ConfirmedChangesTests {
 
     /// The server did answer, so the text must not say otherwise.
     @Test func aTokenThatCameTooLateIsNamedWithTheReason() throws {
-        let problem = ConnectProblemText(.token(.tooLate(name: "Carnelian abc123")))
+        let problem = ConnectProblemText(.token(.tooLate(name: "Carnelian abc123")), place: .dashboard)
         let advice = text(try #require(problem.advice))
         #expect(text(problem.title) == "That took too long")
-        #expect(advice.contains("“Carnelian abc123”") && advice.contains("Delete it in the NetBird dashboard"))
+        #expect(advice.contains("“Carnelian abc123”") && advice.contains("Delete it before you try again"))
         #expect(!advice.contains("No answer"))
     }
 

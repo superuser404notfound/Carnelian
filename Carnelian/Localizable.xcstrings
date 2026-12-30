@@ -4,6 +4,9 @@
     "“%@”" : {
       "comment" : "Quotation marks around a message from the server."
     },
+    "“%@” is in the list now, but nobody has seen the token itself, and it cannot be shown any more." : {
+      "comment" : "Below 'The new token did not arrive'. The placeholder is the name of an access token."
+    },
     "%@" : {
       "comment" : "A text that is finished already. Do not translate.",
       "shouldTranslate" : false
@@ -299,11 +302,17 @@
     "1 to 365 days. After that you sign in again." : {
       "comment" : "Hint below the number of days an access token lasts."
     },
+    "A capital letter is missing." : {
+      "comment" : "Below the field for a new password."
+    },
     "A change was interrupted" : {
       "comment" : "Title of a note after unlocking the app. A change to a peer did not go through to its end."
     },
     "A copy stays on this device and leaves the clipboard after a minute." : {
       "comment" : "Below the button 'Copy' on the page with an invite link, a password or an access token."
+    },
+    "A digit is missing." : {
+      "comment" : "Below the field for a new password."
     },
     "A group needs a name." : {
       "comment" : "Below the empty name field of a group."
@@ -314,11 +323,23 @@
     "A peer needs a name." : {
       "comment" : "Below the empty name field of a peer."
     },
+    "A special character is missing." : {
+      "comment" : "Below the field for a new password."
+    },
     "A token has no spaces and no special characters. Copy it again." : {
       "comment" : "Error advice for something that cannot be an access token."
     },
     "Access token" : {
       "comment" : "Label of the token field."
+    },
+    "Access tokens" : {
+      "comment" : "Title of the list of a user's access tokens, and the row that opens it."
+    },
+    "Access tokens and logins from before go on working." : {
+      "comment" : "On the page after the own password was changed."
+    },
+    "Access tokens not loaded" : {
+      "comment" : "Title of a notice. The reason follows."
     },
     "Account" : {
       "comment" : "Heading in the menu, as in the NetBird dashboard. Do not translate."
@@ -359,7 +380,7 @@
     "An action was interrupted" : {
       "comment" : "Title of a note after unlocking the app. It is not known whether a change to a user or a repeated invitation went through."
     },
-    "An older Carnelian token may still exist on the server. You can delete it in the NetBird dashboard." : {
+    "An older Carnelian token may still exist on the server." : {
       "comment" : "Notice after signing in again, also in the settings of the server. The app could not delete the access token it used before."
     },
     "Another app uses the ports 53000 and 54000 on this device. Close other apps and try again, or use an access token." : {
@@ -373,6 +394,9 @@
     },
     "Approve" : {
       "comment" : "Button that lets a user in who waits for approval."
+    },
+    "As long as you are signed in here, you find your access tokens in Carnelian under Users, on your own page." : {
+      "comment" : "Where to delete an access token. 'Users' is the row in the menu, keep it in English."
     },
     "At once" : {
       "comment" : "Choice for when the app locks in the background."
@@ -410,16 +434,22 @@
     "Carnelian cannot tell any more which certificate you confirmed. Remove this server and add it again." : {
       "comment" : "Error advice below 'Stored certificate damaged'."
     },
-    "Carnelian closed the page before you could see a new access token, invite link or password. It cannot be shown any more. The token, the invite or the user has to be deleted and made again, by somebody who may do that. An invite can also be renewed." : {
-      "comment" : "Note after unlocking the app. One text for all three."
+    "Carnelian closed the page before you could see a new access token, and it cannot be shown any more. It is in the list on the page of its user. It should be deleted there, by somebody who may do that." : {
+      "comment" : "Note after unlocking the app."
+    },
+    "Carnelian closed the page before you could see a new invite link or password. It cannot be shown any more. The invite or the user has to be deleted and made again, by somebody who may do that. An invite can also be renewed." : {
+      "comment" : "Note after unlocking the app. One text for both."
     },
     "Carnelian closed the page before you could see the new link of an invite, and it cannot be shown any more. The old link does not work any more either. Somebody who may change users can renew the invite again to get a link." : {
       "comment" : "Note after unlocking the app."
     },
-    "Carnelian closed the page before you could see the result. A new access token, invite link or password may have been made, but it cannot be shown any more. If the list has the token, the invite or the user, it has to be deleted and made again, by somebody who may do that. An invite can also be renewed." : {
-      "comment" : "Note after unlocking the app. One text for all three."
+    "Carnelian closed the page before you could see the result. A new invite link or password may have been made, but it cannot be shown any more. If the list has the invite or the user, it has to be deleted and made again, by somebody who may do that. An invite can also be renewed." : {
+      "comment" : "Note after unlocking the app. One text for both."
     },
     "Carnelian closed the page before you could see the result. Some of your change to a peer may be saved and some not. Open that peer and check its values and groups." : {
+      "comment" : "Note after unlocking the app."
+    },
+    "Carnelian closed the page before you could see the result. The access token is no longer on the server." : {
       "comment" : "Note after unlocking the app."
     },
     "Carnelian closed the page before you could see the result. The group is no longer on the server." : {
@@ -432,6 +462,9 @@
       "comment" : "Note after unlocking the app."
     },
     "Carnelian closed the page before you could see the result. The list of invites shows whether it is still there." : {
+      "comment" : "Note after unlocking the app."
+    },
+    "Carnelian closed the page before you could see the result. The list on the page of its user shows whether the access token is still there." : {
       "comment" : "Note after unlocking the app."
     },
     "Carnelian closed the page before you could see the result. The list shows whether the group is still there." : {
@@ -455,6 +488,9 @@
     "Carnelian closed the page before you could see the result. The user is no longer on the server." : {
       "comment" : "Note after unlocking the app. 'User' is a NetBird term."
     },
+    "Carnelian closed the page before you could see the result. There may be a new access token that nobody has seen. If the list on the page of its user has it, it should be deleted there, by somebody who may do that." : {
+      "comment" : "Note after unlocking the app."
+    },
     "Carnelian closed the page before you could see the result. Your change to a peer was saved completely." : {
       "comment" : "Note after unlocking the app."
     },
@@ -469,6 +505,12 @@
     },
     "Carnelian closed the page before you could see the result. Your new or changed group may be saved or not. Look for it in the list and check its name and its peers." : {
       "comment" : "Note after unlocking the app. 'Group' is a NetBird term."
+    },
+    "Carnelian closed the page before you could see the result. Your new password works now. Access tokens and logins from before go on working." : {
+      "comment" : "Note after unlocking the app."
+    },
+    "Carnelian closed the page before you could see the result. Your password may have been changed or not. The next time you sign in, try the new one first and then the old one." : {
+      "comment" : "Note after unlocking the app."
     },
     "Carnelian contacts this server only after you continue." : {
       "comment" : "Below the address of a server that is in the list but has no login here."
@@ -559,6 +601,9 @@
     },
     "Carnelian could not load the peers again, so this may be out of date." : {
       "comment" : "On the page of a user and in the question before they are blocked or deleted, after their peers."
+    },
+    "Carnelian could not load the tokens again, so this list may be out of date." : {
+      "comment" : "Below 'The token may not have been deleted'."
     },
     "Carnelian could not load the user again, so this page may show old values." : {
       "comment" : "Notice on the page of a user, after a change that was saved or saved in part."
@@ -690,6 +735,9 @@
     "Carnelian shows this only once. It is gone when you close this page or when the app locks." : {
       "comment" : "Notice below an invite link, a password or an access token."
     },
+    "Carnelian signs in with a token you pasted and does not know which one of these it is. If it is this one, you have to sign in again afterwards." : {
+      "comment" : "Warning in the question before an access token is deleted."
+    },
     "Carnelian then changes nothing in this network, it only shows it. This counts for this device. Signing in, signing out and removing the server can still create or delete the app’s own access token." : {
       "comment" : "Note below the switch for read-only mode."
     },
@@ -711,8 +759,14 @@
     "Certificate warning" : {
       "comment" : "Error title. The server's TLS certificate differs from the one the user confirmed earlier."
     },
+    "Change password" : {
+      "comment" : "Title of the form for the own password, and the row that opens it."
+    },
     "Changes" : {
       "comment" : "Heading above the read-only switch of a server."
+    },
+    "Changing the password was interrupted" : {
+      "comment" : "Title of a note after unlocking the app. It is not known whether the own password was changed."
     },
     "Check again" : {
       "comment" : "Button that looks at the server's certificate once more."
@@ -749,6 +803,9 @@
     },
     "Close without the password?" : {
       "comment" : "Title of the question before the page with a password closes."
+    },
+    "Close without the token?" : {
+      "comment" : "Title of the question before the page with an access token closes."
     },
     "Confirmed fingerprint" : {
       "comment" : "Heading above the SHA-256 fingerprint of the certificate the user accepted earlier."
@@ -798,17 +855,26 @@
     "Delete invite" : {
       "comment" : "Button that deletes an invite. Its link stops working."
     },
+    "Delete it. After that you can create a new one." : {
+      "comment" : "Below 'The new token did not arrive'."
+    },
     "Delete peer" : {
       "comment" : "Button that removes a peer from the network. 'Peer' is a NetBird term."
     },
     "Delete the invite for %@?" : {
       "comment" : "Title of a question. The placeholder is the name of a person."
     },
+    "Delete the token “%@”?" : {
+      "comment" : "Title of a question. The placeholder is the name of an access token."
+    },
+    "Delete token" : {
+      "comment" : "Button that deletes an access token."
+    },
     "Delete user" : {
       "comment" : "Button that deletes a user. 'User' is a NetBird term."
     },
     "Deleting was interrupted" : {
-      "comment" : "Title of a note after unlocking the app. It is not known whether a peer, a user, a group or an invite was deleted."
+      "comment" : "Title of a note after unlocking the app. It is not known whether a peer, a user, a group, an invite or an access token was deleted."
     },
     "Device" : {
       "comment" : "Heading on the page of a peer."
@@ -865,10 +931,10 @@
       "comment" : "Choice in the filter that shows the users with any role."
     },
     "Expired" : {
-      "comment" : "State of an invite whose link does not work any more."
+      "comment" : "State of an invite whose link does not work any more, and of an access token."
     },
     "Expired on %@" : {
-      "comment" : "On an invite. The placeholder is a date with the time."
+      "comment" : "On an invite or an access token. The placeholder is a date with the time."
     },
     "Expires on %@" : {
       "comment" : "Below the name of an access token, and on an invite. The placeholder is a date."
@@ -912,11 +978,20 @@
     "I replaced the certificate" : {
       "comment" : "Button below a certificate warning. Leads to a page that compares both certificates and asks."
     },
+    "If it gets lost, delete the token in the list and create a new one." : {
+      "comment" : "On the page of an access token that is shown only once, and in the question before it closes."
+    },
     "If it gets lost, delete the user and create them again." : {
       "comment" : "On the page of a password that is shown only once, and in the question before it closes."
     },
     "If it gets lost, somebody who may delete users has to delete this one. After that you can create them again." : {
       "comment" : "On the page of a password that is shown only once, and in the question before it closes, if the user of the app may not delete users."
+    },
+    "If it gets lost, you need a new one. Somebody who may delete access tokens should delete the lost one." : {
+      "comment" : "On the page of an access token that is shown only once, and in the question before it closes, if the user of the app may not delete access tokens."
+    },
+    "If somebody else may know the old password, look through your access tokens too." : {
+      "comment" : "On the page after the own password was changed. A button to the list of access tokens follows."
     },
     "If something still uses the group, for example a route, the server refuses and keeps it." : {
       "comment" : "In the question before a group is deleted."
@@ -975,6 +1050,15 @@
     "Issued to" : {
       "comment" : "Heading above the name in a certificate."
     },
+    "It did not arrive here, and Carnelian could not find out whether the server made one. If you save again, Carnelian looks at the list first." : {
+      "comment" : "Notice in the form for a new access token, below 'The token may have been created'."
+    },
+    "It did not arrive here, and Carnelian could not find out whether the server made one. Load this list again. If there is a new token in it, nobody has seen it, and it should be deleted." : {
+      "comment" : "Notice above the list of access tokens, below 'The token may have been created'."
+    },
+    "It did not arrive here, and the list has no new token with this name. You can try again." : {
+      "comment" : "Below 'The token is not in the list'."
+    },
     "It is in %lld groups: %@." : {
       "comment" : "In the question before a peer is deleted. The first placeholder is a number, the second the names of the groups.",
       "localizations" : {
@@ -998,8 +1082,20 @@
         }
       }
     },
+    "It probably is this one. Of all your tokens, it was used last." : {
+      "comment" : "Warning in the question before an access token is deleted, after 'If it is this one, you have to sign in again afterwards.'"
+    },
+    "It is not in the list any more." : {
+      "comment" : "Below 'The token is gone'."
+    },
     "It is not in the list any more. Someone may have used it, or it was deleted." : {
       "comment" : "Notice about an invite."
+    },
+    "It is the same as the old one." : {
+      "comment" : "Below the field for a new password."
+    },
+    "It is too long. The limit is 72 bytes. A plain letter is one byte, an emoji is four or more." : {
+      "comment" : "Below the field for a new password."
     },
     "It leaves %lld groups: %@." : {
       "comment" : "In the question before a peer is saved. The first placeholder is a number, the second the names of the groups.",
@@ -1024,6 +1120,9 @@
         }
       }
     },
+    "It needs at least 8 characters." : {
+      "comment" : "Below the field for a new password."
+    },
     "It stays in: %@. It leaves groups only after it has joined all the new ones." : {
       "comment" : "Notice after changing the groups of a peer. The placeholder is one or more names of groups."
     },
@@ -1041,11 +1140,14 @@
     "It was removed or has another address now, so nothing was saved." : {
       "comment" : "Error advice below 'This server is no longer in your list'."
     },
-    "It was removed or has another address now, so nothing was saved. The token named “%@” is still on the server. Delete it in the NetBird dashboard." : {
+    "It was removed or has another address now, so nothing was saved. The token named “%@” is still on the server. It should be deleted." : {
       "comment" : "Error advice below 'This server is no longer in your list'. The placeholder is the name of an access token."
     },
     "It works once, until %@." : {
       "comment" : "Above a new invite link. The placeholder is a date with the time."
+    },
+    "It works until %@." : {
+      "comment" : "Above a new access token. The placeholder is a date with the time."
     },
     "Its link stops working at once. To let this person in later, invite them again." : {
       "comment" : "Text of the question before an invite is deleted."
@@ -1119,11 +1221,17 @@
     "Never used" : {
       "comment" : "Below the name of an access token."
     },
+    "New access token" : {
+      "comment" : "Title of the form for a new access token, the button that opens it, and the page that shows the token once."
+    },
     "New group" : {
       "comment" : "Title of the form for a new group, and the button that opens it. 'Group' is a NetBird term."
     },
     "New password" : {
-      "comment" : "Title of the page that shows the password of a new user once."
+      "comment" : "Title of the page that shows the password of a new user once, and label of the field for the own new password."
+    },
+    "New password again" : {
+      "comment" : "Label of the field that repeats the new password."
     },
     "New peers of this user join these groups by themselves." : {
       "comment" : "Note below the auto-assigned groups in the form for a user."
@@ -1163,7 +1271,7 @@
     "No active policy is affected." : {
       "comment" : "In a question before peers are deleted or leave groups."
     },
-    "No answer came back. There may be a token named “%@” on the server now. Delete it in the NetBird dashboard, then try again." : {
+    "No answer came back. There may be a token named “%@” on the server now. Delete it before you try again." : {
       "comment" : "Error advice after a lost answer. The placeholder is the name of an access token."
     },
     "No group matches" : {
@@ -1252,6 +1360,9 @@
     },
     "Offline, last seen %@" : {
       "comment" : "State of a peer. The placeholder is a time such as '2 hr. ago'."
+    },
+    "Old password" : {
+      "comment" : "Label of a field."
     },
     "On" : {
       "comment" : "Value of a setting."
@@ -1496,13 +1607,16 @@
       "comment" : "Heading above a certificate's fingerprint."
     },
     "Share" : {
-      "comment" : "Button that opens the share sheet for an invite link or a password."
+      "comment" : "Button that opens the share sheet for an invite link, a password or an access token."
     },
     "Share the link?" : {
       "comment" : "Title of the question before an invite link is shared."
     },
     "Share the password?" : {
       "comment" : "Title of the question before the password of a new user is shared."
+    },
+    "Share the token?" : {
+      "comment" : "Title of the question before an access token is shared."
     },
     "Share…" : {
       "comment" : "Button that asks before it opens the share sheet for an invite link, a password or an access token."
@@ -1515,6 +1629,9 @@
     },
     "Show all users" : {
       "comment" : "Button that clears the search and the filter."
+    },
+    "Show the access tokens" : {
+      "comment" : "Button that opens the list of the own access tokens."
     },
     "Show the invites" : {
       "comment" : "Button that opens the list of invites."
@@ -1566,6 +1683,9 @@
     },
     "Somebody who may change users has to renew the invite to get a new link." : {
       "comment" : "On the page after a new invite whose link is lost, if the user of the app may not renew invites."
+    },
+    "Somebody who may delete access tokens should delete it." : {
+      "comment" : "Below 'The new token did not arrive', if the user of the app may not do it."
     },
     "Someone deleted it, or your NetBird user may not see it any more." : {
       "comment" : "In place of the page of a peer or a group."
@@ -1742,6 +1862,9 @@
     "The new access token did not work" : {
       "comment" : "Error title after a browser login."
     },
+    "The new link or password was not shown" : {
+      "comment" : "Title of a note after unlocking the app. It is an invite link or a password that only the closed page could show."
+    },
     "The new link was not shown" : {
       "comment" : "Title of a note after unlocking the app. An invite was renewed, and only the closed page could show its link."
     },
@@ -1768,11 +1891,26 @@
         }
       }
     },
-    "The new token, link or password was not shown" : {
-      "comment" : "Title of a note after unlocking the app. It is an access token, an invite link or a password that only the closed page could show."
+    "The new token did not arrive" : {
+      "comment" : "Title of a notice. The server made an access token, but the app did not get it."
+    },
+    "The new token was not shown" : {
+      "comment" : "Title of a note after unlocking the app. Only the closed page could show the access token."
+    },
+    "The one used last is “%@”." : {
+      "comment" : "Warning in the question before an access token is deleted. The placeholder is the name of another token, most likely the one the app uses."
     },
     "The password did not arrive" : {
       "comment" : "Title of a page. A user was made, but their password is lost."
+    },
+    "The password may have been changed" : {
+      "comment" : "Title of a page. The server did not confirm that it changed the own password."
+    },
+    "The password was changed" : {
+      "comment" : "Title of a page after the own password was changed, also of a note after unlocking the app."
+    },
+    "The password was not changed" : {
+      "comment" : "Error title above the form for the own password. The reason follows."
     },
     "The password. VoiceOver does not read it out, but you can copy or share it." : {
       "comment" : "Only spoken by VoiceOver, on the password of a new user."
@@ -1801,7 +1939,7 @@
     "The server asks the login service of this network to invite them. That service decides whether a message goes out." : {
       "comment" : "Below the choice 'Send an invitation' in the form for a new user."
     },
-    "The server created a token named “%@”, but the time was over before Carnelian could use it. Delete it in the NetBird dashboard, then try again." : {
+    "The server created a token named “%@”, but the time was over before Carnelian could use it. Delete it before you try again." : {
       "comment" : "Error advice below 'That took too long', after a browser login. The placeholder is the name of an access token."
     },
     "The server did not accept this login. It may have expired or been revoked. Check it in the NetBird dashboard." : {
@@ -1836,6 +1974,12 @@
     },
     "The server did not confirm it, and the invite is still in the list. Try again." : {
       "comment" : "Notice about an invite."
+    },
+    "The server did not confirm it, and the token is still in the list. Try again." : {
+      "comment" : "Below 'The token may not have been deleted'."
+    },
+    "The server did not confirm it, so Carnelian does not know which password counts now. The next time you sign in, try the new one first and then the old one." : {
+      "comment" : "Below 'The password may have been changed'."
     },
     "The server did not confirm it, so the invitation may have been sent again or not." : {
       "comment" : "Notice on the page of an invited user."
@@ -1897,6 +2041,9 @@
     "The server does not say which user it belongs to. This may be the token of a service user. Carnelian needs the token of a normal user." : {
       "comment" : "Error advice below 'This token cannot be used here'. A service user is a NetBird user for programs."
     },
+    "The server does not take this login any more" : {
+      "comment" : "Title of a notice after an access token was deleted. It was probably the one the app signs in with."
+    },
     "The server failed with status %lld. Try again later, or check the server’s logs." : {
       "comment" : "Error advice. The number is an HTTP status code such as 502."
     },
@@ -1926,6 +2073,9 @@
     },
     "The server pointed to another address, and the app does not follow that. Enter the address the server really uses." : {
       "comment" : "Error advice for a refused redirect."
+    },
+    "The server refused it. Carnelian does not show the server’s reason, because it does not know this one and there could be a password in it." : {
+      "comment" : "Below 'The password was not changed'."
     },
     "The server refused the login" : {
       "comment" : "Error title. The login page said no. The server's own message follows."
@@ -1963,11 +2113,38 @@
     "The time was over before Carnelian could ask the server, so nothing was sent. You are still signed in. Try again, or sign out and keep the token." : {
       "comment" : "Error advice when deleting an access token took too long, for example because the app was in the background."
     },
-    "The token named “%@” is still on the server. Delete it in the NetBird dashboard, then try again." : {
+    "The token is gone" : {
+      "comment" : "Title of a notice. The server did not confirm that it deleted an access token, or did not find it."
+    },
+    "The token is not in the list" : {
+      "comment" : "Title of a notice in the form for a new access token."
+    },
+    "The token may have been created" : {
+      "comment" : "Title of a notice. The server did not confirm a new access token."
+    },
+    "The token may not have been deleted" : {
+      "comment" : "Title of a notice. The server did not confirm that it deleted an access token."
+    },
+    "The token named “%@” is still on the server. Delete it before you try again." : {
       "comment" : "Error advice when the app could not delete an access token it created. The placeholder is its name."
     },
+    "The token was deleted" : {
+      "comment" : "Title of a note after unlocking the app. Deleting an access token worked while the app was locked."
+    },
+    "The token was not created" : {
+      "comment" : "Error title above the form for a new access token. The reason follows."
+    },
     "The token was not deleted" : {
-      "comment" : "Error title. The server did not delete the app's access token, and the login is still on this device."
+      "comment" : "Error title. The server did not delete an access token. The reason follows."
+    },
+    "The token you deleted was probably the one Carnelian signs in with. Open the settings of this server in the app and sign in again." : {
+      "comment" : "Below 'The server does not take this login any more'."
+    },
+    "The token. VoiceOver does not read it out, but you can copy or share it." : {
+      "comment" : "Only spoken by VoiceOver, on a new access token."
+    },
+    "The two new entries are not the same." : {
+      "comment" : "Below the field that repeats a new password."
     },
     "The user is not on the server" : {
       "comment" : "Title of a notice in the form for a new user. The server did not confirm the user, and the list does not have them."
@@ -2002,6 +2179,9 @@
     "Their role changes from %@ to %@, so they may see and change less in NetBird than before." : {
       "comment" : "In the question before a user is saved. The placeholders are roles, for example Admin and Auditor."
     },
+    "There are no access tokens." : {
+      "comment" : "In place of the list of a user's access tokens."
+    },
     "There are no groups in this network yet." : {
       "comment" : "In place of the list of groups. 'Group' is a NetBird term."
     },
@@ -2026,7 +2206,7 @@
     "This deletes the user. If their login still works, they may come back and wait for approval again." : {
       "comment" : "Text of the question before a user who waits for approval is rejected."
     },
-    "This device also forgets the login for the earlier address %@. The access token of that login stays valid there until it expires or you delete it in the NetBird dashboard." : {
+    "This device also forgets the login for the earlier address %@. The access token of that login stays valid there until it expires or somebody deletes it." : {
       "comment" : "In the question before removing a server whose address has changed. The placeholder is the address it had before."
     },
     "This device could not confirm that it is you. Try again." : {
@@ -2077,16 +2257,16 @@
     "This device forgets %@ with its login and its settings. Carnelian also deletes the access token it made for itself on the server." : {
       "comment" : "Text of the question before removing a server. The placeholder is its name."
     },
-    "This device forgets %@ with its login and its settings. It does not hand out the login at the moment, so Carnelian cannot delete the access token. The token stays valid on the server until it expires or you delete it in the NetBird dashboard." : {
+    "This device forgets %@ with its login and its settings. It does not hand out the login at the moment, so Carnelian cannot delete the access token. The token stays valid on the server until it expires or somebody deletes it." : {
       "comment" : "Text of the question before removing a server, when the device's keychain does not hand out the login. The placeholder is its name."
     },
-    "This device forgets %@ with its login and its settings. The access token you pasted stays valid on the server until it expires or you delete it in the NetBird dashboard." : {
+    "This device forgets %@ with its login and its settings. The access token you pasted stays valid on the server until it expires or somebody deletes it." : {
       "comment" : "Text of the question before removing a server, when the user pasted the access token. The placeholder is its name."
     },
     "This device forgets the login for %@. Carnelian made its own access token for it. If you keep the token, it stays valid on the server until it expires." : {
       "comment" : "Text of the question before signing out, when the app can delete its access token on the server too. The placeholder is the name of a server."
     },
-    "This device forgets the login for %@. The access token stays valid on the server until it expires or you delete it in the NetBird dashboard." : {
+    "This device forgets the login for %@. The access token stays valid on the server until it expires or somebody deletes it." : {
       "comment" : "Text of the question before signing out. The placeholder is the name of a server."
     },
     "This device has no login for %@." : {
@@ -2200,6 +2380,9 @@
     "This worked" : {
       "comment" : "Title of a note after unlocking the app. A change to a user or a repeated invitation went through while the app was locked."
     },
+    "To delete it, sign out in the settings of this server." : {
+      "comment" : "On the access token the app signs in with. It cannot be deleted here."
+    },
     "Trust the new certificate" : {
       "comment" : "Button that replaces the confirmed certificate."
     },
@@ -2254,6 +2437,9 @@
     "Used by" : {
       "comment" : "Heading above the policies, setup keys and users that use a group."
     },
+    "Used by Carnelian" : {
+      "comment" : "Mark on the access token the app signs in with."
+    },
     "User" : {
       "comment" : "Label of the NetBird user a peer belongs to."
     },
@@ -2272,6 +2458,9 @@
     "Warning" : {
       "comment" : "VoiceOver label of the warning symbol in a confirmation."
     },
+    "Whatever signs in with it stops working at once." : {
+      "comment" : "Text of the question before an access token is deleted."
+    },
     "Which token is this?" : {
       "comment" : "Title of the step that asks which access token was pasted."
     },
@@ -2280,6 +2469,12 @@
     },
     "Whoever has this password can sign in as %@." : {
       "comment" : "Question before the password of a new user is shared. The placeholder is an email address."
+    },
+    "Whoever has this token can do everything in NetBird that %@ can do." : {
+      "comment" : "In the form for a new access token of a service user, above the token, and in the question before it is shared. The placeholder is the name of the service user."
+    },
+    "Whoever has this token can do everything in NetBird that you can do." : {
+      "comment" : "In the form for a new access token, above the token, and in the question before it is shared."
     },
     "With a password" : {
       "comment" : "Choice in the form for a new user. The server makes up the password."
@@ -2313,10 +2508,16 @@
     "You are still signed in" : {
       "comment" : "Error title after signing out failed."
     },
-    "You can still remove %@ from all your devices. If the token was not deleted, it stays valid on the server until it expires or you delete it in the NetBird dashboard." : {
+    "You can delete access tokens in the NetBird dashboard, on a device that already trusts the server’s certificate. The browser on this device would only warn you." : {
+      "comment" : "Where to delete an access token, if the user confirmed the server's certificate by its fingerprint in this app. The browser does not know that."
+    },
+    "You can delete access tokens in the NetBird dashboard." : {
+      "comment" : "Where to delete an access token."
+    },
+    "You can still remove %@ from all your devices. If the token was not deleted, it stays valid on the server until it expires or somebody deletes it." : {
       "comment" : "Text of the question whether to remove a server although the app's access token could not be deleted. The placeholder is the name of the server."
     },
-    "You can still remove %@ from this device. If the token was not deleted, it stays valid on the server until it expires or you delete it in the NetBird dashboard." : {
+    "You can still remove %@ from this device. If the token was not deleted, it stays valid on the server until it expires or somebody deletes it." : {
       "comment" : "Text of the question whether to remove a server although the app's access token could not be deleted. The placeholder is the name of the server."
     },
     "You cannot change your own role." : {

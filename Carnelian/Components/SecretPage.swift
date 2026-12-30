@@ -9,6 +9,8 @@ import SwiftUI
     enum Kind: Equatable {
         case inviteLink(email: String, expiresAt: Date?)
         case password(email: String)
+        /// `user` is the name of the service user it is for, nil for the user of the app.
+        case accessToken(user: String?, expiresAt: Date?)
     }
 
     let kind: Kind
@@ -56,15 +58,24 @@ import SwiftUI
     }
 
     private static let closeAction = LocalizedStringResource("Close anyway", comment: "Button that closes a page with a secret that was neither copied nor shared.")
-    static let shareAction = LocalizedStringResource("Share", comment: "Button that opens the share sheet for an invite link or a password.")
+    static let shareAction = LocalizedStringResource("Share", comment: "Button that opens the share sheet for an invite link, a password or an access token.")
 }
 
 extension ShownSecret.Kind {
     var title: LocalizedStringResource {
         switch self {
         case .inviteLink: LocalizedStringResource("Invite link", comment: "A link with which somebody sets their password and becomes a user. Title of the page that shows it once, and the choice in the form for a new user.")
-        case .password: LocalizedStringResource("New password", comment: "Title of the page that shows the password of a new user once.")
+        case .password: LocalizedStringResource("New password", comment: "Title of the page that shows the password of a new user once, and label of the field for the own new password.")
+        case .accessToken: Self.accessTokenTitle
         }
+    }
+
+    static let accessTokenTitle = LocalizedStringResource("New access token", comment: "Title of the form for a new access token, the button that opens it, and the page that shows the token once.")
+
+    /// What somebody can do with it. `user` as in `accessToken`.
+    static func tokenPower(user: String?) -> LocalizedStringResource {
+        guard let user else { return LocalizedStringResource("Whoever has this token can do everything in NetBird that you can do.", comment: "In the form for a new access token, above the token, and in the question before it is shared.") }
+        return LocalizedStringResource("Whoever has this token can do everything in NetBird that \(user.withBreakPoints) can do.", comment: "In the form for a new access token of a service user, above the token, and in the question before it is shared. The placeholder is the name of the service user.")
     }
 
     /// Who gets it and what they do with it.
@@ -78,6 +89,10 @@ extension ShownSecret.Kind {
             return sentences
         case .password(let email):
             return [LocalizedStringResource("The server made up this password for \(email.withBreakPoints). They sign in with the email address and this password.", comment: "Above the password of a new user. The placeholder is an email address.")]
+        case .accessToken(let user, let expiresAt):
+            return [Self.tokenPower(user: user), expiresAt.map {
+                LocalizedStringResource("It works until \($0.formatted(date: .long, time: .shortened)).", comment: "Above a new access token. The placeholder is a date with the time.")
+            }].compactMap(\.self)
         }
     }
 
@@ -86,6 +101,7 @@ extension ShownSecret.Kind {
         switch self {
         case .inviteLink: LocalizedStringResource("The link. VoiceOver does not read it out, but you can copy or share it.", comment: "Only spoken by VoiceOver, on a new invite link.")
         case .password: LocalizedStringResource("The password. VoiceOver does not read it out, but you can copy or share it.", comment: "Only spoken by VoiceOver, on the password of a new user.")
+        case .accessToken: LocalizedStringResource("The token. VoiceOver does not read it out, but you can copy or share it.", comment: "Only spoken by VoiceOver, on a new access token.")
         }
     }
 
@@ -96,6 +112,8 @@ extension ShownSecret.Kind {
         case .inviteLink: LocalizedStringResource("If you need a link later, somebody who may change users has to renew the invite.", comment: "On the page of an invite link that is shown only once, and in the question before it closes, if the user of the app may not renew invites.")
         case .password where session.deletesUsers: LocalizedStringResource("If it gets lost, delete the user and create them again.", comment: "On the page of a password that is shown only once, and in the question before it closes.")
         case .password: LocalizedStringResource("If it gets lost, somebody who may delete users has to delete this one. After that you can create them again.", comment: "On the page of a password that is shown only once, and in the question before it closes, if the user of the app may not delete users.")
+        case .accessToken where session.allows(.delete, module: UserRights.tokens): LocalizedStringResource("If it gets lost, delete the token in the list and create a new one.", comment: "On the page of an access token that is shown only once, and in the question before it closes.")
+        case .accessToken: LocalizedStringResource("If it gets lost, you need a new one. Somebody who may delete access tokens should delete the lost one.", comment: "On the page of an access token that is shown only once, and in the question before it closes, if the user of the app may not delete access tokens.")
         }
     }
 
@@ -110,6 +128,7 @@ extension ShownSecret.Kind {
         switch self {
         case .inviteLink: LocalizedStringResource("Share the link?", comment: "Title of the question before an invite link is shared.")
         case .password: LocalizedStringResource("Share the password?", comment: "Title of the question before the password of a new user is shared.")
+        case .accessToken: LocalizedStringResource("Share the token?", comment: "Title of the question before an access token is shared.")
         }
     }
 
@@ -117,6 +136,7 @@ extension ShownSecret.Kind {
         switch self {
         case .inviteLink(let email, _): LocalizedStringResource("Whoever has this link can use it and get into your network as \(email.withBreakPoints).", comment: "Question before an invite link is shared. The placeholder is an email address.")
         case .password(let email): LocalizedStringResource("Whoever has this password can sign in as \(email.withBreakPoints).", comment: "Question before the password of a new user is shared. The placeholder is an email address.")
+        case .accessToken(let user, _): Self.tokenPower(user: user)
         }
     }
 
@@ -124,6 +144,7 @@ extension ShownSecret.Kind {
         switch self {
         case .inviteLink: LocalizedStringResource("Close without the link?", comment: "Title of the question before the page with an invite link closes.")
         case .password: LocalizedStringResource("Close without the password?", comment: "Title of the question before the page with a password closes.")
+        case .accessToken: LocalizedStringResource("Close without the token?", comment: "Title of the question before the page with an access token closes.")
         }
     }
 

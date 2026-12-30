@@ -48,7 +48,11 @@ struct UserRights {
     let deletes: Bool
     /// The server wants the right to make users for a repeated invitation, too.
     let invites: Bool
-    let readsTokens: Bool
+    /// Of the own access tokens and those of service users. The server lets nobody at those of other people.
+    let readsTokens, createsTokens, deletesTokens: Bool
+
+    /// What the permissions call them.
+    static let tokens = "pats"
 
     /// `me` is the own entry in the latest list, because a role can change while the session lasts. Without it nothing is
     /// offered that must not hit the user of the app.
@@ -67,6 +71,9 @@ struct UserRights {
         deletes = mayDelete && !isWaiting && isOther && !isOwner
         invites = session.allows(.create, .users) && !isWaiting
         let ownsTokens = me?.id == user.id || user.isServiceUser == true && ["owner", "admin"].contains(me?.role)
-        readsTokens = !isWaiting && ownsTokens && session.user.permissions.allows(.read, "pats")
+        readsTokens = !isWaiting && ownsTokens && session.allows(.read, module: Self.tokens)
+        // The form needs the list, to find a token whose answer got lost.
+        createsTokens = readsTokens && session.allows(.create, module: Self.tokens)
+        deletesTokens = readsTokens && session.allows(.delete, module: Self.tokens)
     }
 }

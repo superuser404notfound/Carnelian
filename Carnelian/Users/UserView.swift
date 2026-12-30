@@ -15,6 +15,13 @@ struct UserView: View {
     /// The action whose question is on its way.
     @State private var preparing: UserAction?
     @State private var position = ScrollPosition()
+    /// Made with the first look at the list, and kept: it may have something to say about a token that did not arrive.
+    @State private var tokens: TokensModel?
+    /// The same one, while its list is on screen.
+    @State private var openedTokens: TokensModel?
+    @State private var password: PasswordModel?
+    /// The page after a new password leads there, and one sheet has to be gone before the next can come.
+    @State private var opensTokensNext = false
 
     init(
         id: User.ID, users: UserStore, peers: PeerStore, groups: GroupStore, session: ServerSession, isAlone: Bool,
@@ -63,6 +70,12 @@ struct UserView: View {
         .sheet(item: $model.editing) { form in
             UserEditView(model: form) { model.finishEditing() }
         }
+        .sheet(item: $openedTokens) { tokens in
+            TokensView(model: tokens, session: session) { openedTokens = nil }
+        }
+        .sheet(item: $password, onDismiss: openTokensNext) { form in
+            PasswordView(model: form, openTokens: readsTokens ? { (opensTokensNext, password) = (true, nil) } : nil) { password = nil }
+        }
         // Not before the question is off the screen, it would be left without its page.
         .onChange(of: model.isDeleted && warning == nil) { if model.isDeleted, warning == nil { close() } }
         .showsReport(model.noticeCount, at: $position) { model.report.map { [$0.title] + $0.sentences } ?? [] }
@@ -92,6 +105,7 @@ struct UserView: View {
             values(user)
             groups
             if user.isServiceUser != true { peers }
+            access
             if user.state != .pending { actions([.resend, .block, .unblock, .delete]) }
         }
         .scrollPosition($position)
@@ -169,6 +183,37 @@ struct UserView: View {
                 }
             }
         }
+    }
+
+    // MARK: Tokens and password
+
+    private var readsTokens: Bool { model.user.map { UserRights($0, me: users.me, session: session).readsTokens } ?? false }
+
+    @ViewBuilder private var access: some View {
+        let hasPassword = model.offersPassword(session)
+        if readsTokens || hasPassword {
+            Card {
+                if readsTokens {
+                    Button(action: openTokens) { NavigationRow(title: Text(plain: TokensView.title)) }
+                        .buttonStyle(.plain)
+                }
+                if readsTokens, hasPassword { RowSeparator() }
+                if hasPassword {
+                    ActionRow(PasswordView.title) { password = PasswordModel(userID: model.id, repository: users.repository, session: session) }
+                }
+            }
+        }
+    }
+
+    private func openTokens() {
+        let list = tokens ?? TokensModel(userID: model.id, users: users, session: session)
+        (tokens, openedTokens) = (list, list)
+    }
+
+    private func openTokensNext() {
+        guard opensTokensNext else { return }
+        opensTokensNext = false
+        openTokens()
     }
 
     // MARK: Actions

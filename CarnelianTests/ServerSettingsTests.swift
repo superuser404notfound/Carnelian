@@ -383,6 +383,22 @@ struct RemovalTests {
         #expect(settings.question == nil)
     }
 
+    /// The app only if somebody is signed in there and may do it, and no browser that would warn.
+    @Test func theQuestionsNameWhereTheTokenCanBeDeleted() async throws {
+        let mayDelete = #"{"id":"user-one","permissions":{"modules":{"users":{"read":true},"pats":{"read":true,"delete":true}}}}"#
+        for (user, pin, place) in [(mayDelete, nil, TokenPlace.app), (userOne, nil, .dashboard), (userOne, String(repeating: "ab", count: 32), .dashboardElsewhere)] {
+            let scene = try Scene(login: secret)
+            scene.base.server.answer("GET /api/users/current", 200, user)
+            await scene.open()
+            if let pin { try scene.base.pins.confirm(pin, for: scene.home.address) }
+            let settings = scene.settings()
+            await settings.loadLogin()
+            #expect(text(settings.signOutWarning().consequence).hasSuffix(text(place.text)))
+            #expect(text(settings.removeWarning().consequence).contains(text(place.text)))
+            #expect(text(ConnectView.oldTokenNotice(settings.tokenPlace)).hasSuffix(text(place.text)))
+        }
+    }
+
     @Test(arguments: [true, false], [401, 403, 500]) func aTokenThatCannotBeDeletedAsksAgain(everywhere: Bool, status: Int) async throws {
         let scene = try Scene()
         await scene.open()

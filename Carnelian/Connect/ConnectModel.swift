@@ -137,6 +137,14 @@ struct ConnectTools {
         checkPasscode()
     }
 
+    /// Where a token that is left behind can be deleted.
+    var tokenPlace: TokenPlace {
+        guard let address = address ?? server?.address else { return .dashboard }
+        // Confirmed on the way, and not stored if the login was not.
+        if confirmed[address] != nil { return .dashboardElsewhere }
+        return TokenPlace(at: address, app: app, pins: tools.pins)
+    }
+
     // MARK: Address and certificate
 
     /// For the return from the Settings app too.

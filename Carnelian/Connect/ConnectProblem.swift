@@ -8,7 +8,8 @@ struct ConnectProblemText {
     /// The server's own words, already in quotes.
     var quote: String?
 
-    init(_ problem: ConnectModel.Problem) {
+    /// `place` is where a token that is left behind can be deleted.
+    init(_ problem: ConnectModel.Problem, place: TokenPlace) {
         switch problem {
         case .noPasscode:
             title = LocalizedStringResource("This device has no passcode", comment: "Error title. The app stores logins only on a device with a passcode.")
@@ -72,24 +73,39 @@ struct ConnectProblemText {
             quote = ErrorText(error).quote
         case .token(.mayExist(let name)):
             title = LocalizedStringResource("Result unknown", comment: "Error title. A change was sent, but no answer came back.")
-            advice = LocalizedStringResource("No answer came back. There may be a token named “\(name)” on the server now. Delete it in the NetBird dashboard, then try again.", comment: "Error advice after a lost answer. The placeholder is the name of an access token.")
+            advice = LocalizedStringResource(paragraphs: [
+                LocalizedStringResource("No answer came back. There may be a token named “\(name)” on the server now. Delete it before you try again.", comment: "Error advice after a lost answer. The placeholder is the name of an access token."),
+                place.text,
+            ])
         case .token(.tooLate(let name)):
             title = LocalizedStringResource("That took too long", comment: "Error title. A confirmed change took too long, so the app sent nothing more of it.")
-            advice = LocalizedStringResource("The server created a token named “\(name)”, but the time was over before Carnelian could use it. Delete it in the NetBird dashboard, then try again.", comment: "Error advice below 'That took too long', after a browser login. The placeholder is the name of an access token.")
+            advice = LocalizedStringResource(paragraphs: [
+                LocalizedStringResource("The server created a token named “\(name)”, but the time was over before Carnelian could use it. Delete it before you try again.", comment: "Error advice below 'That took too long', after a browser login. The placeholder is the name of an access token."),
+                place.text,
+            ])
         case .token(.leftBehind(let name)):
             title = LocalizedStringResource("The new access token did not work", comment: "Error title after a browser login.")
-            advice = LocalizedStringResource("The token named “\(name)” is still on the server. Delete it in the NetBird dashboard, then try again.", comment: "Error advice when the app could not delete an access token it created. The placeholder is its name.")
+            advice = LocalizedStringResource(paragraphs: [
+                LocalizedStringResource("The token named “\(name)” is still on the server. Delete it before you try again.", comment: "Error advice when the app could not delete an access token it created. The placeholder is its name."),
+                place.text,
+            ])
         case .notSaved(let leftover):
             title = LocalizedStringResource("The login was not saved", comment: "Error title. The server accepted the login, but the device did not store it.")
             advice = if let leftover {
-                LocalizedStringResource("The token named “\(leftover)” is still on the server. Delete it in the NetBird dashboard, then try again.", comment: "Error advice when the app could not delete an access token it created. The placeholder is its name.")
+                LocalizedStringResource(paragraphs: [
+                    LocalizedStringResource("The token named “\(leftover)” is still on the server. Delete it before you try again.", comment: "Error advice when the app could not delete an access token it created. The placeholder is its name."),
+                    place.text,
+                ])
             } else {
                 LocalizedStringResource("This device did not store it. Try again.", comment: "Error advice when the device did not store a login.")
             }
         case .serverGone(let leftover):
             title = LocalizedStringResource("This server is no longer in your list", comment: "Error title. The user signs in to a saved server, but it was removed or got another address in the meantime.")
             advice = if let leftover {
-                LocalizedStringResource("It was removed or has another address now, so nothing was saved. The token named “\(leftover)” is still on the server. Delete it in the NetBird dashboard.", comment: "Error advice below 'This server is no longer in your list'. The placeholder is the name of an access token.")
+                LocalizedStringResource(paragraphs: [
+                    LocalizedStringResource("It was removed or has another address now, so nothing was saved. The token named “\(leftover)” is still on the server. It should be deleted.", comment: "Error advice below 'This server is no longer in your list'. The placeholder is the name of an access token."),
+                    place.text,
+                ])
             } else {
                 LocalizedStringResource("It was removed or has another address now, so nothing was saved.", comment: "Error advice below 'This server is no longer in your list'.")
             }
@@ -129,7 +145,7 @@ struct CertificateWarningText {
 struct ConnectProblemView: View {
     private let text: ConnectProblemText
 
-    init(_ problem: ConnectModel.Problem) { text = ConnectProblemText(problem) }
+    init(_ problem: ConnectModel.Problem, place: TokenPlace) { text = ConnectProblemText(problem, place: place) }
 
     var body: some View {
         Notice {

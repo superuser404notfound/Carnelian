@@ -19,14 +19,20 @@ struct ServerSession: Identifiable {
     /// Every confirmed change has to run through this.
     let changes: ConfirmedChanges
     let dashboard: Dashboard
+    /// The access token the app made for itself and signs in with. Nil for a pasted one, nobody knows which that is.
+    let ownTokenID: AccessToken.ID?
 
-    fileprivate init(server: ServerRecord, client: APIClient, user: CurrentUser, isReadOnly: Bool, changes: ConfirmedChanges, dashboard: Dashboard) {
+    fileprivate init(
+        server: ServerRecord, client: APIClient, user: CurrentUser, isReadOnly: Bool, changes: ConfirmedChanges, dashboard: Dashboard,
+        ownTokenID: AccessToken.ID?
+    ) {
         self.server = server
         self.client = client
         self.user = user
         self.isReadOnly = isReadOnly
         self.changes = changes
         self.dashboard = dashboard
+        self.ownTokenID = ownTokenID
     }
 
     fileprivate func renamed(_ server: ServerRecord) -> Self {
@@ -35,8 +41,11 @@ struct ServerSession: Identifiable {
         return session
     }
 
-    func allows(_ operation: Permissions.Operation, _ area: Area) -> Bool {
-        (operation == .read || !isReadOnly) && user.permissions.allows(operation, area.module)
+    func allows(_ operation: Permissions.Operation, _ area: Area) -> Bool { allows(operation, module: area.module) }
+
+    /// For what has no area of its own in the menu.
+    func allows(_ operation: Permissions.Operation, module: String) -> Bool {
+        (operation == .read || !isReadOnly) && user.permissions.allows(operation, module)
     }
 }
 
@@ -265,12 +274,13 @@ protocol LockObserving: AnyObject {
         let login = await load(for: address, context: context)
         guard let server = server(of: mine) else { return }
         let readOnly = servers.readOnly
-        let client: APIClient
+        let client: APIClient, ownTokenID: AccessToken.ID?
         switch login {
         case .success(nil):
             phase = .signedOut(server)
             return
         case .success(let login?):
+            ownTokenID = login.tokenID
             do {
                 client = APIClient(
                     address: address, credential: Credential.token(login.secret),
@@ -306,7 +316,10 @@ protocol LockObserving: AnyObject {
         switch answer {
         case .success(let raw):
             if let user = CurrentUser(raw: raw) {
-                phase = .ready(ServerSession(server: server, client: client, user: user, isReadOnly: readOnly.isOn(for: address), changes: changes, dashboard: Dashboard(server: address, addresses: servers.dashboards)))
+                phase = .ready(ServerSession(
+                    server: server, client: client, user: user, isReadOnly: readOnly.isOn(for: address), changes: changes,
+                    dashboard: Dashboard(server: address, addresses: servers.dashboards), ownTokenID: ownTokenID
+                ))
             } else {
                 phase = .failed(server, .unexpectedResponse)
             }

@@ -125,6 +125,18 @@ import Observation
         if let server { app.noteOldToken(false, at: server.address) }
     }
 
+    /// Where a token that stays can be deleted while this server is open.
+    var tokenPlace: TokenPlace { TokenPlace(at: (server ?? opened).address, app: app, pins: tools.pins) }
+
+    /// The app cannot delete its own token there, and neither one whose login it cannot read.
+    private func browserPlace(at address: ServerAddress? = nil) -> TokenPlace {
+        TokenPlace(browsingFrom: address ?? (server ?? opened).address, pins: tools.pins)
+    }
+
+    private var isPasted: Bool {
+        if case .signedIn(isOwnToken: false, _) = login { true } else { false }
+    }
+
     /// The first answer is the one that leaves nothing behind.
     func signOutWarning() -> ChangeWarning {
         let name = nameInText
@@ -132,7 +144,10 @@ import Observation
         guard case .signedIn(isOwnToken: true, _) = login else {
             return ChangeWarning(
                 title: title,
-                consequence: LocalizedStringResource("This device forgets the login for \(name). The access token stays valid on the server until it expires or you delete it in the NetBird dashboard.", comment: "Text of the question before signing out. The placeholder is the name of a server."),
+                consequence: LocalizedStringResource(paragraphs: [
+                    LocalizedStringResource("This device forgets the login for \(name). The access token stays valid on the server until it expires or somebody deletes it.", comment: "Text of the question before signing out. The placeholder is the name of a server."),
+                    (isPasted ? tokenPlace : browserPlace()).text,
+                ]),
                 selfLockout: nil,
                 actionTitle: LocalizedStringResource("Sign out", comment: "Button that deletes the login for a server on this device."),
                 perform: { [self] in await signOut(deletingToken: false) }
@@ -203,15 +218,16 @@ import Observation
             deletesToken = true
             sentences = [LocalizedStringResource("This device forgets \(name) with its login and its settings. Carnelian also deletes the access token it made for itself on the server.", comment: "Text of the question before removing a server. The placeholder is its name.")]
         case .signedIn(isOwnToken: false, _):
-            sentences = [LocalizedStringResource("This device forgets \(name) with its login and its settings. The access token you pasted stays valid on the server until it expires or you delete it in the NetBird dashboard.", comment: "Text of the question before removing a server, when the user pasted the access token. The placeholder is its name.")]
+            sentences = [LocalizedStringResource("This device forgets \(name) with its login and its settings. The access token you pasted stays valid on the server until it expires or somebody deletes it.", comment: "Text of the question before removing a server, when the user pasted the access token. The placeholder is its name."), tokenPlace.text]
         case .signedOut:
             sentences = [LocalizedStringResource("This device forgets \(name) and its settings. You are not signed in here, so nothing changes on the server.", comment: "Text of the question before removing a server without a login on this device. The placeholder is its name.")]
         case .unreadable, nil:
-            sentences = [LocalizedStringResource("This device forgets \(name) with its login and its settings. It does not hand out the login at the moment, so Carnelian cannot delete the access token. The token stays valid on the server until it expires or you delete it in the NetBird dashboard.", comment: "Text of the question before removing a server, when the device's keychain does not hand out the login. The placeholder is its name.")]
+            sentences = [LocalizedStringResource("This device forgets \(name) with its login and its settings. It does not hand out the login at the moment, so Carnelian cannot delete the access token. The token stays valid on the server until it expires or somebody deletes it.", comment: "Text of the question before removing a server, when the device's keychain does not hand out the login. The placeholder is its name."), browserPlace().text]
         }
         for address in earlierLogins {
             // The app does not go there any more, so it cannot delete the token.
-            sentences.append(LocalizedStringResource("This device also forgets the login for the earlier address \(address.origin.withBreakPoints). The access token of that login stays valid there until it expires or you delete it in the NetBird dashboard.", comment: "In the question before removing a server whose address has changed. The placeholder is the address it had before."))
+            sentences.append(LocalizedStringResource("This device also forgets the login for the earlier address \(address.origin.withBreakPoints). The access token of that login stays valid there until it expires or somebody deletes it.", comment: "In the question before removing a server whose address has changed. The placeholder is the address it had before."))
+            sentences.append(browserPlace(at: address).text)
         }
         var everywhere: ChangeWarning.Alternative?
         if app.servers.isSyncOn {
@@ -222,12 +238,18 @@ import Observation
         }
         return ChangeWarning(
             title: LocalizedStringResource("Remove \(name)?", comment: "Title of a question. The placeholder is the name of a server."),
-            consequence: LocalizedStringResource(paragraphs: sentences),
+            consequence: LocalizedStringResource(paragraphs: Self.once(sentences)),
             selfLockout: nil,
             actionTitle: LocalizedStringResource("Remove from this device", comment: "Button that removes a server from the list on this device only."),
             perform: { [self] in await remove(everywhere: false, deletingToken: deletesToken) },
             alternative: everywhere
         )
+    }
+
+    /// Two tokens can have the same place.
+    private static func once(_ sentences: [LocalizedStringResource]) -> [LocalizedStringResource] {
+        var seen: Set<String> = []
+        return sentences.filter { seen.insert(String(localized: $0)).inserted }
     }
 
     /// The token could not be deleted, and only the user can decide to leave it behind.
@@ -238,8 +260,9 @@ import Observation
             consequence: LocalizedStringResource(paragraphs: [
                 ServerProblemView.reason(reason),
                 everywhere
-                    ? LocalizedStringResource("You can still remove \(name) from all your devices. If the token was not deleted, it stays valid on the server until it expires or you delete it in the NetBird dashboard.", comment: "Text of the question whether to remove a server although the app's access token could not be deleted. The placeholder is the name of the server.")
-                    : LocalizedStringResource("You can still remove \(name) from this device. If the token was not deleted, it stays valid on the server until it expires or you delete it in the NetBird dashboard.", comment: "Text of the question whether to remove a server although the app's access token could not be deleted. The placeholder is the name of the server."),
+                    ? LocalizedStringResource("You can still remove \(name) from all your devices. If the token was not deleted, it stays valid on the server until it expires or somebody deletes it.", comment: "Text of the question whether to remove a server although the app's access token could not be deleted. The placeholder is the name of the server.")
+                    : LocalizedStringResource("You can still remove \(name) from this device. If the token was not deleted, it stays valid on the server until it expires or somebody deletes it.", comment: "Text of the question whether to remove a server although the app's access token could not be deleted. The placeholder is the name of the server."),
+                browserPlace().text,
             ]),
             selfLockout: nil,
             actionTitle: LocalizedStringResource("Remove and keep the token", comment: "Button that removes a server but leaves the app's access token on it."),
