@@ -59,7 +59,7 @@ private extension TokenPlace.Reader {
         switch self {
         case .you: LocalizedStringResource("You can delete access tokens in the NetBird dashboard.", comment: "Where to delete an access token.")
         case .other: LocalizedStringResource("It belongs to another user than the one Carnelian is signed in with. That user can delete it in the NetBird dashboard.", comment: "Where to delete an access token that is left on the server. 'It' is the token.")
-        case .either: LocalizedStringResource("If it belongs to the user you are signed in with, you find it in Carnelian under Users, on your own page. Otherwise that user can delete it in the NetBird dashboard.", comment: "Where to delete an access token that is left on the server, if the app does not know whose it is. 'Users' is the row in the menu, keep it in English.")
+        case .either: LocalizedStringResource("If it belongs to the user you are signed in with, you find it in Carnelian under Users, on your own page. Otherwise that user can delete it in the NetBird dashboard, if their role allows it.", comment: "Where to delete an access token that is left on the server, if the app does not know whose it is. 'Users' is the row in the menu, keep it in English.")
         case .someone: LocalizedStringResource("The user it belongs to can delete it in the NetBird dashboard, if their role allows it.", comment: "Where to delete an access token that is left on the server. 'It' is the token.")
         }
     }

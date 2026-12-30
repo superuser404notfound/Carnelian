@@ -1002,7 +1002,7 @@
     "I replaced the certificate" : {
       "comment" : "Button below a certificate warning. Leads to a page that compares both certificates and asks."
     },
-    "If it belongs to the user you are signed in with, you find it in Carnelian under Users, on your own page. Otherwise that user can delete it in the NetBird dashboard." : {
+    "If it belongs to the user you are signed in with, you find it in Carnelian under Users, on your own page. Otherwise that user can delete it in the NetBird dashboard, if their role allows it." : {
       "comment" : "Where to delete an access token that is left on the server, if the app does not know whose it is. 'Users' is the row in the menu, keep it in English."
     },
     "If it gets lost, delete the token in the list and create a new one." : {
