@@ -1,7 +1,7 @@
 /// Turns an object as the server shows it into the one a PUT expects.
 /// The server resets every field that is left out, so all of them go back, also those the app does not know.
 public enum RequestShape: Sendable {
-    case peer, group, user, setupKey
+    case peer, group, user, setupKey, policy
 
     /// A reference without an ID stays as it is. The server refuses it then, while a shorter list would remove a member.
     public func request(from response: JSONValue) -> JSONValue {
@@ -18,8 +18,24 @@ public enum RequestShape: Sendable {
             }
         case .user, .setupKey:
             fields["auto_groups"] = fields["auto_groups"].map { groups in groups.strings.map(Self.once) ?? groups }
+        case .policy:
+            fields["rules"] = fields["rules"].map { rules in rules.array.map { .array($0.map(Self.rule)) } ?? rules }
         }
         return .object(fields)
+    }
+
+    /// Null stays null. The server refuses it, while an empty list would make a rule with nobody in it.
+    private static func rule(_ response: JSONValue) -> JSONValue {
+        guard var rule = response.object else { return response }
+        for (groups, resource) in [("sources", "sourceResource"), ("destinations", "destinationResource")] {
+            if (rule[resource] ?? .null) != .null, rule[groups]?.array?.isEmpty == true {
+                // The server takes one of the two, and an empty list counts.
+                rule[groups] = nil
+            } else if case .array(let entries) = rule[groups] {
+                rule[groups] = .array(entries.map { entry in entry.id.map(JSONValue.string) ?? entry })
+            }
+        }
+        return .object(rule)
     }
 
     /// Whether every edit is for a field the user may change and has a type the server does not read as "reset".
@@ -53,6 +69,8 @@ public enum RequestShape: Sendable {
                 case "revoked": value.bool == true
                 default: false
                 }
+            // Its fields depend on each other, only a `PolicyDraft` changes them.
+            case .policy: false
             }
         }
     }
@@ -75,6 +93,8 @@ public enum RequestShape: Sendable {
                 && response["is_blocked"]?.bool != nil
         case .setupKey:
             response["auto_groups"]?.strings != nil && response["revoked"]?.bool != nil
+        case .policy:
+            Policy(raw: response).flatMap(PolicyDraft.init) != nil
         }
     }
 
@@ -100,7 +120,7 @@ public enum RequestShape: Sendable {
         Resource(raw: raw).flatMap { $0.type == nil ? nil : $0 }
     }
 
-    /// From the schemas `Peer`, `PeerBatch`, `Group`, `User` and `SetupKey` of NetBird 0.86.0.
+    /// From the schemas `Peer`, `PeerBatch`, `Group`, `User`, `SetupKey` and `Policy` of NetBird 0.86.0.
     private var responseOnly: [String] {
         switch self {
         case .peer:
@@ -124,6 +144,8 @@ public enum RequestShape: Sendable {
                 "id", "key", "name", "type", "expires", "valid", "state", "last_used", "used_times", "usage_limit",
                 "updated_at", "ephemeral", "allow_extra_dns_labels",
             ]
+        case .policy:
+            ["id"]
         }
     }
 }

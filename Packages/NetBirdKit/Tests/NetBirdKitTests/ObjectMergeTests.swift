@@ -176,3 +176,17 @@ func editsAreNotLostWithoutAnObject(_ current: JSONValue) throws {
     let group = try json(#"{"id":"g1","name":"lab","peers":[{"id":"p1"},{"name":"no id"}],"resources":[]}"#)
     #expect(RequestShape.group.request(from: group)["peers"] == (try json(#"["p1",{"name":"no id"}]"#)))
 }
+
+@Test func policyRequestShape() throws {
+    let policy = try json("""
+    {"id":"p1","name":"web","source_posture_checks":["c1"],"x_future":7,"rules":[
+     {"id":"p1","sources":[{"id":"a","name":"n"},{"name":"no id"}],"destinations":null,"x_rule":8},
+     {"sources":null,"sourceResource":{"id":"r","type":"host"},"destinations":[],"destinationResource":null}]}
+    """)
+    // Null without a resource is refused, an empty list would let nobody in.
+    #expect(RequestShape.policy.request(from: policy) == (try json("""
+    {"name":"web","source_posture_checks":["c1"],"x_future":7,"rules":[
+     {"id":"p1","sources":["a",{"name":"no id"}],"destinations":null,"x_rule":8},
+     {"sourceResource":{"id":"r","type":"host"},"destinations":[],"destinationResource":null}]}
+    """)))
+}

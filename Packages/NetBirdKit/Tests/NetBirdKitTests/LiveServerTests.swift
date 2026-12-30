@@ -11,7 +11,7 @@ private let environmentFile = ProcessInfo.processInfo.environment["CARNELIAN_TES
 
 private struct NotTheTestServer: Error {}
 
-/// These tests change peers, groups, users and setup keys, so they must never reach a real network.
+/// These tests change peers, groups, users, setup keys and policies, so they must never reach a real network.
 private func testServerAddress(_ text: String) throws -> ServerAddress {
     let address = try ServerAddress(parsing: text)
     guard address.host == "localhost" else { throw NotTheTestServer() }
@@ -171,13 +171,13 @@ struct LiveServerTests {
         #expect(try await users.users().items.map(\.raw) == usersBefore.map(\.raw))
     }
 
-    /// Groups last, users and setup keys keep them from being deleted.
+    /// Groups last, everything else keeps them from being deleted. The same goes for policies and posture checks.
     private func traces(of name: String) async throws -> [(path: String, id: String)] {
         var found: [(String, String)] = []
-        for path in ["/api/users", "/api/users/invites", "/api/setup-keys", "/api/groups"] {
+        for path in ["/api/policies", "/api/posture-checks", "/api/users", "/api/users/invites", "/api/setup-keys", "/api/groups"] {
             // Both apart from the `#require`, which would print a setup key with what is left of its secret.
             let entries = try await client.get(path).array
-            for entry in try #require(entries) where entry["name"] == .string(name) {
+            for entry in try #require(entries) where entry["name"]?.string?.hasPrefix(name) == true {
                 let id = entry.id
                 found.append((path + "/", try #require(id)))
             }
@@ -379,6 +379,122 @@ struct LiveServerTests {
             try await keys.delete(id: oneOff.id)
         }
         #expect(try await keys.keys().items.map(\.raw) == before.map(\.raw))
+    }
+
+    // MARK: - Policies
+
+    /// The groups are empty, so nobody gets access from this.
+    @Test func createsChangesSwitchesAndDeletesPolicies() async throws {
+        let name = "carnelian-live-" + UUID().uuidString
+        let policies = PolicyRepository(client: client)
+        let before = try await policies.policies().items
+        let checksBefore = try await policies.postureChecks().items
+
+        /// Saves and compares with what the server has afterwards.
+        func save(_ policy: Policy, _ change: (inout PolicyDraft) -> Void) async throws -> Policy {
+            var draft = try #require(PolicyDraft(policy))
+            change(&draft)
+            let outcome = try await policies.save(policy, draft: draft, overwrite: false)
+            guard case .saved = outcome else { Issue.record("\(outcome)"); throw NoAnswer() }
+            let stored = try await policies.policy(id: policy.id)
+            #expect(try #require(PolicyDraft(stored)).isSame(as: draft.sent))
+            return stored
+        }
+        func create(_ draft: PolicyDraft) async throws -> Policy {
+            let outcome = try await policies.create(draft)
+            guard case .created(let policy) = outcome else { Issue.record("\(outcome)"); throw NoAnswer() }
+            #expect(policy.rules?.count == 1)
+            return try await policies.policy(id: policy.id)
+        }
+
+        try await withoutTraces(name) {
+            let one = try await newGroup(name), two = try await newGroup(name + "-two"), gone = try await newGroup(name + "-gone")
+            try await GroupRepository(client: client).delete(id: gone)
+            let check = try #require(await client.write(.post, "/api/posture-checks", body: .object([
+                "name": .string(name), "description": .string(""),
+                "checks": .object(["nb_version_check": .object(["min_version": .string("0.50.0")])]),
+            ])).id)
+            var new = PolicyDraft()
+            (new.name, new.source, new.destination) = (name, .groups([one]), .groups([two]))
+
+            // TCP, one way, with a posture check.
+            var tcp = new
+            (tcp.protocolName, tcp.isBidirectional, tcp.postureCheckIDs) = ("tcp", false, [check])
+            tcp.ports = [PortRange(start: 443, end: 443), PortRange(start: 80, end: 80)]
+            for (missing, side, checks) in [
+                (.groups([gone]), .groups([one, gone]), []), (.postureChecks([gone]), .groups([one]), [check, gone]),
+            ] as [(MissingReference, PolicyDraft.Side, Set<String>)] {
+                var draft = tcp
+                (draft.source, draft.postureCheckIDs) = (side, checks)
+                await #expect(throws: PolicyWriteError.missing(missing)) { try await policies.create(draft) }
+            }
+            #expect(try await policies.policies().items.allSatisfy { $0.name != name })
+            let first = try await create(tcp)
+            #expect(first.rules?.first?.ports == ["80", "443"])
+            #expect(first.rules?.first?.portRanges == [])
+            #expect(try #require(PolicyDraft(first)).isSame(as: tcp))
+
+            // A range among the ports, then none at all.
+            let ranged = try await save(first) { $0.ports.append(PortRange(start: 1000, end: 2000)) }
+            #expect(ranged.rules?.first?.ports == [])
+            #expect(ranged.rules?.first?.portRanges?.count == 3)
+            #expect(ranged.postureCheckIDs == [check])
+            var stale = try #require(PolicyDraft(first))
+            stale.ports = []
+            let conflict = try await policies.save(first, draft: stale, overwrite: false)
+            guard case .conflict(let fields) = conflict else { Issue.record("\(conflict)"); return }
+            #expect(fields.map(\.field) == ["ports"])
+            var bad = try #require(PolicyDraft(ranged))
+            bad.destination = .groups([two, gone])
+            await #expect(throws: PolicyWriteError.missing(.groups([gone]))) { try await policies.save(ranged, draft: bad, overwrite: true) }
+            #expect(try await policies.policy(id: first.id).raw == ranged.raw)
+            let icmp = try await save(ranged) { $0.protocolName = "icmp" }
+            #expect(icmp.rules?.first?.portRanges == [])
+
+            // Off and on, with everything else as it was.
+            for isOn in [false, true] {
+                let switched = try await policies.setEnabled(first, to: isOn)
+                guard case .saved(let policy) = switched else { Issue.record("\(switched)"); return }
+                #expect(policy.isEnabled == isOn)
+                #expect(policy.rules?.first?.isEnabled == isOn)
+            }
+            #expect(try await policies.policy(id: first.id).raw == icmp.raw)
+
+            // SSH: limited, a second source, one leaves, full, another protocol.
+            var ssh = new
+            (ssh.name, ssh.protocolName, ssh.ssh) = (name + "-ssh", PolicyDraft.sshProtocol, .limited([one: ["root"]]))
+            let limited = try await create(ssh)
+            #expect(limited.rules?.first?.ports == ["22"])
+            #expect(limited.rules?.first?.authorizedGroups == [one: ["root"]])
+            let both = try await save(limited) { ($0.source, $0.ssh) = (.groups([one, two]), .limited([one: ["root"], two: []])) }
+            #expect(both.rules?.first?.authorizedGroups == [one: ["root"], two: []])
+            let left = try await save(both) { $0.source = .groups([two]) }
+            #expect(left.rules?.first?.authorizedGroups == [two: []])
+            let full = try await save(left) { $0.ssh = .full }
+            #expect(full.rules?.first?.authorizedGroups == [:])
+            let again = try await save(full) { $0.ssh = .limited([two: ["deploy"]]) }
+            let other = try await save(again) { $0.protocolName = "udp" }
+            #expect(other.rules?.first?.authorizedGroups == [:])
+            #expect(other.rules?.first?.ports == ["22"])
+
+            // A peer as the destination, then a group in its place.
+            let peer = try #require(await peers.peers().items.first { $0.name == "peer-one" })
+            var direct = new
+            (direct.name, direct.destination) = (name + "-peer", .resource(id: peer.id, type: "peer"))
+            let toPeer = try await create(direct)
+            #expect(toPeer.rules?.first?.destinationResource == Resource(id: peer.id, type: "peer"))
+            let renamed = try await save(toPeer) { $0.description = "live" }
+            #expect(renamed.rules?.first?.raw["description"] == .string("live"))
+            let toGroup = try await save(renamed) { $0.destination = .groups([two]) }
+            #expect(toGroup.rules?.first?.destinationResource == nil)
+
+            for policy in [first, limited, toPeer] {
+                try await policies.delete(id: policy.id)
+                await #expect(throws: APIError.notFound) { try await policies.policy(id: policy.id) }
+            }
+        }
+        #expect(try await policies.policies().items.map(\.raw) == before.map(\.raw))
+        #expect(try await policies.postureChecks().items.map(\.raw) == checksBefore.map(\.raw))
     }
 
     // MARK: - Login pages
