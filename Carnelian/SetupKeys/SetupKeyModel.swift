@@ -186,6 +186,11 @@ struct SetupKeyGroup: Identifiable, Equatable {
             case .outcomeUnknown(let current):
                 if let current { keys.add(current) }
                 if current?.isRevoked == true { return true }
+                // The key itself came, and that is what the page shows, with or without a new list.
+                if current != nil {
+                    show(SetupKeyNotice(subject: .revocation, error: .outcomeUnknown, isReloaded: true))
+                    return false
+                }
                 problem = .outcomeUnknown
             case .refused(let error): problem = error
             case .conflict: problem = .unexpectedResponse

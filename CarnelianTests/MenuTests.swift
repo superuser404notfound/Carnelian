@@ -1,5 +1,6 @@
 import Foundation
 import NetBirdKit
+import SwiftUI
 import Synchronization
 import Testing
 @testable import Carnelian
@@ -74,12 +75,12 @@ struct NeedsAttentionTests {
             keyText(id, name: id, state: state, expires: now.addingTimeInterval(days * 86_400).formatted(.iso8601), isRevoked: isRevoked)
         }
         let keys = try ModelList<SetupKey>(raw: json("""
-            [\(key("week", 7)),\(key("tomorrow", 1)),\(key("later", 7.1)),\(key("over", -1)),\(key("full", 2, state: "overused")),\
+            [\(key("inside", 2.99)),\(key("tomorrow", 1)),\(key("outside", 3.01)),\(key("default", Double(NewSetupKeyModel.defaultDays))),\(key("over", -1)),\(key("full", 2, state: "overused")),\
             \(key("off", 2, state: "revoked", isRevoked: true)),\(keyText("never", expires: "0001-01-01T00:00:00Z")),{"id":"bare","state":"valid"}]
             """))
         let items = NeedsAttention.expiring(keys.items, now: now)
-        #expect(items.map(\.name) == ["tomorrow", "week"])
-        #expect(items.map(\.target) == [.setupKey("tomorrow"), .setupKey("week")])
+        #expect(items.map(\.name) == ["tomorrow", "inside"])
+        #expect(items.map(\.target) == [.setupKey("tomorrow"), .setupKey("inside")])
     }
 
     @Test func nothingToDoShowsNoBlock() throws {
@@ -134,5 +135,41 @@ struct BreakPointTests {
 
     @Test(arguments: ["Home lab", "", "Büro 2", "St. Pauli", "end."]) func ordinaryNamesStayAsTheyAre(_ name: String) {
         #expect(name.withBreakPoints == name)
+    }
+}
+
+@Suite struct MenuPlaceTests {
+    @Test func anExpiringKeyOpensNextToTheValidOnes() {
+        var place = MenuPlace(area: .peers)
+        place.setupKeyFilter.text = "old"
+        place.openExpiring("k1")
+        #expect(place.area == .setupKeys)
+        #expect(place.setupKeyFilter == SetupKeyFilter(status: .valid))
+        #expect(place.selection == .setupKey("k1"))
+        #expect(place.column == .detail)
+        place.openExpiring(nil)
+        #expect(place.column == .content)
+        #expect(place.setupKeyFilter == SetupKeyFilter(status: .valid))
+    }
+
+    /// The filter could hide it, and what was open before would lie on top of it.
+    @Test func aNewKeyOpensItsPage() {
+        var place = MenuPlace(area: .setupKeys)
+        place.setupKeyFilter = SetupKeyFilter(status: .revoked, text: "old")
+        place.selection = .setupKey("k-old")
+        place.path = [.group("g-lab")]
+        place.open(newSetupKey: "k-new")
+        #expect(place.setupKeyFilter == SetupKeyFilter())
+        #expect(place.selection == .setupKey("k-new"))
+        #expect(place.path.isEmpty)
+        #expect(place.column == .detail)
+    }
+
+    @Test func theOtherAttentionRowsKeepTheirLists() {
+        var place = MenuPlace(area: nil)
+        place.openWaiting("u1")
+        #expect(place.area == .users && place.selection == .user("u1") && place.userFilter.status == .pending)
+        place.openExpired("p1")
+        #expect(place.area == .peers && place.selection == .peer("p1") && place.filter.status == .loginExpired && place.userFilter == UserFilter())
     }
 }

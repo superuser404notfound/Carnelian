@@ -22,9 +22,9 @@ enum NeedsAttention {
         peers.filter(\.needsLogin).map { AttentionItem(target: .peer($0.id), name: $0.displayName) }
     }
 
-    /// Setup keys that work now and expire within a week, the next one first.
+    /// Setup keys that work now and expire within three days, the next one first. A new key lasts seven by default, and it would be in here at once.
     static func expiring(_ keys: [SetupKey], now: Date = .now) -> [AttentionItem] {
-        let end = now.addingTimeInterval(7 * 86_400)
+        let end = now.addingTimeInterval(3 * 86_400)
         let soon: [(key: SetupKey, date: Date)] = keys.compactMap { key in
             guard key.status(now: now) == .valid, let date = key.expiresAt, date <= end else { return nil }
             return (key, date)

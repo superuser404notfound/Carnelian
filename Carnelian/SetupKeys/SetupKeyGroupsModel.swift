@@ -8,7 +8,8 @@ import Observation
     enum Problem: Equatable {
         /// Nothing can be saved any more.
         case gone, revoked
-        case groupGone
+        /// Chosen groups that the server does not take, or that could not be read. They are not chosen any more.
+        case dropped([String])
         /// The app sent nothing and does not know why.
         case unchecked
         case server(APIError)
@@ -56,6 +57,15 @@ import Observation
     /// The server takes no other ones.
     static func choice(_ groups: ModelList<NetBirdGroup>?) -> [NetBirdGroup] {
         (groups?.items ?? []).filter { !$0.isAll && $0.name != nil }.sorted { $0.displayName.isListed(before: $1.displayName) ?? ($0.id < $1.id) }
+    }
+
+    /// By ID if nobody knows the name.
+    static func names(of ids: Set<NetBirdGroup.ID>, in groups: [NetBirdGroup]) -> [String] {
+        ids.map { id in groups.first { $0.id == id }?.displayName ?? id }.sorted { $0.isListed(before: $1) ?? false }
+    }
+
+    static func dropped(_ names: [String]) -> LocalizedStringResource {
+        LocalizedStringResource("These groups are gone, are called All by now or could not be read, so they are no longer chosen: \(names.map(\.withBreakPoints).joined(separator: ", ")). Look at the choice before you save again.", comment: "Reason why a setup key or its groups were not saved. The placeholder is a list of group names. 'All' is the name of a NetBird group, do not translate it.")
     }
 
     var hasChanges: Bool { chosen != Set(original.autoGroupIDs ?? []) }
@@ -149,12 +159,13 @@ import Observation
         // A refusal in the server's own words is an answer. A failure is none.
         if sent != nil, isListed == nil, case .serverFailure = error { isUnclear = true }
         if areGroupsNew {
+            let known = groups
             groups = Self.choice(groupStore.list)
             skippedGroupsNote = groupStore.list?.skippedNote
-            let allowed = Set(groups.map(\.id))
-            if !chosen.isSubset(of: allowed) {
-                chosen.formIntersection(allowed)
-                return problem = skippedGroupsNote == nil ? .groupGone : .unchecked
+            let gone = chosen.subtracting(groups.map(\.id))
+            if !gone.isEmpty {
+                chosen.subtract(gone)
+                return problem = .dropped(Self.names(of: gone, in: known))
             }
         }
         problem = sent == nil ? .unchecked : .server(error)
@@ -182,8 +193,8 @@ import Observation
     var reason: (text: LocalizedStringResource, quote: String?)? {
         switch problem {
         case .gone?: (LocalizedStringResource("Someone deleted it meanwhile, so nothing was changed.", comment: "Below 'This setup key is gone', in the form for its groups."), nil)
-        case .revoked?: (LocalizedStringResource("Someone revoked it meanwhile. A revoked key cannot be changed any more, so its groups are as they were.", comment: "Below 'This setup key was revoked', in the form for its groups."), nil)
-        case .groupGone?: (LocalizedStringResource("One of the chosen groups is gone, or it is the group All, which a setup key cannot have. It is no longer chosen here. Look at the choice before you save again.", comment: "Reason why the groups of a setup key were not saved. 'All' is the name of a NetBird group, do not translate it."), nil)
+        case .revoked?: (LocalizedStringResource("Someone revoked it meanwhile. Carnelian does not change a revoked key, so its groups are as they were.", comment: "Below 'This setup key was revoked', in the form for its groups."), nil)
+        case .dropped(let names)?: (Self.dropped(names), nil)
         case .unchecked?: (LocalizedStringResource("Carnelian could not check the setup key and the groups, so it changed nothing. Try again.", comment: "Reason why the groups of a setup key were not saved."), nil)
         case .server(let error)?:
             ErrorText(error).quote.map { (LocalizedStringResource("The server gave this reason:", comment: "Below a title such as 'The group was not deleted'. The server's own words follow."), $0) } ?? (ErrorText(error).advice, nil)

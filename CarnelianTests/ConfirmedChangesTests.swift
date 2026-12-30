@@ -69,6 +69,19 @@ struct ConfirmedChangesTests {
         }
     }
 
+    /// Swapped ones would still all be different.
+    @Test func aNoteIsAboutItsOwnChange() {
+        for (change, done, open) in [
+            (.setupKey, "groups of your setup key were saved", "groups of your setup key may be saved or not"),
+            (.setupKeyRevocation, "The setup key is revoked", "The setup key may still work"),
+            (.setupKeyDeletion, "The setup key is no longer on the server", "whether the setup key is still there"),
+            (.newSetupKey, "a new setup key, and it cannot be shown", "There may be a new setup key"),
+        ] as [(ConfirmedChanges.Change, String, String)] {
+            #expect(text(ChangeNoteView(note: ConfirmedChanges.Note(change: change, isDone: true)).text).contains(done))
+            #expect(text(ChangeNoteView(note: ConfirmedChanges.Note(change: change, isDone: false)).text).contains(open))
+        }
+    }
+
     /// Nobody knows yet who reads it, and an auditor cannot delete or renew anything.
     @Test(arguments: ConfirmedChanges.Change.allCases, [true, false])
     func noNoteTellsAnybodyToDoWhatOnlySomeMay(_ change: ConfirmedChanges.Change, _ isDone: Bool) {

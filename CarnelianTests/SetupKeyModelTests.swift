@@ -258,6 +258,14 @@ struct SetupKeyModelTests {
             #expect(text(notice.title) == "Result unknown")
             #expect(notice.sentences(try scene.rights()).map(text) == [words])
         }
+        // The key came, only the list did not.
+        let known = try await SetupKeyScene()
+        let shown = try known.page()
+        known.server.fail(put, URLError(.networkConnectionLost))
+        known.server.answer(SetupKeyScene.list, 500, onceSent: put)
+        await (try #require(shown.revokeWarning(try known.session))).perform()
+        #expect(try #require(shown.notice).sentences(try known.rights()).map(text) == ["The server did not confirm the change. This page shows what it has now."])
+
         // It did work.
         let scene = try await SetupKeyScene()
         let page = try scene.page()
@@ -377,8 +385,8 @@ struct SetupKeyModelTests {
         #expect(scene.writes.isEmpty)
         let (title, words) = switch obstacle {
         case .gone: ("This setup key is gone", "Someone deleted it meanwhile, so nothing was changed.")
-        case .revoked: ("This setup key was revoked", "Someone revoked it meanwhile. A revoked key cannot be changed any more, so its groups are as they were.")
-        case .group: ("Nothing was saved", "One of the chosen groups is gone, or it is the group All, which a setup key cannot have. It is no longer chosen here. Look at the choice before you save again.")
+        case .revoked: ("This setup key was revoked", "Someone revoked it meanwhile. Carnelian does not change a revoked key, so its groups are as they were.")
+        case .group: ("Nothing was saved", "These groups are gone, are called All by now or could not be read, so they are no longer chosen: servers. Look at the choice before you save again.")
         case .unread: ("Nothing was saved", "Carnelian could not check the setup key and the groups, so it changed nothing. Try again.")
         }
         #expect(text(form.noticeTitle) == title)
@@ -386,6 +394,18 @@ struct SetupKeyModelTests {
         #expect(form.noticeCount == 1)
         #expect(form.canSave == (obstacle == .unread))
         if obstacle == .group { #expect(form.chosen == ["g-lab"]) }
+    }
+
+    /// The entry that could not be read may be the chosen one. It goes from the choice, but not in silence.
+    @Test func aGroupThatCannotBeReadIsNamed() async throws {
+        let scene = try await SetupKeyScene()
+        let (form, _) = try await scene.form()
+        form.chosen = ["g-lab", "g-servers"]
+        scene.server.answer("GET /api/groups", 200, "[\(groupText("lab", [])),5]")
+        await form.save()
+        #expect(scene.writes.isEmpty)
+        #expect(form.chosen == ["g-lab"])
+        #expect(form.reason.map { text($0.text) } == "These groups are gone, are called All by now or could not be read, so they are no longer chosen: servers. Look at the choice before you save again.")
     }
 
     /// The 422 comes from the server, because it happened between the look and the change.
@@ -436,6 +456,8 @@ struct SetupKeyModelTests {
         #expect(form.isDone)
         page.finishEditing()
         #expect(page.notice.map { text($0.title) } == "Result unknown")
+        #expect(page.notice?.sentences(try scene.rights()).map(text) == ["The server did not confirm the change. This page shows what it has now."])
+        #expect(page.groups?.map(\.name) == ["lab"])
         #expect(scene.writes == [put])
     }
 
@@ -499,6 +521,16 @@ struct SetupKeyModelTests {
         case .revoke: .setupKeyRevocation
         case .delete: .setupKeyDeletion
         }
-        #expect(scene.peers.app.changes.note == ConfirmedChanges.Note(change: kind, isDone: works))
+        let note = try #require(scene.peers.app.changes.note)
+        #expect(note == ConfirmedChanges.Note(change: kind, isDone: works))
+        let title = switch (way, works) {
+        case (.groups, true): "The setup key was changed"
+        case (.groups, false): "Changing the setup key was interrupted"
+        case (.revoke, true): "The setup key was revoked"
+        case (.revoke, false): "Revoking was interrupted"
+        case (.delete, true): "The setup key was deleted"
+        case (.delete, false): "Deleting was interrupted"
+        }
+        #expect(text(ChangeNoteView(note: note).title) == title)
     }
 }

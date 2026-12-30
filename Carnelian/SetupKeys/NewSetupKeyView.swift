@@ -16,17 +16,27 @@ struct NewSetupKeyView: View {
     var body: some View {
         switch model.ending {
         case .secret(let secret, let id)?: SecretPage(secret: secret, wayBack: secret.kind.wayBack(in: session)) { finish(id) }
-        case .found(let key)?: found(key)
+        case .found(let keys)?: found(keys)
         case nil: form
         }
     }
 
-    private func found(_ key: SetupKey) -> some View {
+    private func found(_ keys: [SetupKey]) -> some View {
         NavigationStack {
             Page {
                 Heading(NewSetupKeyModel.mayExist)
-                Text(plain: NewSetupKeyModel.foundText(key, SetupKeyRights(session)))
-                WorkButton(LocalizedStringResource("Open the setup key", comment: "Button that opens the page of a setup key.")) { finish(key.id) }
+                Text(plain: NewSetupKeyModel.foundText(keys, SetupKeyRights(session)))
+                if keys.count == 1 {
+                    WorkButton(LocalizedStringResource("Open the setup key", comment: "Button that opens the page of a setup key.")) { finish(keys[0].id) }
+                } else {
+                    Card {
+                        ForEach(keys) { key in
+                            if key.id != keys.first?.id { RowSeparator() }
+                            Button { finish(key.id) } label: { SetupKeyRow(key: key, isSelected: false) }
+                                .buttonStyle(.plain)
+                        }
+                    }
+                }
             }
             .background(Theme.background)
             .navigationBarTitleDisplayMode(.inline)

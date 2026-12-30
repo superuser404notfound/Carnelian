@@ -148,24 +148,27 @@ struct NewSetupKeyModelTests {
 
     /// iOS took the page away, and nobody has the key. The list says so until the key is deleted.
     @Test func aPageThatClosedByItselfIsNamed() async throws {
-        let scene = try await SetupKeyScene()
-        let (sheet, form) = try await sheet(scene)
+        let scene = try await SetupKeyScene(), session = try scene.session
         scene.server.answer(post, 200, created)
-        await form.save()
+        do {
+            let (sheet, form) = try await sheet(scene)
+            await form.save()
+            sheet.form = nil
+            sheet.sheetGone()
+            #expect(sheet.form === form)
+            #expect(sheet.unseen(session).isEmpty)
+        }
+        // The list went with it, and nobody holds the key any more.
+        await wait { !session.reads.unseen.isEmpty }
         scene.show(keyText(), keyText("k-new", name: "lab"))
         await scene.keys.load()
-        let secret = try secret(form)
-        sheet.form = nil
-        sheet.sheetGone()
-        #expect(sheet.form === form)
-        secret.onLoss(false)
+        let sheet = NewSetupKeySheet(keys: scene.keys, groups: scene.groups)
         let entry = try #require(sheet.unseen(try scene.session).first)
         #expect(text(entry.sentences(in: try scene.session)[0]) == "It showed the setup key “lab”.")
         #expect(text(entry.sentences(in: try scene.session)[1]).hasSuffix("If it gets lost, delete the setup key and create a new one."))
-        secret.close()
         scene.show(keyText())
         await scene.keys.load()
-        #expect(try sheet.unseen(try scene.session).isEmpty)
+        #expect(sheet.unseen(session).isEmpty)
     }
 
     // MARK: A lost answer
@@ -181,12 +184,12 @@ struct NewSetupKeyModelTests {
         let new = keyText("k-new", name: "lab")
         scene.server.answer(list, 200, "[\(keyText("k-else", name: "other")),\(new),\(keyText())]", onceSent: post)
         await form.save()
-        guard case .found(let key)? = form.ending else { Issue.record("\(String(describing: form.saved))"); return }
-        #expect(key.id == "k-new")
+        guard case .found(let keys)? = form.ending else { Issue.record("\(String(describing: form.saved))"); return }
+        #expect(keys.map(\.id) == ["k-new"])
         #expect(scene.writes == [post])
-        #expect(text(NewSetupKeyModel.foundText(key, try scene.rights())) == "The server did not confirm the new key. “lab” is in the list now and may be the one. Carnelian did not get the key itself and cannot fetch it later.\n\nIf nobody else made it, delete it and create a new one.")
+        #expect(text(NewSetupKeyModel.foundText(keys, try scene.rights())) == "The server did not confirm the new key. “lab” is in the list now and may be the one. Carnelian did not get the key itself and cannot fetch it later.\n\nIf nobody else made it, delete it and create a new one.")
         try scene.peers.model.setReadOnly(true, for: scene.peers.home)
-        #expect(text(NewSetupKeyModel.foundText(key, try scene.rights())).hasSuffix("\n\nIf nobody else made it, somebody who may delete setup keys should delete it."))
+        #expect(text(NewSetupKeyModel.foundText(keys, try scene.rights())).hasSuffix("\n\nIf nobody else made it, somebody who may delete setup keys should delete it."))
     }
 
     /// Two keys can have the same name.
@@ -198,15 +201,16 @@ struct NewSetupKeyModelTests {
         scene.server.fail(post, URLError(.networkConnectionLost))
         await form.save()
         #expect(form.ending == nil)
-        #expect(form.saved == .notThere)
-        #expect(text(form.noticeTitle) == "The setup key is not on the server")
+        #expect(form.saved == .taken)
+        #expect(text(form.noticeTitle) == "There is no new setup key with this name yet")
+        #expect(form.noticeSentences.map(text) == ["The server did not confirm it. The setup key with this name was in the list before you tried. A slow server can still create the new one, so Carnelian checks the list first if you save again."])
         #expect(form.canSave)
         #expect(scene.writes == [post])
         // The first one was only slow, so there is no second one.
         scene.show(keyText(), keyText("k-old", name: "lab"), keyText("k-late", name: "lab"))
         await form.save()
-        guard case .found(let key)? = form.ending else { Issue.record("not found"); return }
-        #expect(key.id == "k-late")
+        guard case .found(let keys)? = form.ending else { Issue.record("not found"); return }
+        #expect(keys.map(\.id) == ["k-late"])
         #expect(scene.writes == [post])
     }
 
@@ -232,16 +236,128 @@ struct NewSetupKeyModelTests {
         #expect(form.saved == .unknown)
         #expect(text(form.noticeTitle) == "The setup key may have been created")
         #expect(scene.writes == [post])
-        // The list says so once the form is gone, until it is whole again.
+        // The list says so once the form is gone.
         sheet.form = nil
-        #expect(sheet.mayHaveBeenCreated)
-        #expect(sheet.noticeCount == 1)
-        scene.show("5")
-        await scene.keys.load()
-        #expect(sheet.mayHaveBeenCreated)
+        #expect(scene.keys.finding == .unknown)
+        #expect(scene.keys.noticeCount == 1)
+        // The next form does not know more, and does not send blindly either.
+        await sheet.start(try scene.session)
+        let second = try #require(sheet.form)
+        second.name = "lab"
+        await second.save()
+        #expect(second.saved == .unknown)
+        #expect(text(second.noticeTitle) == "The setup key may have been created")
+        #expect(scene.writes == [post])
+        // With an entry that could not be read it may be that one.
+        scene.show(keyText(), "5")
+        await second.save()
+        #expect(second.saved == .unknown && scene.writes == [post])
+        // The first one is there after all.
+        scene.show(keyText(), keyText("k-first", name: "lab"))
+        await second.save()
+        guard case .found(let keys)? = second.ending else { Issue.record("not found"); return }
+        #expect(keys.map(\.id) == ["k-first"])
+        #expect(scene.writes == [post])
+    }
+
+    /// Cancel and a new form do not make the app forget the first try.
+    @Test func aNewFormLooksForTheFirstKeyFirst() async throws {
+        let scene = try await SetupKeyScene()
+        let (sheet, form) = try await sheet(scene)
+        scene.server.fail(post, URLError(.networkConnectionLost))
+        scene.server.answer(list, 500, onceSent: post)
+        await form.save()
+        sheet.form = nil
+        scene.show(keyText("k-first", name: "lab"), keyText())
+        await sheet.start(try scene.session)
+        #expect(sheet.form == nil)
+        #expect(scene.keys.lostKeys.map(\.id) == ["k-first"])
+        #expect(scene.keys.finding == nil)
+        #expect(scene.keys.noticeCount == 2)
+        #expect(scene.keys.lostSentences(try scene.rights()).map(text) == [
+            "“lab” is in the list now. It may be the one that did not arrive. In that case nobody has seen it, and it cannot be shown any more.",
+            "If nobody else made it, delete it and create a new one.",
+        ])
+        #expect(scene.writes == [post])
+        // It stays until the key is gone, and stops nobody.
+        await sheet.start(try scene.session)
+        #expect(sheet.form != nil)
         scene.show(keyText())
         await scene.keys.load()
-        #expect(!sheet.mayHaveBeenCreated)
+        #expect(scene.keys.lostKeys.isEmpty)
+    }
+
+    /// A slow server makes it after a list without it.
+    @Test func aKeyThatTurnsUpLaterIsNamed() async throws {
+        let scene = try await SetupKeyScene()
+        let (sheet, form) = try await sheet(scene)
+        scene.server.fail(post, URLError(.timedOut))
+        await form.save()
+        #expect(form.saved == .notThere)
+        #expect(text(form.noticeTitle) == "The setup key is not in the list so far")
+        #expect(form.noticeSentences.map(text) == ["The server did not confirm it. A slow server can still create it, so Carnelian checks the list first if you save again."])
+        sheet.form = nil
+        #expect(scene.keys.finding == .notThere)
+        #expect(scene.keys.noticeCount == 1)
+        await scene.keys.load()
+        #expect(scene.keys.finding == .notThere)
+        scene.show(keyText(), keyText("k-late", name: "lab"))
+        await scene.keys.load()
+        #expect(scene.keys.finding == nil)
+        #expect(scene.keys.lostKeys.map(\.id) == ["k-late"])
+        #expect(scene.keys.noticeCount == 2)
+    }
+
+    /// The one that did arrive has the same name and is not lost. The one before can still come.
+    @Test func theKeyOfTheSecondTryIsNotTheLostOne() async throws {
+        let scene = try await SetupKeyScene(), gate = Gate()
+        let (sheet, form) = try await sheet(scene)
+        scene.server.fail(post, URLError(.networkConnectionLost))
+        await form.save()
+        scene.server.stopFailing(post)
+        scene.server.answer(post, 200, created)
+        gate.close()
+        scene.server.hold(post, at: gate)
+        let second = Task { await form.save() }
+        await gate.waitForArrival()
+        // The list has it before its own answer comes.
+        scene.show(keyText(), keyText("k-new", name: "lab"))
+        await scene.keys.load()
+        gate.open()
+        await second.value
+        #expect(try secret(form).text == "MADE-UP-KEY")
+        #expect(scene.keys.lostKeys.isEmpty)
+        try secret(form).close()
+        sheet.form = nil
+        scene.show(keyText(), keyText("k-new", name: "lab"), keyText("k-late", name: "lab"))
+        await scene.keys.load()
+        #expect(scene.keys.lostKeys.map(\.id) == ["k-late"])
+    }
+
+    /// The app cannot tell which one it is.
+    @Test func everyNewKeyWithTheNameIsShown() async throws {
+        let scene = try await SetupKeyScene()
+        let (_, form) = try await sheet(scene)
+        scene.server.fail(post, URLError(.networkConnectionLost))
+        scene.server.answer(list, 200, "[\(keyText("k-2", name: "lab")),\(keyText("k-1", name: "lab")),\(keyText())]", onceSent: post)
+        await form.save()
+        guard case .found(let keys)? = form.ending else { Issue.record("not found"); return }
+        #expect(Set(keys.map(\.id)) == ["k-1", "k-2"])
+        #expect(text(NewSetupKeyModel.foundText(keys, try scene.rights())) == "The server did not confirm the new key. These setup keys are new in the list, and one of them may be it. Carnelian did not get the key itself and cannot fetch it later.\n\nIf nobody else made it, delete it and create a new one.")
+        #expect(scene.keys.lostKeys.count == 2)
+    }
+
+    /// Whoever unlocks starts without it, like without everything else.
+    @Test func aLostKeyGoesWithTheLock() async throws {
+        let scene = try await SetupKeyScene()
+        let (_, form) = try await sheet(scene)
+        scene.server.fail(post, URLError(.networkConnectionLost))
+        scene.server.answer(list, 500, onceSent: post)
+        await form.save()
+        #expect(scene.keys.finding == .unknown)
+        scene.peers.model.lock()
+        #expect(scene.keys.finding == nil)
+        #expect(scene.keys.lostKeys.isEmpty)
     }
 
     /// One of the groups is gone, or is called All by now. The standard text blames a proxy.
@@ -252,9 +368,22 @@ struct NewSetupKeyModelTests {
         scene.server.answer("GET /api/groups", 200, "[\(groupText("lab", []))]")
         await form.save()
         #expect(scene.writes.isEmpty)
-        #expect(form.noticeSentences.map(text) == ["Carnelian could not check the chosen groups, so it sent nothing. One of them may be gone. Look at the choice again."])
+        #expect(form.noticeSentences.map(text) == ["These groups are gone, are called All by now or could not be read, so they are no longer chosen: servers. Look at the choice before you save again."])
         #expect(form.autoGroupIDs == ["g-lab"])
         #expect(form.groups?.map(\.id) == ["g-lab"])
+    }
+
+    /// Without the groups the next try would make a key that has none.
+    @Test func groupsThatCannotBeLoadedStayChosen() async throws {
+        let scene = try await SetupKeyScene()
+        let (_, form) = try await sheet(scene)
+        form.autoGroupIDs = ["g-lab", "g-servers"]
+        scene.server.answer("GET /api/groups", 200, "{}")
+        await form.save()
+        #expect(scene.writes.isEmpty)
+        #expect(form.autoGroupIDs == ["g-lab", "g-servers"])
+        #expect(form.groups?.map(\.id) == ["g-lab", "g-servers"])
+        #expect(form.noticeSentences.map(text) == ["Carnelian could not check the chosen groups, so it sent nothing. One of them may be gone. Look at the choice again."])
     }
 
     @Test func aRefusedKeyHasTheReason() async throws {
@@ -263,6 +392,9 @@ struct NewSetupKeyModelTests {
         scene.server.answer(post, 422, #"{"message":"no more keys"}"#)
         await form.save()
         #expect(form.problem == .rejected(message: "no more keys"))
+        #expect(form.hasNotice)
+        #expect(form.noticeSentences.map(text) == [text(APIError.rejected(message: "no more keys").reasonForInvites.text)])
+        #expect(form.quote == "“no more keys”")
         #expect(text(form.noticeTitle) == "The setup key was not created")
         #expect(form.canSave)
     }

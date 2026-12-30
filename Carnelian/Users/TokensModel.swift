@@ -110,7 +110,7 @@ import Observation
         } else {
             LocalizedStringResource("If it was not made elsewhere, somebody who may delete access tokens should delete it.", comment: "Below 'The new token did not arrive', if it is a token of a service user and the user of the app may not delete it.")
         }
-        return lost.map { LocalizedStringResource("“\($0.displayName.withBreakPoints)” is in the list now. It may be the one that did not arrive. In that case nobody has seen it, and it cannot be shown any more.", comment: "Below 'The new token did not arrive'. The placeholder is the name of an access token.") } + [advice]
+        return lost.map { LocalizedStringResource("“\($0.displayName.withBreakPoints)” is in the list now. It may be the one that did not arrive. In that case nobody has seen it, and it cannot be shown any more.", comment: "Below 'The new token did not arrive' or 'The new setup key did not arrive'. The placeholder is the name of an access token or a setup key.") } + [advice]
     }
 
     /// Carnelian made it for itself, and this session signs in with it.

@@ -9,15 +9,17 @@ import Observation
         case nothing
         /// Only the list can settle it.
         case unknown
-        /// The server did not confirm it, and its list does not have it.
+        /// The server did not confirm it, and its list does not have it so far.
         case notThere
+        /// The same, but one from before has the name.
+        case taken
     }
 
     /// What there is to show instead of the form.
     enum Ending {
         case secret(ShownSecret, SetupKey.ID)
-        /// The server did not confirm it, but there is a new one with the name now. The key itself is lost.
-        case found(SetupKey)
+        /// The server did not confirm it, but there are new ones with the name now, mostly one. The key itself is lost.
+        case found([SetupKey])
     }
 
     static let defaultDays = 7
@@ -41,9 +43,13 @@ import Observation
     private(set) var attemptCount = 0
     /// Nothing was sent, because one of the chosen groups is gone or could not be checked.
     private var groupsWereRefused = false
+    /// Names of the groups that went from the choice with that.
+    private var droppedGroups: [String] = []
 
-    /// What was sent last and not confirmed.
-    @ObservationIgnored private var sent: (name: String, idsBefore: Set<SetupKey.ID>)?
+    /// Every name this form tried.
+    @ObservationIgnored private var names: Set<String> = []
+    /// Lost keys that the list named before this form opened.
+    @ObservationIgnored private let lostBefore: Set<SetupKey.ID>
     @ObservationIgnored private let keys: SetupKeyStore
     @ObservationIgnored private let groupStore: GroupStore
     @ObservationIgnored private let reads: SessionReads
@@ -51,6 +57,7 @@ import Observation
 
     init(hasGroups: Bool, keys: SetupKeyStore, groups: GroupStore, session: ServerSession) {
         self.keys = keys
+        lostBefore = keys.lostIDs
         groupStore = groups
         self.groups = hasGroups ? SetupKeyGroupsModel.choice(groups.list) : nil
         reads = session.reads
@@ -108,69 +115,83 @@ import Observation
     }
 
     private func send(with repository: SetupKeyRepository) async {
-        // A second one is only made if the first attempt came to nothing.
-        if saved != .nothing {
-            await look()
-            guard ending == nil, saved != .unknown else { return }
-        }
-        groupsWereRefused = false
-        let name = trimmedName
+        (groupsWereRefused, droppedGroups) = (false, [])
+        let name = trimmedName, before: ModelList<SetupKey>
+        names.insert(name)
         do throws(APIError) {
             // Somebody else can have made one while the form was open.
-            sent = (name, Set(try await repository.keys().items.map(\.id)))
+            before = try await repository.keys()
         } catch {
-            problem = error
+            if keys.mayHaveLost(names, in: nil) { saved = .unknown } else { problem = error }
             return
         }
+        // A second one is only made if the attempts before came to nothing, also those of an earlier form.
+        keys.settle(before, quietFor: names)
+        guard !isSettled(by: before) else { return }
         saved = .nothing
         let new = NewSetupKey(
             name: name, isReusable: isReusable, days: neverExpires ? nil : days, usageLimit: isReusable ? limit : nil,
             autoGroupIDs: autoGroupIDs.sorted(), isEphemeral: isEphemeral, allowsExtraDNSLabels: allowsExtraDNSLabels
         )
         do throws(APIError) {
-            guard case .created(let (key, text)) = try await repository.create(new) else {
+            guard let (key, text) = try await keys.create(new, before: before, with: repository) else {
                 saved = .unknown
-                return await look()
+                guard await keys.load(quietFor: names), let list = keys.list, !isSettled(by: list) else { return }
+                return saved = before.items.contains { $0.name == name } ? .taken : .notThere
             }
             let shown = ShownSecret(text, kind: .setupKey(name: key.displayName, expiresAt: key.expiresAt))
             // Empties it right away if the app is locked by now.
             reads.watch(shown, as: UnseenSecret(id: key.id, name: key.displayName, kind: shown.kind))
-            keys.add(key)
             ending = .secret(shown, key.id)
         } catch {
             problem = error
             guard error == .unexpectedResponse, !autoGroupIDs.isEmpty else { return }
             // A chosen group is gone, or is called All by now.
             groupsWereRefused = true
-            groups = await groupStore.load() ? SetupKeyGroupsModel.choice(groupStore.list) : nil
-            autoGroupIDs.formIntersection((groups ?? []).map(\.id))
+            await lookAtGroups()
         }
     }
 
-    /// Whether what was sent is on the server. Settles `saved`, or ends the form.
-    private func look() async {
-        guard let sent else { return }
-        guard await keys.load(), let list = keys.list else { return saved = .unknown }
-        // Names can come twice, so one from before does not count.
-        if let found = list.items.first(where: { $0.name == sent.name && !sent.idsBefore.contains($0.id) }) {
+    /// Without a new list the choice stays, or the next try would make a key without groups.
+    private func lookAtGroups() async {
+        guard await groupStore.load() else { return }
+        let new = SetupKeyGroupsModel.choice(groupStore.list)
+        droppedGroups = SetupKeyGroupsModel.names(of: autoGroupIDs.subtracting(new.map(\.id)), in: groups ?? [])
+        groups = new
+        autoGroupIDs.formIntersection(new.map(\.id))
+    }
+
+    /// Whether the list leaves nothing to send: it has the key now, or an entry that may be it.
+    private func isSettled(by list: ModelList<SetupKey>) -> Bool {
+        let found = list.items.filter { keys.lostIDs.contains($0.id) && !lostBefore.contains($0.id) && $0.name.map(names.contains) == true }
+        if !found.isEmpty {
+            found.forEach(keys.add)
             ending = .found(found)
-        } else {
-            saved = list.skipped == 0 ? .notThere : .unknown
+            return true
         }
+        guard keys.mayHaveLost(names, in: list) else { return false }
+        saved = .unknown
+        return true
     }
 
     // MARK: What is left to say
 
     static let mayExist = LocalizedStringResource("The setup key may have been created", comment: "Title of a notice. The server did not confirm a new setup key.")
 
-    /// Below `mayExist`, on the page in place of the form.
-    static func foundText(_ key: SetupKey, _ rights: SetupKeyRights) -> LocalizedStringResource {
+    /// Below `mayExist`, on the page in place of the form. With more than one, the page shows them below.
+    static func foundText(_ keys: [SetupKey], _ rights: SetupKeyRights) -> LocalizedStringResource {
         LocalizedStringResource(paragraphs: [
-            LocalizedStringResource("The server did not confirm the new key. “\(key.displayName.withBreakPoints)” is in the list now and may be the one. Carnelian did not get the key itself and cannot fetch it later.", comment: "Below 'The setup key may have been created'. The placeholder is the name of the setup key."),
-            rights.deletes
-                ? LocalizedStringResource("If nobody else made it, delete it and create a new one.", comment: "Advice about a setup key that the server did not confirm and that nobody has seen.")
-                : LocalizedStringResource("If nobody else made it, somebody who may delete setup keys should delete it.", comment: "Advice about a setup key that the server did not confirm and that nobody has seen, if the user of the app may not delete setup keys."),
+            keys.count == 1
+                ? LocalizedStringResource("The server did not confirm the new key. “\(keys[0].displayName.withBreakPoints)” is in the list now and may be the one. Carnelian did not get the key itself and cannot fetch it later.", comment: "Below 'The setup key may have been created'. The placeholder is the name of the setup key.")
+                : LocalizedStringResource("The server did not confirm the new key. These setup keys are new in the list, and one of them may be it. Carnelian did not get the key itself and cannot fetch it later.", comment: "Below 'The setup key may have been created'. The setup keys follow below."),
+            lostAdvice(rights),
         ])
+    }
+
+    static func lostAdvice(_ rights: SetupKeyRights) -> LocalizedStringResource {
+        rights.deletes
+            ? LocalizedStringResource("If nobody else made it, delete it and create a new one.", comment: "Advice about a setup key that the server did not confirm and that nobody has seen.")
+            : LocalizedStringResource("If nobody else made it, somebody who may delete setup keys should delete it.", comment: "Advice about a setup key that the server did not confirm and that nobody has seen, if the user of the app may not delete setup keys.")
     }
 
     var hasNotice: Bool { problem != nil || saved != .nothing }
@@ -179,14 +200,17 @@ import Observation
         switch saved {
         case .nothing: LocalizedStringResource("The setup key was not created", comment: "Error title above the form for a new setup key. The reason follows.")
         case .unknown: Self.mayExist
-        case .notThere: LocalizedStringResource("The setup key is not on the server", comment: "Title of a notice in the form for a new setup key. The server did not confirm it, and the list does not have it.")
+        case .notThere: LocalizedStringResource("The setup key is not in the list so far", comment: "Title of a notice in the form for a new setup key. The server did not confirm it, and the list does not have it.")
+        case .taken: LocalizedStringResource("There is no new setup key with this name yet", comment: "Title of a notice in the form for a new setup key. The server did not confirm it, and an older one in the list has the name.")
         }
     }
 
     var noticeSentences: [LocalizedStringResource] {
         switch saved {
         case .unknown: [LocalizedStringResource("The server did not confirm it, and Carnelian could not find out whether it worked. If you save again, Carnelian checks the list first.", comment: "Notice in the form for a new user or a new setup key.")]
-        case .notThere: [LocalizedStringResource("The server did not confirm it, and it is not in the list. You can try again.", comment: "Notice in the form for a new user or a new setup key.")]
+        case .notThere: [LocalizedStringResource("The server did not confirm it. A slow server can still create it, so Carnelian checks the list first if you save again.", comment: "Notice in the form for a new setup key, below 'The setup key is not in the list so far'.")]
+        case .taken: [LocalizedStringResource("The server did not confirm it. The setup key with this name was in the list before you tried. A slow server can still create the new one, so Carnelian checks the list first if you save again.", comment: "Notice in the form for a new setup key, below 'There is no new setup key with this name yet'.")]
+        case .nothing where !droppedGroups.isEmpty: [SetupKeyGroupsModel.dropped(droppedGroups)]
         case .nothing where groupsWereRefused: [LocalizedStringResource("Carnelian could not check the chosen groups, so it sent nothing. One of them may be gone. Look at the choice again.", comment: "Reason why a new user, an invite or a setup key was not created.")]
         case .nothing: problem.map { [$0.reasonForInvites.text] } ?? []
         }
@@ -204,17 +228,11 @@ import Observation
                 returning = old
                 secret.forgetUnlessBack()
             }
-            // Closed before anybody knew. The next whole list ends the notice.
-            guard old.ending == nil, old.saved == .unknown else { return }
-            unknownSince = keys.completeVersion
-            noticeCount += 1
+            if old.ending == nil { keys.formClosed() }
         }
     }
     /// It went with a key that nobody has yet.
     @ObservationIgnored private var returning: NewSetupKeyModel?
-    private var unknownSince: Int?
-    var mayHaveBeenCreated: Bool { unknownSince == keys.completeVersion }
-    private(set) var noticeCount = 0
     private(set) var isPreparing = false
 
     @ObservationIgnored private let keys: SetupKeyStore
@@ -225,6 +243,15 @@ import Observation
         self.groups = groups
     }
 
+    /// Below `NewSetupKeyModel.mayExist`. Nil if everything turned up.
+    static func text(_ finding: SetupKeyStore.Finding?) -> LocalizedStringResource? {
+        switch finding {
+        case .unknown?: mayBeInTheList
+        case .notThere?: LocalizedStringResource("The server did not confirm it, and it is not in the list so far. A slow server can still create it. In that case it shows up here.", comment: "Notice above the list of setup keys, after the form for a new one was closed.")
+        case nil: nil
+        }
+    }
+
     static let mayBeInTheList = LocalizedStringResource("The server did not confirm it, and Carnelian could not find out whether it worked. Load this list again before you try once more.", comment: "Notice above the list of setup keys, after the form for a new one was closed.")
 
     /// `session` is always the current one of the page, here and below.
@@ -232,6 +259,12 @@ import Observation
         guard !isPreparing, form == nil, SetupKeyRights(session).creates else { return }
         isPreparing = true
         defer { isPreparing = false }
+        if keys.isMissingSome {
+            // The list can have the lost one now, and that is what to look at then.
+            let lostBefore = keys.lostIDs
+            await keys.load()
+            guard keys.lostIDs == lostBefore else { return }
+        }
         let hasGroups = await groups.load()
         // A page with a key that iOS took away can be back by now, or be about to.
         guard !session.reads.isOver, form == nil, returning == nil else { return }

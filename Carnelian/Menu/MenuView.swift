@@ -10,17 +10,8 @@ struct MenuView: View {
     @State private var users: UserStore
     @State private var groups: GroupStore
     @State private var setupKeys: SetupKeyStore
-    @State private var area: Area?
-    /// Stays while another area is open.
-    @State private var selection: MenuSelection?
-    /// What was opened from the page of the selection, so the way back leads there.
-    @State private var path: [MenuSelection] = []
-    @State private var filter = PeerFilter()
-    @State private var userFilter = UserFilter()
-    @State private var setupKeyFilter = SetupKeyFilter()
+    @State private var place: MenuPlace
     @State private var detailPage = DetailPage()
-    /// The column to show where only one fits.
-    @State private var column = NavigationSplitViewColumn.sidebar
     // Out here, because a column reports its own width.
     @Environment(\.horizontalSizeClass) private var width
 
@@ -32,14 +23,15 @@ struct MenuView: View {
         _users = State(initialValue: UserStore(session: session))
         _groups = State(initialValue: GroupStore(session: session))
         _setupKeys = State(initialValue: SetupKeyStore(session: session))
-        _area = State(initialValue: visibleAreas(for: session.user.permissions).first?.areas.first)
+        _place = State(initialValue: MenuPlace(area: visibleAreas(for: session.user.permissions).first?.areas.first))
     }
 
     var body: some View {
-        NavigationSplitView(preferredCompactColumn: $column) {
+        NavigationSplitView(preferredCompactColumn: $place.column) {
             MenuList(
-                session: session, peers: peers, users: users, groups: groups, setupKeys: setupKeys, selected: width == .compact ? nil : area,
-                openServers: openServers, open: open, openExpired: openExpired, openWaiting: openWaiting, openExpiring: openExpiring
+                session: session, peers: peers, users: users, groups: groups, setupKeys: setupKeys, selected: width == .compact ? nil : place.area,
+                openServers: openServers, open: { place.open($0); load($0) }, openExpired: { place.openExpired($0) },
+                openWaiting: { place.openWaiting($0); load(.users) }, openExpiring: { place.openExpiring($0); load(.setupKeys) }
             )
             .navigationSplitViewColumnWidth(min: 280, ideal: 320, max: 380)
             .navigationBarTitleDisplayMode(.inline)
@@ -47,25 +39,25 @@ struct MenuView: View {
             .toolbar { SettingsButton(action: openSettings) }
         } content: {
             Group {
-                switch area {
+                switch place.area {
                 case .peers?:
                     PeersView(
-                        peers: peers, filter: $filter, selected: width == .compact ? nil : selectedPeer,
-                        isCovered: width == .compact && column != .content, open: open(peer:)
+                        peers: peers, filter: $place.filter, selected: width == .compact ? nil : selectedPeer,
+                        isCovered: width == .compact && place.column != .content, open: { place.open(.peer($0)) }
                     )
                 case .users?:
                     UsersView(
-                        users: users, groups: groups, session: session, filter: $userFilter, selected: width == .compact ? nil : selectedUser,
-                        isCovered: width == .compact && column != .content, open: open(user:)
+                        users: users, groups: groups, session: session, filter: $place.userFilter, selected: width == .compact ? nil : selectedUser,
+                        isCovered: width == .compact && place.column != .content, open: { place.open(.user($0)) }
                     )
                 case .groups?:
                     GroupsView(
-                        groups: groups, peers: peers, session: session, selected: width == .compact ? nil : selectedGroup, open: open(group:)
+                        groups: groups, peers: peers, session: session, selected: width == .compact ? nil : selectedGroup, open: { place.open(.group($0)) }
                     )
                 case .setupKeys?:
                     SetupKeysView(
-                        keys: setupKeys, groups: groups, session: session, filter: $setupKeyFilter, selected: width == .compact ? nil : selectedSetupKey,
-                        isCovered: width == .compact && column != .content, open: open(setupKey:)
+                        keys: setupKeys, groups: groups, session: session, filter: $place.setupKeyFilter, selected: width == .compact ? nil : selectedSetupKey,
+                        isCovered: width == .compact && place.column != .content, open: { place.open(.setupKey($0)) }, openNew: { place.open(newSetupKey: $0) }
                     )
                 case .policies?, nil:
                     MessageView(symbol: "hand.raised", title: Self.nothingToShow)
@@ -76,7 +68,7 @@ struct MenuView: View {
             // With a minimum of 300 or more an upright iPad mini folds the list away too, and only "No peer selected" stays.
             .navigationSplitViewColumnWidth(min: 280, ideal: 370)
         } detail: {
-            NavigationStack(path: $path) {
+            NavigationStack(path: $place.path) {
                 detail
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
                     .background(Theme.background)
@@ -98,26 +90,26 @@ struct MenuView: View {
     static let nothingToShow = LocalizedStringResource("Your NetBird user may not see anything that Carnelian can show.", comment: "In place of the menu rows, when the user's role gives no access.")
 
     private var selectedPeer: Peer.ID? {
-        if case .peer(let id)? = selection { id } else { nil }
+        if case .peer(let id)? = place.selection { id } else { nil }
     }
 
     private var selectedUser: User.ID? {
-        if case .user(let id)? = selection { id } else { nil }
+        if case .user(let id)? = place.selection { id } else { nil }
     }
 
     private var selectedGroup: NetBirdGroup.ID? {
-        if case .group(let id)? = selection { id } else { nil }
+        if case .group(let id)? = place.selection { id } else { nil }
     }
 
     private var selectedSetupKey: SetupKey.ID? {
-        if case .setupKey(let id)? = selection { id } else { nil }
+        if case .setupKey(let id)? = place.selection { id } else { nil }
     }
 
     /// Next to a list stands only what belongs to it.
     @ViewBuilder private var detail: some View {
-        switch (area, selection) {
+        switch (place.area, place.selection) {
         case (.peers?, .peer?), (.users?, .user?), (.groups?, .group?), (.setupKeys?, .setupKey?):
-            if let selection { page(selection, isAlone: width == .compact) }
+            if let selection = place.selection { page(selection, isAlone: width == .compact) }
         case (.users?, _):
             MessageView(symbol: Area.users.symbol, title: LocalizedStringResource("No user selected", comment: "On the iPad, next to the list of users, before one is chosen. 'User' is a NetBird term."))
         case (.groups?, _):
@@ -136,87 +128,38 @@ struct MenuView: View {
                 .id(id)
                 .background(Theme.background)
         case .group(let id):
-            GroupView(id: id, groups: groups, peers: peers, session: session, isAlone: isAlone, openPeer: { path.append(.peer($0)) }, close: closeDetail)
+            GroupView(id: id, groups: groups, peers: peers, session: session, isAlone: isAlone, openPeer: { place.path.append(.peer($0)) }, close: closeDetail)
                 .id(id)
                 .background(Theme.background)
         case .user(let id):
-            UserView(id: id, users: users, peers: peers, groups: groups, session: session, isAlone: isAlone, openPeer: { path.append(.peer($0)) }, close: closeDetail)
+            UserView(id: id, users: users, peers: peers, groups: groups, session: session, isAlone: isAlone, openPeer: { place.path.append(.peer($0)) }, close: closeDetail)
                 .id(id)
                 .background(Theme.background)
         case .setupKey(let id):
-            SetupKeyView(id: id, keys: setupKeys, groups: groups, session: session, isAlone: isAlone, openGroup: { path.append(.group($0)) }, close: closeDetail)
+            SetupKeyView(id: id, keys: setupKeys, groups: groups, session: session, isAlone: isAlone, openGroup: { place.path.append(.group($0)) }, close: closeDetail)
                 .id(id)
                 .background(Theme.background)
         }
     }
 
-    private func open(_ area: Area) {
-        self.area = area
-        filter = PeerFilter()
-        userFilter = UserFilter()
-        setupKeyFilter = SetupKeyFilter()
-        path = []
-        column = .content
+    private func load(_ area: Area) {
+        switch area {
         // A change to a peer can change its groups.
-        if area == .groups { Task { await groups.load() } }
-        if area == .users { Task { await users.load() } }
-        if area == .setupKeys { Task { await setupKeys.load() } }
-    }
-
-    /// The list of the users who wait for approval, with one of them open next to it.
-    private func openWaiting(_ id: User.ID?) {
-        open(.users)
-        userFilter.status = .pending
-        if let id { open(user: id) }
-    }
-
-    /// The list of the peers that have to sign in again, with one of them open next to it.
-    private func openExpired(_ id: Peer.ID?) {
-        open(.peers)
-        filter.status = .loginExpired
-        if let id { open(peer: id) }
-    }
-
-    /// The list of the setup keys that still work, with one of them open next to it.
-    private func openExpiring(_ id: SetupKey.ID?) {
-        open(.setupKeys)
-        setupKeyFilter.status = .valid
-        if let id { open(setupKey: id) }
+        case .groups: Task { await groups.load() }
+        case .users: Task { await users.load() }
+        case .setupKeys: Task { await setupKeys.load() }
+        case .peers, .policies: break
+        }
     }
 
     private func closeDetail() {
-        guard path.isEmpty else {
-            path.removeLast()
+        guard place.path.isEmpty else {
+            place.path.removeLast()
             return
         }
-        selection = nil
+        place.selection = nil
         if width == .compact, detailPage.goBack() { return }
-        if column == .detail { column = .content }
-    }
-
-    private func open(peer id: Peer.ID) {
-        area = .peers
-        selection = .peer(id)
-        path = []
-        column = .detail
-    }
-
-    private func open(user id: User.ID) {
-        selection = .user(id)
-        path = []
-        column = .detail
-    }
-
-    private func open(setupKey id: SetupKey.ID) {
-        selection = .setupKey(id)
-        path = []
-        column = .detail
-    }
-
-    private func open(group id: NetBirdGroup.ID) {
-        selection = .group(id)
-        path = []
-        column = .detail
+        if place.column == .detail { place.column = .content }
     }
 }
 
@@ -372,7 +315,7 @@ private struct MenuList: View {
                 attentionRows(expired, symbol: "exclamationmark.triangle", subtitle: PeerFilter.Status.loginExpired.title, openAll: { openExpired(nil) })
                 if !expiring.isEmpty, !waiting.isEmpty || !expired.isEmpty { RowSeparator() }
                 attentionRows(
-                    expiring, symbol: "key", subtitle: LocalizedStringResource("Expires within a week", comment: "Below the name of a setup key in the menu, under 'Needs attention'."),
+                    expiring, symbol: "key", subtitle: LocalizedStringResource("Expires within three days", comment: "Below the name of a setup key in the menu, under 'Needs attention'."),
                     openAll: { openExpiring(nil) }
                 )
             }

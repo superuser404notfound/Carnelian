@@ -11,14 +11,17 @@ struct SetupKeysView: View {
     /// On the iPhone the list already exists behind the menu, and stays behind an open key.
     let isCovered: Bool
     let open: (SetupKey.ID) -> Void
+    /// Also if the filter would hide it.
+    let openNew: (SetupKey.ID) -> Void
     @State private var new: NewSetupKeySheet
     @State private var position = ScrollPosition()
 
+    private static let lostTitle = LocalizedStringResource("The new setup key did not arrive", comment: "Title of a notice. The server made a setup key, but the app did not get it.")
     static let notLoaded = LocalizedStringResource("Setup keys not loaded", comment: "Title of a notice. The reason follows. 'Setup key' is a NetBird term.")
 
     init(
         keys: SetupKeyStore, groups: GroupStore, session: ServerSession, filter: Binding<SetupKeyFilter>, selected: SetupKey.ID?, isCovered: Bool,
-        open: @escaping (SetupKey.ID) -> Void
+        open: @escaping (SetupKey.ID) -> Void, openNew: @escaping (SetupKey.ID) -> Void
     ) {
         self.keys = keys
         self.groups = groups
@@ -27,6 +30,7 @@ struct SetupKeysView: View {
         self.selected = selected
         self.isCovered = isCovered
         self.open = open
+        self.openNew = openNew
         _new = State(initialValue: NewSetupKeySheet(keys: keys, groups: groups))
     }
 
@@ -56,17 +60,16 @@ struct SetupKeysView: View {
             }
         }
         .sheet(item: $new.form, onDismiss: new.sheetGone) { form in
-            NewSetupKeyView(model: form, session: session) { finish($0) }
+            NewSetupKeyView(model: form, session: session) { id in
+                new.form = nil
+                openNew(id)
+            }
         }
-        .showsReport(new.noticeCount, at: $position) { [NewSetupKeyModel.mayExist, NewSetupKeySheet.mayBeInTheList] }
+        .showsReport(keys.noticeCount, at: $position) {
+            if !keys.lostKeys.isEmpty { return [Self.lostTitle] + keys.lostSentences(SetupKeyRights(session)) }
+            return NewSetupKeySheet.text(keys.finding).map { [NewSetupKeyModel.mayExist, $0] } ?? []
+        }
         .showsReport(session.reads.unseenCount, at: $position) { new.unseen(session).last.map { [UnseenSecret.title] + $0.sentences(in: session) } ?? [] }
-    }
-
-    private func finish(_ id: SetupKey.ID) {
-        new.form = nil
-        // The search or the filter could hide it.
-        filter = SetupKeyFilter()
-        open(id)
     }
 
     private func page(_ model: SetupKeyListModel) -> some View {
@@ -77,7 +80,8 @@ struct SetupKeysView: View {
                 all: LocalizedStringResource("All", comment: "Filter that shows every entry of a list. Not the NetBird group of the same name."),
                 statuses: SetupKeyFilter.Status.allCases, chosen: $filter.status, isCovered: isCovered, title: \.title, count: model.count
             ) { EmptyView() }
-            if new.mayHaveBeenCreated { ReportNotice(title: NewSetupKeyModel.mayExist, sentences: [NewSetupKeySheet.mayBeInTheList]) }
+            if !keys.lostKeys.isEmpty { ReportNotice(title: Self.lostTitle, sentences: keys.lostSentences(SetupKeyRights(session))) }
+            if let text = NewSetupKeySheet.text(keys.finding) { ReportNotice(title: NewSetupKeyModel.mayExist, sentences: [text]) }
             UnseenNotices(unseen: new.unseen(session), session: session)
             if let problem = keys.problem { NotLoaded(Self.notLoaded, problem: problem) }
             if let note = model.list.skippedNote {
@@ -119,7 +123,7 @@ struct SetupKeysView: View {
     }
 }
 
-private struct SetupKeyRow: View {
+struct SetupKeyRow: View {
     let key: SetupKey
     let isSelected: Bool
 

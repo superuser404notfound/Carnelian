@@ -5,7 +5,7 @@
       "comment" : "Quotation marks around a message from the server."
     },
     "“%@” is in the list now. It may be the one that did not arrive. In that case nobody has seen it, and it cannot be shown any more." : {
-      "comment" : "Below 'The new token did not arrive'. The placeholder is the name of an access token."
+      "comment" : "Below 'The new token did not arrive' or 'The new setup key did not arrive'. The placeholder is the name of an access token or a setup key."
     },
     "%@" : {
       "comment" : "A text that is finished already. Do not translate.",
@@ -1077,7 +1077,7 @@
     "Expires on %@" : {
       "comment" : "On an invite, an access token or a setup key. The placeholder is a date."
     },
-    "Expires within a week" : {
+    "Expires within three days" : {
       "comment" : "Below the name of a setup key in the menu, under 'Needs attention'."
     },
     "Expiry" : {
@@ -1604,9 +1604,6 @@
     "On a device that already trusts the server’s certificate, open the NetBird dashboard and sign in. The browser on this device would only warn you." : {
       "comment" : "Step 1 of creating an access token, when the user confirmed the server's certificate by its fingerprint in this app. The browser does not know that."
     },
-    "One of the chosen groups is gone, or it is the group All, which a setup key cannot have. It is no longer chosen here. Look at the choice before you save again." : {
-      "comment" : "Reason why the groups of a setup key were not saved. 'All' is the name of a NetBird group, do not translate it."
-    },
     "One of these peers seems to be the device you are using. You may lose the connection to this server." : {
       "comment" : "Warning in the question before peers leave a group, or before their user is blocked or deleted. The address of one of them is also an address of this iPhone or iPad."
     },
@@ -2007,7 +2004,7 @@
     "Someone else renamed this group" : {
       "comment" : "Title of a notice. Two people changed the name of the same group."
     },
-    "Someone revoked it meanwhile. A revoked key cannot be changed any more, so its groups are as they were." : {
+    "Someone revoked it meanwhile. Carnelian does not change a revoked key, so its groups are as they were." : {
       "comment" : "Below 'This setup key was revoked', in the form for its groups."
     },
     "Something uses this group now, so you cannot delete it here." : {
@@ -2202,6 +2199,9 @@
         }
       }
     },
+    "The new setup key did not arrive" : {
+      "comment" : "Title of a notice. The server made a setup key, but the app did not get it."
+    },
     "The new setup key was not shown" : {
       "comment" : "Title of a note after unlocking the app. Only the closed page could show the key."
     },
@@ -2301,8 +2301,11 @@
     "The server did not confirm it, and Carnelian could not find out whether it worked. Load this list again before you try once more." : {
       "comment" : "Notice above the list of setup keys, after the form for a new one was closed."
     },
+    "The server did not confirm it, and it is not in the list so far. A slow server can still create it. In that case it shows up here." : {
+      "comment" : "Notice above the list of setup keys, after the form for a new one was closed."
+    },
     "The server did not confirm it, and it is not in the list. You can try again." : {
-      "comment" : "Notice in the form for a new user or a new setup key."
+      "comment" : "Notice in the form for a new user."
     },
     "The server did not confirm it, and the invite is not in the list any more." : {
       "comment" : "Below 'The invite may have been renewed'."
@@ -2318,6 +2321,12 @@
     },
     "The server did not confirm it, so the invitation may have been sent again or not." : {
       "comment" : "Notice on the page of an invited user."
+    },
+    "The server did not confirm it. A slow server can still create it, so Carnelian checks the list first if you save again." : {
+      "comment" : "Notice in the form for a new setup key, below 'The setup key is not in the list so far'."
+    },
+    "The server did not confirm it. The setup key with this name was in the list before you tried. A slow server can still create the new one, so Carnelian checks the list first if you save again." : {
+      "comment" : "Notice in the form for a new setup key, below 'There is no new setup key with this name yet'."
     },
     "The server did not confirm the change, so it may have worked or not. Carnelian could not load the group again, so this page may show old values." : {
       "comment" : "Notice on the page of a group after a change or a deletion."
@@ -2345,6 +2354,9 @@
     },
     "The server did not confirm the new key. “%@” is in the list now and may be the one. Carnelian did not get the key itself and cannot fetch it later." : {
       "comment" : "Below 'The setup key may have been created'. The placeholder is the name of the setup key."
+    },
+    "The server did not confirm the new key. These setup keys are new in the list, and one of them may be it. Carnelian did not get the key itself and cannot fetch it later." : {
+      "comment" : "Below 'The setup key may have been created'. The setup keys follow below."
     },
     "The server did not confirm the new user. %@ is in the list now and may be the one, if nobody else created them meanwhile." : {
       "comment" : "On the page after a new user that the server did not confirm. The placeholder is the name of the user."
@@ -2448,7 +2460,7 @@
     "The server, or a proxy in front of it, asked this device for a certificate of its own. Carnelian has none. This says nothing about your login." : {
       "comment" : "Error advice when a server asks the device for a client certificate."
     },
-    "The setup key is not on the server" : {
+    "The setup key is not in the list so far" : {
       "comment" : "Title of a notice in the form for a new setup key. The server did not confirm it, and the list does not have it."
     },
     "The setup key may have been created" : {
@@ -2576,6 +2588,12 @@
     },
     "There is no group to choose." : {
       "comment" : "In the form for a user or a setup key, in place of the groups. The group All cannot be chosen there."
+    },
+    "There is no new setup key with this name yet" : {
+      "comment" : "Title of a notice in the form for a new setup key. The server did not confirm it, and an older one in the list has the name."
+    },
+    "These groups are gone, are called All by now or could not be read, so they are no longer chosen: %@. Look at the choice before you save again." : {
+      "comment" : "Reason why a setup key or its groups were not saved. The placeholder is a list of group names. 'All' is the name of a NetBird group, do not translate it."
     },
     "They lose the access that policies give them only through these groups, and may not reach any other peer after that." : {
       "comment" : "In the question before a user is saved, after the peers they already have leave these groups."
