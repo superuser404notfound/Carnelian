@@ -39,11 +39,14 @@ final class Gate {
     }
 }
 
-/// Gives up after a while, so a broken app fails a test instead of stopping all of them.
+/// Gives up after a while, so a broken app fails a test instead of stopping all of them. A Mac that starts a simulator can hold
+/// up the main thread for longer than the limit, and then nothing had a turn yet. So a number of looks is needed too.
 func wait(atMost limit: Duration = .seconds(5), _ isDone: () -> Bool) async {
     let end = ContinuousClock.now + limit
+    var looks = 0
     while !isDone() {
-        guard ContinuousClock.now < end else {
+        looks += 1
+        guard ContinuousClock.now < end || looks < 100 else {
             Issue.record("Waited in vain")
             return
         }
