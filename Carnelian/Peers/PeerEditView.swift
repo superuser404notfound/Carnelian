@@ -178,7 +178,7 @@ private struct PeerConflictView: View {
 extension PeerEditModel.Field {
     var title: LocalizedStringResource {
         switch self {
-        case .name: LocalizedStringResource("Name", comment: "Label of the field with the name of a server, a peer or a group.")
+        case .name: LocalizedStringResource("Name", comment: "Label of the field with the name of a server, a peer, a group or a setup key.")
         case .ip: LocalizedStringResource("Address", comment: "Label of a peer's address in the NetBird network.")
         case .ipv6: LocalizedStringResource("IPv6 address", comment: "Label of a peer's address in the NetBird network.")
         case .ssh: LocalizedStringResource("SSH access", comment: "Setting of a peer: SSH through NetBird.")

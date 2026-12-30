@@ -3,11 +3,11 @@ import SwiftUI
 
 /// A secret that went before anybody had it, with nothing secret in here. The list says so until the entry is gone or renewed.
 struct UnseenSecret: Identifiable, Equatable {
-    /// Of the token, the invite or the user it belongs to.
+    /// Of the token, the setup key, the invite or the user it belongs to.
     let id: String
     let name: String
     let kind: ShownSecret.Kind
-    /// Whose page has the list of tokens. Nil for an invite and a password.
+    /// Whose page has the list of tokens. Nil for everything else.
     var tokenOwner: User.ID?
     /// The copy was gone from the clipboard by then.
     var wasCopied = false
@@ -19,6 +19,7 @@ struct UnseenSecret: Identifiable, Equatable {
         case .inviteLink: LocalizedStringResource("It showed the invite link for \(name.withBreakPoints).", comment: "Below 'A page closed by itself'. The placeholder is an email address.")
         case .password: LocalizedStringResource("It showed the password of \(name.withBreakPoints).", comment: "Below 'A page closed by itself'. The placeholder is an email address.")
         case .accessToken: LocalizedStringResource("It showed the access token “\(name.withBreakPoints)”.", comment: "Below 'A page closed by itself'. The placeholder is the name of the token.")
+        case .setupKey: LocalizedStringResource("It showed the setup key “\(name.withBreakPoints)”.", comment: "Below 'A page closed by itself'. The placeholder is the name of the setup key.")
         }
         return [what, kind.closeText(wasCopied: wasCopied, wayBack: kind.wayBack(in: session))]
     }

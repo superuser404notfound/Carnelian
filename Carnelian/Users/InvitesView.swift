@@ -122,17 +122,17 @@ private struct InviteCard: View {
     @ViewBuilder private var state: some View {
         if let date = invite.expiresAt { detail(Text(plain: expiry(date))) }
         switch InvitesModel.isExpired(invite) {
-        case true?: StatusLabel(LocalizedStringResource("Expired", comment: "State of an invite whose link does not work any more, and of an access token."), symbol: "clock.badge.xmark", tone: .attention)
+        case true?: StatusLabel(LocalizedStringResource("Expired", comment: "State of an invite, an access token or a setup key that does not work any more."), symbol: "clock.badge.xmark", tone: .attention)
         case false?: StatusLabel(LocalizedStringResource("Not used yet", comment: "State of an invite that can still be used."), symbol: "envelope.open", tone: .positive)
-        case nil: StatusLabel(LocalizedStringResource("Unknown", comment: "State of a peer or a user when the server does not tell it."), symbol: "questionmark.circle", tone: .neutral)
+        case nil: StatusLabel(LocalizedStringResource("Unknown", comment: "In place of something that the server does not tell, for example the state of a peer, a user or a setup key."), symbol: "questionmark.circle", tone: .neutral)
         }
     }
 
     private func expiry(_ date: Date) -> LocalizedStringResource {
         let text = date.formatted(date: .long, time: .shortened)
         return InvitesModel.isExpired(invite) == true
-            ? LocalizedStringResource("Expired on \(text)", comment: "On an invite or an access token. The placeholder is a date with the time.")
-            : LocalizedStringResource("Expires on \(text)", comment: "Below the name of an access token, and on an invite. The placeholder is a date.")
+            ? LocalizedStringResource("Expired on \(text)", comment: "On an invite, an access token or a setup key. The placeholder is a date with the time.")
+            : LocalizedStringResource("Expires on \(text)", comment: "On an invite, an access token or a setup key. The placeholder is a date.")
     }
 
     private func action(_ action: InvitesModel.Action, _ title: LocalizedStringResource) -> some View {

@@ -149,7 +149,7 @@ struct UserEditView: View {
                 note: LocalizedStringResource("New peers of this user join these groups by themselves.", comment: "Note below the auto-assigned groups in the form for a user.")
             ) {
                 if groups.isEmpty {
-                    Card { RowLabel { Text("There is no group to choose.", comment: "In the form for a user, in place of the groups. The group All cannot be chosen there.") } }
+                    Card { RowLabel { Text("There is no group to choose.", comment: "In the form for a user or a setup key, in place of the groups. The group All cannot be chosen there.") } }
                 } else {
                     GroupPicker(groups: groups, chosen: $model.autoGroupIDs)
                 }

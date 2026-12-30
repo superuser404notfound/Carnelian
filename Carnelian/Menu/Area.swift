@@ -38,13 +38,13 @@ enum Area: CaseIterable {
         }
     }
 
-    /// The others have no screen yet and stay hidden.
-    var isBuilt: Bool { self == .peers || self == .users || self == .groups }
+    /// Policies have no screen yet and stay hidden.
+    var isBuilt: Bool { self != .policies }
 }
 
 /// What is open next to the list of its area, by the ID the server gave it.
 enum MenuSelection: Hashable {
-    case peer(String), user(String), group(String)
+    case peer(String), user(String), group(String), setupKey(String)
 }
 
 struct AreaSection: Identifiable {

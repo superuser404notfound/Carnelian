@@ -38,6 +38,8 @@ struct UserView: View {
     static let roleTitle = LocalizedStringResource("Role", comment: "Label of a user's role, and the filter for it.")
     static let groupsTitle = LocalizedStringResource("Auto-assigned groups", comment: "Heading above the groups that the peers of a user join by themselves, as in the NetBird dashboard.")
 
+    static let unnamedGroups = LocalizedStringResource("Carnelian does not find every group in the list and shows an ID for it.", comment: "Note below the auto-assigned groups of a user or a setup key.")
+
     static let isNotFound = LocalizedStringResource("Carnelian does not find this user", comment: "In place of a user's page, when the server sent entries that the app could not read.")
     static let isGone = LocalizedStringResource("This user is gone", comment: "In place of a user's page. They are not on the server any more.")
 
@@ -121,7 +123,7 @@ struct UserView: View {
                             if model.editing == nil { sayTooLate(isOffered: model.offersEditing(session)) }
                         }
                     } label: {
-                        Text("Edit", comment: "Button that opens the form for a peer, a user or a group.")
+                        Text("Edit", comment: "Button that opens the form for a peer, a user, a group or a setup key.")
                     }
                     .disabled(model.isPreparing || model.running != nil)
                 }
@@ -151,19 +153,19 @@ struct UserView: View {
     private var groups: some View {
         SettingsSection(
             title: Self.groupsTitle,
-            note: model.hasUnnamedGroups ? LocalizedStringResource("Carnelian does not find every group in the list and shows an ID for it.", comment: "Note below the auto-assigned groups of a user.") : nil
+            note: model.hasUnnamedGroups ? Self.unnamedGroups : nil
         ) {
             Card {
                 if let names = model.groupNames {
                     if names.isEmpty {
-                        RowLabel { Text("None", comment: "In place of the groups of a user who has no auto-assigned ones.") }
+                        RowLabel { Text("None", comment: "In place of the groups of a user or a setup key without auto-assigned ones.") }
                     }
                     ForEach(names.indices, id: \.self) { index in
                         if index > 0 { RowSeparator() }
                         RowLabel { Text(name: names[index]) }
                     }
                 } else {
-                    RowLabel { Text("Carnelian could not read these groups.", comment: "In place of the auto-assigned groups of a user.") }
+                    RowLabel { Text("Carnelian could not read these groups.", comment: "In place of the auto-assigned groups of a user or a setup key.") }
                 }
             }
         }

@@ -60,9 +60,9 @@ struct ServerSettingsView: View {
 
     private var name: some View {
         VStack(alignment: .leading, spacing: 8) {
-            Field(LocalizedStringResource("Name", comment: "Label of the field with the name of a server, a peer or a group.")) {
+            Field(LocalizedStringResource("Name", comment: "Label of the field with the name of a server, a peer, a group or a setup key.")) {
                 TextField(text: $model.name) {
-                    Text("Name", comment: "Label of the field with the name of a server, a peer or a group.")
+                    Text("Name", comment: "Label of the field with the name of a server, a peer, a group or a setup key.")
                 }
                 .focused($isNaming)
                 .autocorrectionDisabled()

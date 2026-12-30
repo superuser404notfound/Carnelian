@@ -32,7 +32,7 @@ struct PeerView: View {
                 MessageView(
                     symbol: "questionmark.circle",
                     title: LocalizedStringResource("This peer is gone", comment: "In place of a peer's page. It is not in the network any more."),
-                    text: LocalizedStringResource("Someone deleted it, or your NetBird user may not see it any more.", comment: "In place of the page of a peer or a group.")
+                    text: LocalizedStringResource("Someone deleted it, or your NetBird user may not see it any more.", comment: "In place of the page of a peer, a group or a setup key.")
                 )
             }
         }
@@ -94,7 +94,7 @@ struct PeerView: View {
             if rights.changesPeers && peer.isEditable || rights.changesGroups {
                 ToolbarItem(placement: .primaryAction) {
                     Button { Task { await model.edit() } } label: {
-                        Text("Edit", comment: "Button that opens the form for a peer, a user or a group.")
+                        Text("Edit", comment: "Button that opens the form for a peer, a user, a group or a setup key.")
                     }
                     .disabled(model.isPreparing)
                 }
@@ -156,7 +156,7 @@ struct PeerView: View {
             Row(LocalizedStringResource("Address", comment: "Label of a peer's address in the NetBird network."), peer.ip),
             Row(LocalizedStringResource("IPv6 address", comment: "Label of a peer's address in the NetBird network."), peer.ipv6),
             Row(LocalizedStringResource("DNS name", comment: "Label of a peer's name in the NetBird DNS."), peer.dnsLabel),
-            Row(LocalizedStringResource("Extra DNS labels", comment: "Label of additional DNS names of a peer, as in the NetBird dashboard."), peer.extraDNSLabels?.joined(separator: ", ")),
+            Row(LocalizedStringResource("Extra DNS labels", comment: "Additional DNS names of a peer, and the setting of a setup key that allows them, as in the NetBird dashboard."), peer.extraDNSLabels?.joined(separator: ", ")),
             Row(LocalizedStringResource("Connects from", comment: "Label of the public address a peer connects from."), peer.connectionIP),
             Row(LocalizedStringResource("Location", comment: "Label of the city and country a peer connects from."), place),
             Row(LocalizedStringResource("Last seen", comment: "Label of the time a peer was last online."), peer.lastSeen),

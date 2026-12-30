@@ -36,6 +36,11 @@ struct SystemBackgroundTime: BackgroundTime {
         case tokenDeletion
         /// The own one of the user of the app.
         case password
+        /// Its groups.
+        case setupKey
+        case setupKeyRevocation, setupKeyDeletion
+        /// Like `newToken`.
+        case newSetupKey
     }
 
     /// About a change whose page was gone before the user could see how it ended. Says nothing about names or the server, because it stays

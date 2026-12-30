@@ -35,13 +35,13 @@ struct GroupView: View {
                 MessageView(
                     symbol: "questionmark.circle",
                     title: Self.isNotFound,
-                    text: LocalizedStringResource("Someone deleted it, or the server sent it in a way that Carnelian cannot read.", comment: "In place of the page of a group.")
+                    text: LocalizedStringResource("Someone deleted it, or the server sent it in a way that Carnelian cannot read.", comment: "In place of the page of a group or a setup key.")
                 )
             } else if !model.isDeleted {
                 MessageView(
                     symbol: "questionmark.circle",
                     title: Self.isGone,
-                    text: LocalizedStringResource("Someone deleted it, or your NetBird user may not see it any more.", comment: "In place of the page of a peer or a group.")
+                    text: LocalizedStringResource("Someone deleted it, or your NetBird user may not see it any more.", comment: "In place of the page of a peer, a group or a setup key.")
                 )
             }
         }
@@ -116,7 +116,7 @@ struct GroupView: View {
                             if model.editing == nil { sayTooLate(isOffered: model.offersEditing(rights)) }
                         }
                     } label: {
-                        Text("Edit", comment: "Button that opens the form for a peer, a user or a group.")
+                        Text("Edit", comment: "Button that opens the form for a peer, a user, a group or a setup key.")
                     }
                     .disabled(model.isPreparing)
                 }

@@ -58,6 +58,10 @@ import Testing
         #expect(key.neverExpires == false)
         #expect(key.expiresAt != nil)
         #expect(key.lastUsed == nil)
+        #expect(key.type == "reusable")
+        #expect(key.updatedAt == Date(timeIntervalSince1970: 1_798_532_382))
+        #expect(key.isEditable)
+        #expect(try #require(SetupKey(raw: Self.json(#"{"id":"k1","revoked":false}"#))).isEditable == false)
     }
 
     @Test func noExpiryIsNil() throws {

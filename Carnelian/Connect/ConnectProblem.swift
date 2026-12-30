@@ -66,7 +66,7 @@ struct ConnectProblemText {
                 advice = LocalizedStringResource("Try again, or use an access token.", comment: "Error advice after a browser login that did not finish.")
             }
         case .token(.daysOutOfRange):
-            title = LocalizedStringResource("Enter 1 to 365 days", comment: "Error title. The server creates access tokens for 1 to 365 days only.")
+            title = LocalizedStringResource("Enter 1 to 365 days", comment: "Error title. Access tokens and setup keys can last 1 to 365 days.")
         case .token(.refused(let error)):
             title = LocalizedStringResource("No access token was created", comment: "Error title after a browser login. The step to paste a token follows.")
             advice = LocalizedStringResource("Signing in worked, but creating an access token did not. You can paste one instead.", comment: "Error advice when the server did not create an access token for the app.")

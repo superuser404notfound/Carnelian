@@ -22,7 +22,7 @@ struct AreaTests {
     private func areas(_ text: String?) throws -> [Area] { visibleAreas(for: try permissions(text)).flatMap(\.areas) }
 
     @Test func onlyBuiltAreasShow() throws {
-        #expect(try areas(all) == [.peers, .users, .groups])
+        #expect(try areas(all) == [.peers, .users, .groups, .setupKeys])
     }
 
     @Test func orderFollowsTheWeb() {
@@ -40,7 +40,7 @@ struct AreaTests {
 
     /// An older server. It may still say no to a request.
     @Test func withoutAnyPermissionsTheAreasAreReadOnly() throws {
-        #expect(try areas(nil) == [.peers, .users, .groups])
+        #expect(try areas(nil) == [.peers, .users, .groups, .setupKeys])
         #expect(try !permissions(nil).allows(.update, Area.peers.module))
     }
 
@@ -66,6 +66,20 @@ struct NeedsAttentionTests {
         let items = NeedsAttention.waiting(users.items)
         #expect(items.map(\.name) == ["Ann", "Zoe"])
         #expect(items.map(\.target) == [.user("c"), .user("a")])
+    }
+
+    @Test func soonExpiringKeysNeedAttention() throws {
+        let now = Date(timeIntervalSince1970: 1_800_000_000)
+        func key(_ id: String, _ days: Double, state: String = "valid", isRevoked: Bool = false) -> String {
+            keyText(id, name: id, state: state, expires: now.addingTimeInterval(days * 86_400).formatted(.iso8601), isRevoked: isRevoked)
+        }
+        let keys = try ModelList<SetupKey>(raw: json("""
+            [\(key("week", 7)),\(key("tomorrow", 1)),\(key("later", 7.1)),\(key("over", -1)),\(key("full", 2, state: "overused")),\
+            \(key("off", 2, state: "revoked", isRevoked: true)),\(keyText("never", expires: "0001-01-01T00:00:00Z")),{"id":"bare","state":"valid"}]
+            """))
+        let items = NeedsAttention.expiring(keys.items, now: now)
+        #expect(items.map(\.name) == ["tomorrow", "week"])
+        #expect(items.map(\.target) == [.setupKey("tomorrow"), .setupKey("week")])
     }
 
     @Test func nothingToDoShowsNoBlock() throws {

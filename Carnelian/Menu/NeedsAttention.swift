@@ -1,3 +1,4 @@
+import Foundation
 import NetBirdKit
 
 /// Something that waits for a decision.
@@ -19,5 +20,16 @@ enum NeedsAttention {
     /// Peers whose login expired.
     static func expired(_ peers: [Peer]) -> [AttentionItem] {
         peers.filter(\.needsLogin).map { AttentionItem(target: .peer($0.id), name: $0.displayName) }
+    }
+
+    /// Setup keys that work now and expire within a week, the next one first.
+    static func expiring(_ keys: [SetupKey], now: Date = .now) -> [AttentionItem] {
+        let end = now.addingTimeInterval(7 * 86_400)
+        let soon: [(key: SetupKey, date: Date)] = keys.compactMap { key in
+            guard key.status(now: now) == .valid, let date = key.expiresAt, date <= end else { return nil }
+            return (key, date)
+        }
+        return soon.sorted { $0.date == $1.date ? $0.key.id < $1.key.id : $0.date < $1.date }
+            .map { AttentionItem(target: .setupKey($0.key.id), name: $0.key.displayName) }
     }
 }

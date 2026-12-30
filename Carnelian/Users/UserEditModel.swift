@@ -343,7 +343,7 @@ import Observation
         switch saved {
         case .nothing: LocalizedStringResource("Nothing was saved", comment: "Error title above a form. The reason follows.")
         case .some: UserSaveReport.savedInPart
-        case .unknown: LocalizedStringResource("The change may not have been saved completely.", comment: "Title of a notice after a change to a peer, a user or a group.")
+        case .unknown: LocalizedStringResource("The change may not have been saved completely.", comment: "Title of a notice after a change to a peer, a user, a group or a setup key.")
         }
     }
 
@@ -402,7 +402,7 @@ struct UserSaveReport: Equatable {
         case (.invited, _): [LocalizedStringResource("The server says that it sent the invitation again.", comment: "Notice on the page of an invited user.")]
         case (.maybeInvited, _): [LocalizedStringResource("The server did not confirm it, so the invitation may have been sent again or not.", comment: "Notice on the page of an invited user.")]
         case (.inPart, true): [LocalizedStringResource("This page shows what the server has now.", comment: "Notice on the page of a user or a group, after a change that was only saved in part.")]
-        case (.unknown, true): [LocalizedStringResource("The server did not confirm the change. This page shows what it has now.", comment: "Notice on the page of a user or a group after a change or a deletion.")]
+        case (.unknown, true): [LocalizedStringResource("The server did not confirm the change. This page shows what it has now.", comment: "Notice on the page of a user, a group or a setup key after a change or a deletion.")]
         case (.unknown, false): [LocalizedStringResource("The server did not confirm the change, so it may have worked or not. Carnelian could not load the user again, so this page may show old values.", comment: "Notice on the page of a user after a change or a deletion.")]
         case (.saved, false), (.inPart, false), (.nothing, false): [LocalizedStringResource("Carnelian could not load the user again, so this page may show old values.", comment: "Notice on the page of a user, after a change that was saved or saved in part.")]
         case (.saved, true), (.nothing, true): []

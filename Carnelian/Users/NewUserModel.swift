@@ -396,14 +396,14 @@ final class InviteStore {
         if isDashboardNotStored { return [DashboardField.notStored] }
         var sentences: [LocalizedStringResource] = switch saved {
         case .nothing: []
-        case .unknown: [LocalizedStringResource("The server did not confirm it, and Carnelian could not find out whether it worked. If you save again, Carnelian checks the list first.", comment: "Notice in the form for a new user.")]
+        case .unknown: [LocalizedStringResource("The server did not confirm it, and Carnelian could not find out whether it worked. If you save again, Carnelian checks the list first.", comment: "Notice in the form for a new user or a new setup key.")]
         case .taken where concernsInvite: [LocalizedStringResource("The server did not confirm a new invite. One for this address was in the list before you tried.", comment: "Notice in the form for a new user, below 'There is an invite for this address already'.")]
         case .taken: [LocalizedStringResource("The server did not confirm a new user. Somebody with this address was in the list before you tried.", comment: "Notice in the form for a new user, below 'Somebody has this email address already'.")]
-        case .notThere: [LocalizedStringResource("The server did not confirm it, and it is not in the list. You can try again.", comment: "Notice in the form for a new user.")]
+        case .notThere: [LocalizedStringResource("The server did not confirm it, and it is not in the list. You can try again.", comment: "Notice in the form for a new user or a new setup key.")]
         }
         switch problem {
         case .unexpectedResponse? where groupsWereRefused:
-            sentences.append(LocalizedStringResource("Carnelian could not check the chosen groups, so it sent nothing. One of them may be gone. Look at the choice again.", comment: "Reason why a new user or an invite was not created."))
+            sentences.append(LocalizedStringResource("Carnelian could not check the chosen groups, so it sent nothing. One of them may be gone. Look at the choice again.", comment: "Reason why a new user, an invite or a setup key was not created."))
         case let problem?: sentences.append(problem.reasonForInvites.text)
         case nil: break
         }
@@ -468,7 +468,7 @@ final class InviteStore {
             switch entry.kind {
             case .inviteLink: invites.list?.has(entry.id) != false
             case .password: users.list?.has(entry.id) != false
-            case .accessToken: false
+            case .accessToken, .setupKey: false
             }
         }
     }

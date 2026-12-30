@@ -90,7 +90,7 @@ struct UsersView: View {
                 text: $filter.text
             )
             StatusFilterBar(
-                all: LocalizedStringResource("All", comment: "Filter that shows every peer or every user. Not the NetBird group of the same name."),
+                all: LocalizedStringResource("All", comment: "Filter that shows every entry of a list. Not the NetBird group of the same name."),
                 statuses: UserFilter.Status.allCases, chosen: $filter.status, isCovered: isCovered, title: \.title, count: model.count
             ) { RoleMenu(roles: model.roles, role: $filter.role) }
             if let report = sheets.report { ReportNotice(title: report, sentences: [UserSheets.mayBeInTheList]) }
@@ -273,7 +273,7 @@ struct UserStatusLabel: View {
         // A status the app does not know is shown as it is.
         case nil: StatusLabel(
             user.status.flatMap { $0.isEmpty ? nil : .finished($0.withBreakPoints) }
-                ?? LocalizedStringResource("Unknown", comment: "State of a peer or a user when the server does not tell it."),
+                ?? LocalizedStringResource("Unknown", comment: "In place of something that the server does not tell, for example the state of a peer, a user or a setup key."),
             symbol: "questionmark.circle", tone: .neutral
         )
         }

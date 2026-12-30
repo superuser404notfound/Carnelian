@@ -9,6 +9,7 @@ struct MenuView: View {
     @State private var peers: PeerStore
     @State private var users: UserStore
     @State private var groups: GroupStore
+    @State private var setupKeys: SetupKeyStore
     @State private var area: Area?
     /// Stays while another area is open.
     @State private var selection: MenuSelection?
@@ -16,6 +17,7 @@ struct MenuView: View {
     @State private var path: [MenuSelection] = []
     @State private var filter = PeerFilter()
     @State private var userFilter = UserFilter()
+    @State private var setupKeyFilter = SetupKeyFilter()
     @State private var detailPage = DetailPage()
     /// The column to show where only one fits.
     @State private var column = NavigationSplitViewColumn.sidebar
@@ -29,14 +31,15 @@ struct MenuView: View {
         _peers = State(initialValue: PeerStore(session: session))
         _users = State(initialValue: UserStore(session: session))
         _groups = State(initialValue: GroupStore(session: session))
+        _setupKeys = State(initialValue: SetupKeyStore(session: session))
         _area = State(initialValue: visibleAreas(for: session.user.permissions).first?.areas.first)
     }
 
     var body: some View {
         NavigationSplitView(preferredCompactColumn: $column) {
             MenuList(
-                session: session, peers: peers, users: users, groups: groups, selected: width == .compact ? nil : area,
-                openServers: openServers, open: open, openExpired: openExpired, openWaiting: openWaiting
+                session: session, peers: peers, users: users, groups: groups, setupKeys: setupKeys, selected: width == .compact ? nil : area,
+                openServers: openServers, open: open, openExpired: openExpired, openWaiting: openWaiting, openExpiring: openExpiring
             )
             .navigationSplitViewColumnWidth(min: 280, ideal: 320, max: 380)
             .navigationBarTitleDisplayMode(.inline)
@@ -59,7 +62,12 @@ struct MenuView: View {
                     GroupsView(
                         groups: groups, peers: peers, session: session, selected: width == .compact ? nil : selectedGroup, open: open(group:)
                     )
-                case .policies?, .setupKeys?, nil:
+                case .setupKeys?:
+                    SetupKeysView(
+                        keys: setupKeys, groups: groups, session: session, filter: $setupKeyFilter, selected: width == .compact ? nil : selectedSetupKey,
+                        isCovered: width == .compact && column != .content, open: open(setupKey:)
+                    )
+                case .policies?, nil:
                     MessageView(symbol: "hand.raised", title: Self.nothingToShow)
                 }
             }
@@ -83,6 +91,7 @@ struct MenuView: View {
             await peers.load()
             await users.load()
             await groups.load()
+            await setupKeys.load()
         }
     }
 
@@ -100,15 +109,21 @@ struct MenuView: View {
         if case .group(let id)? = selection { id } else { nil }
     }
 
+    private var selectedSetupKey: SetupKey.ID? {
+        if case .setupKey(let id)? = selection { id } else { nil }
+    }
+
     /// Next to a list stands only what belongs to it.
     @ViewBuilder private var detail: some View {
         switch (area, selection) {
-        case (.peers?, .peer?), (.users?, .user?), (.groups?, .group?):
+        case (.peers?, .peer?), (.users?, .user?), (.groups?, .group?), (.setupKeys?, .setupKey?):
             if let selection { page(selection, isAlone: width == .compact) }
         case (.users?, _):
             MessageView(symbol: Area.users.symbol, title: LocalizedStringResource("No user selected", comment: "On the iPad, next to the list of users, before one is chosen. 'User' is a NetBird term."))
         case (.groups?, _):
             MessageView(symbol: Area.groups.symbol, title: LocalizedStringResource("No group selected", comment: "On the iPad, next to the list of groups, before one is chosen. 'Group' is a NetBird term."))
+        case (.setupKeys?, _):
+            MessageView(symbol: Area.setupKeys.symbol, title: LocalizedStringResource("No setup key selected", comment: "On the iPad, next to the list of setup keys, before one is chosen. 'Setup key' is a NetBird term."))
         default:
             MessageView(symbol: Area.peers.symbol, title: LocalizedStringResource("No peer selected", comment: "On the iPad, next to the list of peers, before one is chosen. 'Peer' is a NetBird term."))
         }
@@ -128,6 +143,10 @@ struct MenuView: View {
             UserView(id: id, users: users, peers: peers, groups: groups, session: session, isAlone: isAlone, openPeer: { path.append(.peer($0)) }, close: closeDetail)
                 .id(id)
                 .background(Theme.background)
+        case .setupKey(let id):
+            SetupKeyView(id: id, keys: setupKeys, groups: groups, session: session, isAlone: isAlone, openGroup: { path.append(.group($0)) }, close: closeDetail)
+                .id(id)
+                .background(Theme.background)
         }
     }
 
@@ -135,11 +154,13 @@ struct MenuView: View {
         self.area = area
         filter = PeerFilter()
         userFilter = UserFilter()
+        setupKeyFilter = SetupKeyFilter()
         path = []
         column = .content
         // A change to a peer can change its groups.
         if area == .groups { Task { await groups.load() } }
         if area == .users { Task { await users.load() } }
+        if area == .setupKeys { Task { await setupKeys.load() } }
     }
 
     /// The list of the users who wait for approval, with one of them open next to it.
@@ -154,6 +175,13 @@ struct MenuView: View {
         open(.peers)
         filter.status = .loginExpired
         if let id { open(peer: id) }
+    }
+
+    /// The list of the setup keys that still work, with one of them open next to it.
+    private func openExpiring(_ id: SetupKey.ID?) {
+        open(.setupKeys)
+        setupKeyFilter.status = .valid
+        if let id { open(setupKey: id) }
     }
 
     private func closeDetail() {
@@ -175,6 +203,12 @@ struct MenuView: View {
 
     private func open(user id: User.ID) {
         selection = .user(id)
+        path = []
+        column = .detail
+    }
+
+    private func open(setupKey id: SetupKey.ID) {
+        selection = .setupKey(id)
         path = []
         column = .detail
     }
@@ -236,17 +270,20 @@ private struct MenuList: View {
     let peers: PeerStore
     let users: UserStore
     let groups: GroupStore
+    let setupKeys: SetupKeyStore
     let selected: Area?
     let openServers: () -> Void
     let open: (Area) -> Void
     let openExpired: (Peer.ID?) -> Void
     let openWaiting: (User.ID?) -> Void
+    let openExpiring: (SetupKey.ID?) -> Void
 
     private static let attentionLimit = 3
 
     private var sections: [AreaSection] { visibleAreas(for: session.user.permissions) }
     private var expired: [AttentionItem] { NeedsAttention.expired(peers.list?.items ?? []) }
     private var waiting: [AttentionItem] { NeedsAttention.waiting(users.list?.items ?? []) }
+    private var expiring: [AttentionItem] { NeedsAttention.expiring(setupKeys.list?.items ?? []) }
 
     var body: some View {
         ScrollView {
@@ -254,7 +291,7 @@ private struct MenuList: View {
                 header
                 // Without them nobody knows what needs attention, so an absent block would say too much.
                 notLoaded
-                if !waiting.isEmpty || !expired.isEmpty { attentionBlock }
+                if !waiting.isEmpty || !expired.isEmpty || !expiring.isEmpty { attentionBlock }
                 ForEach(sections) { section in
                     if let title = section.title {
                         SettingsSection(title: title) { rows(section.areas) }
@@ -272,12 +309,22 @@ private struct MenuList: View {
             await peers.load()
             await users.load()
             await groups.load()
+            await setupKeys.load()
         }
         .background(Theme.background)
     }
 
-    /// Usually both fail for the same reason, and that is said once.
+    /// Usually all fail for the same reason, and that is said once.
     @ViewBuilder private var notLoaded: some View {
+        if let problem = peers.problem, problem == users.problem, problem == setupKeys.problem {
+            NotLoaded(LocalizedStringResource("Peers, users and setup keys not loaded", comment: "Title of a notice in the menu. The reason follows. All three are NetBird terms."), problem: problem)
+        } else {
+            peersAndUsersNotLoaded
+            if let problem = setupKeys.problem { NotLoaded(SetupKeysView.notLoaded, problem: problem) }
+        }
+    }
+
+    @ViewBuilder private var peersAndUsersNotLoaded: some View {
         if let problem = peers.problem, problem == users.problem {
             NotLoaded(LocalizedStringResource("Peers and users not loaded", comment: "Title of a notice in the menu. The reason follows. 'Peers' and 'users' are NetBird terms."), problem: problem)
         } else {
@@ -323,6 +370,11 @@ private struct MenuList: View {
                 attentionRows(waiting, symbol: "hourglass", subtitle: UserFilter.Status.pending.title, openAll: { openWaiting(nil) })
                 if !waiting.isEmpty, !expired.isEmpty { RowSeparator() }
                 attentionRows(expired, symbol: "exclamationmark.triangle", subtitle: PeerFilter.Status.loginExpired.title, openAll: { openExpired(nil) })
+                if !expiring.isEmpty, !waiting.isEmpty || !expired.isEmpty { RowSeparator() }
+                attentionRows(
+                    expiring, symbol: "key", subtitle: LocalizedStringResource("Expires within a week", comment: "Below the name of a setup key in the menu, under 'Needs attention'."),
+                    openAll: { openExpiring(nil) }
+                )
             }
         }
     }
@@ -346,6 +398,7 @@ private struct MenuList: View {
         switch item.target {
         case .user(let id): openWaiting(id)
         case .peer(let id): openExpired(id)
+        case .setupKey(let id): openExpiring(id)
         case .group: break
         }
     }
@@ -367,6 +420,7 @@ private struct MenuList: View {
         // An old number could be wrong, and only the list says that it is old.
         if area == .users, users.problem == nil, let list = users.list { return Text(verbatim: UserListModel(list: list).count(of: .people).formatted()) }
         if area == .groups, groups.problem == nil, let list = groups.list?.items { return Text(verbatim: list.count.formatted()) }
+        if area == .setupKeys, setupKeys.problem == nil, let list = setupKeys.list?.items { return Text(verbatim: list.count.formatted()) }
         guard area == .peers, let list = peers.list?.items else { return nil }
         let online = list.count { $0.isConnected == true }
         return Text("\(online) of \(list.count) online", comment: "Next to 'Peers' in the menu. Two numbers, for example 11 of 14 online.")

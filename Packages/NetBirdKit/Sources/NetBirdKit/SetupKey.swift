@@ -20,9 +20,10 @@ public struct SetupKey: RawModel {
     public var isValid: Bool? { raw["valid"]?.bool }
     public var isEphemeral: Bool? { raw["ephemeral"]?.bool }
     public var allowsExtraDNSLabels: Bool? { raw["allow_extra_dns_labels"]?.bool }
+    public var type: String? { raw["type"]?.string }
     /// False for a key that works once.
     public var isReusable: Bool? {
-        switch raw["type"]?.string {
+        switch type {
         case "reusable": true
         case "one-off": false
         default: nil
@@ -38,6 +39,9 @@ public struct SetupKey: RawModel {
     }
     /// Nil also for a key that was never used.
     public var lastUsed: Date? { raw["last_used"]?.date }
+    public var updatedAt: Date? { raw["updated_at"]?.date }
+    /// False if the server left out something that a change needs.
+    public var isEditable: Bool { RequestShape.setupKey.isComplete(raw) }
     public var usedTimes: Int? { raw["used_times"]?.int }
     /// See `isUnlimited`, the server stores 0 and even -1.
     public var usageLimit: Int? { raw["usage_limit"]?.int }

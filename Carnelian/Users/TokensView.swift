@@ -127,10 +127,10 @@ private struct TokenCard: View {
                     if let used = token.lastUsed {
                         detail(LocalizedStringResource("Last used on \(used.formatted(date: .abbreviated, time: .shortened))", comment: "Below the name of an access token. The placeholder is a date with the time."))
                     } else if token.isUnused {
-                        detail(LocalizedStringResource("Never used", comment: "Below the name of an access token."))
+                        detail(LocalizedStringResource("Never used", comment: "On an access token or a setup key."))
                     }
                     if token.isExpired() {
-                        StatusLabel(LocalizedStringResource("Expired", comment: "State of an invite whose link does not work any more, and of an access token."), symbol: "clock.badge.xmark", tone: .attention)
+                        StatusLabel(LocalizedStringResource("Expired", comment: "State of an invite, an access token or a setup key that does not work any more."), symbol: "clock.badge.xmark", tone: .attention)
                     }
                     if model.isInUse(token) {
                         StatusLabel(LocalizedStringResource("Used by Carnelian", comment: "Mark on the access token the app signs in with."), symbol: "checkmark.circle", tone: .positive)
@@ -158,8 +158,8 @@ private struct TokenCard: View {
     private func expiry(_ date: Date) -> LocalizedStringResource {
         let text = date.formatted(date: .long, time: .shortened)
         return token.isExpired()
-            ? LocalizedStringResource("Expired on \(text)", comment: "On an invite or an access token. The placeholder is a date with the time.")
-            : LocalizedStringResource("Expires on \(text)", comment: "Below the name of an access token, and on an invite. The placeholder is a date.")
+            ? LocalizedStringResource("Expired on \(text)", comment: "On an invite, an access token or a setup key. The placeholder is a date with the time.")
+            : LocalizedStringResource("Expires on \(text)", comment: "On an invite, an access token or a setup key. The placeholder is a date.")
     }
 }
 
@@ -171,7 +171,7 @@ private struct NewTokenView: View {
 
     static let title = ShownSecret.Kind.accessTokenTitle
     static let unknownTitle = LocalizedStringResource("The token may have been created", comment: "Title of a notice. The server did not confirm a new access token.")
-    private static let nameTitle = LocalizedStringResource("Name", comment: "Label of the field with the name of a server, a peer or a group.")
+    private static let nameTitle = LocalizedStringResource("Name", comment: "Label of the field with the name of a server, a peer, a group or a setup key.")
     private static let daysTitle = LocalizedStringResource("Days until the token expires", comment: "Label of a number field.")
 
     var body: some View {
@@ -209,7 +209,7 @@ private struct NewTokenView: View {
                         .keyboardType(.numberPad)
                 }
                 if !model.hasRightDays {
-                    FieldHint(LocalizedStringResource("Enter 1 to 365 days", comment: "Error title. The server creates access tokens for 1 to 365 days only."))
+                    FieldHint(LocalizedStringResource("Enter 1 to 365 days", comment: "Error title. Access tokens and setup keys can last 1 to 365 days."))
                 }
             }
         }

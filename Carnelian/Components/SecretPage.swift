@@ -11,6 +11,8 @@ import SwiftUI
         case password(email: String)
         /// `user` is the name of the service user it is for, nil for the user of the app.
         case accessToken(user: String?, expiresAt: Date?)
+        /// `name` is what the list calls it.
+        case setupKey(name: String, expiresAt: Date?)
     }
 
     let kind: Kind
@@ -56,8 +58,8 @@ import SwiftUI
     /// In place of the secret. A page can come back after its time is up, if another sheet was in its way.
     var goneText: LocalizedStringResource {
         wasAwayTooLong
-            ? LocalizedStringResource("This page was closed for too long, so this is gone.", comment: "In place of an invite link, a password or an access token, if iOS closed the page by itself and it came back late.")
-            : LocalizedStringResource("Carnelian was locked, so this is gone.", comment: "In place of an invite link, a password or an access token.")
+            ? LocalizedStringResource("This page was closed for too long, so this is gone.", comment: "In place of an invite link, a password, an access token or a setup key, if iOS closed the page by itself and it came back late.")
+            : LocalizedStringResource("Carnelian was locked, so this is gone.", comment: "In place of an invite link, a password, an access token or a setup key.")
     }
 
     func pageAppeared() { isAway = false }
@@ -111,7 +113,7 @@ import SwiftUI
     }
 
     private static let closeAction = LocalizedStringResource("Close anyway", comment: "Button that closes a page with a secret that was neither copied nor shared.")
-    static let shareAction = LocalizedStringResource("Share", comment: "Button that opens the share sheet for an invite link, a password or an access token.")
+    static let shareAction = LocalizedStringResource("Share", comment: "Button that opens the share sheet for an invite link, a password, an access token or a setup key.")
 }
 
 extension ShownSecret.Kind {
@@ -120,8 +122,12 @@ extension ShownSecret.Kind {
         case .inviteLink: LocalizedStringResource("Invite link", comment: "A link with which somebody sets their password and becomes a user. Title of the page that shows it once, and the choice in the form for a new user.")
         case .password: LocalizedStringResource("New password", comment: "Title of the page that shows the password of a new user once, and label of the field for the own new password.")
         case .accessToken: Self.accessTokenTitle
+        case .setupKey: Self.setupKeyTitle
         }
     }
+
+    static let setupKeyTitle = LocalizedStringResource("New setup key", comment: "Title of the form for a new setup key, the button that opens it, and the page that shows the key once. 'Setup key' is a NetBird term.")
+    static let setupKeyPower = LocalizedStringResource("Whoever has this key can add devices to your network.", comment: "Above a new setup key, and in the question before it is shared.")
 
     static let accessTokenTitle = LocalizedStringResource("New access token", comment: "Title of the form for a new access token, the button that opens it, and the page that shows the token once.")
 
@@ -144,7 +150,11 @@ extension ShownSecret.Kind {
             return [LocalizedStringResource("The server made up this password for \(email.withBreakPoints). They sign in with the email address and this password.", comment: "Above the password of a new user. The placeholder is an email address.")]
         case .accessToken(let user, let expiresAt):
             return [Self.tokenPower(user: user), expiresAt.map {
-                LocalizedStringResource("It works until \($0.formatted(date: .long, time: .shortened)).", comment: "Above a new access token. The placeholder is a date with the time.")
+                LocalizedStringResource("It works until \($0.formatted(date: .long, time: .shortened)).", comment: "Above a new access token or a new setup key. The placeholder is a date with the time.")
+            }].compactMap(\.self)
+        case .setupKey(_, let expiresAt):
+            return [Self.setupKeyPower, expiresAt.map {
+                LocalizedStringResource("It works until \($0.formatted(date: .long, time: .shortened)).", comment: "Above a new access token or a new setup key. The placeholder is a date with the time.")
             }].compactMap(\.self)
         }
     }
@@ -155,6 +165,7 @@ extension ShownSecret.Kind {
         case .inviteLink: LocalizedStringResource("The link. VoiceOver does not read it out, but you can copy or share it.", comment: "Only spoken by VoiceOver, on a new invite link.")
         case .password: LocalizedStringResource("The password. VoiceOver does not read it out, but you can copy or share it.", comment: "Only spoken by VoiceOver, on the password of a new user.")
         case .accessToken: LocalizedStringResource("The token. VoiceOver does not read it out, but you can copy or share it.", comment: "Only spoken by VoiceOver, on a new access token.")
+        case .setupKey: LocalizedStringResource("The key. VoiceOver does not read it out, but you can copy or share it.", comment: "Only spoken by VoiceOver, on a new setup key.")
         }
     }
 
@@ -168,12 +179,14 @@ extension ShownSecret.Kind {
         case .accessToken where session.allows(.delete, module: UserRights.tokens): LocalizedStringResource("If it gets lost, delete the token in the list and create a new one.", comment: "On the page of an access token that is shown only once, and in the question before it closes.")
         case .accessToken(user: nil, _): LocalizedStringResource("If it gets lost, you need a new one. Only you can delete the lost one, with read-only mode off and a role that allows it.", comment: "On the page of an access token of the user of the app that is shown only once, and in the question before it closes, if they may not delete it now.")
         case .accessToken: LocalizedStringResource("If it gets lost, you need a new one. Somebody who may delete access tokens should delete the lost one.", comment: "On the page of an access token that is shown only once, and in the question before it closes, if it is for a service user and the user of the app may not delete access tokens.")
+        case .setupKey where SetupKeyRights(session).deletes: LocalizedStringResource("If it gets lost, delete the setup key and create a new one.", comment: "On the page of a setup key that is shown only once, and in the question before it closes.")
+        case .setupKey: LocalizedStringResource("If it gets lost, you need a new one. Somebody who may delete setup keys should delete the lost one.", comment: "On the page of a setup key that is shown only once, and in the question before it closes, if the user of the app may not delete setup keys.")
         }
     }
 
     static func once(wayBack: LocalizedStringResource?) -> LocalizedStringResource {
         LocalizedStringResource(paragraphs: [
-            LocalizedStringResource("Carnelian shows this only once. It is gone when you close this page or when the app locks.", comment: "Notice below an invite link, a password or an access token."),
+            LocalizedStringResource("Carnelian shows this only once. It is gone when you close this page or when the app locks.", comment: "Notice below an invite link, a password, an access token or a setup key."),
             wayBack,
         ].compactMap(\.self))
     }
@@ -183,6 +196,7 @@ extension ShownSecret.Kind {
         case .inviteLink: LocalizedStringResource("Share the link?", comment: "Title of the question before an invite link is shared.")
         case .password: LocalizedStringResource("Share the password?", comment: "Title of the question before the password of a new user is shared.")
         case .accessToken: LocalizedStringResource("Share the token?", comment: "Title of the question before an access token is shared.")
+        case .setupKey: LocalizedStringResource("Share the key?", comment: "Title of the question before a setup key is shared.")
         }
     }
 
@@ -191,6 +205,7 @@ extension ShownSecret.Kind {
         case .inviteLink(let email, _): LocalizedStringResource("Whoever has this link can use it and get into your network as \(email.withBreakPoints).", comment: "Question before an invite link is shared. The placeholder is an email address.")
         case .password(let email): LocalizedStringResource("Whoever has this password can sign in as \(email.withBreakPoints).", comment: "Question before the password of a new user is shared. The placeholder is an email address.")
         case .accessToken(let user, _): Self.tokenPower(user: user)
+        case .setupKey: Self.setupKeyPower
         }
     }
 
@@ -199,6 +214,7 @@ extension ShownSecret.Kind {
         case .inviteLink: LocalizedStringResource("Close without the link?", comment: "Title of the question before the page with an invite link closes.")
         case .password: LocalizedStringResource("Close without the password?", comment: "Title of the question before the page with a password closes.")
         case .accessToken: LocalizedStringResource("Close without the token?", comment: "Title of the question before the page with an access token closes.")
+        case .setupKey: LocalizedStringResource("Close without the key?", comment: "Title of the question before the page with a setup key closes.")
         }
     }
 
@@ -206,8 +222,8 @@ extension ShownSecret.Kind {
     func closeText(wasCopied: Bool, wayBack: LocalizedStringResource?) -> LocalizedStringResource {
         LocalizedStringResource(paragraphs: [
             wasCopied
-                ? LocalizedStringResource("The copy is no longer in the clipboard, and you have not shared it. Carnelian cannot show it again.", comment: "Question before the page with an invite link, a password or an access token closes. A copy leaves the clipboard after a minute.")
-                : LocalizedStringResource("You have neither copied nor shared it, and Carnelian cannot show it again.", comment: "Question before the page with an invite link, a password or an access token closes."),
+                ? LocalizedStringResource("The copy is no longer in the clipboard, and you have not shared it. Carnelian cannot show it again.", comment: "Question before the page with an invite link, a password, an access token or a setup key closes. A copy leaves the clipboard after a minute.")
+                : LocalizedStringResource("You have neither copied nor shared it, and Carnelian cannot show it again.", comment: "Question before the page with an invite link, a password, an access token or a setup key closes."),
             wayBack,
         ].compactMap(\.self))
     }
@@ -281,17 +297,17 @@ struct SecretPage: View {
                 .accessibilityLabel(Text(plain: secret.kind.spoken))
                 .padding(14)
         }
-        WorkButton(LocalizedStringResource("Copy", comment: "Button that copies an invite link, a password or an access token.")) {
+        WorkButton(LocalizedStringResource("Copy", comment: "Button that copies an invite link, a password, an access token or a setup key.")) {
             secret.copy()
             isCopied = secret.isCopied
             announce([Self.copied])
         }
-        PlainButton(LocalizedStringResource("Share…", comment: "Button that asks before it opens the share sheet for an invite link, a password or an access token.")) {
+        PlainButton(LocalizedStringResource("Share…", comment: "Button that asks before it opens the share sheet for an invite link, a password, an access token or a setup key.")) {
             warning = secret.shareWarning { next = .share }
         }
         .background { ShareSheet(secret: secret, isRequested: $wantsToShare, isAsking: warning != nil) }
         if isCopied { StatusLabel(Self.copied, symbol: "checkmark", tone: .positive) }
-        Text("A copy stays on this device and leaves the clipboard after a minute.", comment: "Below the button 'Copy' on the page with an invite link, a password or an access token.")
+        Text("A copy stays on this device and leaves the clipboard after a minute.", comment: "Below the button 'Copy' on the page with an invite link, a password, an access token or a setup key.")
             .foregroundStyle(Theme.secondaryInk)
         Notice { Text(plain: ShownSecret.Kind.once(wayBack: wayBack)) }
     }

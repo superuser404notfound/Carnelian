@@ -428,12 +428,12 @@ private struct ExpiryStep: View {
             .font(.body.weight(.medium))
         Group {
             if let end = token.expiresAt {
-                Text(plain: LocalizedStringResource("Expires on \(end.formatted(date: .abbreviated, time: .omitted))", comment: "Below the name of an access token, and on an invite. The placeholder is a date."))
+                Text(plain: LocalizedStringResource("Expires on \(end.formatted(date: .abbreviated, time: .omitted))", comment: "On an invite, an access token or a setup key. The placeholder is a date."))
             }
             if let used = token.lastUsed {
                 Text(plain: LocalizedStringResource("Last used on \(used.formatted(date: .abbreviated, time: .shortened))", comment: "Below the name of an access token. The placeholder is a date with the time."))
             } else {
-                Text("Never used", comment: "Below the name of an access token.")
+                Text("Never used", comment: "On an access token or a setup key.")
             }
         }
         .font(.subheadline)
