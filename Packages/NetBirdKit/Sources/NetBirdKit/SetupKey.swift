@@ -39,6 +39,9 @@ public struct SetupKey: RawModel {
     /// Nil also for a key that was never used.
     public var lastUsed: Date? { raw["last_used"]?.date }
     public var usedTimes: Int? { raw["used_times"]?.int }
-    /// 0 is unlimited.
+    /// See `isUnlimited`, the server stores 0 and even -1.
     public var usageLimit: Int? { raw["usage_limit"]?.int }
+    /// The server lets a reusable key be used without end for every limit below 1. Nil when unknown.
+    public var isUnlimited: Bool? { usageLimit.flatMap { $0 >= 1 ? false : isReusable } }
 }
+

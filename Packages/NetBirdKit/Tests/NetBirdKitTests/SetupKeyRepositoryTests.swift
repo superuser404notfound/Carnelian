@@ -75,6 +75,17 @@ import Testing
         }
     }
 
+    /// The server stores a limit of -1 too, and counts only for a reusable key.
+    @Test func aLimitBelowOneIsUnlimited() throws {
+        for (type, limit, isUnlimited) in [
+            ("reusable", "0", true), ("reusable", "-1", true), ("reusable", "1", false), ("one-off", "1", false), ("one-off", "0", false),
+            ("reusable", "null", nil), ("new", "0", nil), ("new", "3", false),
+        ] as [(String, String, Bool?)] {
+            let key = try #require(SetupKey(raw: Self.json(#"{"id":"k1","type":"\#(type)","usage_limit":\#(limit)}"#)))
+            #expect(key.isUnlimited == isUnlimited, "\(type) \(limit)")
+        }
+    }
+
     // MARK: - Creating
 
     @Test func theKeyNeverStaysInRaw() async throws {
@@ -130,6 +141,8 @@ import Testing
     /// The key comes only once. Without it, or after a lost answer, there may be one that nobody can use.
     @Test(arguments: [
         .ok(#"{"id":"k1","name":"lab"}"#), .ok(#"{"id":"k1","key":""}"#), .ok(#"{"key":"s3cret"}"#), .ok(""),
+        // The form the list has.
+        .ok(#"{"id":"k1","name":"lab","key":"A6160****"}"#),
         .failure(.timedOut), .status(500), .status(502),
     ] as [ScriptedTransport.Answer])
     func aSuccessWithoutTheKeyIsUnknown(_ answer: ScriptedTransport.Answer) async throws {
@@ -191,6 +204,36 @@ import Testing
             try await keys.setGroups(original, to: [], overwrite: overwrite)
         } == .unexpectedResponse)
         #expect(await transport.log == ["GET /api/setup-keys/k1"])
+    }
+
+    /// Also an answer that has other groups than the ones sent.
+    @Test(arguments: [.failure(.timedOut), .status(502), .ok("{}"), .ok(keyText()), .ok(keyText("k2", groups: ["b"]))] as [ScriptedTransport.Answer])
+    func aLostChangeOfGroupsLooksAgain(_ answer: ScriptedTransport.Answer) async throws {
+        let transport = ScriptedTransport([Self.groupList, .ok(Self.keyText()), answer, .ok(Self.keyText(groups: ["b"]))])
+        let outcome = try await repository(transport).setGroups(key(), to: ["b"], overwrite: false)
+        guard case .outcomeUnknown(let current) = outcome else { Issue.record("\(outcome)"); return }
+        #expect(current?.autoGroupIDs == ["b"])
+        #expect(await transport.log == ["GET /api/groups", "GET /api/setup-keys/k1", "PUT /api/setup-keys/k1", "GET /api/setup-keys/k1"])
+    }
+
+    @Test func aServerErrorAfterNewGroupsIsCheckedBeforeItCounts() async throws {
+        func result(_ after: ScriptedTransport.Answer) async throws -> SaveOutcome<SetupKey> {
+            try await repository(ScriptedTransport([Self.groupList, .ok(Self.keyText()), .status(500), after])).setGroups(key(), to: ["b"], overwrite: false)
+        }
+        let done = try await result(.ok(Self.keyText(groups: ["b"])))
+        guard case .saved = done else { Issue.record("\(done)"); return }
+        let open = try await result(.ok(Self.keyText()))
+        guard case .refused(.serverFailure(status: 500)) = open else { Issue.record("\(open)"); return }
+        let unclear = try await result(.failure(.timedOut))
+        guard case .outcomeUnknown(current: nil) = unclear else { Issue.record("\(unclear)"); return }
+    }
+
+    /// Somebody revoked the key between the look and the change, which says `revoked: false`.
+    @Test func newGroupsForAKeyRevokedMeanwhileAreRefused() async throws {
+        let transport = ScriptedTransport([Self.groupList, .ok(Self.keyText()), .status(422)])
+        let outcome = try await repository(transport).setGroups(key(), to: ["b"], overwrite: false)
+        guard case .refused(.rejected(message: "")) = outcome else { Issue.record("\(outcome)"); return }
+        #expect(await transport.requests.count == 3)
     }
 
     // MARK: - Revoking

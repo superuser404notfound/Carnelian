@@ -69,7 +69,8 @@ public struct SetupKeyRepository: Sendable {
             "ephemeral": .bool(key.isEphemeral),
             "allow_extra_dns_labels": .bool(key.allowsExtraDNSLabels),
         ]) { answer in
-            guard let created = SetupKey(raw: answer), let secret = Secret(answer["key"]) else { return nil }
+            // With a star it is the hidden form of the list, which adds no device.
+            guard let created = SetupKey(raw: answer), let secret = Secret(answer["key"]), !secret.text.contains("*") else { return nil }
             return (created, key: secret)
         }
     }

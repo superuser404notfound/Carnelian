@@ -175,8 +175,11 @@ struct LiveServerTests {
     private func traces(of name: String) async throws -> [(path: String, id: String)] {
         var found: [(String, String)] = []
         for path in ["/api/users", "/api/users/invites", "/api/setup-keys", "/api/groups"] {
-            for entry in try #require(await client.get(path).array) where entry["name"] == .string(name) {
-                found.append((path + "/", try #require(entry.id)))
+            // Both apart from the `#require`, which would print a setup key with what is left of its secret.
+            let entries = try await client.get(path).array
+            for entry in try #require(entries) where entry["name"] == .string(name) {
+                let id = entry.id
+                found.append((path + "/", try #require(id)))
             }
         }
         return found
