@@ -210,6 +210,10 @@ struct TokensModelTests {
         #expect(model.noticeCount == 1)
         await model.refresh()
         #expect(model.noticeCount == 1)
+        // A mistake of the server, the login works after all.
+        scene.show(of: "user-one")
+        await model.refresh()
+        #expect(!model.isShutOut)
     }
 
     /// The login has worked since, so a later refusal has another reason.
@@ -337,6 +341,36 @@ struct TokensModelTests {
         // Said once, and not again after the next list.
         await model.refresh()
         #expect(model.noticeCount == count + 1)
+    }
+
+    /// One with the same name can also come from the dashboard, and the app cannot tell them apart.
+    @Test func aLostTokenIsOnlyProbablyTheOne() async throws {
+        let scene = try await TokenScene()
+        scene.show()
+        scene.server.fail(create, URLError(.networkConnectionLost))
+        let model = try await scene.form(), session = try scene.session
+        await model.create(session)
+        scene.show(tokenText("t-late", name: "deploy"))
+        await model.refresh()
+        #expect(model.lostSentences(in: session).map(text) == [
+            "“deploy” is in the list now. It may be the one that did not arrive. In that case nobody has seen it, and it cannot be shown any more.",
+            "If it was not made elsewhere, delete it. After that you can create a new one.",
+        ])
+        try scene.peers.model.setReadOnly(true, for: scene.peers.home)
+        #expect(text(try #require(model.lostSentences(in: try scene.session).last)) == "If it was not made elsewhere, somebody who may delete access tokens should delete it.")
+    }
+
+    /// Nobody can delete the token of somebody else, not even the owner of the network.
+    @Test func onlyYouCanDeleteYourOwnToken() async throws {
+        let scene = try await TokenScene(), line = "POST /api/users/user-one/tokens"
+        scene.show(of: "user-one")
+        scene.server.fail(line, URLError(.networkConnectionLost))
+        let model = try await scene.form("user-one"), session = try scene.session
+        scene.show(tokenText("t-new", name: "deploy"), of: "user-one", onceSent: line)
+        await model.create(session)
+        try scene.peers.model.setReadOnly(true, for: scene.peers.home)
+        #expect(text(try #require(model.lostSentences(in: try scene.session).last))
+            == "If it was not made elsewhere, it should be deleted. Only you can do that, with read-only mode off and a role that allows it.")
     }
 
     /// Right before a second one is made, it stops at the first.
@@ -500,7 +534,8 @@ struct TokensModelTests {
         #expect(text(mine.wayBack(in: session)) == "If it gets lost, delete the token in the list and create a new one.")
         try scene.peers.model.setReadOnly(true, for: scene.peers.home)
         let readOnly = try scene.session
-        #expect(text(mine.wayBack(in: readOnly)).contains("Somebody who may delete access tokens"))
+        #expect(text(mine.wayBack(in: readOnly)) == "If it gets lost, you need a new one. Only you can delete the lost one, with read-only mode off and a role that allows it.")
+        #expect(text(runners.wayBack(in: readOnly)) == "If it gets lost, you need a new one. Somebody who may delete access tokens should delete the lost one.")
     }
 }
 
@@ -531,11 +566,11 @@ struct TokenPlaceTests {
     /// The dashboard would refuse them too, and so would the server anybody else who tried it for them.
     @Test func whoMayNotDeleteTokensIsNotSentToTheDashboard() async throws {
         let auditor = try await TokenScene(pats: #""read":true"#)
-        let words = "Your role in this network does not let you delete access tokens. Somebody who manages its users can give you another one."
+        let words = "Your role in this network does not let you delete access tokens. Somebody who manages its users can give you another role."
         #expect(try place(auditor) == words)
         try auditor.peers.model.setReadOnly(true, for: auditor.peers.home)
         #expect(try place(auditor) == words)
-        #expect(try place(auditor, of: .unknown) == "The user it belongs to can delete it in the NetBird dashboard.")
+        #expect(try place(auditor, of: .unknown) == "The user it belongs to can delete it in the NetBird dashboard, if their role allows it.")
     }
 
     @Test func theTokenOfAnotherUserIsNotHere() async throws {

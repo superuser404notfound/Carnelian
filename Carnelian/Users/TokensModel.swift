@@ -32,9 +32,9 @@ import Observation
     /// Why the server made no token.
     private(set) var problem: APIError?
     private(set) var finding: Finding?
-    /// Tokens on the server that did not arrive here, so nobody will ever see them.
+    /// Tokens on the server that are most likely the ones that did not arrive here.
     private(set) var lostIDs: Set<AccessToken.ID> = []
-    /// The server stopped taking the login after one of the own tokens was deleted.
+    /// The server stopped taking the login after one of the own tokens was deleted. Until a list loads again.
     private(set) var isShutOut = false
     /// The new token. Shown in place of the form.
     private(set) var secret: ShownSecret?
@@ -96,8 +96,21 @@ import Observation
         }
     }
 
-    /// The tokens nobody will ever see, as far as they are still there.
+    /// Those of `lostIDs` that are still there.
     var lostTokens: [AccessToken] { (visible ?? []).filter { lostIDs.contains($0.id) } }
+
+    /// Somebody can have made one with the same name elsewhere, in the dashboard for example. The app cannot tell.
+    func lostSentences(in session: ServerSession) -> [LocalizedStringResource] {
+        let lost = lostTokens
+        let advice = if lost.contains(where: { offersDeleting($0, session) }) {
+            LocalizedStringResource("If it was not made elsewhere, delete it. After that you can create a new one.", comment: "Below 'The new token did not arrive'.")
+        } else if isMe {
+            LocalizedStringResource("If it was not made elsewhere, it should be deleted. Only you can do that, with read-only mode off and a role that allows it.", comment: "Below 'The new token did not arrive', if it is a token of the user of the app and they may not delete it now.")
+        } else {
+            LocalizedStringResource("If it was not made elsewhere, somebody who may delete access tokens should delete it.", comment: "Below 'The new token did not arrive', if it is a token of a service user and the user of the app may not delete it.")
+        }
+        return lost.map { LocalizedStringResource("“\($0.displayName.withBreakPoints)” is in the list now. It may be the one that did not arrive. In that case nobody has seen it, and it cannot be shown any more.", comment: "Below 'The new token did not arrive'. The placeholder is the name of an access token.") } + [advice]
+    }
 
     /// Carnelian made it for itself, and this session signs in with it.
     func isInUse(_ token: AccessToken) -> Bool { token.id == ownTokenID }
@@ -112,7 +125,7 @@ import Observation
     @discardableResult private func load() async -> Bool {
         let hasLoaded = await records.load()
         if hasLoaded {
-            mayHaveDeletedOwn = false
+            (mayHaveDeletedOwn, isShutOut) = (false, false)
             settle()
         } else if mayHaveDeletedOwn, !isShutOut, loadProblem == .unauthorized {
             // It was the token of this app, and the login goes nowhere by itself.

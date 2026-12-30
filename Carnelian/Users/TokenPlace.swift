@@ -45,7 +45,7 @@ enum TokenPlace: Equatable {
     var text: LocalizedStringResource {
         switch self {
         case .app: LocalizedStringResource("As long as you are signed in here, you find your access tokens in Carnelian under Users, on your own page.", comment: "Where to delete an access token. 'Users' is the row in the menu, keep it in English.")
-        case .missingRight: LocalizedStringResource("Your role in this network does not let you delete access tokens. Somebody who manages its users can give you another one.", comment: "Where to delete an access token, if the user may not do it. 'Another one' is another role.")
+        case .missingRight: LocalizedStringResource("Your role in this network does not let you delete access tokens. Somebody who manages its users can give you another role.", comment: "Where to delete an access token, if the user may not do it.")
         case .browser(let reader, let isElsewhere): LocalizedStringResource(paragraphs: [
             reader.text,
             isElsewhere ? LocalizedStringResource("Use a device that already trusts the server’s certificate. The browser on this device would only warn you.", comment: "After a sentence about the NetBird dashboard, if the user confirmed the server's certificate by its fingerprint in this app. The browser does not know that.") : nil,
@@ -60,7 +60,7 @@ private extension TokenPlace.Reader {
         case .you: LocalizedStringResource("You can delete access tokens in the NetBird dashboard.", comment: "Where to delete an access token.")
         case .other: LocalizedStringResource("It belongs to another user than the one Carnelian is signed in with. That user can delete it in the NetBird dashboard.", comment: "Where to delete an access token that is left on the server. 'It' is the token.")
         case .either: LocalizedStringResource("If it belongs to the user you are signed in with, you find it in Carnelian under Users, on your own page. Otherwise that user can delete it in the NetBird dashboard.", comment: "Where to delete an access token that is left on the server, if the app does not know whose it is. 'Users' is the row in the menu, keep it in English.")
-        case .someone: LocalizedStringResource("The user it belongs to can delete it in the NetBird dashboard.", comment: "Where to delete an access token that is left on the server. 'It' is the token.")
+        case .someone: LocalizedStringResource("The user it belongs to can delete it in the NetBird dashboard, if their role allows it.", comment: "Where to delete an access token that is left on the server. 'It' is the token.")
         }
     }
 }

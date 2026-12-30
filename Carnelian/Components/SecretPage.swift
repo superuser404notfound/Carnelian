@@ -157,7 +157,8 @@ extension ShownSecret.Kind {
         case .password where session.deletesUsers: LocalizedStringResource("If it gets lost, delete the user and create them again.", comment: "On the page of a password that is shown only once, and in the question before it closes.")
         case .password: LocalizedStringResource("If it gets lost, somebody who may delete users has to delete this one. After that you can create them again.", comment: "On the page of a password that is shown only once, and in the question before it closes, if the user of the app may not delete users.")
         case .accessToken where session.allows(.delete, module: UserRights.tokens): LocalizedStringResource("If it gets lost, delete the token in the list and create a new one.", comment: "On the page of an access token that is shown only once, and in the question before it closes.")
-        case .accessToken: LocalizedStringResource("If it gets lost, you need a new one. Somebody who may delete access tokens should delete the lost one.", comment: "On the page of an access token that is shown only once, and in the question before it closes, if the user of the app may not delete access tokens.")
+        case .accessToken(user: nil, _): LocalizedStringResource("If it gets lost, you need a new one. Only you can delete the lost one, with read-only mode off and a role that allows it.", comment: "On the page of an access token of the user of the app that is shown only once, and in the question before it closes, if they may not delete it now.")
+        case .accessToken: LocalizedStringResource("If it gets lost, you need a new one. Somebody who may delete access tokens should delete the lost one.", comment: "On the page of an access token that is shown only once, and in the question before it closes, if it is for a service user and the user of the app may not delete access tokens.")
         }
     }
 

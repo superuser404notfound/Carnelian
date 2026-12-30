@@ -1,10 +1,31 @@
 {
   "sourceLanguage" : "en",
   "strings" : {
+    "If it gets lost, you need a new one. Only you can delete the lost one, with read-only mode off and a role that allows it." : {
+      "comment" : "On the page of an access token of the user of the app that is shown only once, and in the question before it closes, if they may not delete it now."
+    },
+    "If it was not made elsewhere, delete it. After that you can create a new one." : {
+      "comment" : "Below 'The new token did not arrive'."
+    },
+    "If it was not made elsewhere, it should be deleted. Only you can do that, with read-only mode off and a role that allows it." : {
+      "comment" : "Below 'The new token did not arrive', if it is a token of the user of the app and they may not delete it now."
+    },
+    "If it was not made elsewhere, somebody who may delete access tokens should delete it." : {
+      "comment" : "Below 'The new token did not arrive', if it is a token of a service user and the user of the app may not delete it."
+    },
+    "It did not arrive here, and Carnelian could not find out whether the server made one. Load this list again. If there is a new token in it that was not made elsewhere, nobody has seen it, and it should be deleted." : {
+      "comment" : "Notice above the list of access tokens, below 'The token may have been created'."
+    },
+    "The user it belongs to can delete it in the NetBird dashboard, if their role allows it." : {
+      "comment" : "Where to delete an access token that is left on the server. 'It' is the token."
+    },
+    "Your role in this network does not let you delete access tokens. Somebody who manages its users can give you another role." : {
+      "comment" : "Where to delete an access token, if the user may not do it."
+    },
     "“%@”" : {
       "comment" : "Quotation marks around a message from the server."
     },
-    "“%@” is in the list now, but nobody has seen the token itself, and it cannot be shown any more." : {
+    "“%@” is in the list now. It may be the one that did not arrive. In that case nobody has seen it, and it cannot be shown any more." : {
       "comment" : "Below 'The new token did not arrive'. The placeholder is the name of an access token."
     },
     "%@" : {
@@ -858,9 +879,6 @@
     "Delete invite" : {
       "comment" : "Button that deletes an invite. Its link stops working."
     },
-    "Delete it. After that you can create a new one." : {
-      "comment" : "Below 'The new token did not arrive'."
-    },
     "Delete peer" : {
       "comment" : "Button that removes a peer from the network. 'Peer' is a NetBird term."
     },
@@ -994,7 +1012,7 @@
       "comment" : "On the page of a password that is shown only once, and in the question before it closes, if the user of the app may not delete users."
     },
     "If it gets lost, you need a new one. Somebody who may delete access tokens should delete the lost one." : {
-      "comment" : "On the page of an access token that is shown only once, and in the question before it closes, if the user of the app may not delete access tokens."
+      "comment" : "On the page of an access token that is shown only once, and in the question before it closes, if it is for a service user and the user of the app may not delete access tokens."
     },
     "If somebody else may know the old password, look through your access tokens too." : {
       "comment" : "On the page after the own password was changed. A button to the list of access tokens follows."
@@ -1061,9 +1079,6 @@
     },
     "It did not arrive here, and Carnelian could not find out whether the server made one. If you save again, Carnelian looks at the list first." : {
       "comment" : "Notice in the form for a new access token, below 'The token may have been created'."
-    },
-    "It did not arrive here, and Carnelian could not find out whether the server made one. Load this list again. If there is a new token in it, nobody has seen it, and it should be deleted." : {
-      "comment" : "Notice above the list of access tokens, below 'The token may have been created'."
     },
     "It did not arrive here, and the list has no new token with this name. You can try again." : {
       "comment" : "Below 'The token is not in the list'."
@@ -1702,9 +1717,6 @@
     "Somebody who may change users has to renew the invite to get a new link." : {
       "comment" : "On the page after a new invite whose link is lost, if the user of the app may not renew invites."
     },
-    "Somebody who may delete access tokens should delete it." : {
-      "comment" : "Below 'The new token did not arrive', if the user of the app may not do it."
-    },
     "Someone deleted it, or your NetBird user may not see it any more." : {
       "comment" : "In place of the page of a peer or a group."
     },
@@ -2170,9 +2182,6 @@
     "The user is not on the server" : {
       "comment" : "Title of a notice in the form for a new user. The server did not confirm the user, and the list does not have them."
     },
-    "The user it belongs to can delete it in the NetBird dashboard." : {
-      "comment" : "Where to delete an access token that is left on the server. 'It' is the token."
-    },
     "The user may have been created" : {
       "comment" : "Title of a notice. The server did not confirm a new user."
     },
@@ -2576,9 +2585,6 @@
     },
     "Your other devices get the name and the address of each server through iCloud Keychain. Logins never leave this device." : {
       "comment" : "Note below the switch that syncs the list of servers."
-    },
-    "Your role in this network does not let you delete access tokens. Somebody who manages its users can give you another one." : {
-      "comment" : "Where to delete an access token, if the user may not do it. 'Another one' is another role."
     },
     "Your value" : {
       "comment" : "Above one of two values to choose from."

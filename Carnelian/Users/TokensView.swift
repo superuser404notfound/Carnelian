@@ -52,7 +52,7 @@ struct TokensView: View {
     private var report: [LocalizedStringResource] {
         if model.isShutOut { return Self.shutOut }
         if let failure = model.failure { return [failure.title, failure.text] }
-        if !model.lostTokens.isEmpty { return [Self.lostTitle] + lostSentences }
+        if !model.lostTokens.isEmpty { return [Self.lostTitle] + model.lostSentences(in: session) }
         if model.finding == .unknown { return [NewTokenView.unknownTitle, Self.unknownText] }
         return model.loadProblem == nil ? [] : [Self.notLoaded]
     }
@@ -65,16 +65,7 @@ struct TokensView: View {
         LocalizedStringResource("The token you deleted was probably the one Carnelian signs in with. Open the settings of this server in the app and sign in again.", comment: "Below 'The server does not take this login any more'."),
     ]
     private static let lostTitle = LocalizedStringResource("The new token did not arrive", comment: "Title of a notice. The server made an access token, but the app did not get it.")
-    private static let unknownText = LocalizedStringResource("It did not arrive here, and Carnelian could not find out whether the server made one. Load this list again. If there is a new token in it, nobody has seen it, and it should be deleted.", comment: "Notice above the list of access tokens, below 'The token may have been created'.")
-
-    private var lostSentences: [LocalizedStringResource] {
-        let lost = model.lostTokens
-        return lost.map { LocalizedStringResource("“\($0.displayName.withBreakPoints)” is in the list now, but nobody has seen the token itself, and it cannot be shown any more.", comment: "Below 'The new token did not arrive'. The placeholder is the name of an access token.") } + [
-            lost.contains { model.offersDeleting($0, session) }
-                ? LocalizedStringResource("Delete it. After that you can create a new one.", comment: "Below 'The new token did not arrive'.")
-                : LocalizedStringResource("Somebody who may delete access tokens should delete it.", comment: "Below 'The new token did not arrive', if the user of the app may not do it."),
-        ]
-    }
+    private static let unknownText = LocalizedStringResource("It did not arrive here, and Carnelian could not find out whether the server made one. Load this list again. If there is a new token in it that was not made elsewhere, nobody has seen it, and it should be deleted.", comment: "Notice above the list of access tokens, below 'The token may have been created'.")
 
     @ViewBuilder private var notices: some View {
         if model.isShutOut {
@@ -91,7 +82,7 @@ struct TokensView: View {
             if let problem = model.loadProblem { NotLoaded(Self.notLoaded, problem: problem) }
         }
         UnseenNotices(unseen: model.unseen, session: session)
-        if !model.lostTokens.isEmpty { ReportNotice(title: Self.lostTitle, sentences: lostSentences) }
+        if !model.lostTokens.isEmpty { ReportNotice(title: Self.lostTitle, sentences: model.lostSentences(in: session)) }
         if model.finding == .unknown { ReportNotice(title: NewTokenView.unknownTitle, sentences: [Self.unknownText]) }
         if let note = model.list?.skippedNote { Notice { Text(plain: note) } }
     }
