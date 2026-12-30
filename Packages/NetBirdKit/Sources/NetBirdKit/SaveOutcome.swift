@@ -33,6 +33,32 @@ extension APIClient {
         }
     }
 
+    /// `shows` tells whether the server has the change, `look` loads the object again. An error means that nothing was
+    /// changed.
+    func put<M: RawModel>(
+        _ path: String,
+        id: String,
+        body: JSONValue,
+        shows: (M) -> Bool,
+        look: () async throws(APIError) -> M
+    ) async throws(APIError) -> SaveOutcome<M> {
+        do {
+            let answer = try await write(.put, path, body: body)
+            if let saved = M(raw: answer), saved.id == id, shows(saved) { return .saved(saved) }
+        } catch {
+            switch error {
+            case .outcomeUnknown: break
+            case .rejected: return .refused(error)
+            // The server builds its answer after saving, so it can fail with the change already made.
+            case .serverFailure:
+                guard let current = try? await look() else { return .outcomeUnknown(current: nil) }
+                return shows(current) ? .saved(current) : .refused(error)
+            default: throw error
+            }
+        }
+        return .outcomeUnknown(current: try? await look())
+    }
+
     /// The server takes All and unknown IDs for new users and invites, only a later change is refused then. A setup key
     /// with one is refused at once. An ID that is not in the list could be All too, so it does not pass.
     func checkedAutoGroups(_ ids: [String]) async throws(APIError) -> JSONValue {

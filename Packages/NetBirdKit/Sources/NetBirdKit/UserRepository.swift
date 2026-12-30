@@ -60,22 +60,10 @@ public struct UserRepository: Sendable {
         }
         guard merged != fresh.raw else { return .saved(fresh) }
 
-        func shows(_ user: User) -> Bool { ObjectMerge.changes(in: changes, from: user.raw).isEmpty }
-        do {
-            let answer = try await client.write(.put, Self.path(original.id), body: RequestShape.user.request(from: merged))
-            if let saved = User(raw: answer), saved.id == original.id, shows(saved) { return .saved(saved) }
-        } catch {
-            switch error {
-            case .outcomeUnknown: break
-            case .rejected: return .refused(error)
-            // The server builds its answer after saving, so it can fail with the change already made.
-            case .serverFailure:
-                guard let current = try? await user(id: original.id) else { return .outcomeUnknown(current: nil) }
-                return shows(current) ? .saved(current) : .refused(error)
-            default: throw error
-            }
-        }
-        return .outcomeUnknown(current: try? await user(id: original.id))
+        return try await client.put(
+            Self.path(original.id), id: original.id, body: RequestShape.user.request(from: merged),
+            shows: { ObjectMerge.changes(in: changes, from: $0.raw).isEmpty }
+        ) { () throws(APIError) in try await user(id: original.id) }
     }
 
     /// Deletes the user's peers too.

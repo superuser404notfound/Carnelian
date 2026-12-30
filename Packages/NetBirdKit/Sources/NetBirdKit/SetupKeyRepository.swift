@@ -121,21 +121,9 @@ public struct SetupKeyRepository: Sendable {
         id: String,
         shows: (SetupKey) -> Bool
     ) async throws(APIError) -> SaveOutcome<SetupKey> {
-        do {
-            let answer = try await client.write(.put, Self.path(id), body: RequestShape.setupKey.request(from: merged))
-            if let saved = SetupKey(raw: answer), saved.id == id, shows(saved) { return .saved(saved) }
-        } catch {
-            switch error {
-            case .outcomeUnknown: break
-            case .rejected: return .refused(error)
-            // The server can fail after it saved.
-            case .serverFailure:
-                guard let current = try? await key(id: id) else { return .outcomeUnknown(current: nil) }
-                return shows(current) ? .saved(current) : .refused(error)
-            default: throw error
-            }
-        }
-        return .outcomeUnknown(current: try? await key(id: id))
+        try await client.put(
+            Self.path(id), id: id, body: RequestShape.setupKey.request(from: merged), shows: shows
+        ) { () throws(APIError) in try await key(id: id) }
     }
 
     private static func path(_ id: String) -> String {
