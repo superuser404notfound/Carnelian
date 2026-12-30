@@ -34,18 +34,6 @@ private let link = Secret("https://nb.example.com/invite?token=nbi_made-up")
     }
 }
 
-private extension UIWindow {
-    /// Everything that moves in it stops where it is, until `startClock()`.
-    func stopClock() {
-        layer.timeOffset = layer.convertTime(CACurrentMediaTime(), from: nil)
-        layer.speed = 0
-    }
-
-    func startClock() {
-        (layer.speed, layer.timeOffset) = (1, 0)
-    }
-}
-
 private struct SharingHost: View {
     @Bindable var state: Sharing
 
@@ -229,38 +217,43 @@ struct SecretTests {
         #expect(page.presentedViewController == nil)
     }
 
-    /// A lock does not wait for an animation. The clock of the window stands still in the middle of it, so it does not matter
-    /// how late a busy Mac gets to the lock.
+    /// A lock does not wait for an animation. The clock of the window keeps running: with a stopped one, the animation sometimes
+    /// never ended on an iPad, and no page closes before that.
     @Test(arguments: [0, 100, 300], [false, true]) func aLockWhileSomethingIsComingInClosesIt(_ milliseconds: Int, _ isComposer: Bool) async throws {
+        // A busy Mac can get to the lock too late, and that round says nothing.
+        let most = 5
+        for _ in 0..<most {
+            if try await locksInTime(after: .milliseconds(milliseconds), isComposer) { return }
+        }
+        Issue.record("The page was in already, \(most) times")
+    }
+
+    /// False if the page was in before the lock.
+    private func locksInTime(after pause: Duration, _ isComposer: Bool) async throws -> Bool {
         let state = Sharing(shown()), window = try show(SharingHost(state: state))
         defer { window.isHidden = true }
-        let page = try #require(window.rootViewController), composer = UIViewController()
+        let page = try #require(window.rootViewController)
         let coming: UIViewController
         if isComposer {
             let sheet = try await state.openSheet(on: page)
-            window.stopClock()
-            sheet.present(composer, animated: true)
-            coming = composer
+            coming = UIViewController()
+            sheet.present(coming, animated: true)
         } else {
-            window.stopClock()
             state.isRequested = true
             await wait(atMost: .seconds(20)) { page.presentedViewController != nil }
             coming = try #require(page.presentedViewController)
         }
-        // The animation has to be under way before the clock can move on in it.
         await wait(atMost: .seconds(20)) { coming.viewIfLoaded?.window != nil }
-        CATransaction.flush()
-        window.layer.timeOffset += Double(milliseconds) / 1000
-        try await Task.sleep(for: .milliseconds(50))
-        #expect(coming.isBeingPresented)
+        try await Task.sleep(for: pause)
+        let isInTime = coming.isBeingPresented
         state.lock()
-        window.startClock()
         // UIKit lets it come in first and takes it away then, which needs a second and on a busy Mac more.
         await wait(atMost: .seconds(10)) { page.presentedViewController == nil }
         // Longer than the animation, so it also sees one that comes back.
         try await Task.sleep(for: .seconds(1))
         #expect(page.presentedViewController == nil)
         #expect(coming.viewIfLoaded?.window == nil)
+        return isInTime
     }
 
     /// The share sheet has made room for a mail, and the lock comes before the mail does.
