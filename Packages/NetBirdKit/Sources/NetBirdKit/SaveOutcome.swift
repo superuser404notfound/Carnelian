@@ -32,4 +32,15 @@ extension APIClient {
             }
         }
     }
+
+    /// The server takes All and unknown IDs for new users and invites, only a later change is refused then. A setup key
+    /// with one is refused at once. An ID that is not in the list could be All too, so it does not pass.
+    func checkedAutoGroups(_ ids: [String]) async throws(APIError) -> JSONValue {
+        guard !isReadOnly else { throw .readOnly }
+        guard !ids.isEmpty else { return .array([]) }
+        let groups = try ModelList<NetBirdGroup>(raw: await get("/api/groups")).items
+        let allowed = Set(groups.filter { $0.name != nil && !$0.isAll }.map(\.id))
+        guard allowed.isSuperset(of: ids) else { throw .unexpectedResponse }
+        return RequestShape.once(ids)
+    }
 }

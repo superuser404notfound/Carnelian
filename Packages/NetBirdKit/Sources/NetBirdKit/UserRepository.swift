@@ -122,7 +122,7 @@ public struct UserRepository: Sendable {
         role: String,
         autoGroupIDs: [String]
     ) async throws(APIError) -> CreateOutcome<(User, password: Secret?)> {
-        let groups = try await checkedAutoGroups(autoGroupIDs)
+        let groups = try await client.checkedAutoGroups(autoGroupIDs)
         return try await client.create("/api/users", body: [
             "name": .string(name),
             "email": .string(email),
@@ -150,7 +150,7 @@ public struct UserRepository: Sendable {
         days: Int
     ) async throws(APIError) -> CreateOutcome<(UserInvite, token: Secret)> {
         let expiry = try Self.inviteExpiry(days)
-        let groups = try await checkedAutoGroups(autoGroupIDs)
+        let groups = try await client.checkedAutoGroups(autoGroupIDs)
         return try await client.create("/api/users/invites", body: [
             "name": .string(name),
             "email": .string(email),
@@ -226,17 +226,6 @@ public struct UserRepository: Sendable {
     }
 
     // MARK: - Helpers
-
-    /// The server takes All and unknown IDs for new users and invites, only a later change is refused then.
-    /// An ID that is not in the list could be All too, so it does not pass.
-    private func checkedAutoGroups(_ ids: [String]) async throws(APIError) -> JSONValue {
-        guard !client.isReadOnly else { throw .readOnly }
-        guard !ids.isEmpty else { return .array([]) }
-        let groups = try ModelList<NetBirdGroup>(raw: await client.get("/api/groups")).items
-        let allowed = Set(groups.filter { $0.name != nil && !$0.isAll }.map(\.id))
-        guard allowed.isSuperset(of: ids) else { throw .unexpectedResponse }
-        return RequestShape.once(ids)
-    }
 
     private static func inviteExpiry(_ days: Int) throws(APIError) -> JSONValue {
         guard inviteDays.contains(days) else { throw .unexpectedResponse }

@@ -11,7 +11,7 @@ private let environmentFile = ProcessInfo.processInfo.environment["CARNELIAN_TES
 
 private struct NotTheTestServer: Error {}
 
-/// These tests change peers, groups and users, so they must never reach a real network.
+/// These tests change peers, groups, users and setup keys, so they must never reach a real network.
 private func testServerAddress(_ text: String) throws -> ServerAddress {
     let address = try ServerAddress(parsing: text)
     guard address.host == "localhost" else { throw NotTheTestServer() }
@@ -171,10 +171,10 @@ struct LiveServerTests {
         #expect(try await users.users().items.map(\.raw) == usersBefore.map(\.raw))
     }
 
-    /// Groups last, a user keeps them from being deleted.
+    /// Groups last, users and setup keys keep them from being deleted.
     private func traces(of name: String) async throws -> [(path: String, id: String)] {
         var found: [(String, String)] = []
-        for path in ["/api/users", "/api/users/invites", "/api/groups"] {
+        for path in ["/api/users", "/api/users/invites", "/api/setup-keys", "/api/groups"] {
             for entry in try #require(await client.get(path).array) where entry["name"] == .string(name) {
                 found.append((path + "/", try #require(entry.id)))
             }
@@ -311,6 +311,74 @@ struct LiveServerTests {
             }
         }
     }
+
+    // MARK: - Setup keys
+
+    @Test func createsChangesRevokesAndDeletesASetupKey() async throws {
+        let name = "carnelian-live-" + UUID().uuidString
+        let keys = SetupKeyRepository(client: client)
+        let before = try await keys.keys().items
+        try await withoutTraces(name) {
+            let group = try await newGroup(name)
+            let everyone = try #require(await peers.groups().items.first { $0.isAll }).id
+            var new = NewSetupKey(
+                name: name, isReusable: true, days: 3, usageLimit: 5, autoGroupIDs: [everyone],
+                isEphemeral: true, allowsExtraDNSLabels: true
+            )
+            await #expect(throws: APIError.unexpectedResponse) { try await keys.create(new) }
+            #expect(try await keys.keys().items.allSatisfy { $0.name != name })
+
+            new.autoGroupIDs = [group]
+            guard case .created((let original, let secret)) = try await keys.create(new) else { throw NoAnswer() }
+            // Compared out here, a failing #expect would print the key.
+            let isWholeKey = secret.text.count == 36 && !secret.text.contains("*")
+            #expect(isWholeKey)
+            let listed = try #require(await keys.keys().items.first { $0.id == original.id })
+            #expect(listed.isReusable == true)
+            #expect(listed.usageLimit == 5)
+            #expect(listed.usedTimes == 0)
+            #expect(listed.lastUsed == nil)
+            #expect(listed.isEphemeral == true)
+            #expect(listed.allowsExtraDNSLabels == true)
+            #expect(listed.state == "valid")
+            #expect(listed.neverExpires == false)
+            #expect(abs(try #require(listed.expiresAt).timeIntervalSinceNow - 3 * 86_400) < 300)
+            #expect(listed.autoGroupIDs == [group])
+
+            let emptied = try await keys.setGroups(listed, to: [], overwrite: false)
+            guard case .saved(let empty) = emptied else { Issue.record("\(emptied)"); return }
+            #expect(empty.autoGroupIDs == [])
+            let filled = try await keys.setGroups(empty, to: [group], overwrite: false)
+            guard case .saved = filled else { Issue.record("\(filled)"); return }
+
+            // From the page as it was before the groups changed.
+            let revoked = try await keys.revoke(empty)
+            guard case .saved = revoked else { Issue.record("\(revoked)"); return }
+            let after = try #require(await keys.keys().items.first { $0.id == original.id })
+            #expect(after.isRevoked == true)
+            #expect(after.isValid == false)
+            #expect(after.state == "revoked")
+            #expect(after.autoGroupIDs == [group])
+            await #expect(throws: APIError.unexpectedResponse) { try await keys.setGroups(after, to: [], overwrite: true) }
+
+            try await keys.delete(id: original.id)
+            await #expect(throws: APIError.notFound) { try await keys.revoke(after) }
+
+            new = NewSetupKey(
+                name: name, isReusable: false, days: nil, usageLimit: nil, autoGroupIDs: [],
+                isEphemeral: false, allowsExtraDNSLabels: false
+            )
+            guard case .created((let oneOff, _)) = try await keys.create(new) else { throw NoAnswer() }
+            #expect(oneOff.isReusable == false)
+            #expect(oneOff.usageLimit == 1)
+            #expect(oneOff.neverExpires == true)
+            #expect(oneOff.expiresAt == nil)
+            try await keys.delete(id: oneOff.id)
+        }
+        #expect(try await keys.keys().items.map(\.raw) == before.map(\.raw))
+    }
+
+    // MARK: - Login pages
 
     /// Walks the pages of the built-in login the way a browser does.
     private func browserLogin(_ email: String, _ password: Secret) async throws -> Credential {

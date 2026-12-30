@@ -99,9 +99,11 @@ extension JSONValue {
         list(\.string)
     }
 
+    /// "0001-01-01T00:00:00Z" is how the server says never.
+    var isNever: Bool { string?.hasPrefix("0001-01-01") == true }
+
     var date: Date? {
-        // "0001-01-01T00:00:00Z" is how the server says never.
-        guard let text = string, !text.hasPrefix("0001-01-01") else { return nil }
+        guard let text = string, !isNever else { return nil }
         return (try? Date(text, strategy: Date.ISO8601FormatStyle(includingFractionalSeconds: true)))
             ?? (try? Date(text, strategy: Date.ISO8601FormatStyle()))
     }

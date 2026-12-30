@@ -1,3 +1,5 @@
+import Foundation
+
 public struct SetupKey: RawModel {
     public let id: String
     /// Without the field `key`.
@@ -12,7 +14,31 @@ public struct SetupKey: RawModel {
     }
 
     public var name: String? { raw["name"]?.string }
-    /// Nil when unknown.
+    // Nil when unknown.
     public var autoGroupIDs: [String]? { raw["auto_groups"]?.strings }
     public var isRevoked: Bool? { raw["revoked"]?.bool }
+    public var isValid: Bool? { raw["valid"]?.bool }
+    public var isEphemeral: Bool? { raw["ephemeral"]?.bool }
+    public var allowsExtraDNSLabels: Bool? { raw["allow_extra_dns_labels"]?.bool }
+    /// False for a key that works once.
+    public var isReusable: Bool? {
+        switch raw["type"]?.string {
+        case "reusable": true
+        case "one-off": false
+        default: nil
+        }
+    }
+    /// `valid`, `expired`, `revoked` or `overused`. An expired key stays `expired` when it is revoked, see `isRevoked`.
+    public var state: String? { raw["state"]?.string }
+    /// Nil also for a key that never expires.
+    public var expiresAt: Date? { raw["expires"]?.date }
+    public var neverExpires: Bool? {
+        guard let expires = raw["expires"] else { return nil }
+        return expires.isNever ? true : expires.date.map { _ in false }
+    }
+    /// Nil also for a key that was never used.
+    public var lastUsed: Date? { raw["last_used"]?.date }
+    public var usedTimes: Int? { raw["used_times"]?.int }
+    /// 0 is unlimited.
+    public var usageLimit: Int? { raw["usage_limit"]?.int }
 }

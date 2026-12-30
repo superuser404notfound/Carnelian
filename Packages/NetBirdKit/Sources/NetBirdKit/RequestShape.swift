@@ -1,7 +1,7 @@
 /// Turns an object as the server shows it into the one a PUT expects.
 /// The server resets every field that is left out, so all of them go back, also those the app does not know.
 public enum RequestShape: Sendable {
-    case peer, group, user
+    case peer, group, user, setupKey
 
     /// A reference without an ID stays as it is. The server refuses it then, while a shorter list would remove a member.
     public func request(from response: JSONValue) -> JSONValue {
@@ -16,7 +16,7 @@ public enum RequestShape: Sendable {
             fields["resources"] = fields["resources"].map { resources in
                 resources.array.map(JSONValue.array) ?? resources
             }
-        case .user:
+        case .user, .setupKey:
             fields["auto_groups"] = fields["auto_groups"].map { groups in groups.strings.map(Self.once) ?? groups }
         }
         return .object(fields)
@@ -46,6 +46,13 @@ public enum RequestShape: Sendable {
                 case "is_blocked": value.bool != nil
                 default: false
                 }
+            case .setupKey:
+                switch field {
+                case "auto_groups": value.strings != nil
+                // The server takes no revoked key back.
+                case "revoked": value.bool == true
+                default: false
+                }
             }
         }
     }
@@ -66,6 +73,8 @@ public enum RequestShape: Sendable {
             response["role"]?.string != nil
                 && response["auto_groups"]?.strings != nil
                 && response["is_blocked"]?.bool != nil
+        case .setupKey:
+            response["auto_groups"]?.strings != nil && response["revoked"]?.bool != nil
         }
     }
 
@@ -91,7 +100,7 @@ public enum RequestShape: Sendable {
         Resource(raw: raw).flatMap { $0.type == nil ? nil : $0 }
     }
 
-    /// From the schemas `Peer`, `PeerBatch`, `Group` and `User` of NetBird 0.86.0.
+    /// From the schemas `Peer`, `PeerBatch`, `Group`, `User` and `SetupKey` of NetBird 0.86.0.
     private var responseOnly: [String] {
         switch self {
         case .peer:
@@ -109,6 +118,11 @@ public enum RequestShape: Sendable {
             [
                 "id", "email", "name", "status", "last_login", "is_current", "is_service_user", "issued",
                 "pending_approval", "idp_id", "permissions", "password",
+            ]
+        case .setupKey:
+            [
+                "id", "key", "name", "type", "expires", "valid", "state", "last_used", "used_times", "usage_limit",
+                "updated_at", "ephemeral", "allow_extra_dns_labels",
             ]
         }
     }
