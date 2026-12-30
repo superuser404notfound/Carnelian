@@ -123,9 +123,10 @@ enum PolicyQuestions {
         guard let rules = policy.rules, !rules.isEmpty else {
             return [LocalizedStringResource("Carnelian could not read the sources and destinations of this policy.", comment: "In the question before a policy is deleted.")]
         }
-        var sentences = PolicyNames.End.allCases.map { sentence(names.side(rules, $0), $0) }
-        if rules.count > 1 { sentences.append(laterRules) }
-        return sentences
+        let sides = PolicyNames.End.allCases.map { ($0, names.side(rules, $0)) }
+        guard rules.count > 1 else { return sides.map { sentence($1, $0) } }
+        // Nobody in the answer does not mean nobody then.
+        return sides.filter { !$1.namesNobody }.map { sentence($1, $0) } + [laterRules]
     }
 
     static let laterRules = LocalizedStringResource("This policy has several rules. The server can leave source groups out of the later ones, so there may be more sources than you see here.", comment: "On the page of a policy and in the question before it is deleted.")

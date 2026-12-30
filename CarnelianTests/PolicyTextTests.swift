@@ -105,6 +105,47 @@ struct PolicyTextTests {
         #expect(try note(ruleText(protocolName: "netbird-ssh"), isOn: false) == nil)
     }
 
+    @Test func usersOutsideTheSourcesAreNotOverstated() throws {
+        func strange(action: String = "accept", isOn: Bool = true) -> String {
+            ruleText(action: action, protocolName: "netbird-ssh", isOn: isOn, more: #","ports":["22"],"authorized_groups":{"g-old":["root"]}"#)
+        }
+        func note(_ policy: Policy) throws -> String? { PolicyText.strangeUsersNote(try #require(policy.rules?.first), of: policy).map(text) }
+        let fact = "At least one of these groups is not a source of this policy.", effect = " Its users may be able to sign in all the same."
+        let reason = "It has SSH users for a group that is not one of its sources.", removed = " Saving would remove them."
+        let on = try policy(fullPolicyText(strange()))
+        #expect(try note(on) == fact + effect)
+        #expect(on.limit.map { text(PolicyText.reason($0)) } == reason + " They may be able to sign in all the same." + removed)
+        // Off or blocking, nobody signs in by it.
+        for raw in [fullPolicyText(isOn: false, strange()), fullPolicyText(strange(isOn: false)), fullPolicyText(strange(action: "drop"))] {
+            let idle = try policy(raw)
+            #expect(try note(idle) == fact)
+            #expect(idle.limit.map { text(PolicyText.reason($0)) } == reason + removed)
+        }
+        #expect(try note(policy(fullPolicyText(ruleText(protocolName: "netbird-ssh")))) == nil)
+        // The server can have left the group out of one of several rules.
+        #expect(try note(policy(fullPolicyText(strange(), strange()))) == nil)
+    }
+
+    @Test func changesInSeveralRulesAreNoticed() throws {
+        let line = "One or more of its rules have changed."
+        func changes(_ was: String, _ now: String) throws -> [String] { PolicyText.changes(from: try policy(was), to: try policy(now), names, checks: nil).map(text) }
+        let two = fullPolicyText(ruleText(), ruleText())
+        for other in [
+            ruleText(protocolName: "udp"), ruleText(action: "drop"), ruleText(isOn: false), ruleText(bothWays: true), ruleText(more: #","ports":["80"]"#), ruleText(more: #","ports":["80",5]"#),
+            ruleText(from: #""sources":null"#), ruleText(to: #""destinations":null,"destinationResource":{"id":"r1","type":"subnet"}"#), ruleText(more: #","ports":["80","443"],"authorized_groups":{"g":[]}"#),
+        ] {
+            #expect(try changes(two, fullPolicyText(ruleText(), other)) == [line])
+        }
+        #expect(try changes(two, fullPolicyText()) == [line])
+        #expect(try changes(fullPolicyText(), two) == [line])
+        // What says nothing about access is no change: the order of ports, the numbers in a group, names.
+        let same = ruleText(from: #""sources":[{"id":"g-servers","name":"new","peers_count":7}]"#, more: #","ports":["443","80"]"#)
+        #expect(try changes(two, fullPolicyText(ruleText(), same)) == [])
+        // One rule is still told part by part, but nothing gets lost.
+        #expect(try changes(fullPolicyText(), fullPolicyText(ruleText(more: ""))) == ["Ports: All ports"])
+        #expect(try changes(fullPolicyText(ruleText(from: #""sources":[5]"#)), fullPolicyText(ruleText(from: #""sources":[6]"#))) == [line])
+    }
+
     @Test func anyUserIsSpelledOut() throws {
         let sources = #""sources":[{"id":"g-servers","name":"servers"},{"id":"g-ops","name":"ops"}]"#
         let access = PolicyText.sshAccess(try rule(ruleText(from: sources, protocolName: "netbird-ssh", more: #","authorized_groups":{"g-servers":[],"g-ops":["root","deploy"]}"#)), names)

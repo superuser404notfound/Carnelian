@@ -7,8 +7,10 @@ import Observation
     let repository: PolicyRepository
     private let records: RecordStore<Policy>
     private let checkRecords: RecordStore<PostureCheck>
-    /// By this user, from the list or from a page. Both can be on screen.
+    /// Gone when the user wanted to delete them, from the list or from a page. Both can be on screen.
     private(set) var deletedIDs: Set<Policy.ID> = []
+    /// Those of them where the server confirmed this deletion. Somebody else can have been faster with the others.
+    private(set) var confirmedDeletions: Set<Policy.ID> = []
     let lost = LostAttempts<Policy>(name: \.name)
 
     init(session: ServerSession) {
@@ -35,8 +37,10 @@ import Observation
     }
     /// Also in place of an older entry.
     func add(_ policy: Policy) { records.add(policy) }
-    func forget(_ id: Policy.ID) {
+    /// `isConfirmed` if the server answered this deletion with a yes.
+    func forget(_ id: Policy.ID, isConfirmed: Bool) {
         deletedIDs.insert(id)
+        if isConfirmed { confirmedDeletions.insert(id) }
         records.forget(id)
         lost.forget(id)
     }
@@ -373,7 +377,7 @@ struct PolicyNotice {
         let problem: APIError
         do throws(APIError) {
             try await repository.delete(id: policy.id)
-            policies.forget(policy.id)
+            policies.forget(policy.id, isConfirmed: true)
             await policies.load()
             return true
         } catch {
@@ -383,7 +387,7 @@ struct PolicyNotice {
         let isListed = await policies.load() ? policies.list?.has(policy.id) : nil
         switch isListed {
         case false?:
-            policies.forget(policy.id)
+            policies.forget(policy.id, isConfirmed: false)
             return true
         case true?: show(problem == .outcomeUnknown ? .unknown(isReloaded: true) : .error(problem), .delete, policy)
         case nil: show(problem.wasNotSent ? .error(problem) : .unknown(isReloaded: false), .delete, policy)
@@ -405,7 +409,7 @@ struct PolicyNotice {
             show(.error(error), .delete, policy)
             return false
         }
-        policies.forget(policy.id)
+        policies.forget(policy.id, isConfirmed: false)
         return true
     }
 }

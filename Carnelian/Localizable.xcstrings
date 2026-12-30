@@ -617,6 +617,9 @@
     "As long as you are signed in here, you find your access tokens in Carnelian under Users, on your own page." : {
       "comment" : "Where to delete an access token. 'Users' is the row in the menu, keep it in English."
     },
+    "At least one of these groups is not a source of this policy." : {
+      "comment" : "Note below the groups and users of a policy for SSH that is off or blocks."
+    },
     "At least one of these groups is not a source of this policy. Its users may be able to sign in all the same." : {
       "comment" : "Note below the groups and users of a policy for SSH."
     },
@@ -1610,6 +1613,9 @@
     "It has several rules. The server can leave source groups out of the later ones in its answer, and saving would take these groups out of the policy." : {
       "comment" : "Why the app cannot change a policy."
     },
+    "It has SSH users for a group that is not one of its sources. Saving would remove them." : {
+      "comment" : "Why the app cannot change a policy that is off or blocks."
+    },
     "It has SSH users for a group that is not one of its sources. They may be able to sign in all the same. Saving would remove them." : {
       "comment" : "Why the app cannot change a policy."
     },
@@ -1635,6 +1641,9 @@
           }
         }
       }
+    },
+    "It is no longer on the server." : {
+      "comment" : "In place of the page of a policy, below 'This policy is gone'. The app does not know who deleted it."
     },
     "It is not as you entered it." : {
       "comment" : "Below 'The policy may have been created'. 'It' is a policy that may be the new one. What is different follows."
@@ -2001,6 +2010,9 @@
     },
     "One of your server logins expires in seven days. Open Carnelian and sign in again." : {
       "comment" : "Text of a notification seven days before an access token expires. It must not name the server."
+    },
+    "One or more of its rules have changed." : {
+      "comment" : "Below 'This is different now:'. 'Its' is a policy with several rules, and the app cannot say exactly what is different."
     },
     "One peer" : {
       "comment" : "Choice in the form for a policy: a side is a single device instead of groups. 'Peer' is a NetBird term."

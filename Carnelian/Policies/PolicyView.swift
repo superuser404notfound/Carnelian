@@ -39,6 +39,12 @@ struct PolicyView: View {
     /// Who may change policies reads it in the reason why the app cannot change this one.
     static func saysLaterRules(_ policy: Policy, _ session: ServerSession) -> Bool { (policy.rules?.count ?? 0) > 1 && !PolicyRights(session).changes }
 
+    static func goneText(_ id: Policy.ID, _ policies: PolicyStore) -> LocalizedStringResource {
+        policies.confirmedDeletions.contains(id)
+            ? LocalizedStringResource("You have deleted it.", comment: "In place of the page of a policy, below 'This policy is gone'.")
+            : LocalizedStringResource("It is no longer on the server.", comment: "In place of the page of a policy, below 'This policy is gone'. The app does not know who deleted it.")
+    }
+
     private var isDeleted: Bool { model.deletedIDs.contains(id) }
 
     var body: some View {
@@ -60,7 +66,7 @@ struct PolicyView: View {
                 if isBack {
                     MessageView(
                         symbol: "questionmark.circle", title: Self.isGone,
-                        text: LocalizedStringResource("You have deleted it.", comment: "In place of the page of a policy, below 'This policy is gone'.")
+                        text: Self.goneText(id, policies)
                     )
                 }
             } else {
@@ -202,7 +208,7 @@ struct PolicyView: View {
     private func ssh(_ access: PolicyText.SSHAccess, _ rule: Policy.Rule, _ policy: Policy) -> some View {
         SettingsSection(
             title: PolicyText.sshTitle,
-            note: access == .full ? PolicyText.fullAccessNote(rule, isPolicyOn: policy.isOn) : rule.strangeSSHGroups.isEmpty ? nil : LocalizedStringResource("At least one of these groups is not a source of this policy. Its users may be able to sign in all the same.", comment: "Note below the groups and users of a policy for SSH.")
+            note: access == .full ? PolicyText.fullAccessNote(rule, isPolicyOn: policy.isOn) : PolicyText.strangeUsersNote(rule, of: policy)
         ) {
             Card {
                 if case .limited(let entries) = access {

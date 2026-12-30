@@ -354,6 +354,30 @@ struct PolicyModelTests {
         #expect(try words(page).contains(unknownDevice))
     }
 
+    /// The server can leave groups out of later rules, so nobody in the answer does not mean nobody.
+    @Test func severalRulesDoNotProveThatASideIsEmpty() async throws {
+        for (side, title) in [(ruleText(from: #""sources":null"#), "Sources"), (ruleText(to: #""destinations":[]"#), "Destinations")] {
+            let scene = try await PolicyScene(fullPolicyText(side, side))
+            let page = try scene.page()
+            await page.askToDelete("x1", try scene.session)
+            let words = try words(page)
+            #expect(!words.contains { $0.hasPrefix("This policy names no") })
+            #expect(!words.contains { $0.hasPrefix(title) })
+            #expect(words.contains(text(PolicyQuestions.laterRules)) && words.contains(unknownDevice))
+        }
+    }
+
+    /// Emptiness from an old answer proves nothing about this device.
+    @Test func anOldEmptySideDoesNotRuleOutThisDevice() async throws {
+        for line in [PolicyScene.list, "GET /api/groups"] {
+            let scene = try await PolicyScene(fullPolicyText(ruleText(from: #""sources":null"#)))
+            let page = try scene.page()
+            scene.server.answer(line, 500)
+            await page.askToDelete("x1", try scene.session)
+            #expect(try words(page).suffix(3) == [outdated, unknownDevice, "This cannot be undone."])
+        }
+    }
+
     @Test func aGroupOfResourcesIsNotEmpty() async throws {
         for (peers, resources, words) in [
             ([], 2, "Sources: servers, with 2 network resources."), (["p1"], 1, "Sources: servers, with 1 peer and 1 network resource."), ([], 0, "Sources: servers, with 0 peers."),
@@ -577,7 +601,7 @@ struct PolicyModelTests {
         scene.show(fullPolicyText(ruleText(), ruleText(action: "drop")))
         await (try #require(page.question)).perform()
         #expect(scene.writes.isEmpty)
-        #expect(try words(page).prefix(2) == [notDeleted, "This policy no longer allows access between its two sides. Other policies may still allow it."])
+        #expect(try words(page).prefix(4) == [notDeleted, different, "One or more of its rules have changed.", "This policy no longer allows access between its two sides. Other policies may still allow it."])
     }
 
     @Test func whatCannotBeCheckedIsNotDeleted() async throws {
@@ -595,6 +619,25 @@ struct PolicyModelTests {
             #expect(page.deletedIDs.contains("x1") == isGone)
             #expect(page.notice.map { text($0.title) } == (isGone ? nil : "“web” was not deleted"))
             #expect(page.notice?.sentences.map(text) == words.map { [$0] })
+        }
+    }
+
+    /// Only a deletion that the server confirmed is the user's own.
+    @Test func whoDeletedItIsOnlySaidWhenItIsKnown() async throws {
+        let mine = "You have deleted it.", gone = "It is no longer on the server."
+        for (look, status, words) in [(200, 200, mine), (404, 200, gone), (200, 404, gone), (200, 500, gone)] {
+            let scene = try await PolicyScene()
+            let page = try scene.page()
+            await page.askToDelete("x1", try scene.session)
+            if look == 404 {
+                scene.server.answer(one, 404)
+                scene.server.answer(PolicyScene.list, 200, "[]")
+            }
+            scene.server.answer(delete, status)
+            scene.server.answer(PolicyScene.list, 200, "[]", onceSent: delete)
+            await (try #require(page.question)).perform()
+            #expect(page.deletedIDs == ["x1"])
+            #expect(text(PolicyView.goneText("x1", scene.policies)) == words)
         }
     }
 

@@ -40,8 +40,9 @@ enum PolicyLimit: Equatable {
     /// SSH access with one peer as the source. It can be temporary and for one user, and the server does not show that.
     case hiddenUser
     case unknownProtocol(String)
-    /// SSH users of a group that is no source. The server may let them in, and a change would drop them.
-    case strangeSSHUsers
+    /// SSH users of a group that is no source. A change would drop them. Unless the policy is off or blocks, the server may let
+    /// them in.
+    case strangeSSHUsers(mayLetIn: Bool)
     /// One side has nobody on it.
     case emptySide
     case unreadable
@@ -72,7 +73,7 @@ extension Policy {
         let strangers = !rule.strangeSSHGroups.isEmpty, empty = PolicyNames.End.allCases.filter(rule.isEmpty)
         // It can be written once these are out of the way, so everything in it was readable.
         guard strangers || !empty.isEmpty, let mended = without(strangers, empty), PolicyDraft(mended) != nil else { return .unreadable }
-        return strangers ? .strangeSSHUsers : .emptySide
+        return strangers ? .strangeSSHUsers(mayLetIn: PolicyText.letsIn(rule, isPolicyOn: isOn)) : .emptySide
     }
 
     private func without(_ users: Bool, _ sides: [PolicyNames.End]) -> Policy? {
