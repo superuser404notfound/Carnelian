@@ -132,6 +132,24 @@ struct UserEditTests {
         #expect(page.editing == nil)
     }
 
+    /// One sheet at a time: tokens or the password would take the place of the form that is on its way.
+    @Test func nothingElseOpensWhileTheFormGetsReady() async throws {
+        let scene = try await UserScene(), page = scene.page(), gate = Gate()
+        #expect(page.opensOtherSheets)
+        gate.close()
+        scene.server.hold("GET /api/users", at: gate)
+        let start = Task { await page.edit(scene.session) }
+        await gate.waitForArrival()
+        #expect(page.isPreparing)
+        #expect(!page.opensOtherSheets)
+        gate.open()
+        await start.value
+        #expect(page.editing != nil)
+        #expect(!page.opensOtherSheets)
+        page.finishEditing()
+        #expect(page.opensOtherSheets)
+    }
+
     // MARK: Groups the server refuses
 
     /// Kim with a good group, the group All and one that was deleted.

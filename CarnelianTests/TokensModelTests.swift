@@ -499,6 +499,25 @@ struct TokensModelTests {
         model.secret?.close()
     }
 
+    /// The page of a token is on its way off the screen, and nobody knows yet that it has to come back.
+    @Test func startNewWaitsForATokenThatComesBack() async throws {
+        let scene = try await TokenScene()
+        scene.show()
+        scene.server.answer(create, 200, created)
+        let model = try await scene.form(), session = try scene.session
+        await model.create(session)
+        model.isFormOpen = false
+        await model.startNew(session)
+        #expect(!model.isFormOpen)
+        #expect(model.comesBack())
+        #expect(model.secret?.text == "nbp_made-up")
+        model.secret?.close()
+        model.isFormOpen = false
+        model.forgetSecret()
+        await model.startNew(session)
+        #expect(model.isFormOpen)
+    }
+
     /// It may be the entry that could not be read.
     @Test func aListWithABrokenEntryDoesNotSayThatTheTokenIsGone() async throws {
         let scene = try await TokenScene()

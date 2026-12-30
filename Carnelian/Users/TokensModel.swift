@@ -161,8 +161,8 @@ import Observation
         let lostBefore = lostIDs
         // The list can have the lost one now, and that is what to look at then.
         guard await load(), !reads.isOver, offersNew(session), lostIDs == lostBefore else { return noticeCount += 1 }
-        // A token whose page iOS took away can be back by now.
-        guard !isFormOpen else { return }
+        // A token whose page iOS took away can be back by now, or be about to.
+        guard !isFormOpen, secret?.isPending != true else { return }
         (name, days, problem, secret) = ("", Self.defaultDays, nil, nil)
         if finding == .notThere { finding = nil }
         isFormOpen = true

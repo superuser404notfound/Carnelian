@@ -204,6 +204,7 @@ struct UserView: View {
                     ActionRow(PasswordView.title) { password = PasswordModel(userID: model.id, repository: users.repository, session: session) }
                 }
             }
+            .disabled(!model.opensOtherSheets)
         }
     }
 

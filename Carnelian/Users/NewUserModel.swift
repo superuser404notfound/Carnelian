@@ -466,8 +466,8 @@ final class InviteStore {
     func unseen(_ session: ServerSession) -> [UnseenSecret] {
         session.reads.unseen.filter { entry in
             switch entry.kind {
-            case .inviteLink: invites.list?.items.contains { $0.id == entry.id } ?? true
-            case .password: users.list?.items.contains { $0.id == entry.id } ?? true
+            case .inviteLink: invites.list?.has(entry.id) != false
+            case .password: users.list?.has(entry.id) != false
             case .accessToken: false
             }
         }
@@ -520,13 +520,13 @@ final class InviteStore {
         }
         if !isServiceUser { await loadAccount(session) }
         let hasGroups = isServiceUser ? false : await groups.load()
-        // A page with a secret that iOS took away can be back by now.
-        guard !session.reads.isOver, sheet == nil else { return }
+        // A page with a secret that iOS took away can be back by now, or be about to.
+        guard !session.reads.isOver, sheet == nil, returning == nil else { return }
         sheet = .new(NewUserModel(isServiceUser: isServiceUser, account: account, hasGroups: hasGroups, users: users, invites: invites, groups: groups, session: session))
     }
 
     func openInvites(_ session: ServerSession) {
-        guard !isPreparing else { return }
+        guard !isPreparing, returning == nil else { return }
         sheet = .invites(InvitesModel(invites: invites, groups: groups, isLocalLoginDisabled: account?.isLocalLoginDisabled == true, session: session))
     }
 }

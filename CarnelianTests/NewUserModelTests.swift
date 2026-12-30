@@ -500,6 +500,43 @@ struct NewUserModelTests {
         guard case .new? = sheets.sheet else { Issue.record("no form"); return }
     }
 
+    /// The page of a link is on its way off the screen, and nobody knows yet that it has to come back.
+    @Test func startNewWaitsForAPageThatComesBack() async throws {
+        let scene = try await scene()
+        scene.server.answer(createInvite, 200, inviteText(token: "nbi_made-up"))
+        let (form, sheets) = try await form(scene)
+        await form.save()
+        sheets.sheet = nil
+        await sheets.startNew(isServiceUser: false, scene.session)
+        #expect(sheets.sheet == nil)
+        sheets.openInvites(scene.session)
+        #expect(sheets.sheet == nil)
+        sheets.sheetGone()
+        #expect(sheets.sheet?.secret?.text?.hasSuffix("nbi_made-up") == true)
+        // Once somebody has seen it, a new form opens again.
+        sheets.sheet?.secret?.close()
+        sheets.sheet = nil
+        sheets.sheetGone()
+        await sheets.startNew(isServiceUser: false, scene.session)
+        guard case .new? = sheets.sheet else { Issue.record("no form"); return }
+    }
+
+    /// The entry that could not be read may be the invite or the user whose secret is lost.
+    @Test(arguments: [true, false]) func anUnreadableEntryDoesNotHideALostSecret(_ isInvite: Bool) async throws {
+        let scene = try await scene(), session = scene.session
+        let kind = isInvite ? ShownSecret.Kind.inviteLink(email: "kim@new.example", expiresAt: nil) : .password(email: "kim@new.example")
+        do { session.reads.watch(ShownSecret(Secret("made-up"), kind: kind), as: UnseenSecret(id: "lost", name: "kim@new.example", kind: kind)) }
+        let sheets = UserSheets(users: scene.users, groups: scene.groups, session: session)
+        for (extra, isNamed) in [(#",{"name":"broken"}"#, true), ("", false)] {
+            scene.server.answer("GET /api/users", 200, "[\(meText)\(extra)]")
+            scene.server.answer("GET /api/users/invites", 200, "[\(inviteText("i-other"))\(extra)]")
+            await scene.users.load()
+            await sheets.invites.load()
+            #expect((isInvite ? sheets.invites.list?.skipped : scene.users.list?.skipped) == (isNamed ? 1 : 0))
+            #expect(sheets.unseen(session).map(\.id) == (isNamed ? ["lost"] : []))
+        }
+    }
+
     // MARK: Lock
 
     @Test(arguments: [true, false]) func aSecretThatCameDuringALockLeavesANote(_ isInvite: Bool) async throws {

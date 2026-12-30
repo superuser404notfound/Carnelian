@@ -99,6 +99,8 @@ struct UserFailure: Equatable {
     private(set) var isDeleted = false
     /// What a form or a question needs is on its way.
     private(set) var isPreparing = false
+    /// Tokens and the password. One of them would take the place of the form or the question.
+    var opensOtherSheets: Bool { !isPreparing && editing == nil }
     /// What is being sent without a question.
     private(set) var running: UserAction?
     /// Nil if it could not be read. `hasAskedForAccount` tells whether anybody tried.
