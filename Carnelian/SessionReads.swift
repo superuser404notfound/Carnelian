@@ -8,6 +8,8 @@ import Observation
     @ObservationIgnored private(set) var isOver = false
     /// The server did not take the login the last time. The session stays open, it could be a mistake of the server.
     private(set) var isRefused = false
+    /// Refusals so far.
+    @ObservationIgnored private var refusals = 0
     /// Secrets of this session that went without anybody having them.
     private(set) var unseen: [UnseenSecret] = []
     private(set) var unseenCount = 0
@@ -29,14 +31,15 @@ import Observation
                 return .failure(error)
             }
         }
-        let id = UUID()
+        let id = UUID(), refusalsBefore = refusals
         tasks[id] = { task.cancel() }
         let answer = await task.value
         tasks[id] = nil
         guard !isOver else { return nil }
         switch answer {
-        case .success: if isRefused { isRefused = false }
-        case .failure(.unauthorized): isRefused = true
+        // An answer to a read from before the refusal can come late, and says nothing about the login now.
+        case .success: if isRefused, refusals == refusalsBefore { isRefused = false }
+        case .failure(.unauthorized): (isRefused, refusals) = (true, refusals + 1)
         case .failure: break
         }
         return answer

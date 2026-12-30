@@ -95,6 +95,21 @@ struct SessionReadsTests {
         #expect(await answer.value == nil)
         #expect(!hasStarted.withLock { $0 })
     }
+
+    /// The answer to a read from before says nothing about the login now, however late it comes.
+    @Test func onlyALaterReadEndsARefusal() async {
+        let reads = SessionReads(), gate = Gate()
+        gate.close()
+        let old = Task { await reads.run { () async throws(APIError) in await gate.pass() } }
+        await gate.waitForArrival()
+        _ = await reads.run { () async throws(APIError) in throw .unauthorized }
+        #expect(reads.isRefused)
+        gate.open()
+        _ = await old.value
+        #expect(reads.isRefused)
+        _ = await reads.run { () async throws(APIError) in }
+        #expect(!reads.isRefused)
+    }
 }
 
 struct BreakPointTests {
