@@ -207,6 +207,7 @@ struct UserEditTests {
         let form = try await badForm(scene)
         #expect((form.groups != nil) == isLoaded)
         #expect(form.badGroupIDs.isEmpty)
+        #expect(form.unknownGroupCount == (isLoaded ? 1 : 0))
         form.removesBadGroups = true
         #expect(!form.removesBadGroups)
         #expect(!form.hasChanges)
@@ -271,6 +272,47 @@ struct UserEditTests {
         }
     }
 
+    private let unsure = "Carnelian could not fully read the peers of this user, so it does not know whether this device is one of them. If it is, you may lose the connection to this server."
+
+    private func warning(_ scene: UserScene, _ peers: PeerStore, _ addresses: Set<String> = [], change: (UserEditModel) -> Void = { $0.autoGroupIDs = [] }) async throws -> ChangeWarning {
+        let page = UserDetailModel(id: "u-kim", users: scene.users, peers: peers, groups: scene.groups, session: scene.session) { addresses }
+        await page.edit(scene.session)
+        let form = try #require(page.editing)
+        change(form)
+        return try #require(form.warning())
+    }
+
+    /// Without the peers nobody knows whether this device is one of them.
+    @Test(arguments: [500, 403], [true, false]) func unreadPeersMayHaveThisDevice(_ status: Int, _ wasRead: Bool) async throws {
+        let scene = try await UserScene(), peers = wasRead ? scene.peerStore : PeerStore(session: scene.session)
+        scene.show(meText, kim("admin", ["g-All", "g-old"]))
+        scene.server.answer("GET /api/peers", status)
+        let asked = try await warning(scene, peers)
+        #expect(text(asked.consequence).contains(unsure))
+        #expect(asked.selfLockout == nil)
+        // An old list that has the device says enough.
+        let known = try await warning(scene, peers, ["100.64.0.2"])
+        #expect(text(known.consequence).contains(unsure) != wasRead)
+        #expect(known.selfLockout.map(text) == (wasRead ? text(PeerQuestions.lockoutOfOne) : nil))
+        // Neither a group that is gone nor a role moves a peer.
+        #expect(try await !text(warning(scene, peers) { $0.autoGroupIDs = ["g-All"] }.consequence).contains(unsure))
+        #expect(try await !text(warning(scene, peers) { $0.role = "user" }.consequence).contains(unsure))
+        scene.server.answer("GET /api/accounts", 500)
+        #expect(try await text(warning(scene, peers).consequence).contains(unsure))
+        scene.account(movesPeers: false)
+        #expect(try await !text(warning(scene, peers).consequence).contains(unsure))
+    }
+
+    /// A peer that cannot be read, or one whose user cannot, may be this device.
+    @Test(arguments: [("[]", false), (#"[{"id":"p9","name":"box","user_id":""}]"#, false), ("[5]", true), (#"[{"id":"p9","name":"box"}]"#, true)])
+    func onlyAWholeListOfPeersSettlesIt(_ list: String, _ isUnsure: Bool) async throws {
+        let scene = try await UserScene()
+        scene.server.answer("GET /api/peers", 200, list)
+        let asked = try await warning(scene, scene.peerStore, ["100.64.0.9"])
+        #expect(text(asked.consequence).contains(unsure) == isUnsure)
+        #expect(asked.selfLockout == nil)
+    }
+
     /// The list of groups is from when the form opened, so it cannot tell that a newer one is gone.
     @Test(arguments: [true, false]) func aGroupFromAConflictIsNotRefused(_ keepsOwn: Bool) async throws {
         let scene = try await UserScene()
@@ -289,7 +331,10 @@ struct UserEditTests {
             // It exists, so taking it away is more than taking off a dead one.
             #expect(text(try #require(form.warning()).consequence).hasPrefix("New peers of this user no longer join 1 group: g-vpn."))
         } else {
+            // The server takes that one, so the notice names as many as the switch.
+            #expect(form.unknownGroupCount == 1)
             form.removesBadGroups = true
+            #expect(form.unknownGroupCount == 1)
             #expect(form.autoGroupIDs == ["g-lab", "g-vpn"])
         }
     }

@@ -210,7 +210,7 @@ struct UserFailure: Equatable {
             // With an old list, a new group would pass for one that is not there.
             user: user, me: users.me, rights: rights, groups: hasGroups ? groups.list : nil, groupsProblem: groups.problem,
             movesPeers: account?.movesPeersWithGroups,
-            hasThisDevice: { [peerStore, ownAddresses] in UserPeers(of: user, list: peerStore.list, isCurrent: true, ownAddresses: ownAddresses()).hasThisDevice },
+            peers: { [peerStore, ownAddresses] in UserPeers(of: user, list: peerStore.list, isCurrent: peerStore.problem == nil, ownAddresses: ownAddresses()) },
             repository: users.repository,
             changes: changes, isShown: { [reads] in !reads.isOver }, keep: { [users] in users.add($0) },
             reload: UserEditModel.reload(users, peerStore)

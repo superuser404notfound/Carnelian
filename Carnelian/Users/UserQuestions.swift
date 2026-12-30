@@ -11,6 +11,8 @@ struct UserPeers {
     let isCurrent: Bool
     /// One of them has an address of this device.
     let hasThisDevice: Bool
+    /// None was found, but one that could not be read may have it.
+    var mayHaveThisDevice: Bool { !hasThisDevice && (names == nil || unreadable > 0 || !isCurrent) }
 
     init(of user: User, list: ModelList<Peer>?, isCurrent: Bool, ownAddresses: Set<String>) {
         let peers = list?.items.filter { $0.userID == user.id }
@@ -139,10 +141,9 @@ enum UserQuestions {
         var movesPeers: Bool { hasAll || !names.isEmpty }
     }
 
-    /// `movesPeers` is the setting of the account, nil if it could not be read. `hasThisDevice` tells whether one of the user's
-    /// peers seems to be this device.
+    /// `movesPeers` is the setting of the account, nil if it could not be read.
     static func save(
-        _ user: User, risks: Risks, removed: RemovedGroups, movesPeers: Bool?, hasThisDevice: Bool, perform: @escaping () async -> Void
+        _ user: User, risks: Risks, removed: RemovedGroups, movesPeers: Bool?, peers: UserPeers, perform: @escaping () async -> Void
     ) -> ChangeWarning {
         let name = user.displayName.withBreakPoints
         var sentences: [LocalizedStringResource] = []
@@ -159,14 +160,18 @@ enum UserQuestions {
         if removed.hasAll {
             sentences.append(LocalizedStringResource("The group All is taken off this user's auto-assigned groups. New peers still join All by themselves.", comment: "In the question before a user is saved. 'All' is the name of a NetBird group, do not translate it."))
         }
+        let mayLeave = removed.movesPeers && movesPeers != false
         if removed.movesPeers { sentences += leaving(onlyAll: removed.names.isEmpty, movesPeers: movesPeers) }
+        if mayLeave, peers.mayHaveThisDevice {
+            sentences.append(LocalizedStringResource("Carnelian could not fully read the peers of this user, so it does not know whether this device is one of them. If it is, you may lose the connection to this server.", comment: "In the question before a user is saved, after their peers leave or may leave groups. 'This device' is the iPhone or iPad."))
+        }
         if removed.goneCount > 0 {
             sentences.append(LocalizedStringResource("\(removed.goneCount) groups that no longer exist are taken off this user.", comment: "In the question before a user is saved. The placeholder is a number of auto-assigned groups that somebody has deleted."))
         }
         return ChangeWarning(
             title: LocalizedStringResource("Save the changes to \(name)?", comment: "Title of a question. The placeholder is the name of a peer, a user or a group."),
             consequence: LocalizedStringResource(paragraphs: sentences),
-            selfLockout: hasThisDevice && removed.movesPeers && movesPeers != false ? PeerQuestions.lockoutOfOne : nil,
+            selfLockout: mayLeave && peers.hasThisDevice ? PeerQuestions.lockoutOfOne : nil,
             actionTitle: LocalizedStringResource("Save changes", comment: "Button that sends confirmed changes to the server."),
             perform: perform
         )

@@ -646,6 +646,9 @@
         }
       }
     },
+    "Carnelian could not fully read the peers of this user, so it does not know whether this device is one of them. If it is, you may lose the connection to this server." : {
+      "comment" : "In the question before a user is saved, after their peers leave or may leave groups. 'This device' is the iPhone or iPad."
+    },
     "Carnelian could not load the group again, so this number may be old." : {
       "comment" : "In the question before a group is deleted, after the number of peers in it."
     },

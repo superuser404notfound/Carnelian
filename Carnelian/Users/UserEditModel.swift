@@ -58,7 +58,7 @@ import Observation
     @ObservationIgnored private let me: User?
     @ObservationIgnored private let changesRole: Bool
     @ObservationIgnored private let movesPeers: Bool?
-    @ObservationIgnored private let hasThisDevice: () -> Bool
+    @ObservationIgnored private let peers: () -> UserPeers
     /// As it was when the form opened.
     @ObservationIgnored private let opened: User
     /// What was sent and not confirmed. If the server has it, that is not somebody else's change.
@@ -76,8 +76,8 @@ import Observation
     @ObservationIgnored private let keep: (User) -> Void
     @ObservationIgnored private let reload: () async -> ModelList<User>?
 
-    /// `movesPeers` is the setting of the account, nil if it could not be read. `hasThisDevice` tells whether
-    /// one of the user's peers seems to be this device. `keep` gets the user as the server
+    /// `movesPeers` is the setting of the account, nil if it could not be read. `peers` are the user's
+    /// as the app knows them at the moment. `keep` gets the user as the server
     /// confirmed them. `reload` gives all users as the server has them now, or nil if it did not answer or the session is over.
     init(
         user: User,
@@ -86,7 +86,7 @@ import Observation
         groups: ModelList<NetBirdGroup>?,
         groupsProblem: APIError? = nil,
         movesPeers: Bool? = nil,
-        hasThisDevice: @escaping () -> Bool = { false },
+        peers: @escaping () -> UserPeers,
         repository: UserRepository,
         changes: ConfirmedChanges = ConfirmedChanges(),
         isShown: @escaping () -> Bool = { true },
@@ -108,7 +108,7 @@ import Observation
         self.groupsProblem = groups == nil ? groupsProblem : nil
         skippedGroupsNote = groups?.skippedNote
         self.movesPeers = movesPeers
-        self.hasThisDevice = hasThisDevice
+        self.peers = peers
         self.repository = repository
         self.changes = changes
         self.isShown = isShown
@@ -138,8 +138,11 @@ import Observation
 
     /// The user has the group All. The server takes no change with it, but only the user of the app can decide what to do.
     var keepsAll: Bool { !shownGroupIDs.isDisjoint(with: idsOfAll) }
-    /// Groups of the user that are not in the list.
-    var unknownGroupCount: Int { groups.map { groups in shownGroupIDs.subtracting(idsOfAll).subtracting(groups.map(\.id)).count } ?? 0 }
+    /// Groups of the user that are gone. If the list of groups is not whole, all that are not in it, and they may be there.
+    var unknownGroupCount: Int {
+        guard groups != nil else { return 0 }
+        return hasWholeGroupList ? shownGroupIDs.intersection(goneGroupIDs).count : shownGroupIDs.subtracting(knownGroups.map(\.id)).count
+    }
     /// The server still has the bad ones, whatever the switch says. So the notices about them stay, and the switch in its place.
     private var shownGroupIDs: Set<NetBirdGroup.ID> { autoGroupIDs.union(badGroupIDs) }
 
@@ -208,7 +211,7 @@ import Observation
         let removed = UserQuestions.RemovedGroups(
             names: groupNames(risks.removes.subtracting(idsOfAll).subtracting(gone)), hasAll: !risks.removes.isDisjoint(with: idsOfAll), goneCount: gone.count
         )
-        return UserQuestions.save(original, risks: risks, removed: removed, movesPeers: movesPeers, hasThisDevice: hasThisDevice()) { [self] in await save() }
+        return UserQuestions.save(original, risks: risks, removed: removed, movesPeers: movesPeers, peers: peers()) { [self] in await save() }
     }
 
     /// Takes over the chosen sides. Afterwards the changes are compared with what the other person saved, so a third
