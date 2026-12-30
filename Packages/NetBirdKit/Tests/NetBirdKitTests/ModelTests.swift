@@ -114,7 +114,9 @@ func listThatIsNotAnArrayThrows(_ text: String) throws {
 @Test func recordedPoliciesDecode() throws {
     let list = try ModelList<Policy>(raw: fixture("policies"))
     #expect(list.skipped == 0)
-    #expect(list.items.map(\.name) == ["Default", "web"])
+    #expect(list.items.map(\.name) == ["Default", "admin ssh", "web"])
+    #expect(list.items[1].postureCheckIDs == ["c0fixture00000000020"])
+    #expect(list.items[1].rules?.first?.authorizedGroups == ["dcon24a1hlvs73c3vk8g": ["root", "deploy"]])
 
     let web = try #require(list.items.last)
     #expect(web.isEnabled == true)

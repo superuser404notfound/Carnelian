@@ -1,0 +1,33 @@
+[
+  {
+    "checks": {
+      "nb_version_check": {
+        "min_version": "0.50.0"
+      }
+    },
+    "description": "At least this client",
+    "id": "c0fixture00000000020",
+    "name": "current client"
+  },
+  {
+    "checks": {
+      "os_version_check": {
+        "darwin": {
+          "min_version": "14.0"
+        },
+        "ios": {
+          "min_version": "17.0"
+        }
+      },
+      "peer_network_range_check": {
+        "action": "allow",
+        "ranges": [
+          "192.0.2.0/24"
+        ]
+      }
+    },
+    "description": "",
+    "id": "c0fixture00000000021",
+    "name": "office network"
+  }
+]

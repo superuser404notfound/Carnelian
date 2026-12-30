@@ -34,6 +34,51 @@
     "source_posture_checks": null
   },
   {
+    "description": "Admins only",
+    "enabled": true,
+    "id": "c0fixture00000000022",
+    "name": "admin ssh",
+    "rules": [
+      {
+        "action": "accept",
+        "authorized_groups": {
+          "dcon24a1hlvs73c3vk8g": [
+            "root",
+            "deploy"
+          ]
+        },
+        "bidirectional": false,
+        "description": "Admins only",
+        "destinations": [
+          {
+            "id": "dcon23i1hlvs73c3vjj0",
+            "name": "All",
+            "peers_count": 2,
+            "resources_count": 0
+          }
+        ],
+        "enabled": true,
+        "id": "c0fixture00000000022",
+        "name": "admin ssh",
+        "ports": [
+          "22"
+        ],
+        "protocol": "netbird-ssh",
+        "sources": [
+          {
+            "id": "dcon24a1hlvs73c3vk8g",
+            "name": "clients",
+            "peers_count": 1,
+            "resources_count": 0
+          }
+        ]
+      }
+    ],
+    "source_posture_checks": [
+      "c0fixture00000000020"
+    ]
+  },
+  {
     "description": "HTTP and HTTPS",
     "enabled": true,
     "id": "dcon24a1hlvs73c3vkbg",

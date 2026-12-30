@@ -53,5 +53,39 @@
     "usage_limit": 5,
     "used_times": 0,
     "valid": false
+  },
+  {
+    "allow_extra_dns_labels": false,
+    "auto_groups": [],
+    "ephemeral": false,
+    "expires": "0001-01-01T00:00:00Z",
+    "id": "c0fixture00000000023",
+    "key": "XXXXX****",
+    "last_used": "0001-01-01T00:00:00Z",
+    "name": "build servers",
+    "revoked": false,
+    "state": "valid",
+    "type": "reusable",
+    "updated_at": "2026-12-30T10:24:07.392210384Z",
+    "usage_limit": 0,
+    "used_times": 0,
+    "valid": true
+  },
+  {
+    "allow_extra_dns_labels": false,
+    "auto_groups": [],
+    "ephemeral": false,
+    "expires": "2026-12-30T10:24:08.444361967Z",
+    "id": "c0fixture00000000024",
+    "key": "XXXXX****",
+    "last_used": "0001-01-01T00:00:00Z",
+    "name": "one evening",
+    "revoked": true,
+    "state": "expired",
+    "type": "reusable",
+    "updated_at": "2026-12-30T10:24:09.490845052Z",
+    "usage_limit": 0,
+    "used_times": 0,
+    "valid": false
   }
 ]
