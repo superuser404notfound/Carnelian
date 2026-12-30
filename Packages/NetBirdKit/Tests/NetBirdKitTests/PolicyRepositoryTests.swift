@@ -531,6 +531,34 @@ import Testing
         #expect(try await conflicts(start, now: start.with { $0.bidirectional = "false" }) { $0.source = .groups(["a"]) }?.map(\.field) == ["bidirectional"])
     }
 
+    @Test func enablingADropRuleThatNowAcceptsAsks() async throws {
+        let start = PolicyText().with { ($0.enabled, $0.action) = ("false", "drop") }
+        #expect(try await conflicts(start, now: start.with { $0.action = "accept" }) { $0.isEnabled = true } == [
+            FieldConflict(field: "action", mine: .string("drop"), theirs: .string("accept")),
+        ])
+    }
+
+    @Test func removingACheckFromAPolicyThatIsNowOnAsks() async throws {
+        let start = PolicyText().with { ($0.enabled, $0.checks) = ("false", #"["c1"]"#) }
+        #expect(try await conflicts(start, now: start.with { $0.enabled = "true" }) { $0.postureCheckIDs = [] } == [
+            FieldConflict(field: "enabled", mine: .bool(false), theirs: .bool(true)),
+        ])
+    }
+
+    /// Also when I changed something else on top.
+    @Test func theSameChangeOnBothSidesIsNoConflict() async throws {
+        let start = PolicyText().with { ($0.enabled, $0.action) = ("false", "drop") }
+        let now = start.with { ($0.enabled, $0.sources) = ("true", PolicyText.groups("a", "c")) }
+        for (action, puts) in [("drop", 0), ("accept", 1)] {
+            var draft = try start.draft
+            (draft.isEnabled, draft.source, draft.action) = (true, .groups(["a", "c"]), action)
+            let transport = ScriptedTransport([Self.groups, .ok(now.text)] + (puts == 1 ? [.ok(now.with { $0.action = action }.text)] : []))
+            let outcome = try await repository(transport).save(start.policy, draft: draft, overwriting: [])
+            guard case .saved = outcome else { Issue.record("\(outcome)"); continue }
+            #expect(await transport.bodies.count == puts)
+        }
+    }
+
     @Test func aNameHereAndADescriptionThereMerge() async throws {
         let now = PolicyText().with { $0.description = "theirs" }
         var draft = try PolicyText().draft

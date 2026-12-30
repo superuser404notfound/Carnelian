@@ -209,10 +209,8 @@ enum PolicyField: String, CaseIterable {
     case protocolName = "protocol"
     case ssh = "authorized_groups"
 
-    /// Who and what a policy is about.
-    static let reach: Set<PolicyField> = [.sources, .destinations, .ports, .protocolName, .bidirectional, .ssh]
-    /// What it does with them.
-    static let effect: Set<PolicyField> = [.action, .postureChecks, .enabled]
+    /// Everything that decides together who gets in.
+    static let access = Set(allCases).subtracting([.name, .description])
 
     static func changed(from one: PolicyDraft, to other: PolicyDraft) -> Set<PolicyField> {
         Set(allCases.filter { $0.value(in: one) != $0.value(in: other) })
@@ -271,10 +269,9 @@ enum PolicyField: String, CaseIterable {
     }
 }
 
-/// The user's changes on top of what the server has now, field by field.
-///
-/// Most fields say who gets in only together. Merged one by one, two harmless changes could open more than either
-/// person wanted, so then the user is asked about a field that only the other person changed.
+/// The user's changes on top of what the server has now. Only name and description merge on their own. If both sides
+/// changed anything else, the user is asked about every field of the other person, or two harmless changes could together
+/// open more than either wanted.
 struct PolicyMerge {
     let merged: PolicyDraft
     /// `mine` can be what the user started with.
@@ -282,22 +279,13 @@ struct PolicyMerge {
 
     /// `start` is what the user began with, `mine` what they want, `now` what the server has. All as they are sent.
     init(start: PolicyDraft, mine: PolicyDraft, now: PolicyDraft) {
-        func taking(_ fields: Set<PolicyField>) -> PolicyDraft {
-            var draft = now
-            for field in fields { field.copy(from: mine, to: &draft) }
-            return draft.sent
-        }
-
         let changes = PolicyField.changed(from: start, to: mine), theirs = PolicyField.changed(from: start, to: now)
         var fields = changes
-        // My new source would reach their new destination, or get into a rule that was to block it and now lets it in.
-        // With this, protocol, ports, SSH users and sources come from one side and stay as valid as they were there.
-        if !changes.isDisjoint(with: PolicyField.reach) {
-            fields.formUnion(theirs.intersection(PolicyField.reach.union(PolicyField.effect)))
-        }
-        if !changes.isDisjoint(with: PolicyField.effect) { fields.formUnion(theirs.intersection(PolicyField.reach)) }
+        if !changes.isDisjoint(with: PolicyField.access) { fields.formUnion(theirs.intersection(PolicyField.access)) }
 
-        merged = taking(fields)
+        var draft = now
+        for field in fields { field.copy(from: mine, to: &draft) }
+        merged = draft
         let open = fields.intersection(theirs).intersection(PolicyField.changed(from: now, to: mine))
         conflicts = Self.conflicts(in: open, mine: mine, now: now)
     }
