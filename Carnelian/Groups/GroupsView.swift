@@ -70,7 +70,7 @@ struct GroupsView: View {
                 Notice { Text(plain: note) }
             }
             if visible.isEmpty {
-                nothing(isFiltered: !list.items.isEmpty)
+                nothing(list)
             } else {
                 Card {
                     LazyVStack(spacing: 0) {
@@ -89,8 +89,8 @@ struct GroupsView: View {
         .refreshable { await groups.load() }
     }
 
-    @ViewBuilder private func nothing(isFiltered: Bool) -> some View {
-        if isFiltered {
+    @ViewBuilder private func nothing(_ list: ModelList<NetBirdGroup>) -> some View {
+        if !list.items.isEmpty {
             VStack(spacing: 8) {
                 Text("No group matches", comment: "In place of the list of groups, when the search finds none.")
                     .font(.headline)
@@ -98,7 +98,7 @@ struct GroupsView: View {
             }
             .frame(maxWidth: .infinity)
             .padding(.top, 32)
-        } else {
+        } else if list.saysThereIsNone {
             Text("There are no groups in this network yet.", comment: "In place of the list of groups. 'Group' is a NetBird term.")
                 .frame(maxWidth: .infinity, alignment: .leading)
         }

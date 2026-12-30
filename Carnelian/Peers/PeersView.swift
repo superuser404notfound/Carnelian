@@ -47,7 +47,7 @@ struct PeersView: View {
                 Notice { Text(plain: note) }
             }
             if visible.isEmpty {
-                nothing(isFiltered: !filter.isEmpty)
+                nothing(model.list)
             } else {
                 Card {
                     // Lazy, a network can have thousands of peers.
@@ -66,8 +66,8 @@ struct PeersView: View {
         .refreshable { await peers.load() }
     }
 
-    @ViewBuilder private func nothing(isFiltered: Bool) -> some View {
-        if isFiltered {
+    @ViewBuilder private func nothing(_ list: ModelList<Peer>) -> some View {
+        if !filter.isEmpty {
             VStack(spacing: 8) {
                 Text("No peer matches", comment: "In place of the list of peers, when the search or the filter finds none.")
                     .font(.headline)
@@ -75,7 +75,7 @@ struct PeersView: View {
             }
             .frame(maxWidth: .infinity)
             .padding(.top, 32)
-        } else {
+        } else if list.saysThereIsNone {
             Text("There are no peers in this network yet.", comment: "In place of the list of peers. 'Peer' is a NetBird term.")
                 .frame(maxWidth: .infinity, alignment: .leading)
         }

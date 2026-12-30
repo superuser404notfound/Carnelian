@@ -49,6 +49,7 @@ struct UserEditTests {
 
     enum Setting: CaseIterable { case moves, stays, unreadable, forbidden }
     private let lost = "lose the access that policies give them only through these groups, and may not reach any other peer after that."
+    private var lostOne: String { lost.replacing("these groups", with: "this group") }
 
     @Test(arguments: Setting.allCases) func removingGroupsAsks(_ setting: Setting) async throws {
         let scene = try await UserScene(readsAccount: setting != .forbidden)
@@ -58,11 +59,21 @@ struct UserEditTests {
         #expect(scene.server.lines.contains("GET /api/accounts") == (setting != .forbidden))
         form.autoGroupIDs = ["g-servers"]
         let end = switch setting {
-        case .moves: "The peers they already have leave these groups too.\n\nThey \(lost)"
-        case .stays: "The peers they already have stay in these groups."
-        case .unreadable, .forbidden: "The peers they already have may leave these groups too. Carnelian could not read how the account is set.\n\nIf they leave, they \(lost)"
+        case .moves: "The peers they already have leave this group too.\n\nThey \(lostOne)"
+        case .stays: "The peers they already have stay in this group."
+        case .unreadable, .forbidden: "The peers they already have may leave this group too. Carnelian could not read how the account is set.\n\nIf they leave, they \(lostOne)"
         }
         #expect(text(try #require(form.warning()).consequence) == "New peers of this user no longer join 1 group: lab.\n\n\(end)")
+        // More than one.
+        scene.show(meText, kim("user", ["g-lab", "g-servers"]))
+        let (other, _) = try await scene.form()
+        other.autoGroupIDs = []
+        #expect(text(try #require(other.warning()).consequence) == "New peers of this user no longer join 2 groups: lab, servers.\n\n\(end.replacing("this group", with: "these groups"))")
+        // Nobody stays or leaves without a peer.
+        scene.server.answer("GET /api/peers", 200, "[]")
+        let (bare, _) = try await scene.form()
+        bare.autoGroupIDs = ["g-servers"]
+        #expect(text(try #require(bare.warning()).consequence) == "New peers of this user no longer join 1 group: lab.")
         form.autoGroupIDs = ["g-lab", "g-servers"]
         #expect(form.warning() == nil)
     }
@@ -167,7 +178,7 @@ struct UserEditTests {
         form.removesBadGroups = true
         // The choice stays, so it can be taken back, and so does what stands above it.
         #expect(form.badGroupIDs == ["g-All", "g-old"])
-        #expect(form.badGroupNames == ["All", "g-old"])
+        #expect(form.badGroupNames == ["All", "g-old"] && form.showsBadGroupID)
         #expect(form.keepsAll)
         #expect(form.unknownGroupCount == 1)
         form.removesBadGroups = false
@@ -247,7 +258,7 @@ struct UserEditTests {
         #expect(warning.selfLockout == nil)
         form.autoGroupIDs = []
         warning = try #require(form.warning())
-        #expect(text(warning.consequence) == "New peers of this user no longer join 1 group: lab.\n\nThe peers they already have leave these groups too.\n\nThey \(lost)\n\n1 group that no longer exists is taken off this user.")
+        #expect(text(warning.consequence) == "New peers of this user no longer join 1 group: lab.\n\nThe peers they already have leave this group too.\n\nThey \(lostOne)\n\n1 group that no longer exists is taken off this user.")
         scene.show(meText, kim("user", ["g-old", "g-older"]))
         let (other, _) = try await scene.form()
         other.removesBadGroups = true
@@ -337,6 +348,25 @@ struct UserEditTests {
             #expect(form.unknownGroupCount == 1)
             #expect(form.autoGroupIDs == ["g-lab", "g-vpn"])
         }
+    }
+
+    /// Somebody else took the bad ones away, and the user kept the own choice with them. The server would refuse every save.
+    @Test func aBadGroupKeptInAConflictCanBeRemoved() async throws {
+        let scene = try await UserScene()
+        let form = try await badForm(scene)
+        form.autoGroupIDs.insert("g-servers")
+        scene.show(meText, kim("user"))
+        await form.save()
+        #expect(form.conflicts.map(\.field) == ["auto_groups"])
+        form.keepsOwn = ["auto_groups": true]
+        form.resolve()
+        #expect(form.badGroupIDs == ["g-All", "g-old"] && !form.removesBadGroups)
+        form.removesBadGroups = true
+        // The server does not have them either, so nothing is left to say.
+        #expect(form.badGroupIDs.isEmpty && form.unknownGroupCount == 0 && !form.keepsAll && form.autoGroupIDs == ["g-lab", "g-servers"])
+        scene.server.answer(put, 200, kim("user", ["g-lab", "g-servers"]))
+        await form.save()
+        #expect(form.report?.isDone == true)
     }
 
     // MARK: Saving

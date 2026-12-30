@@ -140,7 +140,7 @@ struct SetupKeyView: View {
     private var groups: some View {
         SettingsSection(
             title: UserView.groupsTitle,
-            note: model.groups?.contains { !$0.isListed } == true ? UserView.unnamedGroups : nil
+            note: model.groupsNote
         ) {
             Card {
                 if let groups = model.groups {

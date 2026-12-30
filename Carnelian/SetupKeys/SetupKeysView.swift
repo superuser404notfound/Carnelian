@@ -88,7 +88,7 @@ struct SetupKeysView: View {
                 Notice { Text(plain: note) }
             }
             if visible.isEmpty {
-                nothing(isFiltered: !model.list.items.isEmpty)
+                nothing(model.list)
             } else {
                 Card {
                     LazyVStack(spacing: 0) {
@@ -107,8 +107,8 @@ struct SetupKeysView: View {
         .refreshable { await keys.load() }
     }
 
-    @ViewBuilder private func nothing(isFiltered: Bool) -> some View {
-        if isFiltered {
+    @ViewBuilder private func nothing(_ list: ModelList<SetupKey>) -> some View {
+        if !list.items.isEmpty {
             VStack(spacing: 8) {
                 Text("No setup key matches", comment: "In place of the list of setup keys, when the search or the filter finds none.")
                     .font(.headline)
@@ -116,7 +116,7 @@ struct SetupKeysView: View {
             }
             .frame(maxWidth: .infinity)
             .padding(.top, 32)
-        } else {
+        } else if list.saysThereIsNone {
             Text("There are no setup keys in this network yet.", comment: "In place of the list of setup keys. 'Setup key' is a NetBird term.")
                 .frame(maxWidth: .infinity, alignment: .leading)
         }

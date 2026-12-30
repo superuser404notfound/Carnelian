@@ -138,10 +138,13 @@ struct UserEditView: View {
                         }
                         .padding(14)
                     }
-                    Text(name: model.badGroupNames.joined(separator: ", "))
-                        .font(.subheadline)
-                        .foregroundStyle(Theme.secondaryInk)
-                        .padding(.horizontal, 14)
+                    Group {
+                        Text(name: model.badGroupNames.joined(separator: ", "))
+                        if model.showsBadGroupID { Text(plain: UserView.unnamedGroups) }
+                    }
+                    .font(.subheadline)
+                    .foregroundStyle(Theme.secondaryInk)
+                    .padding(.horizontal, 14)
                 }
             }
             SettingsSection(

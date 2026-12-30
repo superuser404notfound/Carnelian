@@ -111,6 +111,8 @@ struct SetupKeyGroup: Identifiable, Equatable {
         }
     }
 
+    var groupsNote: LocalizedStringResource? { UserDetailModel.note(onIDs: key?.autoGroupIDs, groupStore) }
+
     func refresh() async {
         await keys.load()
         await groupStore.load()

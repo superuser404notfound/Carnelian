@@ -121,6 +121,19 @@ struct UserPageTests {
         #expect(scene.page("user-one").peers?.isEmpty == true)
     }
 
+    @Test func anIDInPlaceOfAGroupIsExplained() async throws {
+        let scene = try await UserScene()
+        #expect(scene.page().groupsNote == nil)
+        let groups = GroupStore(session: scene.session)
+        let page = UserDetailModel(id: "u-kim", users: scene.users, peers: scene.peerStore, groups: groups, session: scene.session) { [] }
+        scene.server.answer("GET /api/groups", 500)
+        await groups.load()
+        #expect(page.groupsNote.map(text) == "Carnelian could not read the groups, so it shows IDs in place of their names.")
+        scene.show(meText, userText(groups: ["g-old"]))
+        await scene.users.load()
+        #expect(scene.page().groupsNote.map(text) == "Carnelian does not find every group in the list and shows an ID for it.")
+    }
+
     @Test func thePageSaysWhatItDoesNotKnowAboutThePeers() async throws {
         let scene = try await UserScene()
         let none = "No peer belongs to this user.", old = "Carnelian could not load the peers again, so this may be out of date."
@@ -220,6 +233,7 @@ struct UserPageTests {
         case .noOwner: scene.server.answer("GET /api/peers", 200, #"[{"id":"p"}]"#)
         }
         let says = try await consequence(scene, page, action)
+        #expect(says.contains("so it does not know whether this device is one of them. If it is, you may lose the connection to this server."))
         switch gap {
         case .failed, .forbidden:
             #expect(says.contains("Carnelian could not read the peers, so it does not know how many"))

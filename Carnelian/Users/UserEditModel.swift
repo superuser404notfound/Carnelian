@@ -146,16 +146,19 @@ import Observation
     /// The server still has the bad ones, whatever the switch says. So the notices about them stay, and the switch in its place.
     private var shownGroupIDs: Set<NetBirdGroup.ID> { autoGroupIDs.union(badGroupIDs) }
 
-    /// Groups of the user that the server takes in no change: All, and those that are gone. Empty if the list of groups is not
+    /// Groups of the user that the server takes in no change: All, and those that are gone. Also those that somebody else took away and
+    /// that the user keeps. Empty if the list of groups is not
     /// whole, because then an unknown one may be there all the same.
     var badGroupIDs: Set<NetBirdGroup.ID> {
         guard hasWholeGroupList else { return [] }
-        return Set(original.autoGroupIDs ?? []).intersection(idsOfAll.union(goneGroupIDs))
+        return Set(original.autoGroupIDs ?? []).union(autoGroupIDs).intersection(idsOfAll.union(goneGroupIDs))
     }
     /// The list is as old as the form. A group that came to the user later can be newer than the list.
     private var goneGroupIDs: Set<NetBirdGroup.ID> { hasWholeGroupList ? Set(opened.autoGroupIDs ?? []).subtracting(knownGroups.map(\.id)) : [] }
 
     var badGroupNames: [String] { groupNames(badGroupIDs) }
+    /// A deleted group has no name any more.
+    var showsBadGroupID: Bool { !badGroupIDs.isDisjoint(with: goneGroupIDs) }
 
     var removesBadGroups: Bool {
         get { !badGroupIDs.isEmpty && autoGroupIDs.isDisjoint(with: badGroupIDs) }

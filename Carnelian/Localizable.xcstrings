@@ -893,7 +893,7 @@
       "comment" : "In the question before a policy is switched or deleted. Destinations are one of its sides."
     },
     "Carnelian could not fully read the peers of this user, so it does not know whether this device is one of them. If it is, you may lose the connection to this server." : {
-      "comment" : "In the question before a user is saved, after their peers leave or may leave groups. 'This device' is the iPhone or iPad."
+      "comment" : "In the question before a user is blocked, deleted or saved, if that can cut off their peers. 'This device' is the iPhone or iPad."
     },
     "Carnelian could not fully read the peers on both sides, so it does not know whether this device is one of them. If it is, you may lose the connection to this server." : {
       "comment" : "In the question before a policy is switched or deleted. 'This device' is the iPhone or iPad."
@@ -959,6 +959,9 @@
     },
     "Carnelian could not read the groups, so it cannot say which groups and policies this peer is in." : {
       "comment" : "In the question before a peer is deleted."
+    },
+    "Carnelian could not read the groups, so it shows IDs in place of their names." : {
+      "comment" : "Note below the auto-assigned groups of a user or a setup key."
     },
     "Carnelian could not read the groups, so you cannot change the auto-assigned ones here. They stay as they are." : {
       "comment" : "In place of the groups in the form for a user."
@@ -1061,7 +1064,7 @@
       }
     },
     "Carnelian does not find every group in the list and shows an ID for it." : {
-      "comment" : "Note below the auto-assigned groups of a user or a setup key."
+      "comment" : "Note below the auto-assigned groups of a user or a setup key, and in the form for a user below those that the server does not accept."
     },
     "Carnelian does not find it on the server any more. Someone may have deleted it." : {
       "comment" : "Notice below “… was not switched on”. 'It' is a policy."
@@ -1075,11 +1078,11 @@
     "Carnelian does not find this group" : {
       "comment" : "In place of a group's page, when the server sent entries that the app could not read."
     },
-    "Carnelian does not find this policy" : {
-      "comment" : "In place of a policy's page, when the server sent entries that the app could not read."
-    },
     "Carnelian does not find this peer on the server: %@. Someone may have deleted it. Look at the choice before you save again." : {
       "comment" : "Reason why a policy was not saved. The placeholder is the name of a peer, rarely of two."
+    },
+    "Carnelian does not find this policy" : {
+      "comment" : "In place of a policy's page, when the server sent entries that the app could not read."
     },
     "Carnelian does not find this setup key" : {
       "comment" : "In place of a setup key's page, when the server sent entries that the app could not read."
@@ -1539,7 +1542,7 @@
       "comment" : "In the question before a user is saved, after the peers they already have may leave these groups."
     },
     "If they leave, they lose the access that policies give them only through this group, and may not reach any other peer after that." : {
-      "comment" : "In the question before a user is saved, after the peers they already have may leave the group All."
+      "comment" : "In the question before a user is saved, after the peers they already have may leave the group All or another one."
     },
     "If you copied the token, it may still be in the clipboard, where other apps can get at it." : {
       "comment" : "Notice after signing in with an access token that the user entered. The app does not look into the clipboard. A button to clear it follows."
@@ -2681,11 +2684,11 @@
     "The key. VoiceOver does not read it out, but you can copy or share it." : {
       "comment" : "Only spoken by VoiceOver, on a new setup key."
     },
-    "The limit to certain SSH users goes with it: %@" : {
-      "comment" : "In the question before a policy for SSH becomes one for another protocol. The placeholder is one or more groups, each with the users it could sign in as."
-    },
     "The latest attempt did not work." : {
       "comment" : "Notice in the form for a policy or a new setup key, after a sentence about an earlier attempt that the server did not confirm. The reason follows."
+    },
+    "The limit to certain SSH users goes with it: %@" : {
+      "comment" : "In the question before a policy for SSH becomes one for another protocol. The placeholder is one or more groups, each with the users it could sign in as."
     },
     "The link did not arrive" : {
       "comment" : "Title of a page. An invite was made, but its link is lost."
@@ -2826,17 +2829,26 @@
     "The peers they already have leave these groups too." : {
       "comment" : "In the question before a user is saved, after the auto-assigned groups that are removed."
     },
+    "The peers they already have leave this group too." : {
+      "comment" : "In the question before a user is saved, after the one auto-assigned group that is removed."
+    },
     "The peers they already have may leave the group All. Carnelian could not read how the account is set." : {
       "comment" : "In the question before a user is saved, after 'The group All is taken off'. 'All' is the name of a NetBird group, do not translate it."
     },
     "The peers they already have may leave these groups too. Carnelian could not read how the account is set." : {
       "comment" : "In the question before a user is saved, after the auto-assigned groups that are removed."
     },
+    "The peers they already have may leave this group too. Carnelian could not read how the account is set." : {
+      "comment" : "In the question before a user is saved, after the one auto-assigned group that is removed."
+    },
     "The peers they already have stay in the group All." : {
       "comment" : "In the question before a user is saved, after 'The group All is taken off'. 'All' is the name of a NetBird group, do not translate it."
     },
     "The peers they already have stay in these groups." : {
       "comment" : "In the question before a user is saved, after the auto-assigned groups that are removed."
+    },
+    "The peers they already have stay in this group." : {
+      "comment" : "In the question before a user is saved, after the one auto-assigned group that is removed."
     },
     "The policy counts only for sources that pass all of these." : {
       "comment" : "Note below the posture checks on the page of a policy."
@@ -3262,7 +3274,7 @@
       "comment" : "In the question before a user is saved, after the peers they already have leave these groups."
     },
     "They lose the access that policies give them only through this group, and may not reach any other peer after that." : {
-      "comment" : "In the question before a user is saved, after the peers they already have leave the group All."
+      "comment" : "In the question before a user is saved, after the peers they already have leave the group All or another one."
     },
     "This cannot be undone." : {
       "comment" : "Last sentence of the question before a policy is deleted."

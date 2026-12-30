@@ -193,6 +193,25 @@ struct SetupKeyModelTests {
 
     // MARK: Revoking
 
+    /// "In the list" would be false without a list.
+    @Test func anIDInPlaceOfAGroupIsExplained() async throws {
+        let scene = try await SetupKeyScene()
+        #expect(try scene.page().groupsNote == nil)
+        scene.show(keyText(groups: ["g-lab", "g-old"]))
+        await scene.keys.load()
+        #expect(try scene.page().groupsNote.map(text) == "Carnelian does not find every group in the list and shows an ID for it.")
+        let groups = GroupStore(session: try scene.session)
+        let page = SetupKeyModel(id: "k1", keys: scene.keys, groups: groups, session: try scene.session)
+        // On its way.
+        #expect(page.groupsNote == nil)
+        scene.server.answer("GET /api/groups", 500)
+        await groups.load()
+        #expect(page.groupsNote.map(text) == "Carnelian could not read the groups, so it shows IDs in place of their names.")
+        scene.show(keyText(groups: []))
+        await scene.keys.load()
+        #expect(page.groupsNote == nil)
+    }
+
     @Test func revokingAsks() async throws {
         let scene = try await SetupKeyScene()
         let page = try scene.page()

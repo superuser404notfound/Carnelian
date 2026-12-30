@@ -148,10 +148,13 @@ struct UserFailure: Equatable {
     }
     /// The names of the auto-assigned groups. Nil if the server did not send them.
     var groupNames: [String]? { user?.autoGroupIDs.map { Self.groupNames(Set($0), in: groups.list?.items ?? []) } }
-    /// An ID stands in for at least one of them.
-    var hasUnnamedGroups: Bool {
-        let known = Set((groups.list?.items ?? []).map(\.id))
-        return user?.autoGroupIDs?.contains { !known.contains($0) } ?? false
+    var groupsNote: LocalizedStringResource? { Self.note(onIDs: user?.autoGroupIDs, groups) }
+
+    /// If an ID stands in for at least one of these groups. Nil also as long as the list is still on its way.
+    static func note(onIDs ids: [NetBirdGroup.ID]?, _ groups: GroupStore) -> LocalizedStringResource? {
+        guard let ids, !ids.isEmpty else { return nil }
+        guard let list = groups.list else { return groups.problem == nil ? nil : UserView.unreadGroups }
+        return ids.allSatisfy { list.has($0) == true } ? nil : UserView.unnamedGroups
     }
 
     /// By name. The ID stands in for a group that is not in the list.

@@ -13,6 +13,8 @@ struct UserPeers {
     let hasThisDevice: Bool
     /// None was found, but one that could not be read may have it.
     var mayHaveThisDevice: Bool { !hasThisDevice && (names == nil || unreadable > 0 || !isCurrent) }
+    /// Certainly none.
+    var isEmpty: Bool { names?.isEmpty == true && unreadable == 0 && isCurrent }
 
     init(of user: User, list: ModelList<Peer>?, isCurrent: Bool, ownAddresses: Set<String>) {
         let peers = list?.items.filter { $0.userID == user.id }
@@ -26,6 +28,8 @@ struct UserPeers {
 
 /// The sentences of the questions before a change to a user.
 enum UserQuestions {
+    private static let unknownDevice = LocalizedStringResource("Carnelian could not fully read the peers of this user, so it does not know whether this device is one of them. If it is, you may lose the connection to this server.", comment: "In the question before a user is blocked, deleted or saved, if that can cut off their peers. 'This device' is the iPhone or iPad.")
+
     // MARK: Access
 
     static func block(_ user: User, peers: UserPeers, perform: @escaping () async -> Void) -> ChangeWarning {
@@ -38,6 +42,7 @@ enum UserQuestions {
         if peers.names?.isEmpty == false {
             sentences.append(LocalizedStringResource("After unblocking, someone has to sign in again on each of their peers.", comment: "In the question before a user is blocked, after the number of their peers."))
         }
+        if peers.mayHaveThisDevice { sentences.append(unknownDevice) }
         return ChangeWarning(
             title: LocalizedStringResource("Block \(name)?", comment: "Title of a question. The placeholder is the name of a user."),
             consequence: LocalizedStringResource(paragraphs: sentences),
@@ -83,6 +88,7 @@ enum UserQuestions {
         }
         if !isService {
             sentences += doubts(peers, unread: LocalizedStringResource("Carnelian could not read the peers, so it does not know how many are deleted too.", comment: "In the question before a user is deleted."))
+            if peers.mayHaveThisDevice { sentences.append(unknownDevice) }
             sentences.append(LocalizedStringResource("If their login still works, they may come back as a new user.", comment: "In the question before a user is deleted."))
         }
         return ChangeWarning(
@@ -160,10 +166,11 @@ enum UserQuestions {
         if removed.hasAll {
             sentences.append(LocalizedStringResource("The group All is taken off this user's auto-assigned groups. New peers still join All by themselves.", comment: "In the question before a user is saved. 'All' is the name of a NetBird group, do not translate it."))
         }
-        let mayLeave = removed.movesPeers && movesPeers != false
-        if removed.movesPeers { sentences += leaving(onlyAll: removed.names.isEmpty, movesPeers: movesPeers) }
+        // Without a peer nobody stays or leaves.
+        let movesSome = removed.movesPeers && !peers.isEmpty, mayLeave = movesSome && movesPeers != false
+        if movesSome { sentences += leaving(onlyAll: removed.names.isEmpty, isOne: removed.names.count == 1 && !removed.hasAll, movesPeers: movesPeers) }
         if mayLeave, peers.mayHaveThisDevice {
-            sentences.append(LocalizedStringResource("Carnelian could not fully read the peers of this user, so it does not know whether this device is one of them. If it is, you may lose the connection to this server.", comment: "In the question before a user is saved, after their peers leave or may leave groups. 'This device' is the iPhone or iPad."))
+            sentences.append(unknownDevice)
         }
         if removed.goneCount > 0 {
             sentences.append(LocalizedStringResource("\(removed.goneCount) groups that no longer exist are taken off this user.", comment: "In the question before a user is saved. The placeholder is a number of auto-assigned groups that somebody has deleted."))
@@ -178,16 +185,24 @@ enum UserQuestions {
     }
 
     /// What removed groups mean for the peers the user already has.
-    private static func leaving(onlyAll: Bool, movesPeers: Bool?) -> [LocalizedStringResource] {
-        switch (movesPeers, onlyAll) {
+    private static func leaving(onlyAll: Bool, isOne: Bool, movesPeers: Bool?) -> [LocalizedStringResource] {
+        let loseAccess = LocalizedStringResource("They lose the access that policies give them only through this group, and may not reach any other peer after that.", comment: "In the question before a user is saved, after the peers they already have leave the group All or another one.")
+        let mayLoseAccess = LocalizedStringResource("If they leave, they lose the access that policies give them only through this group, and may not reach any other peer after that.", comment: "In the question before a user is saved, after the peers they already have may leave the group All or another one.")
+        return switch (movesPeers, onlyAll) {
         case (true?, true): [
             LocalizedStringResource("The peers they already have leave the group All.", comment: "In the question before a user is saved, after 'The group All is taken off'. 'All' is the name of a NetBird group, do not translate it."),
-            LocalizedStringResource("They lose the access that policies give them only through this group, and may not reach any other peer after that.", comment: "In the question before a user is saved, after the peers they already have leave the group All."),
+            loseAccess,
         ]
         case (false?, true): [LocalizedStringResource("The peers they already have stay in the group All.", comment: "In the question before a user is saved, after 'The group All is taken off'. 'All' is the name of a NetBird group, do not translate it.")]
         case (nil, true): [
             LocalizedStringResource("The peers they already have may leave the group All. Carnelian could not read how the account is set.", comment: "In the question before a user is saved, after 'The group All is taken off'. 'All' is the name of a NetBird group, do not translate it."),
-            LocalizedStringResource("If they leave, they lose the access that policies give them only through this group, and may not reach any other peer after that.", comment: "In the question before a user is saved, after the peers they already have may leave the group All."),
+            mayLoseAccess,
+        ]
+        case (true?, false) where isOne: [LocalizedStringResource("The peers they already have leave this group too.", comment: "In the question before a user is saved, after the one auto-assigned group that is removed."), loseAccess]
+        case (false?, false) where isOne: [LocalizedStringResource("The peers they already have stay in this group.", comment: "In the question before a user is saved, after the one auto-assigned group that is removed.")]
+        case (nil, false) where isOne: [
+            LocalizedStringResource("The peers they already have may leave this group too. Carnelian could not read how the account is set.", comment: "In the question before a user is saved, after the one auto-assigned group that is removed."),
+            mayLoseAccess,
         ]
         case (true?, false): [
             LocalizedStringResource("The peers they already have leave these groups too.", comment: "In the question before a user is saved, after the auto-assigned groups that are removed."),
