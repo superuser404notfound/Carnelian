@@ -105,6 +105,16 @@ struct PolicyTextTests {
         #expect(try note(ruleText(protocolName: "netbird-ssh"), isOn: false) == nil)
     }
 
+    /// The note speaks of groups, and the page shows none then.
+    @Test func withoutGroupsThereIsNoNoteAboutThem() throws {
+        let strange = #","authorized_groups":{"g-old":["root"]}"#
+        for (rule, hasNote) in [(ruleText(protocolName: "netbird-ssh", more: strange), true), (temporary.replacing(#","ports":["22"]"#, with: strange), false)] {
+            let policy = try policy(fullPolicyText(rule)), shown = try #require(policy.rules?.first)
+            #expect(PolicyText.strangeUsersNote(shown, of: policy) != nil)
+            #expect((PolicyText.note(try #require(PolicyText.sshAccess(shown, names)), shown, of: policy) != nil) == hasNote)
+        }
+    }
+
     @Test func usersOutsideTheSourcesAreNotOverstated() throws {
         func strange(action: String = "accept", isOn: Bool = true) -> String {
             ruleText(action: action, protocolName: "netbird-ssh", isOn: isOn, more: #","ports":["22"],"authorized_groups":{"g-old":["root"]}"#)
@@ -124,6 +134,15 @@ struct PolicyTextTests {
         #expect(try note(policy(fullPolicyText(ruleText(protocolName: "netbird-ssh")))) == nil)
         // The server can have left the group out of one of several rules.
         #expect(try note(policy(fullPolicyText(strange(), strange()))) == nil)
+    }
+
+    /// Whoever cannot be read is not gone.
+    @Test func anUnreadableSideHasLostNobody() throws {
+        func changes(_ was: String, _ now: String) throws -> [String] { PolicyText.changes(from: try policy(fullPolicyText(was)), to: try policy(fullPolicyText(now)), names, checks: nil).map(text) }
+        let broken = ruleText(from: #""sources":[5]"#), other = ruleText(from: #""sources":[5,{"id":"g-lab","name":"lab"}]"#)
+        #expect(try changes(ruleText(), broken) == ["Sources: Unknown"])
+        #expect(try changes(ruleText(), other) == ["Sources, added: lab", "Sources: Unknown"])
+        #expect(try changes(broken, ruleText()) == ["Sources: servers"])
     }
 
     @Test func changesInSeveralRulesAreNoticed() throws {

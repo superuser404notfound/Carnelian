@@ -10,8 +10,16 @@ struct PolicyEditView: View {
     @Environment(\.dismiss) private var dismiss
 
     var body: some View {
-        if case .found(let policies)? = model.ending { found(policies) } else { form }
+        if let policies = Self.found(model.ending, isAsking: warning != nil) { found(policies) } else { form }
     }
+
+    /// Those to show in place of the form. Not while the question is on top, or it would lose its page.
+    static func found(_ ending: PolicyEditModel.Ending?, isAsking: Bool) -> [Policy]? {
+        if !isAsking, case .found(let policies)? = ending { policies } else { nil }
+    }
+
+    /// The form can go. With policies that may be the new one it only gives way to them.
+    static func isDone(_ ending: PolicyEditModel.Ending?) -> Bool { ending != nil && found(ending, isAsking: false) == nil }
 
     private func found(_ policies: [Policy]) -> some View {
         let sentences = model.foundSentences(policies)
@@ -45,7 +53,7 @@ struct PolicyEditView: View {
     private var form: some View {
         FormShell(
             title: model.isNew ? PoliciesView.newTitle : LocalizedStringResource("Edit policy", comment: "Title of the form for a policy. 'Policy' is a NetBird term."),
-            canSave: model.canSave, isSaving: model.isSaving, hasChanges: model.hasChanges, isDone: model.ending != nil,
+            canSave: model.canSave, isSaving: model.isSaving, hasChanges: model.hasChanges, isDone: Self.isDone(model.ending),
             attemptCount: model.attemptCount, noticeCount: model.attemptCount, questionCount: model.questionCount,
             result: { [model.noticeTitle] + model.noticeSentences }, question: { model.question }, warning: $warning,
             // Not tied to the view: a lock takes it away, and a change goes on to its end.

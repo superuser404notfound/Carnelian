@@ -3282,6 +3282,9 @@
     "This device could not keep the address of the dashboard, so Carnelian sent nothing. Try again." : {
       "comment" : "Notice in the form for a new user and above the list of invites."
     },
+    "This counts as soon as it is on:" : {
+      "comment" : "In the question before a policy is saved that is off afterwards. What the changes open then follows, for example that the sources can sign in as any user."
+    },
     "This device did not accept the server’s certificate, so no connection was made. It may be self-signed, expired or issued for another name." : {
       "comment" : "Error advice for a TLS certificate the device does not trust."
     },
@@ -3459,7 +3462,7 @@
     "This policy blocks traffic. Without it, traffic that it blocked may be allowed." : {
       "comment" : "In the question before a policy is switched off or deleted."
     },
-    "This policy goes from All to All, so every peer in the network can reach every other one." : {
+    "This policy goes from All to All, so what it allows counts between all peers in the network." : {
       "comment" : "In the question before a policy is saved. All is the NetBird group with every peer, do not translate it."
     },
     "This policy has several rules. The server can leave source groups out of the later ones, so there may be more sources than you see here." : {

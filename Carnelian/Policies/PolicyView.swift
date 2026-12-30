@@ -32,8 +32,10 @@ struct PolicyView: View {
         self.openGroup = openGroup
         self.openPeer = openPeer
         self.close = close
-        _model = State(initialValue: PolicyModel(policies: policies, groups: groups, peers: peers, session: session))
-        _sheet = State(initialValue: PolicyFormSheet(policies: policies, groups: groups, peers: peers))
+        let model = PolicyModel(policies: policies, groups: groups, peers: peers, session: session), sheet = PolicyFormSheet(policies: policies, groups: groups, peers: peers)
+        sheet.takeTurns(with: model)
+        _model = State(initialValue: model)
+        _sheet = State(initialValue: sheet)
     }
 
     /// Who may change policies reads it in the reason why the app cannot change this one.
@@ -208,7 +210,7 @@ struct PolicyView: View {
     private func ssh(_ access: PolicyText.SSHAccess, _ rule: Policy.Rule, _ policy: Policy) -> some View {
         SettingsSection(
             title: PolicyText.sshTitle,
-            note: access == .full ? PolicyText.fullAccessNote(rule, isPolicyOn: policy.isOn) : PolicyText.strangeUsersNote(rule, of: policy)
+            note: PolicyText.note(access, rule, of: policy)
         ) {
             Card {
                 if case .limited(let entries) = access {
@@ -255,7 +257,7 @@ struct PolicyView: View {
                 if act != nil, deletes { RowSeparator() }
                 if deletes { ActionRow(PolicyQuestions.actionTitle(.delete)) { Task { await model.askToDelete(id, session) } } }
             }
-            .disabled(model.isWorking)
+            .disabled(model.isWorking || sheet.isPreparing)
         }
     }
 }

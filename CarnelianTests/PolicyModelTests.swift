@@ -306,6 +306,49 @@ struct PolicyModelTests {
         #expect(scene.writes == [put] && page.question == nil)
     }
 
+    /// A page shows only one sheet, and the one that stays unseen would block it for good.
+    @Test func theFormAndAQuestionTakeTurns() async throws {
+        for formIsFirst in [true, false] {
+            let scene = try await PolicyScene(), gate = Gate(), session = try scene.session
+            let page = try scene.page(), sheet = PolicyFormSheet(policies: scene.policies, groups: scene.groups, peers: scene.peerStore) { [] }
+            sheet.takeTurns(with: page)
+            gate.close()
+            scene.server.hold("GET /api/groups", at: gate)
+            let arrivals = gate.arrivals
+            let first = Task { if formIsFirst { await sheet.edit("x1", session) } else { await page.askToDelete("x1", session) } }
+            await gate.waitForArrival(arrivals + 1)
+            let second = Task { if formIsFirst { await page.askToDelete("x1", session) } else { await sheet.edit("x1", session) } }
+            for _ in 0..<50 { await Task.yield() }
+            gate.open()
+            await first.value
+            await second.value
+            #expect((sheet.form != nil) == formIsFirst && (page.question != nil) == !formIsFirst)
+            // As long as the first one is there.
+            if formIsFirst { await page.askToDelete("x1", session) } else { await sheet.edit("x1", session) }
+            #expect((sheet.form != nil) == formIsFirst && (page.question != nil) == !formIsFirst)
+            (sheet.form, page.question) = (nil, nil)
+            if formIsFirst { await page.askToDelete("x1", session) } else { await sheet.edit("x1", session) }
+            #expect((sheet.form != nil) == !formIsFirst && (page.question != nil) == formIsFirst)
+        }
+    }
+
+    /// The question named both sides.
+    @Test func otherSidesAskAgainBeforeADeletion() async throws {
+        for (now, line) in [
+            (ruleText(from: #""sources":[{"id":"g-All","name":"All","peers_count":2}]"#), "Sources, added: All"),
+            (ruleText(to: #""destinations":null,"destinationResource":{"id":"p2","type":"peer"}"#), "Destinations, added: router"), (ruleText(bothWays: true), "Direction: Both ways"),
+        ] {
+            let scene = try await PolicyScene()
+            let page = try scene.page()
+            await page.askToDelete("x1", try scene.session)
+            let first = try #require(page.question)
+            scene.show(fullPolicyText(now))
+            await first.perform()
+            #expect(scene.writes.isEmpty && page.question?.id != first.id)
+            #expect(try words(page).prefix(3) == [notDeleted, different, line])
+        }
+    }
+
     // MARK: Both ways and nobody
 
     @Test func aPolicyForBothWaysSaysSo() async throws {

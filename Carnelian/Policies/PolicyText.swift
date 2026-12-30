@@ -253,6 +253,16 @@ enum PolicyText {
             .sorted { $0.group.isListed(before: $1.group) ?? false })
     }
 
+    /// Below the SSH access on the page of a policy.
+    static func note(_ access: SSHAccess, _ rule: Policy.Rule, of policy: Policy) -> LocalizedStringResource? {
+        switch access {
+        case .full: fullAccessNote(rule, isPolicyOn: policy.isOn)
+        case .limited: strangeUsersNote(rule, of: policy)
+        // It speaks of groups that are not there then.
+        case .hidden, .unreadable: nil
+        }
+    }
+
     /// NetBird sets up its SSH server for a policy only on the destinations, whatever the direction. Nil for a rule that lets
     /// nobody in.
     static func fullAccessNote(_ rule: Policy.Rule, isPolicyOn: Bool?) -> LocalizedStringResource? {
@@ -326,10 +336,13 @@ enum PolicyText {
         if showsPorts(now), !showsPorts(was) || portTexts(was).map(Set.init) != portTexts(now).map(Set.init) { lines.append(pair(portsTitle, ports(portTexts(now)))) }
         if was.isBidirectional != now.isBidirectional { lines.append(pair(directionTitle, direction(now.isBidirectional))) }
         for end in PolicyNames.End.allCases {
-            let old = names.side([was], end).members, new = names.side([now], end).members
-            lines += cameAndWent(
-                sideTitle(end), new: new.filter { member in !old.contains { $0.id == member.id } }.map(\.name), gone: old.filter { member in !new.contains { $0.id == member.id } }.map(\.name)
-            )
+            let old = names.side([was], end), new = names.side([now], end)
+            let came = new.members.filter { member in !old.members.contains { $0.id == member.id } }.map(\.name)
+            let gone = old.members.filter { member in !new.members.contains { $0.id == member.id } }.map(\.name)
+            // Who is not in a side that could not be read in full may be there all the same.
+            lines += cameAndWent(sideTitle(end), new: old.isReadable ? came : [], gone: new.isReadable ? gone : [])
+            if !new.isReadable, !gone.isEmpty || old.isReadable { lines.append(pair(sideTitle(end), SetupKey.unknown)) }
+            if !old.isReadable, new.isReadable { lines.append(pair(sideTitle(end), all(new.members.map(\.name)))) }
         }
         if let access = sshAccess(now, names), access != sshAccess(was, names) || was.authorizedGroups?.mapValues(Set.init) != now.authorizedGroups?.mapValues(Set.init) {
             lines.append(pair(sshTitle, ssh(access)))
@@ -370,9 +383,10 @@ enum PolicyText {
         }
     }
 
+    private static func all(_ names: [String]) -> LocalizedStringResource { names.isEmpty ? none : .finished(names.map(\.withBreakPoints).joined(separator: ", ")) }
+
     /// All of it, for a policy with one rule. A list that is cut short could hide the difference.
     static func value(ofField field: String, _ policy: Policy, _ names: PolicyNames, checks list: ModelList<PostureCheck>?) -> LocalizedStringResource {
-        func all(_ names: [String]) -> LocalizedStringResource { names.isEmpty ? none : .finished(names.map(\.withBreakPoints).joined(separator: ", ")) }
         func text(_ text: String?) -> LocalizedStringResource { text.map { all($0.isEmpty ? [] : [$0]) } ?? SetupKey.unknown }
         switch field {
         case "name": return text(policy.name)

@@ -39,6 +39,8 @@ struct PolicySaveReport {
     private var notice: (version: Int, report: PolicySaveReport)?
     private(set) var noticeCount = 0
     private(set) var isPreparing = false
+    /// Whether the same page asks something, or is about to.
+    @ObservationIgnored private var isAsking: () -> Bool = { false }
 
     @ObservationIgnored private let policies: PolicyStore
     @ObservationIgnored private let groups: GroupStore
@@ -52,7 +54,16 @@ struct PolicySaveReport {
         self.ownAddresses = ownAddresses
     }
 
+    /// SwiftUI shows only one sheet of a page. With the form and a question at once, the one that stays unseen would block the page.
+    func takeTurns(with model: PolicyModel) {
+        isAsking = { [weak model] in model?.isBusy == true }
+        model.hasForm = { [weak self] in self.map { $0.isPreparing || $0.form != nil } ?? false }
+    }
+
     static func offersEditing(_ policy: Policy, _ session: ServerSession) -> Bool { policy.limit == nil && PolicyRights(session).changes }
+
+    /// Not without a list. The form starts with a fresh one and would not open.
+    func offersNew(_ session: ServerSession) -> Bool { PolicyRights(session).creates && policies.list != nil }
 
     /// `session` is always the current one of the page, here and below.
     func startNew(_ session: ServerSession) async {
@@ -80,14 +91,14 @@ struct PolicySaveReport {
     }
 
     private func open(_ session: ServerSession, _ prepare: () async -> Bool, form: () -> PolicyEditModel?) async {
-        guard !isPreparing, self.form == nil else { return }
+        guard !isPreparing, self.form == nil, !isAsking() else { return }
         isPreparing = true
         defer { isPreparing = false }
         guard await prepare() else { return }
         await groups.load()
         await peers.load()
         await policies.loadChecks()
-        guard !session.reads.isOver, self.form == nil else { return }
+        guard !session.reads.isOver, self.form == nil, !isAsking() else { return }
         self.form = form()
     }
 

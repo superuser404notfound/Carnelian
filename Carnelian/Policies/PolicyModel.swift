@@ -147,6 +147,9 @@ struct PolicyNotice {
     var deletedIDs: Set<Policy.ID> { policies.deletedIDs }
     /// A question is on its way, or a change that needs none.
     private(set) var isWorking = false
+    var isBusy: Bool { isWorking || question != nil }
+    /// Whether the form of the same page is open or on its way, see `PolicyFormSheet.takeTurns`.
+    @ObservationIgnored var hasForm: () -> Bool = { false }
 
     /// How often the list or page came on screen without going. Counted, because SwiftUI may tell of the new one before the old.
     @ObservationIgnored private var appearances = 1
@@ -237,7 +240,7 @@ struct PolicyNotice {
     }
 
     private func work(_ body: () async -> Void) async {
-        guard !isWorking, question == nil else { return }
+        guard !isBusy, !hasForm() else { return }
         isWorking = true
         // Somebody tapped here just now.
         appearances = max(1, appearances)
@@ -249,7 +252,7 @@ struct PolicyNotice {
 
     private func ask(_ act: PolicyQuestions.Act, _ policy: Policy, _ facts: PolicyQuestions.Facts) {
         // It would come up over another page.
-        guard isShown else { return }
+        guard isShown, !hasForm() else { return }
         question = PolicyQuestions.ask(act, policy, facts) { [self] in await run(act, policy) }
     }
 
@@ -415,11 +418,22 @@ struct PolicyNotice {
 }
 
 private extension Policy {
-    /// Whether it is on, and what each rule does.
-    func hasSameEffect(as other: Policy) -> Bool {
-        func rules(_ policy: Policy) -> [[String?]]? { policy.rules?.map { [$0.action, $0.isEnabled?.description] } }
-        return isOn == other.isOn && rules(self) == rules(other)
+    /// What the question before a deletion speaks about.
+    private struct Effect: Equatable {
+        let action: String?
+        let isOn, isBothWays: Bool?
+        let groups: [Set<NetBirdGroup.ID>?]
+        let resources: [Resource?]
+
+        init(_ rule: Rule) {
+            (action, isOn, isBothWays) = (rule.action, rule.isEnabled, rule.isBidirectional)
+            groups = [rule.sourceGroupIDs, rule.destinationGroupIDs].map { $0.map(Set.init) }
+            resources = [rule.sourceResource, rule.destinationResource]
+        }
     }
+
+    /// Whether it is on, what each rule does, and who is on both sides.
+    func hasSameEffect(as other: Policy) -> Bool { isOn == other.isOn && rules?.map(Effect.init) == other.rules?.map(Effect.init) }
 }
 
 private extension APIError {

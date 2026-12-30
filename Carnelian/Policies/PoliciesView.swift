@@ -34,8 +34,10 @@ struct PoliciesView: View {
         self.isCovered = isCovered
         self.open = open
         self.openNew = openNew
-        _model = State(initialValue: PolicyModel(policies: policies, groups: groups, peers: peers, session: session))
-        _new = State(initialValue: PolicyFormSheet(policies: policies, groups: groups, peers: peers))
+        let model = PolicyModel(policies: policies, groups: groups, peers: peers, session: session), sheet = PolicyFormSheet(policies: policies, groups: groups, peers: peers)
+        sheet.takeTurns(with: model)
+        _model = State(initialValue: model)
+        _new = State(initialValue: sheet)
     }
 
     var body: some View {
@@ -55,12 +57,12 @@ struct PoliciesView: View {
         .solidTopBar()
         .confirmChange(item: $model.question)
         .toolbar {
-            if PolicyRights(session).creates {
+            if new.offersNew(session) {
                 ToolbarItem(placement: .primaryAction) {
                     Button { Task { await new.startNew(session) } } label: {
                         Label { Text(plain: Self.newTitle) } icon: { Image(systemName: "plus") }
                     }
-                    .disabled(new.isPreparing)
+                    .disabled(new.isPreparing || model.isWorking)
                 }
             }
         }
@@ -160,7 +162,7 @@ struct PoliciesView: View {
                     .padding(.trailing, 6)
                     .contentShape(.rect)
             }
-            .disabled(model.isWorking)
+            .disabled(model.isWorking || new.isPreparing)
             .accessibilityLabel(Text(plain: LocalizedStringResource("Actions for \(PolicyText.name(policy))", comment: "VoiceOver label of the menu on a policy in the list. The placeholder is its name.")))
         }
     }

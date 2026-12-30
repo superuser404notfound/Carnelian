@@ -187,7 +187,7 @@ enum PolicyQuestions {
             func isFull(_ draft: PolicyDraft) -> Bool { draft.protocolName == PolicyDraft.sshProtocol && draft.ssh == .full }
             func goesToAll(_ draft: PolicyDraft) -> Bool { [draft.source, draft.destination].allSatisfy { !$0.groups.isDisjoint(with: idsOfAll) } }
             guard let before else {
-                (opensFullSSH, connectsAll) = (isFull(after), goesToAll(after))
+                (opensFullSSH, connectsAll, anyUserGroupIDs) = (isFull(after), goesToAll(after), Self.anyUserGroupIDs(after))
                 return
             }
             var same = after
@@ -196,14 +196,16 @@ enum PolicyQuestions {
             let actions: Set = [before.action, after.action]
             changesBlock = actions != ["accept"]
             isUnknown = !actions.isSubset(of: ["accept", "drop"])
-            guard !changesBlock else { return }
+            guard !changesBlock else {
+                // One that did not allow anything opens all of it.
+                if before.action != "accept", after.action == "accept" { (opensFullSSH, connectsAll, anyUserGroupIDs) = (isFull(after), goesToAll(after), Self.anyUserGroupIDs(after)) }
+                return
+            }
 
             opensFullSSH = isFull(after) && !isFull(before)
             connectsAll = goesToAll(after) && !goesToAll(before)
             allowsEveryProtocol = after.protocolName == "all" && before.protocolName != "all"
-            if !isFull(before) {
-                anyUserGroupIDs = Set(after.sshUsers.filter { $0.value == nil }.keys).subtracting(before.sshUsers.filter { $0.value == nil }.keys)
-            }
+            if !isFull(before) { anyUserGroupIDs = Self.anyUserGroupIDs(after).subtracting(Self.anyUserGroupIDs(before)) }
             dropsChecks = !before.postureCheckIDs.isSubset(of: after.postureCheckIDs)
             // One that is off gives no access.
             guard before.isEnabled else { return }
@@ -214,6 +216,8 @@ enum PolicyQuestions {
                 || before.protocolName == after.protocolName && !PortsText.covers(after.ports, before.ports)
                 || losesUsers(from: before, to: after)
         }
+
+        private static func anyUserGroupIDs(_ draft: PolicyDraft) -> Set<NetBirdGroup.ID> { Set(draft.sshUsers.filter { $0.value == nil }.keys) }
 
         /// Of the groups that stay a source. The others are lost anyway.
         private func losesUsers(from before: PolicyDraft, to after: PolicyDraft) -> Bool {
@@ -249,8 +253,13 @@ enum PolicyQuestions {
         } else if risks.loses {
             sentences.append(LocalizedStringResource("With these changes, access that this policy gives now can stop working. Other policies may still allow it.", comment: "In the question before a policy is saved."))
         }
-        // It opens nothing while it is off.
-        if after.isEnabled { sentences += widening(risks, shown, facts.names) }
+        if let before, !before.isEnabled, after.isEnabled, !risks.changesBlock { sentences += Effects(.switchOn, shown, isCurrent: true).sentences(.switchOn) }
+        let widening = widening(risks, shown, facts.names)
+        if !after.isEnabled, !widening.isEmpty {
+            // Nobody asks again when it goes on.
+            sentences.append(LocalizedStringResource("This counts as soon as it is on:", comment: "In the question before a policy is saved that is off afterwards. What the changes open then follows, for example that the sources can sign in as any user."))
+        }
+        sentences += widening
         if after.protocolName != PolicyDraft.sshProtocol, let rule = now?.rules?.first, let access = PolicyText.sshAccess(rule, facts.names), access != .full {
             sentences.append(LocalizedStringResource("The limit to certain SSH users goes with it: \(String(localized: PolicyText.ssh(access)))", comment: "In the question before a policy for SSH becomes one for another protocol. The placeholder is one or more groups, each with the users it could sign in as."))
         }
@@ -280,7 +289,7 @@ enum PolicyQuestions {
     private static func widening(_ risks: Risks, _ shown: Policy, _ names: PolicyNames) -> [LocalizedStringResource] {
         var sentences: [LocalizedStringResource] = []
         if risks.connectsAll {
-            sentences.append(LocalizedStringResource("This policy goes from All to All, so every peer in the network can reach every other one.", comment: "In the question before a policy is saved. All is the NetBird group with every peer, do not translate it."))
+            sentences.append(LocalizedStringResource("This policy goes from All to All, so what it allows counts between all peers in the network.", comment: "In the question before a policy is saved. All is the NetBird group with every peer, do not translate it."))
         }
         if risks.allowsEveryProtocol {
             sentences.append(LocalizedStringResource("This policy allows every protocol on every port then.", comment: "In the question before a policy is saved that was for one protocol."))
