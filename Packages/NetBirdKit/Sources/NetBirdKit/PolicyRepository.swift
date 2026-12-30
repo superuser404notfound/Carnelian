@@ -68,8 +68,8 @@ public struct PolicyRepository: Sendable {
     /// A conflict has the server's name of the field and both values: `sources` and `destinations` as a list of IDs or as
     /// a resource, `ports` as texts like "80" and "1000-2000", `authorized_groups` with null for full access.
     /// It can be about a field that only the other person changed, where the two changes together would allow what nobody
-    /// chose. If one changed who or what is reached and the other the action, the posture checks or `enabled`, it is
-    /// always one. `mine` is then what the draft has, and that is what would be sent.
+    /// chose. If one changed who or what is reached and the other that too, the action, the posture checks or
+    /// `enabled`, it is always one. `mine` is then what the draft has, and that is what would be sent.
     public func save(
         _ original: Policy,
         draft: PolicyDraft,

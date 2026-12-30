@@ -290,16 +290,12 @@ struct PolicyMerge {
 
         let changes = PolicyField.changed(from: start, to: mine), theirs = PolicyField.changed(from: start, to: now)
         var fields = changes
-        // Another source for a rule that was to block it, and now lets it in. Or the other way round.
-        if !changes.isDisjoint(with: PolicyField.reach) { fields.formUnion(theirs.intersection(PolicyField.effect)) }
-        if !changes.isDisjoint(with: PolicyField.effect) { fields.formUnion(theirs.intersection(PolicyField.reach)) }
-        // Ports and SSH users belong to their protocol.
-        let access: Set<PolicyField> = [.protocolName, .ports, .ssh]
-        if !fields.isDisjoint(with: access), changes.union(theirs).contains(.protocolName) { fields.formUnion(access) }
-        // For example a new source group here, and limited SSH access without it there.
-        if !taking(fields).problems.isDisjoint(with: [.noSSHGroup, .sshNeedsGroups]) {
-            fields.formUnion(access.union([.sources]))
+        // My new source would reach their new destination, or get into a rule that was to block it and now lets it in.
+        // With this, protocol, ports, SSH users and sources come from one side and stay as valid as they were there.
+        if !changes.isDisjoint(with: PolicyField.reach) {
+            fields.formUnion(theirs.intersection(PolicyField.reach.union(PolicyField.effect)))
         }
+        if !changes.isDisjoint(with: PolicyField.effect) { fields.formUnion(theirs.intersection(PolicyField.reach)) }
 
         merged = taking(fields)
         let open = fields.intersection(theirs).intersection(PolicyField.changed(from: now, to: mine))

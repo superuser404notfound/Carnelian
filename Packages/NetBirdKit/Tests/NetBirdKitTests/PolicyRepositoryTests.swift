@@ -475,14 +475,14 @@ import Testing
     }
 
     @Test func aSourceChangedByBothIsAConflict() async throws {
-        let now = PolicyText().with { ($0.sources, $0.ports) = (PolicyText.groups("a", "d"), #"["80"]"#) }
+        let now = PolicyText().with { ($0.sources, $0.description) = (PolicyText.groups("a", "d"), "theirs") }
         let change: (inout PolicyDraft) -> Void = { $0.source = .groups(["c", "a"]) }
         #expect(try await conflicts(PolicyText(), now: now, change) == [
             FieldConflict(field: "sources", mine: Self.json(#"["a","c"]"#), theirs: Self.json(#"["a","d"]"#)),
         ])
         let rule = try await overwritten(PolicyText(), now: now, change)
         #expect(try rule?["sources"] == Self.json(#"["a","c"]"#))
-        #expect(try rule?["ports"] == Self.json(#"["80"]"#))
+        #expect(rule?["description"] == .string("theirs"))
 
         let resource = PolicyText().with { ($0.sources, $0.sourceResource) = ("null", #"{"id":"p","type":"peer"}"#) }
         #expect(try await conflicts(PolicyText(), now: resource, change) == [
@@ -492,7 +492,7 @@ import Testing
 
     @Test func otherChangesOfOthersStay() async throws {
         let start = PolicyText().with { $0.ports = #"["80"]"# }
-        let now = start.with { ($0.sources, $0.description) = (PolicyText.groups("a", "d"), "theirs") }
+        let now = start.with { $0.description = "theirs" }
         var draft = try start.draft
         draft.ports = Self.ports(443...443)
         let transport = ScriptedTransport([Self.groups, .ok(now.text), .ok(now.with { $0.ports = #"["443"]"# }.text)])
@@ -501,8 +501,57 @@ import Testing
         #expect(await transport.bodies == [try Self.json(#"""
         {"name":"web","description":"theirs","enabled":true,"source_posture_checks":null,"x_future":7,"rules":[
          {"id":"p1","name":"web","description":"theirs","enabled":true,"action":"accept","bidirectional":true,
-          "protocol":"tcp","ports":["443"],"sources":["a","d"],"destinations":["b"],"x_rule":8}]}
+          "protocol":"tcp","ports":["443"],"sources":["a"],"destinations":["b"],"x_rule":8}]}
         """#)])
+    }
+
+    private static func addSource(_ draft: inout PolicyDraft) { draft.source = .groups(["a", "c"]) }
+
+    /// My new source would reach their new destination, which neither of us saw.
+    @Test func aSourceHereAndADestinationThereAsk() async throws {
+        let now = PolicyText().with { $0.destinations = PolicyText.groups("b", "d") }
+        #expect(try await conflicts(PolicyText(), now: now, Self.addSource) == [
+            FieldConflict(field: "destinations", mine: Self.json(#"["b"]"#), theirs: Self.json(#"["b","d"]"#)),
+        ])
+        let rule = try await overwritten(PolicyText(), now: now, Self.addSource)
+        #expect(try rule?["sources"] == Self.json(#"["a","c"]"#))
+        #expect(try rule?["destinations"] == Self.json(#"["b"]"#))
+    }
+
+    @Test func aPortHereAndASourceThereAsk() async throws {
+        let start = PolicyText().with { $0.ports = #"["80"]"# }
+        #expect(try await conflicts(start, now: start.with { $0.sources = PolicyText.groups("a", "d") }) { $0.ports = Self.ports(80...80, 443...443) } == [
+            FieldConflict(field: "sources", mine: Self.json(#"["a"]"#), theirs: Self.json(#"["a","d"]"#)),
+        ])
+    }
+
+    /// Simple on purpose, less access on both sides asks too.
+    @Test func narrowingOnBothSidesAsks() async throws {
+        let start = PolicyText().with { $0.sources = PolicyText.groups("a", "c") }
+        #expect(try await conflicts(start, now: start.with { $0.bidirectional = "false" }) { $0.source = .groups(["a"]) }?.map(\.field) == ["bidirectional"])
+    }
+
+    @Test func aNameHereAndADescriptionThereMerge() async throws {
+        let now = PolicyText().with { $0.description = "theirs" }
+        var draft = try PolicyText().draft
+        draft.name = "mine"
+        let transport = ScriptedTransport([Self.groups, .ok(now.text), .ok(now.with { $0.name = "mine" }.text)])
+        let outcome = try await repository(transport).save(PolicyText().policy, draft: draft, overwriting: [])
+        guard case .saved = outcome else { Issue.record("\(outcome)"); return }
+        #expect(await transport.bodies.first?["name"] == .string("mine"))
+        #expect(await transport.bodies.first?["description"] == .string("theirs"))
+    }
+
+    @Test func anotherChangeOfTheReachAsksAgain() async throws {
+        let now = PolicyText().with { $0.destinations = PolicyText.groups("b", "d") }
+        let shown = try #require(await conflicts(PolicyText(), now: now, Self.addSource))
+        var draft = try PolicyText().draft
+        Self.addSource(&draft)
+        let transport = ScriptedTransport([Self.groups, .ok(now.with { $0.ports = #"["80"]"# }.text)])
+        let outcome = try await repository(transport).save(PolicyText().policy, draft: draft, overwriting: shown)
+        guard case .conflict(let conflicts) = outcome else { Issue.record("\(outcome)"); return }
+        #expect(conflicts.map(\.field) == ["destinations", "ports"])
+        #expect(await transport.bodies.isEmpty)
     }
 
     /// Full access here plus a new source, limited access there. Neither wanted the new source to get in unlimited.
@@ -518,14 +567,14 @@ import Testing
         #expect(rule != nil && rule?["authorized_groups"] == nil)
     }
 
-    /// Their source is gone, so its users must not come back with mine.
-    @Test func usersOfASourceThatLeftDoNotComeBack() async throws {
+    /// Its users come back only together with the source, and only after a question about both.
+    @Test func usersOfASourceThatLeftDoNotComeBackAlone() async throws {
         let both = PolicyText.ssh.with { ($0.sources, $0.users) = (PolicyText.groups("a", "c"), #"{"a":["root"],"c":["root"]}"#) }
         let change: (inout PolicyDraft) -> Void = { $0.ssh = .limited(["a": ["admin"], "c": ["root"]]) }
-        #expect(try await conflicts(both, now: .ssh, change)?.map(\.field) == ["authorized_groups"])
+        #expect(try await conflicts(both, now: .ssh, change)?.map(\.field) == ["authorized_groups", "sources"])
         let rule = try await overwritten(both, now: .ssh, change)
-        #expect(try rule?["sources"] == Self.json(#"["a"]"#))
-        #expect(try rule?["authorized_groups"] == Self.json(#"{"a":["admin"]}"#))
+        #expect(try rule?["sources"] == Self.json(#"["a","c"]"#))
+        #expect(try rule?["authorized_groups"] == Self.json(#"{"a":["admin"],"c":["root"]}"#))
     }
 
     /// Ports typed for TCP say something else for SSH.
