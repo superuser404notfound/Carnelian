@@ -71,7 +71,8 @@ struct PrivacyShieldTests {
         let sheet = UIActivityViewController(activityItems: ["made up"], applicationActivities: nil)
         sheet.popoverPresentationController?.sourceView = page.view
         page.present(sheet, animated: false)
-        await wait { sheet.view.window != nil }
+        // The first share sheet after the start of a simulator blocks the main thread for seconds.
+        await wait(atMost: .seconds(20)) { sheet.view.window != nil }
 
         post(UIScene.willDeactivateNotification)
         #expect(!cover.isHidden)
