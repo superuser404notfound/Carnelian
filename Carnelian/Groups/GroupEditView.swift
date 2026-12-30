@@ -56,7 +56,7 @@ struct GroupEditView: View {
             } else {
                 Text(plain: model.noticeTitle)
                     .font(.headline)
-                ForEach(model.noticeSentences.indices, id: \.self) { Text(plain: model.noticeSentences[$0]) }
+                Sentences(texts: model.noticeSentences)
                 if let text = model.problem.map(ErrorText.init) {
                     Text(plain: text.advice)
                     if let quote = text.quote { Text(verbatim: quote) }

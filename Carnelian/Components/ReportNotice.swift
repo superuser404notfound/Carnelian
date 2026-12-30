@@ -9,8 +9,18 @@ struct ReportNotice: View {
         Notice {
             Text(plain: title)
                 .font(.headline)
-            ForEach(sentences.indices, id: \.self) { Text(plain: sentences[$0]) }
+            Sentences(texts: sentences)
         }
+    }
+}
+
+/// Holds the texts by value. SwiftUI runs the closure of a `ForEach` over indices again on its own, and by then a model can have
+/// fewer of them: "Save" takes the notice away, and the app crashed.
+struct Sentences: View {
+    let texts: [LocalizedStringResource]
+
+    var body: some View {
+        ForEach(texts.indices, id: \.self) { Text(plain: texts[$0]) }
     }
 }
 

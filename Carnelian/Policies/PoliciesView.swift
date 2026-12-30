@@ -94,6 +94,7 @@ struct PoliciesView: View {
                 statuses: PolicyFilter.Status.allCases, chosen: $filter.status, isCovered: isCovered, title: { ($0 == .on).title }, count: model.count
             ) { EmptyView() }
             if let notice = self.model.notice { PolicyNoticeView(notice: notice) }
+            let lost = lost
             ForEach(lost.indices, id: \.self) { ReportNotice(title: lost[$0][0], sentences: Array(lost[$0].dropFirst())) }
             if let problem = policies.problem { NotLoaded(Self.notLoaded, problem: problem) }
             if let note = model.list.skippedNote {

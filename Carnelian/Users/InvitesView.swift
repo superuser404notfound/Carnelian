@@ -46,7 +46,7 @@ struct InvitesView: View {
                     Notice {
                         Text(plain: failure.title)
                             .font(.headline)
-                        ForEach(failure.sentences.indices, id: \.self) { Text(plain: failure.sentences[$0]) }
+                        Sentences(texts: failure.sentences)
                         if let quote = failure.quote { Text(verbatim: quote) }
                     }
                 }

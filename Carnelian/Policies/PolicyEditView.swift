@@ -55,7 +55,7 @@ struct PolicyEditView: View {
                 Notice {
                     Text(plain: model.noticeTitle)
                         .font(.headline)
-                    ForEach(model.noticeSentences.indices, id: \.self) { Text(plain: model.noticeSentences[$0]) }
+                    Sentences(texts: model.noticeSentences)
                     if let quote = model.quote { Text(verbatim: quote) }
                 }
             }
