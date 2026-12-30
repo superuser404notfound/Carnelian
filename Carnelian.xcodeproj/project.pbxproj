@@ -85,6 +85,7 @@
 		7CB2A562451A8EAC1EC0516B /* OpenRequests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3863F36F28EBFBDA1C1B3A8A /* OpenRequests.swift */; };
 		7D819501C25FBC9F10E1B817 /* InvitesView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0F7478FE7D4631EF62E6D468 /* InvitesView.swift */; };
 		8205AABC32A0188A7B56A8C3 /* PolicyFilter.swift in Sources */ = {isa = PBXBuildFile; fileRef = EE4BB41E10A51446A4AFED3F /* PolicyFilter.swift */; };
+		82878EE0D8A86623CA9B66D2 /* PolicyFormSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = 097D1F1AA440C4BD0E5138C5 /* PolicyFormSheet.swift */; };
 		84053F4D0C4CEEA6C052F39B /* TokensModelTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 78CA2077ABDF8C037DE02DA1 /* TokensModelTests.swift */; };
 		843860500023422D77F10AF4 /* ErrorTextTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 918931B19F65BE639508F029 /* ErrorTextTests.swift */; };
 		85C4D7AB4FAD439F2B8BD963 /* ConnectModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 625461B5A7814B722F092334 /* ConnectModel.swift */; };
@@ -172,6 +173,7 @@
 		05A469EDD965C78DBA720701 /* Keychain.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Keychain.swift; sourceTree = "<group>"; };
 		079055F428BBB1ECA0C33B6A /* TokenIssuer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TokenIssuer.swift; sourceTree = "<group>"; };
 		0874A8C9AFAF8B61805A0B77 /* SetupKeyGroupsModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SetupKeyGroupsModel.swift; sourceTree = "<group>"; };
+		097D1F1AA440C4BD0E5138C5 /* PolicyFormSheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PolicyFormSheet.swift; sourceTree = "<group>"; };
 		0A9FBFF74F996C461BF41A85 /* DashboardAddresses.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DashboardAddresses.swift; sourceTree = "<group>"; };
 		0F7478FE7D4631EF62E6D468 /* InvitesView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = InvitesView.swift; sourceTree = "<group>"; };
 		11453A71E5CA60E801F566A4 /* PasswordView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PasswordView.swift; sourceTree = "<group>"; };
@@ -413,6 +415,7 @@
 				F50AE04DCF215385563090C4 /* PolicyEditModel.swift */,
 				AE6B3D6EB3B083F7828024FE /* PolicyEditView.swift */,
 				EE4BB41E10A51446A4AFED3F /* PolicyFilter.swift */,
+				097D1F1AA440C4BD0E5138C5 /* PolicyFormSheet.swift */,
 				D4DEDA9FFF70EE499ACB3A9A /* PolicyModel.swift */,
 				F386B12F994B1E2C562BF8B9 /* PolicyQuestions.swift */,
 				182649F5AFF6B1D1F9ACAF19 /* PolicyText.swift */,
@@ -818,6 +821,7 @@
 				AC86728ADEE04D88C2DD5BB9 /* PolicyEditModel.swift in Sources */,
 				DFE341FFC2E4A053BB20C694 /* PolicyEditView.swift in Sources */,
 				8205AABC32A0188A7B56A8C3 /* PolicyFilter.swift in Sources */,
+				82878EE0D8A86623CA9B66D2 /* PolicyFormSheet.swift in Sources */,
 				D4918E5DD5EC4CB41804A017 /* PolicyModel.swift in Sources */,
 				E08DEAE61C98B6CA39D3747B /* PolicyQuestions.swift in Sources */,
 				509E9581190B90267818EDE5 /* PolicyText.swift in Sources */,
