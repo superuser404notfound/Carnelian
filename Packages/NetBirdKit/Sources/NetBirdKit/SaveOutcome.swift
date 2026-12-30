@@ -1,6 +1,7 @@
 public enum SaveOutcome<M: Sendable>: Sendable {
     case saved(M)
-    /// Nothing was sent. Ask the user, then save again with `overwrite` or drop the edit.
+    /// Nothing was sent. Ask the user, then drop the edit or save again with the own values, how is up to the `save`.
+    /// After `PolicyRepository.setEnabled` load the policy again and show it, there is nothing to overwrite.
     case conflict([FieldConflict])
     /// `current` is what the server had right after, nil when it could not be asked.
     case outcomeUnknown(current: M?)
@@ -35,14 +36,15 @@ extension APIClient {
 
     /// `shows` tells whether the server has the change, `look` loads the object again. An error means that nothing was
     /// changed.
-    /// After a 500 without the change, `isUntouched` tells a refusal from a state that says nothing. Left out, every such
-    /// state counts as a refusal.
+    /// `isUntouched` tells after a 500 without the change whether everything is as before, so a refusal, or unknown.
+    /// Users and setup keys always say true on purpose: `shows` looks only at their own change there, and their screens
+    /// look again after a refusal and tell what arrived, but not after an unknown outcome.
     func put<M: RawModel>(
         _ path: String,
         id: String,
         body: JSONValue,
         shows: (M) -> Bool,
-        isUntouched: (M) -> Bool = { _ in true },
+        isUntouched: (M) -> Bool,
         look: () async throws(APIError) -> M
     ) async throws(APIError) -> SaveOutcome<M> {
         do {

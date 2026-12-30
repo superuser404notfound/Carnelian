@@ -122,7 +122,8 @@ public struct SetupKeyRepository: Sendable {
         shows: (SetupKey) -> Bool
     ) async throws(APIError) -> SaveOutcome<SetupKey> {
         try await client.put(
-            Self.path(id), id: id, body: RequestShape.setupKey.request(from: merged), shows: shows
+            Self.path(id), id: id, body: RequestShape.setupKey.request(from: merged), shows: shows,
+            isUntouched: { _ in true }
         ) { () throws(APIError) in try await key(id: id) }
     }
 

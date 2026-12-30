@@ -817,6 +817,31 @@ import Testing
         }
     }
 
+    /// Switching off a rule that blocks would let everything through that it blocked.
+    @Test func switchingOffAnotherActionAsks() async throws {
+        let drop = PolicyText().with { $0.action = "drop" }
+        // No draft, and only the first rule counts.
+        let several = PolicyText().with { $0.rules = "[\($0.rule),\(drop.rule)]" }
+        let unreadable = PolicyText().with { $0.rules = "[\($0.rule.replacing(#""action":"accept""#, with: #""action":5"#))]" }
+        for (original, now, mine) in [
+            (PolicyText(), drop, .string("accept")), (drop, PolicyText(), .string("drop")), (several, drop, .string("accept")),
+            (unreadable, PolicyText(), nil), (PolicyText().with { $0.rules = "null" }, PolicyText(), nil),
+        ] as [(PolicyText, PolicyText, JSONValue?)] {
+            let transport = ScriptedTransport([.ok(now.text), .ok(now.with { $0.enabled = "false" }.text)])
+            let outcome = try await repository(transport).setEnabled(original.policy, to: false)
+            guard case .conflict(let conflicts) = outcome else { Issue.record("\(outcome)"); continue }
+            #expect(conflicts == [FieldConflict(field: "action", mine: mine, theirs: .string(now.action))])
+            #expect(await transport.log == ["GET /api/policies/p1"])
+        }
+
+        // The same action, so it is quick.
+        for original in [several, PolicyText().with { $0.sources = "null" }] {
+            let transport = ScriptedTransport([.ok(PolicyText().text), .ok(PolicyText().with { $0.enabled = "false" }.text)])
+            let outcome = try await repository(transport).setEnabled(original.policy, to: false)
+            guard case .saved = outcome else { Issue.record("\(outcome)"); continue }
+        }
+    }
+
     /// What the user wanted to switch on is not what is there now.
     @Test func switchingOnSomethingElseAsks() async throws {
         let off = PolicyText().with { $0.enabled = "false" }

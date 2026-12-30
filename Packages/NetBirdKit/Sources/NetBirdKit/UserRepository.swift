@@ -62,7 +62,8 @@ public struct UserRepository: Sendable {
 
         return try await client.put(
             Self.path(original.id), id: original.id, body: RequestShape.user.request(from: merged),
-            shows: { ObjectMerge.changes(in: changes, from: $0.raw).isEmpty }
+            shows: { ObjectMerge.changes(in: changes, from: $0.raw).isEmpty },
+            isUntouched: { _ in true }
         ) { () throws(APIError) in try await user(id: original.id) }
     }
 

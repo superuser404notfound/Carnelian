@@ -97,7 +97,8 @@ public struct PolicyRepository: Sendable {
     /// Switches the policy with its rule and leaves everything else as the server has it. Nothing is written when it is
     /// so already.
     /// Switching on gives a conflict when the policy differs from `original` in more than its name and description, because
-    /// then it is another one than the user saw. Load it again, show it, and switch that one.
+    /// then it is another one than the user saw. Switching off does so only for another action or one that could not be
+    /// read in `original`: without a rule that blocks, more is allowed. Load the policy again, show it, and switch that one.
     /// An error means that nothing was changed. `.missing` never comes.
     public func setEnabled(_ original: Policy, to isEnabled: Bool) async throws(PolicyWriteError) -> SaveOutcome<Policy> {
         guard !client.isReadOnly else { throw .api(.readOnly) }
@@ -107,6 +108,11 @@ public struct PolicyRepository: Sendable {
             guard let seen = PolicyDraft(original)?.sent else { throw .notRepresentable }
             let others = PolicyField.changed(from: seen, to: now).intersection(PolicyField.access)
             guard others.isEmpty else { return .conflict(PolicyMerge.conflicts(in: others, mine: seen, now: now)) }
+        } else {
+            let seen = original.rules?.first?.action
+            guard seen == now.action else {
+                return .conflict([FieldConflict(field: PolicyField.action.rawValue, mine: seen.map(JSONValue.string), theirs: .string(now.action))])
+            }
         }
         var draft = now
         draft.isEnabled = isEnabled
