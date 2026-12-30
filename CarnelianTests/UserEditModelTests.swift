@@ -132,6 +132,83 @@ struct UserEditTests {
         #expect(page.editing == nil)
     }
 
+    // MARK: Groups the server refuses
+
+    /// Kim with a good group, the group All and one that was deleted.
+    private func badForm(_ scene: UserScene) async throws -> UserEditModel {
+        scene.show(meText, kim("user", ["g-All", "g-lab", "g-old"]))
+        return try await scene.form().0
+    }
+
+    @Test func badGroupsCanBeRemoved() async throws {
+        let scene = try await UserScene()
+        let form = try await badForm(scene)
+        #expect(form.badGroupIDs == ["g-All", "g-old"])
+        #expect(!form.removesBadGroups)
+        form.removesBadGroups = true
+        #expect(!form.keepsAll)
+        #expect(form.unknownGroupCount == 0)
+        // The choice stays, so it can be taken back.
+        #expect(form.badGroupIDs == ["g-All", "g-old"])
+        form.removesBadGroups = false
+        #expect(!form.hasChanges)
+        form.removesBadGroups = true
+        scene.server.answer(put, 200, kim("user"))
+        await (try #require(form.warning())).perform()
+        #expect(try scene.body(put) == json(#"{"role":"user","auto_groups":["g-lab"],"is_blocked":false}"#))
+        #expect(form.report?.isDone == true)
+    }
+
+    @Test func badGroupsStayWithoutTheChoice() async throws {
+        let scene = try await UserScene()
+        let form = try await badForm(scene)
+        #expect(!form.badGroupIDs.isEmpty)
+        form.autoGroupIDs.insert("g-servers")
+        form.role = "admin"
+        #expect(form.warning() == nil)
+        scene.server.answer(put, 422, #"{"message":"can't add all group to the user"}"#)
+        await form.save()
+        #expect(try scene.body(put)["auto_groups"] == .array(["g-All", "g-lab", "g-old", "g-servers"].map(JSONValue.string)))
+        #expect(form.saved == .nothing)
+        // Only good groups, so there is nothing to choose.
+        scene.show(meText, kim("user"))
+        #expect(try await scene.form().0.badGroupIDs.isEmpty)
+    }
+
+    /// An ID that is not in the list may be the group that could not be read.
+    @Test(arguments: [true, false]) func aBrokenGroupListOffersNoRemoval(_ isLoaded: Bool) async throws {
+        let scene = try await UserScene()
+        #expect(try await !badForm(scene).badGroupIDs.isEmpty)
+        if isLoaded {
+            scene.server.answer("GET /api/groups", 200, #"[{"id":"g-All","name":"All"},{"id":"g-lab","name":"lab"},{"name":"broken"}]"#)
+        } else {
+            scene.server.answer("GET /api/groups", 500)
+        }
+        let form = try await badForm(scene)
+        #expect((form.groups != nil) == isLoaded)
+        #expect(form.badGroupIDs.isEmpty)
+        form.removesBadGroups = true
+        #expect(!form.removesBadGroups)
+        #expect(!form.hasChanges)
+    }
+
+    /// With the setting on, the peers of the user leave All too. Measured on NetBird 0.86.0.
+    @Test(arguments: Setting.allCases) func removingAllAsksAndNamesThePeers(_ setting: Setting) async throws {
+        let scene = try await UserScene(readsAccount: setting != .forbidden)
+        scene.account(movesPeers: setting == .moves)
+        if setting == .unreadable { scene.server.answer("GET /api/accounts", 500) }
+        scene.show(meText, kim("user", ["g-All", "g-lab"]))
+        let (form, _) = try await scene.form()
+        form.removesBadGroups = true
+        let end = switch setting {
+        case .moves: "The peers they already have leave these groups too."
+        case .stays: "The peers they already have stay in these groups."
+        case .unreadable, .forbidden: "The peers they already have may leave these groups too. Carnelian could not read how the account is set."
+        }
+        #expect(text(try #require(form.warning()).consequence) == "New peers of this user no longer join 1 group: All.\n\n\(end)")
+        #expect(scene.writes.isEmpty)
+    }
+
     // MARK: Saving
 
     @Test func savingLoadsUsersAndPeersAgain() async throws {

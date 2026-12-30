@@ -1532,6 +1532,29 @@
     "Remove %@?" : {
       "comment" : "Title of a question. The placeholder is the name of a server."
     },
+    "Remove %lld groups that the server does not accept" : {
+      "comment" : "Switch in the form for a user, below the notices about these groups. The placeholder is a number of auto-assigned groups.",
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Remove %lld group that the server does not accept"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Remove %lld groups that the server does not accept"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "Remove and keep the token" : {
       "comment" : "Button that removes a server but leaves the app's access token on it."
     },

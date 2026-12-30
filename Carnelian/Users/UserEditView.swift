@@ -122,6 +122,14 @@ struct UserEditView: View {
                     Text("Carnelian does not find \(model.unknownGroupCount) groups of this user in the list and leaves them as they are. The server may refuse every change to the user because of that.", comment: "Notice in the form for a user. The placeholder is a number of auto-assigned groups.")
                 }
             }
+            if !model.badGroupIDs.isEmpty {
+                Card {
+                    Toggle(isOn: $model.removesBadGroups) {
+                        Text("Remove \(model.badGroupIDs.count) groups that the server does not accept", comment: "Switch in the form for a user, below the notices about these groups. The placeholder is a number of auto-assigned groups.")
+                    }
+                    .padding(14)
+                }
+            }
             SettingsSection(
                 title: UserView.groupsTitle,
                 note: LocalizedStringResource("New peers of this user join these groups by themselves.", comment: "Note below the auto-assigned groups in the form for a user.")

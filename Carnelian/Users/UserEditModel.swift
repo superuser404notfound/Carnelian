@@ -20,7 +20,7 @@ import Observation
     }
 
     var role: String
-    /// Also those that the form does not offer. They stay.
+    /// Also those that the form does not offer. They stay, unless the user takes away the bad ones.
     var autoGroupIDs: Set<NetBirdGroup.ID>
 
     /// Somebody else changed these fields too, so this attempt sent nothing. The user picks a side for each.
@@ -53,6 +53,7 @@ import Observation
     private(set) var original: User
     /// With All, which the user can have all the same.
     @ObservationIgnored private let knownGroups: [NetBirdGroup]
+    @ObservationIgnored private let hasWholeGroupList: Bool
     private var idsOfAll: Set<NetBirdGroup.ID> { Set(knownGroups.filter(\.isAll).map(\.id)) }
     @ObservationIgnored private let me: User?
     @ObservationIgnored private let changesRole: Bool
@@ -97,6 +98,7 @@ import Observation
         isOwnUser = me?.id == user.id
         changesRole = rights.changesRole
         knownGroups = groups?.items ?? []
+        hasWholeGroupList = groups?.skipped == 0
         self.groups = groups.map { list in
             list.items.filter { !$0.isAll }.sorted { $0.displayName.isListed(before: $1.displayName) ?? ($0.id < $1.id) }
         }
@@ -134,6 +136,18 @@ import Observation
     var keepsAll: Bool { !autoGroupIDs.isDisjoint(with: idsOfAll) }
     /// Groups of the user that are not in the list.
     var unknownGroupCount: Int { groups.map { groups in autoGroupIDs.subtracting(idsOfAll).subtracting(groups.map(\.id)).count } ?? 0 }
+
+    /// Groups of the user that the server takes in no change: All, and those that are gone. Empty if the list of groups is not
+    /// whole, because then an unknown one may be there all the same.
+    var badGroupIDs: Set<NetBirdGroup.ID> {
+        guard hasWholeGroupList else { return [] }
+        return Set(original.autoGroupIDs ?? []).subtracting(knownGroups.filter { !$0.isAll }.map(\.id))
+    }
+
+    var removesBadGroups: Bool {
+        get { !badGroupIDs.isEmpty && autoGroupIDs.isDisjoint(with: badGroupIDs) }
+        set { if newValue { autoGroupIDs.subtract(badGroupIDs) } else { autoGroupIDs.formUnion(badGroupIDs) } }
+    }
 
     /// With a name if the app knows one.
     func groupNames(_ ids: Set<NetBirdGroup.ID>) -> [String] { UserDetailModel.groupNames(ids, in: knownGroups) }
