@@ -30,6 +30,13 @@ struct GroupView: View {
                 page(group, GroupRights(session))
             } else if groups.list == nil {
                 ProgressView()
+            } else if !model.isDeleted, groups.list?.skipped != 0 {
+                // It may be one of the entries that could not be read.
+                MessageView(
+                    symbol: "questionmark.circle",
+                    title: Self.isNotFound,
+                    text: LocalizedStringResource("Someone deleted it, or the server sent it in a way that Carnelian cannot read.", comment: "In place of the page of a group.")
+                )
             } else if !model.isDeleted {
                 MessageView(
                     symbol: "questionmark.circle",
@@ -57,6 +64,7 @@ struct GroupView: View {
         .task { await model.refresh() }
     }
 
+    static let isNotFound = LocalizedStringResource("Carnelian does not find this group", comment: "In place of a group's page, when the server sent entries that the app could not read.")
     static let isGone = LocalizedStringResource("This group is gone", comment: "In place of a group's page. It is not on the server any more.")
 
     private static let notDeleted = LocalizedStringResource("The group was not deleted", comment: "Error title. The reason follows.")

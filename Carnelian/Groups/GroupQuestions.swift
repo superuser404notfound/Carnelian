@@ -5,8 +5,8 @@ import NetBirdKit
 enum GroupQuestions {
     // MARK: Deleting
 
-    /// `isCurrent` is false if the group could not be loaded again before asking.
-    static func delete(_ group: NetBirdGroup, isCurrent: Bool, perform: @escaping () async -> Void) -> ChangeWarning {
+    /// `isCurrent` is false if the group could not be loaded again before asking. `invites` is nil if they could not be read.
+    static func delete(_ group: NetBirdGroup, isCurrent: Bool, invites: ModelList<UserInvite>?, perform: @escaping () async -> Void) -> ChangeWarning {
         let name = group.displayName.withBreakPoints
         let members = switch group.peerCount {
         case 0?: LocalizedStringResource("No peer is in this group.", comment: "On the page of a group and in the question before it is deleted.")
@@ -18,6 +18,7 @@ enum GroupQuestions {
             sentences.append(LocalizedStringResource("Carnelian could not load the group again, so this number may be old.", comment: "In the question before a group is deleted, after the number of peers in it."))
         }
         sentences.append(LocalizedStringResource("If something still uses the group, for example a route, the server refuses and keeps it.", comment: "In the question before a group is deleted."))
+        sentences += inviteSentences(group.id, invites)
         return ChangeWarning(
             title: LocalizedStringResource("Delete \(name)?", comment: "Title of a question. The placeholder is the name of a peer, a user or a group."),
             consequence: LocalizedStringResource(paragraphs: sentences),
@@ -25,6 +26,19 @@ enum GroupQuestions {
             actionTitle: LocalizedStringResource("Delete group", comment: "Button that deletes a group. 'Group' is a NetBird term."),
             perform: perform
         )
+    }
+
+    /// NetBird 0.86.0 deletes the group in spite of an open invite, and refuses every change to a user with a deleted group.
+    private static func inviteSentences(_ id: NetBirdGroup.ID, _ invites: ModelList<UserInvite>?) -> [LocalizedStringResource] {
+        let names = (invites?.items ?? []).filter { $0.autoGroupIDs?.contains(id) == true }.map(\.displayName)
+        var sentences: [LocalizedStringResource] = []
+        if !names.isEmpty {
+            sentences.append(LocalizedStringResource("Open invites do not stop it. These have this group: \(PeerQuestions.names(names)). Whoever accepts one later gets a deleted group, and Carnelian cannot change or block them then.", comment: "In the question before a group is deleted, after the sentence that the server refuses if something uses the group. The placeholder is one or more names of invited people."))
+        }
+        if invites.map({ $0.skipped > 0 || $0.items.contains { $0.autoGroupIDs == nil } }) ?? true {
+            sentences.append(LocalizedStringResource("Carnelian could not check all open invites, and they do not stop the server. If one has this group, whoever accepts it later gets a deleted group, and Carnelian cannot change or block them then.", comment: "In the question before a group is deleted, after the sentence that the server refuses if something uses the group."))
+        }
+        return sentences
     }
 
     // MARK: Saving

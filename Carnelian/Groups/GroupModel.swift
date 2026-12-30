@@ -124,6 +124,10 @@ struct GroupSurroundings {
         await read(.policies) { [repository = PeerRepository(client: session.client)] () async throws(APIError) in try await repository.policies() }
     }
 
+    func invites() async -> ModelList<UserInvite>? {
+        await read(.users) { [repository = UserRepository(client: session.client)] () async throws(APIError) in try await repository.invites() }
+    }
+
     func use(of id: NetBirdGroup.ID) async -> GroupUse {
         async let policies = policies()
         async let setupKeys = read(.setupKeys) { [repository = GroupRepository(client: session.client)] () async throws(APIError) in try await repository.setupKeys() }
@@ -276,7 +280,7 @@ struct GroupSurroundings {
     func tooLate(isOffered: Bool) -> LocalizedStringResource? {
         guard !isOffered, !isDeleted, !reads.isOver else { return nil }
         if group != nil { return LocalizedStringResource("This group has changed meanwhile. The page shows how it is now.", comment: "Only spoken by VoiceOver, when a button is gone after a tap on it.") }
-        return groups.list == nil ? nil : GroupView.isGone
+        return groups.list.map { $0.skipped == 0 ? GroupView.isGone : GroupView.isNotFound }
     }
 
     private func show(report: GroupSaveReport? = nil, deleteProblem: APIError? = nil) {
@@ -301,11 +305,12 @@ struct GroupSurroundings {
         // About the last attempt. If the next one fails the same way, that has to be seen.
         if deleteProblem != nil { notice = nil }
         let isCurrent = await groups.load()
+        let invites = await surroundings.invites()
         while await !loadUse() {
             if reads.isOver { return nil }
         }
         guard !reads.isOver, let group, let use, !use.isUsed else { return nil }
-        return GroupQuestions.delete(group, isCurrent: isCurrent) { [self] in await delete() }
+        return GroupQuestions.delete(group, isCurrent: isCurrent, invites: invites) { [self] in await delete() }
     }
 
     private func delete() async {
@@ -332,7 +337,8 @@ struct GroupSurroundings {
                 return
             }
             let isReloaded = await groups.load()
-            if isReloaded, group == nil {
+            // It may be an entry that could not be read.
+            if isReloaded, group == nil, groups.list?.skipped == 0 {
                 isDeleted = true
                 await peers.load()
                 return

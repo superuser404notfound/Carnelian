@@ -21,6 +21,7 @@ final class GroupScene {
         peerStore = PeerStore(session: session)
         server.answer("GET /api/setup-keys", 200, "[]")
         server.answer("GET /api/users", 200, "[]")
+        server.answer("GET /api/users/invites", 200, "[]")
         show(groupText("All", ["p1", "p2"]), groupText("servers", ["p1"]), groupText("lab", ["p2"]))
         await groups.load()
         await peerStore.load()
@@ -196,6 +197,36 @@ struct GroupPageTests {
         #expect(scene.writes.isEmpty)
     }
 
+    /// The server deletes the group in spite of them. Whoever accepts one then has a group that is gone.
+    @Test func theQuestionNamesTheOpenInvites() async throws {
+        let scene = try await GroupScene()
+        let page = scene.page("g-lab"), refuses = "the server refuses and keeps it."
+        #expect(try text(#require(await page.deleteWarning()).consequence).hasSuffix(refuses))
+        scene.server.answer("GET /api/users/invites", 200, "[\(inviteText(groups: ["g-lab"])),\(inviteText("i-lee", email: "lee@new.example", groups: ["g-servers"]))]")
+        #expect(try text(#require(await page.deleteWarning()).consequence).hasSuffix(refuses + "\n\nOpen invites do not stop it. These have this group: Kim. Whoever accepts one later gets a deleted group, and Carnelian cannot change or block them then."))
+        #expect(scene.writes.isEmpty)
+    }
+
+    private static let unchecked = "Carnelian could not check all open invites, and they do not stop the server. If one has this group, whoever accepts it later gets a deleted group, and Carnelian cannot change or block them then."
+
+    @Test(arguments: ["failed", "broken entry", "no groups"]) func invitesThatCouldNotBeReadAreSaid(_ gap: String) async throws {
+        let scene = try await GroupScene()
+        switch gap {
+        case "failed": scene.server.answer("GET /api/users/invites", 500)
+        case "broken entry": scene.server.answer("GET /api/users/invites", 200, "[5]")
+        default: scene.server.answer("GET /api/users/invites", 200, #"[{"id":"i"}]"#)
+        }
+        #expect(try text(#require(await scene.page("g-lab").deleteWarning()).consequence).hasSuffix("\n\n" + Self.unchecked))
+    }
+
+    @Test func whoMayNotReadInvitesHearsThatNobodyLooked() async throws {
+        let users = #""users":{"create":true,"read":true,"update":true,"delete":true}"#
+        #expect(userWithAllRights.contains(users))
+        let scene = try await GroupScene(user: userWithAllRights.replacing(users, with: #""users":{}"#))
+        #expect(try text(#require(await scene.page("g-lab").deleteWarning()).consequence).hasSuffix("\n\n" + Self.unchecked))
+        #expect(!scene.server.lines.contains("GET /api/users/invites"))
+    }
+
     @Test func anOldNumberIsCalledOld() async throws {
         let scene = try await GroupScene()
         let page = scene.page("g-lab")
@@ -287,6 +318,23 @@ struct GroupPageTests {
         #expect(page.report == (!isGone && doubt == .lost ? GroupSaveReport(isReloaded: true, isUnknown: true) : nil))
         #expect((page.deleteProblem != nil) == (!isGone && doubt != .lost))
         #expect(scene.writes.count == 1)
+    }
+
+    /// It may be the entry that could not be read.
+    @Test(arguments: Doubt.allCases) func aListWithABrokenEntryDoesNotSayThatTheGroupIsGone(_ doubt: Doubt) async throws {
+        let scene = try await GroupScene()
+        switch doubt {
+        case .lost: scene.server.fail("DELETE /api/groups/g-lab", URLError(.networkConnectionLost))
+        case .failure: scene.server.answer("DELETE /api/groups/g-lab", 500)
+        case .gone: scene.server.answer("DELETE /api/groups/g-lab", 404)
+        case .refused: scene.server.answer("DELETE /api/groups/g-lab", 400, #"{"message":"group has been linked to route: office"}"#)
+        }
+        let page = scene.page("g-lab")
+        let warning = try #require(await page.deleteWarning())
+        scene.server.answer("GET /api/groups", 200, "[5,\(groupText("servers", ["p1"]))]")
+        await warning.perform()
+        #expect(!page.isDeleted)
+        #expect(page.tooLate(isOffered: false).map(text) == "Carnelian does not find this group")
     }
 
     /// Without the list nobody knows, so "was not deleted" would be a guess.
