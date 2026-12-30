@@ -33,6 +33,15 @@ struct MenuPlace {
         column = .detail
     }
 
+    /// A page was deleted, there or in the list next to it. Goes back to what lies below it, and takes what was opened from it
+    /// along. True if the page next to the list goes.
+    mutating func close(deleted page: MenuSelection) -> Bool {
+        if let index = path.firstIndex(of: page) { path.removeSubrange(index...) }
+        guard selection == page, path.isEmpty else { return false }
+        selection = nil
+        return true
+    }
+
     /// The search or the filter could hide it in the list.
     mutating func open(newSetupKey id: SetupKey.ID) {
         setupKeyFilter = SetupKeyFilter()

@@ -23,6 +23,10 @@ struct PolicySide: Equatable {
     let isReadable: Bool
     /// In all its groups together. Nil if the app cannot tell, and for a single resource.
     let peerCount: Int?
+    /// Network resources in all its groups together. Nil if the app cannot tell.
+    let resourceCount: Int?
+
+    var namesNobody: Bool { isReadable && members.isEmpty }
 }
 
 /// What the app knows about the groups and peers that policies name.
@@ -52,6 +56,7 @@ struct PolicyNames {
     /// Of all the rules together.
     func side(_ rules: [Policy.Rule], _ end: End) -> PolicySide {
         var members: [PolicySide.Member] = [], counts: [Int?] = [], peerIDs: Set<Peer.ID>? = [], isReadable = true
+        var resourceCounts: [Int?] = [], resourceIDs: Set<String>? = []
         func add(_ member: PolicySide.Member) -> Bool {
             guard !members.contains(where: { $0.id == member.id }) else { return false }
             members.append(member)
@@ -59,13 +64,15 @@ struct PolicyNames {
         }
         for rule in rules {
             let ids = end == .source ? rule.sourceGroupIDs : rule.destinationGroupIDs
-            if ids == nil { isReadable = false }
+            if ids == nil || rule.raw[end.groups] == nil && rule.raw[end.resource] == nil { isReadable = false }
             for entry in Self.entries(rule.raw[end.groups]) {
                 guard let id = Self.text(entry["id"]) else { continue }
                 let known = groups[id]
                 guard add(PolicySide.Member(id: id, name: known?.displayName ?? Self.text(entry["name"]) ?? id, kind: .group, isListed: known != nil)) else { continue }
                 counts.append(known?.peerCount ?? Self.number(entry["peers_count"]))
                 peerIDs = known?.allPeerIDs.flatMap { peerIDs?.union($0) }
+                resourceCounts.append(known?.resourceCount ?? Self.number(entry["resources_count"]))
+                resourceIDs = known?.resources.flatMap { resourceIDs?.union($0.map(\.id)) }
             }
             guard let raw = rule.raw[end.resource], raw != .null else { continue }
             guard let resource = end == .source ? rule.sourceResource : rule.destinationResource else {
@@ -79,7 +86,8 @@ struct PolicyNames {
         }
         // A peer can be in two of the groups, so their numbers cannot be added.
         let count = counts.isEmpty ? nil : counts.count == 1 ? counts[0] : peerIDs?.count
-        return PolicySide(members: members.sorted { $0.name.isListed(before: $1.name) ?? ($0.id < $1.id) }, isReadable: isReadable, peerCount: count)
+        let resourceCount = resourceCounts.isEmpty ? nil : resourceCounts.count == 1 ? resourceCounts[0] : resourceIDs?.count
+        return PolicySide(members: members.sorted { $0.name.isListed(before: $1.name) ?? ($0.id < $1.id) }, isReadable: isReadable, peerCount: count, resourceCount: resourceCount)
     }
 
     private static func entries(_ value: JSONValue?) -> [JSONValue] { if case .array(let entries)? = value { entries } else { [] } }
@@ -90,6 +98,8 @@ struct PolicyNames {
 
     /// `isCurrent` is false if the peers or groups are not from right now.
     func ownDevice(in rules: [Policy.Rule], list: ModelList<Peer>?, isCurrent: Bool, ownAddresses: Set<String>) -> OwnDevice {
+        // With nobody on one side it does nothing, whoever is on the other. SSH users without a source are another matter.
+        if rules.count == 1, End.allCases.contains(where: rules[0].isEmpty), rules[0].strangeSSHGroups.isEmpty { return .isNotIn }
         let sides = End.allCases.map { side(rules, $0) }, own = peers.values.filter { PeerQuestions.isThisDevice($0, ownAddresses) }
         let answers = own.flatMap { peer in sides.flatMap(\.members).map { has($0, peer) } }
         if answers.contains(true) { return .isIn }
@@ -192,7 +202,9 @@ enum PolicyText {
     }
 
     static func members(_ side: PolicySide) -> LocalizedStringResource {
-        side.members.isEmpty ? SetupKey.unknown : .finished(PeerQuestions.names(side.members.map(\.name)))
+        side.namesNobody
+            ? LocalizedStringResource("nobody", comment: "In place of the names in 'From %@ to %@', if a side of a policy has nobody on it.")
+            : side.members.isEmpty ? SetupKey.unknown : .finished(PeerQuestions.names(side.members.map(\.name)))
     }
 
     /// Nil for a group, the pages say that elsewhere.
@@ -207,6 +219,9 @@ enum PolicyText {
 
     static func fromTo(_ policy: Policy, _ names: PolicyNames) -> LocalizedStringResource {
         let (from, to) = (members(names.side(policy.rules ?? [], .source)), members(names.side(policy.rules ?? [], .destination)))
+        if policy.rules?.contains(where: { $0.isBidirectional != true }) == false {
+            return LocalizedStringResource("Between \(String(localized: from)) and \(String(localized: to)), both ways", comment: "On a policy in the list, if both sides can start a connection. The placeholders are names of groups or peers, or 'Unknown'.")
+        }
         return LocalizedStringResource("From \(String(localized: from)) to \(String(localized: to))", comment: "On a policy in the list. The placeholders are names of groups or peers, or 'Unknown'.")
     }
 
@@ -237,6 +252,14 @@ enum PolicyText {
             .sorted { $0.group.isListed(before: $1.group) ?? false })
     }
 
+    /// Nil for a rule that lets nobody in.
+    static func fullAccessNote(_ rule: Policy.Rule, isPolicyOn: Bool?) -> LocalizedStringResource? {
+        guard rule.action == "accept", rule.isEnabled != false, isPolicyOn != false else { return nil }
+        return rule.isBidirectional == true
+            ? LocalizedStringResource("Both sides can sign in on each other as any user.", comment: "Note below 'Full access' on the page of a policy for SSH that counts in both directions.")
+            : LocalizedStringResource("The sources can sign in on the destinations as any user.", comment: "Note below 'Full access' on the page of a policy for SSH.")
+    }
+
     static let fullAccess = LocalizedStringResource("Full access", comment: "SSH access of a policy without a limit to certain users.")
 
     static func users(_ users: [String]) -> LocalizedStringResource {
@@ -264,38 +287,62 @@ enum PolicyText {
     static let checksTitle = LocalizedStringResource("Posture checks", comment: "NetBird term, what a device has to fulfil before a policy counts for it. Do not translate.")
     static let stateTitle = LocalizedStringResource("State", comment: "Label of whether a rule of a policy is on or off.")
 
-    /// What a part of a policy is called and how it is, by the server's name in a `FieldConflict`. Nil for one the app does
-    /// not know.
-    static func field(_ field: String, of policy: Policy, _ names: PolicyNames, checks: ModelList<PostureCheck>?) -> (title: LocalizedStringResource, value: LocalizedStringResource)? {
-        guard let rule = policy.rules?.first else { return nil }
-        switch field {
-        case "action": return (effectTitle, effect(rule.action))
-        case "protocol": return (protocolLabel, protocolTitle(rule.protocolName))
-        case "ports": return showsPorts(rule) ? (portsTitle, ports(portTexts(rule))) : nil
-        case "bidirectional": return (directionTitle, direction(rule.isBidirectional))
-        case "sources": return (sideTitle(.source), members(names.side([rule], .source)))
-        case "destinations": return (sideTitle(.destination), members(names.side([rule], .destination)))
-        case "authorized_groups": return sshAccess(rule, names).map { (sshTitle, ssh($0)) }
-        case "source_posture_checks": return (checksTitle, checkNames(policy, checks))
-        case "enabled": return (stateTitle, policy.isOn?.title ?? SetupKey.unknown)
-        default: return nil
+    /// What is different in `now`, one line for each part. Of a side and of the posture checks only what came and went, all of
+    /// it, because a list that is cut short could hide just that. Rules are compared only if there is one before and after.
+    static func changes(from was: Policy, to now: Policy, _ names: PolicyNames, checks list: ModelList<PostureCheck>?, withState: Bool = true) -> [LocalizedStringResource] {
+        var lines: [LocalizedStringResource] = []
+        if withState, was.isOn != now.isOn { lines.append(pair(stateTitle, now.isOn?.title ?? SetupKey.unknown)) }
+        if let old = was.rules, let new = now.rules, old.count == 1, new.count == 1 { lines += changes(from: old[0], to: new[0], names) }
+        let (old, new) = (was.postureCheckIDs, now.postureCheckIDs)
+        if let old, let new {
+            lines += cameAndWent(checksTitle, new: checkNames(Set(new).subtracting(old), list), gone: checkNames(Set(old).subtracting(new), list))
+        } else if old != new {
+            lines.append(pair(checksTitle, SetupKey.unknown))
         }
+        return lines
     }
+
+    private static func changes(from was: Policy.Rule, to now: Policy.Rule, _ names: PolicyNames) -> [LocalizedStringResource] {
+        var lines: [LocalizedStringResource] = []
+        if was.action != now.action { lines.append(pair(effectTitle, effect(now.action))) }
+        if was.protocolName != now.protocolName { lines.append(pair(protocolLabel, protocolTitle(now.protocolName))) }
+        if showsPorts(now), !showsPorts(was) || portTexts(was).map(Set.init) != portTexts(now).map(Set.init) { lines.append(pair(portsTitle, ports(portTexts(now)))) }
+        if was.isBidirectional != now.isBidirectional { lines.append(pair(directionTitle, direction(now.isBidirectional))) }
+        for end in PolicyNames.End.allCases {
+            let old = names.side([was], end).members, new = names.side([now], end).members
+            lines += cameAndWent(
+                sideTitle(end), new: new.filter { member in !old.contains { $0.id == member.id } }.map(\.name), gone: old.filter { member in !new.contains { $0.id == member.id } }.map(\.name)
+            )
+        }
+        if let access = sshAccess(now, names), access != sshAccess(was, names) || was.authorizedGroups?.mapValues(Set.init) != now.authorizedGroups?.mapValues(Set.init) {
+            lines.append(pair(sshTitle, ssh(access)))
+        }
+        return lines
+    }
+
+    private static func cameAndWent(_ title: LocalizedStringResource, new: [String], gone: [String]) -> [LocalizedStringResource] {
+        func names(_ names: [String]) -> LocalizedStringResource { .finished(names.map(\.withBreakPoints).joined(separator: ", ")) }
+        let title = String(localized: title)
+        return (new.isEmpty ? [] : [pair(LocalizedStringResource("\(title), added", comment: "Label of what came to a part of a policy. The placeholder is the part, for example 'Sources'. Names follow after a colon."), names(new))])
+            + (gone.isEmpty ? [] : [pair(LocalizedStringResource("\(title), removed", comment: "Label of what went from a part of a policy. The placeholder is the part, for example 'Sources'. Names follow after a colon."), names(gone))])
+    }
+
+    static let different = LocalizedStringResource("This is different now:", comment: "Somebody else changed a policy. The parts that changed follow, each with its new value or what was added and removed.")
 
     // MARK: Posture checks
 
     /// By name, the ID stands in for one that is not in the list. Nil if the server did not send them.
     static func checks(_ policy: Policy, _ list: ModelList<PostureCheck>?) -> [String]? {
         guard policy.raw["source_posture_checks"] != nil, let ids = policy.postureCheckIDs else { return nil }
+        return checkNames(Set(ids), list)
+    }
+
+    private static func checkNames(_ ids: Set<String>, _ list: ModelList<PostureCheck>?) -> [String] {
         let known = Dictionary((list?.items ?? []).map { ($0.id, $0.name) }) { first, _ in first }
-        return Set(ids).map { id in known[id].flatMap(\.self).flatMap { $0.isEmpty ? nil : $0 } ?? id }.sorted { $0.isListed(before: $1) ?? false }
+        return ids.map { id in known[id].flatMap(\.self).flatMap { $0.isEmpty ? nil : $0 } ?? id }.sorted { $0.isListed(before: $1) ?? false }
     }
 
     static let none = LocalizedStringResource("None", comment: "In place of the auto-assigned groups of a user or a setup key, or of the posture checks of a policy, if there are none.")
-
-    private static func checkNames(_ policy: Policy, _ list: ModelList<PostureCheck>?) -> LocalizedStringResource {
-        checks(policy, list).map { $0.isEmpty ? none : .finished($0.map(\.withBreakPoints).joined(separator: ", ")) } ?? SetupKey.unknown
-    }
 
     // MARK: Limits
 
@@ -304,6 +351,8 @@ enum PolicyText {
         case .severalRules: LocalizedStringResource("It has several rules. The server can leave source groups out of the later ones in its answer, and saving would take these groups out of the policy.", comment: "Why the app cannot change a policy.")
         case .hiddenUser: LocalizedStringResource("It gives SSH access and has a single peer as its source. Such access can be temporary and for one user only. The server does not show that limit, and saving would remove it.", comment: "Why the app cannot change a policy.")
         case .unknownProtocol(let name): LocalizedStringResource("Carnelian does not know the protocol “\(name.withBreakPoints)”. The policy can have limits that the server does not show, and saving would remove them.", comment: "Why the app cannot change a policy. The placeholder is the server's word for the protocol.")
+        case .strangeSSHUsers: LocalizedStringResource("It has SSH users for a group that is not one of its sources. They may be able to sign in all the same. Saving would remove them.", comment: "Why the app cannot change a policy.")
+        case .emptySide: LocalizedStringResource("It has nobody on one of its sides. Carnelian can only save a policy that has somebody on both.", comment: "Why the app cannot change a policy.")
         case .unreadable: LocalizedStringResource("The server did not send everything about it, or sent something that Carnelian cannot read.", comment: "Why the app cannot change a policy.")
         }
     }

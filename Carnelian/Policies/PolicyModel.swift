@@ -3,10 +3,12 @@ import NetBirdKit
 import Observation
 
 /// The policies of one session, and the way to change them.
-final class PolicyStore {
+@Observable final class PolicyStore {
     let repository: PolicyRepository
     private let records: RecordStore<Policy>
     private let checkRecords: RecordStore<PostureCheck>
+    /// By this user, from the list or from a page. Both can be on screen.
+    private(set) var deletedIDs: Set<Policy.ID> = []
 
     init(session: ServerSession) {
         let repository = PolicyRepository(client: session.client)
@@ -24,7 +26,10 @@ final class PolicyStore {
     @discardableResult func load() async -> Bool { await records.load() }
     /// Also in place of an older entry.
     func add(_ policy: Policy) { records.add(policy) }
-    func forget(_ id: Policy.ID) { records.forget(id) }
+    func forget(_ id: Policy.ID) {
+        deletedIDs.insert(id)
+        records.forget(id)
+    }
 
     /// For their names.
     var checks: ModelList<PostureCheck>? { checkRecords.list }
@@ -50,13 +55,14 @@ struct PolicyNotice {
         case unknown(isReloaded: Bool)
         /// Nothing was done.
         case error(APIError)
-        case gone
+        /// Not in the list. `isUnknown` if the change may have worked before.
+        case gone(isUnknown: Bool)
         /// Somebody else changed it into one that the app must not write.
         case notSafe(PolicyLimit?)
         /// Somebody else changed it, and the new version did not come.
         case changedUnseen
-        /// Somebody else changed it, and it is on or off already.
-        case changedAlready
+        /// It is on or off as wanted, but other than the user saw it. `changes` are the lines that say how.
+        case differs(bySomebodyElse: Bool, changes: [LocalizedStringResource])
         /// The answer could not be read, so nothing was sent.
         case unchecked
     }
@@ -67,7 +73,15 @@ struct PolicyNotice {
 
     var title: LocalizedStringResource {
         let name = name.withBreakPoints
-        if case .unknown = reason { return LocalizedStringResource("Result unknown for “\(name)”", comment: "Title of a notice. A policy was switched or deleted, but no answer came back. The placeholder is its name.") }
+        switch reason {
+        case .differs:
+            return act == .switchOff
+                ? LocalizedStringResource("“\(name)” is off, but it has changed", comment: "Title of a notice after a policy was switched off. The placeholder is its name. What changed follows.")
+                : LocalizedStringResource("“\(name)” is on, but it has changed", comment: "Title of a notice after a policy was switched on. The placeholder is its name. What changed follows.")
+        case .unknown, .gone(isUnknown: true):
+            return LocalizedStringResource("Result unknown for “\(name)”", comment: "Title of a notice. A policy was switched or deleted, but no answer came back. The placeholder is its name.")
+        default: break
+        }
         return switch act {
         case .switchOn: LocalizedStringResource("“\(name)” was not switched on", comment: "Title of a notice. The placeholder is the name of a policy. The reason follows.")
         case .switchOff: LocalizedStringResource("“\(name)” was not switched off", comment: "Title of a notice. The placeholder is the name of a policy. The reason follows.")
@@ -82,7 +96,11 @@ struct PolicyNotice {
         case .gone: [LocalizedStringResource("Carnelian does not find it on the server any more. Someone may have deleted it.", comment: "Notice below “… was not switched on”. 'It' is a policy.")]
         case .notSafe(let limit): [LocalizedStringResource("Someone else changed the policy, and Carnelian cannot switch it safely now.", comment: "Notice below “… was not switched on”.")] + (limit.map { [PolicyText.reason($0)] } ?? [])
         case .changedUnseen: [LocalizedStringResource("Someone else changed the policy, so Carnelian sent nothing. It could not load the new version. Load the policies again and look at it first.", comment: "Notice below “… was not switched on”.")]
-        case .changedAlready: [LocalizedStringResource("Someone else has already done it and changed the policy too. You see how it is now.", comment: "Notice below “… was not switched on”. Somebody else switched the policy at the same time.")]
+        case .differs(let isSomebodyElse, let changes):
+            [isSomebodyElse
+                ? LocalizedStringResource("Someone else has already switched it, and changed something in it.", comment: "Notice below “… is on, but it has changed”. 'It' is a policy.")
+                : LocalizedStringResource("The server does not have everything as you saw it.", comment: "Notice below “… is on, but it has changed”. The server may have left something out.")]
+                + (changes.isEmpty ? [] : [PolicyText.different] + changes)
         case .unchecked: [LocalizedStringResource("Carnelian could not check the policy, so it changed nothing. Try again.", comment: "Notice below “… was not switched on”.")]
         case .error(.rejected): quote == nil ? [] : [LocalizedStringResource("The server gave this reason:", comment: "Below a title such as 'The group was not deleted'. The server's own words follow.")]
         case .error(.notFound): [LocalizedStringResource("The server did not find the policy, although it is still in the list. Try again.", comment: "Notice below “… was not switched on”.")]
@@ -102,10 +120,13 @@ struct PolicyNotice {
     private var shown: (version: Int, notice: PolicyNotice)?
     /// Counts the notices, because the same one can come up again.
     private(set) var noticeCount = 0
-    private(set) var deletedIDs: Set<Policy.ID> = []
+    var deletedIDs: Set<Policy.ID> { policies.deletedIDs }
     /// A question is on its way, or a change that needs none.
     private(set) var isWorking = false
 
+    /// How often the list or page came on screen without going. Counted, because SwiftUI may tell of the new one before the old.
+    @ObservationIgnored private var appearances = 1
+    @ObservationIgnored private var hasAppeared = false
     @ObservationIgnored private let policies: PolicyStore
     @ObservationIgnored private let groups: GroupStore
     @ObservationIgnored private let peers: PeerStore
@@ -134,8 +155,21 @@ struct PolicyNotice {
         await policies.loadChecks()
     }
 
+    // MARK: On screen
+
+    func appeared() {
+        // The first one is counted from the start.
+        if hasAppeared { appearances += 1 }
+        hasAppeared = true
+    }
+
+    func disappeared() { appearances = max(0, appearances - 1) }
+
+    /// Whether the user can see a notice or a question here. If not, the result goes where the notes after a lock go.
+    private var isShown: Bool { !reads.isOver && appearances > 0 }
+
     private func show(_ reason: PolicyNotice.Reason, _ act: PolicyQuestions.Act, _ policy: Policy) {
-        guard !reads.isOver else { return }
+        guard isShown else { return }
         shown = (policies.version, PolicyNotice(act: act, name: policy.displayName, reason: reason))
         noticeCount += 1
     }
@@ -152,14 +186,15 @@ struct PolicyNotice {
 
     // MARK: Asking
 
+    /// `wanted` is what the button said. The policy can have changed since it was drawn.
     /// Switches on at once if that only allows something. Everything else asks first.
-    func switchPolicy(_ id: Policy.ID, _ session: ServerSession) async {
+    func switchPolicy(_ id: Policy.ID, _ wanted: PolicyQuestions.Act, _ session: ServerSession) async {
         await work {
-            guard let policy = policy(id), let act = offeredSwitch(policy, session) else { return }
+            guard let policy = policy(id), let act = offeredSwitch(policy, session), act == wanted else { return }
             if act == .switchOn, PolicyDraft(policy)?.action == "accept" { return await run(act, policy) }
             // Before switching on, the policy stays the one the user saw. If it is another one by now, the server's answer says so.
             let isCurrent = act == .switchOn ? true : await policies.load()
-            guard let (now, facts) = await facts(id, isCurrent: isCurrent) else { return }
+            guard let (now, facts) = await facts(id, isPolicyCurrent: isCurrent) else { return }
             guard offeredSwitch(now, session) == act else {
                 if let limit = now.limit { show(.notSafe(limit), act, now) }
                 return
@@ -172,7 +207,7 @@ struct PolicyNotice {
         await work {
             guard offersDeleting(session) else { return }
             let isCurrent = await policies.load()
-            guard let (policy, facts) = await facts(id, isCurrent: isCurrent) else { return }
+            guard let (policy, facts) = await facts(id, isPolicyCurrent: isCurrent) else { return }
             ask(.delete, policy, facts)
         }
     }
@@ -180,6 +215,8 @@ struct PolicyNotice {
     private func work(_ body: () async -> Void) async {
         guard !isWorking, question == nil else { return }
         isWorking = true
+        // Somebody tapped here just now.
+        appearances = max(1, appearances)
         // About the last attempt. If the next one fails the same way, that has to be seen.
         shown = nil
         await body()
@@ -187,23 +224,35 @@ struct PolicyNotice {
     }
 
     private func ask(_ act: PolicyQuestions.Act, _ policy: Policy, _ facts: PolicyQuestions.Facts) {
+        // It would come up over another page.
+        guard isShown else { return }
         question = PolicyQuestions.ask(act, policy, facts) { [self] in await run(act, policy) }
     }
 
     /// Nil if there is nobody to ask any more, or no policy.
-    private func facts(_ id: Policy.ID, isCurrent: Bool, changed: [String] = []) async -> (Policy, PolicyQuestions.Facts)? {
+    /// `seen` is the policy as the user saw it, if somebody else changed it since.
+    private func facts(_ id: Policy.ID, isPolicyCurrent: Bool, since seen: Policy? = nil) async -> (Policy, PolicyQuestions.Facts)? {
         let hasGroups = await groups.load(), hasPeers = await peers.load()
-        if changed.contains("source_posture_checks") { await policies.loadChecks() }
+        if let seen { await loadChecks(for: seen, self.policy(id)) }
         guard !reads.isOver, let policy = policy(id) else { return nil }
-        let isCurrent = isCurrent && hasGroups && hasPeers
+        let isCurrent = isPolicyCurrent && hasGroups && hasPeers
         let device = names.ownDevice(in: policy.rules ?? [], list: peers.list, isCurrent: isCurrent, ownAddresses: ownAddresses())
-        return (policy, PolicyQuestions.Facts(names: names, ownDevice: device, isCurrent: isCurrent, checks: policies.checks, changed: changed))
+        return (policy, PolicyQuestions.Facts(names: names, ownDevice: device, isCurrent: isCurrent, isPolicyCurrent: isPolicyCurrent, changes: seen.map { changes(from: $0, to: policy) }))
+    }
+
+    private func changes(from seen: Policy, to now: Policy, withState: Bool = true) -> [LocalizedStringResource] {
+        PolicyText.changes(from: seen, to: now, names, checks: policies.checks, withState: withState)
+    }
+
+    /// Their names, if they are not the same in both.
+    private func loadChecks(for seen: Policy, _ now: Policy?) async {
+        if let now, seen.postureCheckIDs.map(Set.init) != now.postureCheckIDs.map(Set.init) { await policies.loadChecks() }
     }
 
     // MARK: Changing
 
     private func run(_ act: PolicyQuestions.Act, _ policy: Policy) async {
-        await changes.run(act == .delete ? .policyDeletion : .policySwitch, isShown: { [reads] in !reads.isOver }) { deadline in
+        await changes.run(act == .delete ? .policyDeletion : .policySwitch, isShown: { [weak self] in self?.isShown == true }) { deadline in
             let repository = policies.repository.limited(by: deadline)
             return act == .delete ? await delete(policy, with: repository) : await set(policy, act, with: repository)
         }
@@ -217,19 +266,22 @@ struct PolicyNotice {
                 // Even if the list cannot be loaded now.
                 policies.add(saved)
                 await policies.load()
-                return true
-            case .conflict(let fields):
-                await askAgain(act, policy, fields.map(\.field))
+                // Nothing was sent if it was on already. Then it can be another one than the user saw.
+                guard act == .switchOn, !saved.isSame(as: policy) else { return true }
+                await showChanges(act, policy, saved, bySomebodyElse: true)
+                return false
+            case .conflict:
+                await askAgain(act, policy)
                 return false
             case .outcomeUnknown(let current?):
                 policies.add(current)
-                return settle(policy, act, .unknown(isReloaded: true))
+                return await settle(policy, act, .unknown(isReloaded: true))
             case .outcomeUnknown(nil):
                 guard await policies.load() else { break }
-                return settle(policy, act, .unknown(isReloaded: true))
+                return await settle(policy, act, .unknown(isReloaded: true))
             case .refused(let error):
                 guard await policies.load() else { break }
-                return settle(policy, act, .error(error))
+                return await settle(policy, act, .error(error))
             }
             show(.unknown(isReloaded: false), act, policy)
         } catch {
@@ -239,15 +291,25 @@ struct PolicyNotice {
     }
 
     /// The policy is loaded again. `reason` counts if it is not as wanted.
-    private func settle(_ policy: Policy, _ act: PolicyQuestions.Act, _ reason: PolicyNotice.Reason) -> Bool {
+    private func settle(_ policy: Policy, _ act: PolicyQuestions.Act, _ reason: PolicyNotice.Reason) async -> Bool {
         guard let now = self.policy(policy.id) else {
-            show(.gone, act, policy)
+            show(.gone(isUnknown: reason == .unknown(isReloaded: true)), act, policy)
+            return false
+        }
+        guard now.isOn == (act == .switchOn) else {
+            show(reason, act, now)
             return false
         }
         // The server can have dropped a posture check on the way, and then more is allowed than the user wanted.
-        if act == .switchOff ? now.isOn == false : now.isOn == true && now.isSame(as: policy) { return true }
-        show(reason, act, now)
+        guard act == .switchOn, !now.isSame(as: policy) else { return true }
+        await showChanges(act, policy, now, bySomebodyElse: false)
         return false
+    }
+
+    private func showChanges(_ act: PolicyQuestions.Act, _ seen: Policy, _ now: Policy, bySomebodyElse: Bool) async {
+        await loadChecks(for: seen, now)
+        // The title says that it is on or off.
+        show(.differs(bySomebodyElse: bySomebodyElse, changes: changes(from: seen, to: now, withState: false)), act, now)
     }
 
     /// Nothing was sent.
@@ -262,24 +324,35 @@ struct PolicyNotice {
             reason = .notSafe(self.policy(policy.id)?.limit)
         case .missing, .problems: reason = .unchecked
         }
-        show(self.policy(policy.id) == nil ? .gone : reason, act, policy)
+        show(self.policy(policy.id) == nil ? .gone(isUnknown: false) : reason, act, policy)
     }
 
     /// Somebody else changed the policy. The user sees the new one and decides again.
-    private func askAgain(_ act: PolicyQuestions.Act, _ policy: Policy, _ changed: [String]) async {
+    private func askAgain(_ act: PolicyQuestions.Act, _ policy: Policy) async {
         guard await policies.load() else { return show(.changedUnseen, act, policy) }
-        guard let (now, facts) = await facts(policy.id, isCurrent: true, changed: changed) else { return show(.gone, act, policy) }
+        guard let (now, facts) = await facts(policy.id, isPolicyCurrent: true, since: policy) else { return show(.gone(isUnknown: false), act, policy) }
         guard let draft = PolicyDraft(now) else { return show(.notSafe(now.limit), act, now) }
-        guard draft.isEnabled != (act == .switchOn) else { return show(.changedAlready, act, now) }
+        guard draft.isEnabled != (act == .switchOn) else { return await showChanges(act, policy, now, bySomebodyElse: true) }
         ask(act, now, facts)
     }
 
-    /// True if it is gone.
+    /// `policy` is the one in the question. True if it is gone.
     private func delete(_ policy: Policy, with repository: PolicyRepository) async -> Bool {
+        let now: Policy
+        do throws(APIError) {
+            now = try await repository.policy(id: policy.id)
+        } catch {
+            return await explainDeletion(error, policy)
+        }
+        // The question said what these do, so it was about another policy.
+        guard now.hasSameEffect(as: policy) else {
+            policies.add(now)
+            if let (now, facts) = await facts(policy.id, isPolicyCurrent: true, since: policy) { ask(.delete, now, facts) }
+            return false
+        }
         let problem: APIError
         do throws(APIError) {
             try await repository.delete(id: policy.id)
-            deletedIDs.insert(policy.id)
             policies.forget(policy.id)
             await policies.load()
             return true
@@ -290,12 +363,38 @@ struct PolicyNotice {
         let isListed = await policies.load() ? policies.list?.has(policy.id) : nil
         switch isListed {
         case false?:
-            deletedIDs.insert(policy.id)
+            policies.forget(policy.id)
             return true
         case true?: show(problem == .outcomeUnknown ? .unknown(isReloaded: true) : .error(problem), .delete, policy)
         case nil: show(problem.wasNotSent ? .error(problem) : .unknown(isReloaded: false), .delete, policy)
         }
         return false
+    }
+
+    /// The policy could not be looked at before, so nothing was sent. True if it is gone.
+    private func explainDeletion(_ error: APIError, _ policy: Policy) async -> Bool {
+        guard error == .notFound else {
+            show(error.wasNotSent && error != .unreachable ? .error(error) : .unchecked, .delete, policy)
+            return false
+        }
+        guard await policies.load() else {
+            show(.unchecked, .delete, policy)
+            return false
+        }
+        if self.policy(policy.id) != nil {
+            show(.error(error), .delete, policy)
+            return false
+        }
+        policies.forget(policy.id)
+        return true
+    }
+}
+
+private extension Policy {
+    /// Whether it is on, and what each rule does.
+    func hasSameEffect(as other: Policy) -> Bool {
+        func rules(_ policy: Policy) -> [[String?]]? { policy.rules?.map { [$0.action, $0.isEnabled?.description] } }
+        return isOn == other.isOn && rules(self) == rules(other)
     }
 }
 

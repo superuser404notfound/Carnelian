@@ -48,6 +48,8 @@ struct PoliciesView: View {
         .navigationBarTitleDisplayMode(.inline)
         .solidTopBar()
         .confirmChange(item: $model.question)
+        .onAppear(perform: model.appeared)
+        .onDisappear(perform: model.disappeared)
         .showsReport(model.noticeCount, at: $position) { model.notice.map { [$0.title] + $0.sentences } ?? [] }
     }
 
@@ -112,7 +114,7 @@ struct PoliciesView: View {
         if act != nil || deletes {
             Menu {
                 if let act {
-                    Button { Task { await model.switchPolicy(policy.id, session) } } label: { Text(plain: PolicyQuestions.actionTitle(act)) }
+                    Button { Task { await model.switchPolicy(policy.id, act, session) } } label: { Text(plain: PolicyQuestions.actionTitle(act)) }
                 }
                 if deletes {
                     Button(role: .destructive) { Task { await model.askToDelete(policy.id, session) } } label: { Text(plain: PolicyQuestions.actionTitle(.delete)) }

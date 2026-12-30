@@ -14,7 +14,10 @@ struct PolicyView: View {
     let close: () -> Void
     @State private var model: PolicyModel
     @State private var position = ScrollPosition()
+    /// The way back led here again, after the policy was deleted on another page.
+    @State private var isBack = false
 
+    static let isGone = LocalizedStringResource("This policy is gone", comment: "In place of a policy's page. It is not on the server any more.")
     static let noRules = LocalizedStringResource("Carnelian could not read the rules.", comment: "In place of what a policy is for, in the list and on its page.")
 
     init(
@@ -30,6 +33,9 @@ struct PolicyView: View {
         self.close = close
         _model = State(initialValue: PolicyModel(policies: policies, groups: groups, peers: peers, session: session))
     }
+
+    /// Who may change policies reads it in the reason why the app cannot change this one.
+    static func saysLaterRules(_ policy: Policy, _ session: ServerSession) -> Bool { (policy.rules?.count ?? 0) > 1 && !PolicyRights(session).changes }
 
     private var isDeleted: Bool { model.deletedIDs.contains(id) }
 
@@ -48,10 +54,17 @@ struct PolicyView: View {
                     title: LocalizedStringResource("Carnelian does not find this policy", comment: "In place of a policy's page, when the server sent entries that the app could not read."),
                     text: LocalizedStringResource("Someone deleted it, or the server sent it in a way that Carnelian cannot read.", comment: "In place of the page of a group, a policy or a setup key.")
                 )
-            } else if !isDeleted {
+            } else if isDeleted {
+                if isBack {
+                    MessageView(
+                        symbol: "questionmark.circle", title: Self.isGone,
+                        text: LocalizedStringResource("You have deleted it.", comment: "In place of the page of a policy, below 'This policy is gone'.")
+                    )
+                }
+            } else {
                 MessageView(
                     symbol: "questionmark.circle",
-                    title: LocalizedStringResource("This policy is gone", comment: "In place of a policy's page. It is not on the server any more."),
+                    title: Self.isGone,
                     text: LocalizedStringResource("Someone deleted it, or your NetBird user may not see it any more.", comment: "In place of the page of a peer, a group, a policy or a setup key.")
                 )
             }
@@ -63,6 +76,11 @@ struct PolicyView: View {
         // Not before the question is off the screen, it would be left without its page.
         .onChange(of: isDeleted && model.question == nil) { if isDeleted, model.question == nil { close() } }
         .showsReport(model.noticeCount, at: $position) { model.notice.map { [$0.title] + $0.sentences } ?? [] }
+        .onAppear {
+            model.appeared()
+            isBack = isDeleted
+        }
+        .onDisappear(perform: model.disappeared)
         .task { await model.refresh() }
     }
 
@@ -79,7 +97,7 @@ struct PolicyView: View {
             if isAlone, let problem = policies.problem { NotLoaded(PoliciesView.notLoaded, problem: problem) }
             if PolicyRights(session).changes, let limit = policy.limit { limitNotice(limit) }
             let rules = policy.rules ?? []
-            if rules.count > 1 { Text(plain: PolicyQuestions.laterRules) }
+            if Self.saysLaterRules(policy, session) { Text(plain: PolicyQuestions.laterRules) }
             if rules.isEmpty { Card { RowLabel { Text(plain: Self.noRules) } } }
             ForEach(rules.indices, id: \.self) { index in
                 if rules.count > 1 {
@@ -87,7 +105,7 @@ struct PolicyView: View {
                         .font(.headline)
                         .accessibilityAddTraits(.isHeader)
                 }
-                rule(rules[index], names, isOneOfSeveral: rules.count > 1)
+                rule(rules[index], of: policy, names, isOneOfSeveral: rules.count > 1)
             }
             checks(policy)
             actions(policy)
@@ -109,7 +127,7 @@ struct PolicyView: View {
 
     // MARK: Rules
 
-    @ViewBuilder private func rule(_ rule: Policy.Rule, _ names: PolicyNames, isOneOfSeveral: Bool) -> some View {
+    @ViewBuilder private func rule(_ rule: Policy.Rule, of policy: Policy, _ names: PolicyNames, isOneOfSeveral: Bool) -> some View {
         let rows: [(title: LocalizedStringResource, value: LocalizedStringResource)?] = [
             isOneOfSeveral ? (PolicyText.stateTitle, rule.isEnabled?.title ?? SetupKey.unknown) : nil,
             (PolicyText.effectTitle, PolicyText.effect(rule.action)),
@@ -125,7 +143,7 @@ struct PolicyView: View {
             }
         }
         ForEach(PolicyNames.End.allCases, id: \.self) { side(names.side([rule], $0), $0) }
-        if let access = PolicyText.sshAccess(rule, names) { ssh(access) }
+        if let access = PolicyText.sshAccess(rule, names) { ssh(access, rule, policy) }
     }
 
     private func side(_ side: PolicySide, _ end: PolicyNames.End) -> some View {
@@ -156,10 +174,10 @@ struct PolicyView: View {
         }
     }
 
-    private func ssh(_ access: PolicyText.SSHAccess) -> some View {
+    private func ssh(_ access: PolicyText.SSHAccess, _ rule: Policy.Rule, _ policy: Policy) -> some View {
         SettingsSection(
             title: PolicyText.sshTitle,
-            note: access == .full ? LocalizedStringResource("The sources can sign in on the destinations as any user.", comment: "Note below 'Full access' on the page of a policy for SSH.") : nil
+            note: access == .full ? PolicyText.fullAccessNote(rule, isPolicyOn: policy.isOn) : rule.strangeSSHGroups.isEmpty ? nil : LocalizedStringResource("At least one of these groups is not a source of this policy. Its users may be able to sign in all the same.", comment: "Note below the groups and users of a policy for SSH.")
         ) {
             Card {
                 if case .limited(let entries) = access {
@@ -202,7 +220,7 @@ struct PolicyView: View {
         let act = model.offeredSwitch(policy, session), deletes = model.offersDeleting(session)
         if act != nil || deletes {
             Card {
-                if let act { ActionRow(PolicyQuestions.actionTitle(act)) { Task { await model.switchPolicy(id, session) } } }
+                if let act { ActionRow(PolicyQuestions.actionTitle(act)) { Task { await model.switchPolicy(id, act, session) } } }
                 if act != nil, deletes { RowSeparator() }
                 if deletes { ActionRow(PolicyQuestions.actionTitle(.delete)) { Task { await model.askToDelete(id, session) } } }
             }

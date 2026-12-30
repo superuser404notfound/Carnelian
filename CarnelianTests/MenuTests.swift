@@ -139,6 +139,26 @@ struct BreakPointTests {
 }
 
 @Suite struct MenuPlaceTests {
+    /// The list can delete it too, whatever lies on top of its page by then.
+    @Test func aDeletedPolicyTakesOnlyItsOwnPages() {
+        var place = MenuPlace(area: .policies)
+        place.open(.policy("x1"))
+        var isClosed = place.close(deleted: .policy("x1"))
+        #expect(isClosed && place.selection == nil)
+        place.open(.policy("x1"))
+        place.path = [.group("g"), .policy("x1"), .peer("p")]
+        isClosed = place.close(deleted: .policy("x1"))
+        #expect(!isClosed)
+        #expect(place.path == [.group("g")] && place.selection == .policy("x1"))
+        // The page below says the same a moment later.
+        isClosed = place.close(deleted: .policy("x1"))
+        #expect(!isClosed && place.path == [.group("g")])
+        place.open(.group("g"))
+        place.path = [.policy("x1")]
+        isClosed = place.close(deleted: .policy("x1"))
+        #expect(!isClosed && place.path.isEmpty && place.selection == .group("g"))
+    }
+
     /// The filter goes with the area, what was open stays for the way back.
     @Test func aPolicyOpensAndItsFilterDoesNotStay() {
         var place = MenuPlace(area: .policies)

@@ -53,6 +53,12 @@ struct PolicyModelTests {
     private let lockout = "The device you are using seems to be on one side of this policy. You may lose the connection to this server."
     private let unknownDevice = "Carnelian could not fully read the peers on both sides, so it does not know whether this device is one of them. If it is, you may lose the connection to this server."
 
+    private let notSwitched = "Someone else changed this policy since you saw it, so Carnelian has not switched it."
+    private let notDeleted = "Someone else changed this policy since you saw it, so Carnelian has not deleted it."
+    private let different = "This is different now:", unchecked = "Carnelian could not check the policy, so it changed nothing. Try again."
+    private let outdated = "Carnelian could not load everything again, so this may be out of date."
+    private let idle = "This policy is off, so deleting it changes nothing for the traffic."
+
     private func drop(isOn: Bool) -> String { fullPolicyText(isOn: isOn, ruleText(action: "drop", isOn: isOn)) }
     private func words(_ page: PolicyModel) throws -> [String] { text(try #require(page.question).consequence).components(separatedBy: "\n\n") }
 
@@ -64,7 +70,7 @@ struct PolicyModelTests {
             let page = try scene.page(), session = try scene.session, policy = try #require(page.policy("x1"))
             #expect((page.offeredSwitch(policy, session) == .switchOff) == switches)
             #expect(page.offersDeleting(session) == deletes)
-            await page.switchPolicy("x1", session)
+            await page.switchPolicy("x1", .switchOff, session)
             #expect((page.question != nil) == switches)
             page.question = nil
             await page.askToDelete("x1", session)
@@ -81,6 +87,14 @@ struct PolicyModelTests {
         try scene.peers.model.setReadOnly(true, for: scene.peers.home)
         let session = try scene.session
         #expect(page.offeredSwitch(policy, session) == nil && !page.offersDeleting(session) && !PolicyRights(session).creates)
+        for act in [PolicyQuestions.Act.switchOff, .switchOn] { await page.switchPolicy("x1", act, session) }
+        await page.askToDelete("x1", session)
+        #expect(page.question == nil && scene.writes.isEmpty)
+        // One that is off would be switched on without a question.
+        scene.show(off)
+        await page.refresh()
+        await page.switchPolicy("x1", .switchOn, session)
+        #expect(page.policy("x1")?.isOn == false && page.question == nil && scene.writes.isEmpty)
     }
 
     @Test func severalRulesHaveNoSwitch() async throws {
@@ -91,7 +105,7 @@ struct PolicyModelTests {
             let scene = try await PolicyScene(text)
             let page = try scene.page(), session = try scene.session
             #expect(page.offeredSwitch(try #require(page.policy("x1")), session) == nil)
-            await page.switchPolicy("x1", session)
+            await page.switchPolicy("x1", .switchOff, session)
             #expect(page.question == nil && scene.writes.isEmpty)
             #expect(page.offersDeleting(session))
         }
@@ -112,7 +126,7 @@ struct PolicyModelTests {
     @Test func switchingOffAsks() async throws {
         let scene = try await PolicyScene()
         let page = try scene.page()
-        await page.switchPolicy("x1", try scene.session)
+        await page.switchPolicy("x1", .switchOff, try scene.session)
         #expect(scene.writes.isEmpty)
         let question = try #require(page.question)
         #expect(text(question.title) == "Switch off the policy “web”?")
@@ -132,7 +146,7 @@ struct PolicyModelTests {
     @Test func switchingOffADropSaysWhatItOpens() async throws {
         let scene = try await PolicyScene(drop(isOn: true))
         let page = try scene.page(own: nas)
-        await page.switchPolicy("x1", try scene.session)
+        await page.switchPolicy("x1", .switchOff, try scene.session)
         #expect(try words(page).first == "This policy blocks traffic. Without it, traffic that it blocked may be allowed.")
         // A block that goes away cuts nobody off.
         #expect(page.question?.selfLockout == nil)
@@ -142,15 +156,15 @@ struct PolicyModelTests {
     @Test func aPolicyThatBecameADropAsksAgain() async throws {
         let scene = try await PolicyScene()
         let page = try scene.page()
-        await page.switchPolicy("x1", try scene.session)
+        await page.switchPolicy("x1", .switchOff, try scene.session)
         let first = try #require(page.question)
         scene.show(drop(isOn: true))
         await first.perform()
         #expect(scene.writes.isEmpty)
         let second = try #require(page.question)
         #expect(second.id != first.id)
-        #expect(try words(page).prefix(3) == [
-            "Someone else changed this policy since you saw it, so Carnelian has not switched it. This is different now:", "Effect: Blocks",
+        #expect(try words(page).prefix(4) == [
+            notSwitched, different, "Effect: Blocks",
             "This policy blocks traffic. Without it, traffic that it blocked may be allowed.",
         ])
         scene.server.answer(put, 200, drop(isOn: false))
@@ -164,7 +178,7 @@ struct PolicyModelTests {
         let scene = try await PolicyScene()
         let page = try scene.page()
         scene.server.answer("GET /api/groups", 500)
-        await page.switchPolicy("x1", try scene.session)
+        await page.switchPolicy("x1", .switchOff, try scene.session)
         #expect(try words(page).suffix(2) == ["Carnelian could not load everything again, so this may be out of date.", unknownDevice])
     }
 
@@ -175,20 +189,20 @@ struct PolicyModelTests {
         let page = try scene.page(own: nas)
         scene.server.answer(put, 200, fullPolicyText())
         scene.show(fullPolicyText(), after: put)
-        await page.switchPolicy("x1", try scene.session)
+        await page.switchPolicy("x1", .switchOn, try scene.session)
         #expect(page.question == nil)
         #expect(scene.writes == [put])
         #expect(page.policy("x1")?.isOn == true)
         #expect(page.notice == nil && !page.isWorking)
         // Off again right away. The policy is the one the server just sent, or it would be another one than the user saw.
-        await page.switchPolicy("x1", try scene.session)
+        await page.switchPolicy("x1", .switchOff, try scene.session)
         #expect(page.question.map { text($0.title) } == "Switch off the policy “web”?")
     }
 
     @Test func switchingOnADropAsks() async throws {
         let scene = try await PolicyScene(drop(isOn: false))
         let page = try scene.page(own: router)
-        await page.switchPolicy("x1", try scene.session)
+        await page.switchPolicy("x1", .switchOn, try scene.session)
         #expect(scene.writes.isEmpty)
         let question = try #require(page.question)
         #expect(text(question.title) == "Switch on the policy “web”?")
@@ -202,10 +216,10 @@ struct PolicyModelTests {
         let page = try scene.page()
         let wider = fullPolicyText(isOn: false, checks: #"["c1"]"#, ruleText(isOn: false, more: ""))
         scene.show(wider)
-        await page.switchPolicy("x1", try scene.session)
+        await page.switchPolicy("x1", .switchOn, try scene.session)
         #expect(scene.writes.isEmpty)
         #expect(try words(page) == [
-            "Someone else changed this policy since you saw it, so Carnelian has not switched it. This is different now:", "Ports: All ports", "Posture checks: current client",
+            notSwitched, different, "Ports: All ports", "Posture checks, added: current client",
             "This policy allows access from its sources to its destinations as soon as it is on.", "Sources: servers, with 1 peer.", "Destinations: lab, with 1 peer.",
         ])
         let isOn = fullPolicyText(checks: #"["c1"]"#, ruleText(more: ""))
@@ -222,18 +236,135 @@ struct PolicyModelTests {
             (nil, "Someone else changed the policy, so Carnelian sent nothing. It could not load the new version. Load the policies again and look at it first."),
             ("[]", "Carnelian does not find it on the server any more. Someone may have deleted it."),
             ("[\(fullPolicyText(isOn: false, ruleText(), ruleText()))]", safe),
-            ("[\(fullPolicyText(ruleText(more: "")))]", "Someone else has already done it and changed the policy too. You see how it is now."),
         ] as [(String?, String)] {
             let scene = try await PolicyScene(off)
             let page = try scene.page()
             scene.server.answer(one, 200, fullPolicyText(isOn: false, ruleText(isOn: false, more: "")))
             scene.server.answer(PolicyScene.list, list == nil ? 500 : 200, list ?? "{}")
-            await page.switchPolicy("x1", try scene.session)
+            await page.switchPolicy("x1", .switchOn, try scene.session)
             #expect(page.question == nil && scene.writes.isEmpty)
             let notice = try #require(page.notice)
             #expect(text(notice.title) == "“web” was not switched on")
             #expect(notice.sentences.first.map(text) == words)
             #expect(notice.sentences.count == (words == safe ? 2 : 1))
+        }
+    }
+
+    /// The question speaks about the policy on screen, not about the one from the first answer.
+    @Test func theChangesAreThoseSinceTheUserLooked() async throws {
+        let scene = try await PolicyScene(off)
+        let page = try scene.page()
+        scene.show(fullPolicyText(isOn: false, checks: #"["c1"]"#))
+        // Somebody took this back before the list came.
+        scene.server.answer(one, 200, fullPolicyText(isOn: false, ruleText(isOn: false, more: "")))
+        await page.switchPolicy("x1", .switchOn, try scene.session)
+        #expect(try words(page).prefix(3) == [notSwitched, different, "Posture checks, added: current client"])
+    }
+
+    @Test func aSixthGroupDoesNotHide() async throws {
+        func from(_ names: [String]) -> String { "\"sources\":[" + names.map { #"{"id":"g-\#($0)","name":"\#($0)"}"# }.joined(separator: ",") + "]" }
+        let first = ["a", "b", "c", "d", "e"]
+        let scene = try await PolicyScene(fullPolicyText(isOn: false, ruleText(from: from(first), isOn: false)))
+        let page = try scene.page()
+        scene.show(fullPolicyText(isOn: false, ruleText(from: from(first.dropFirst() + ["y", "z"]), isOn: false)))
+        await page.switchPolicy("x1", .switchOn, try scene.session)
+        #expect(try words(page).prefix(4) == [notSwitched, different, "Sources, added: y, z", "Sources, removed: a"])
+    }
+
+    /// The menu was open while a refresh brought the policy as off.
+    @Test func theButtonDoesOnlyWhatItSays() async throws {
+        let scene = try await PolicyScene()
+        let page = try scene.page(), session = try scene.session
+        scene.show(off)
+        await page.refresh()
+        scene.server.answer(put, 200, fullPolicyText())
+        await page.switchPolicy("x1", .switchOff, session)
+        #expect(scene.writes.isEmpty && page.question == nil)
+        scene.show(fullPolicyText())
+        await page.refresh()
+        await page.switchPolicy("x1", .switchOn, session)
+        #expect(scene.writes.isEmpty && page.question == nil)
+    }
+
+    @Test func twoTapsAreOneChange() async throws {
+        let scene = try await PolicyScene(off), gate = Gate()
+        let page = try scene.page(), session = try scene.session
+        scene.server.answer(put, 200, fullPolicyText())
+        gate.close()
+        scene.server.hold(put, at: gate)
+        let first = Task { await page.switchPolicy("x1", .switchOn, session) }
+        await gate.waitForArrival()
+        let second = Task {
+            await page.switchPolicy("x1", .switchOn, session)
+            await page.askToDelete("x1", session)
+        }
+        for _ in 0..<50 { await Task.yield() }
+        #expect(page.question == nil)
+        gate.open()
+        await first.value
+        await second.value
+        #expect(scene.writes == [put] && page.question == nil)
+    }
+
+    // MARK: Both ways and nobody
+
+    @Test func aPolicyForBothWaysSaysSo() async throws {
+        let ends = "This policy no longer allows access between its two sides, in either direction. Other policies may still allow it."
+        let scene = try await PolicyScene(fullPolicyText(ruleText(bothWays: true)))
+        let page = try scene.page()
+        await page.switchPolicy("x1", .switchOff, try scene.session)
+        #expect(try words(page).first == ends)
+        page.question = nil
+        await page.askToDelete("x1", try scene.session)
+        #expect(try words(page).first == ends)
+
+        for (action, words) in [
+            ("accept", "This policy allows access between its two sides in both directions as soon as it is on."),
+            ("drop", "This policy blocks traffic in both directions. As soon as it is on, its two sides may no longer reach each other, even if another policy allows it."),
+        ] {
+            let scene = try await PolicyScene(off)
+            let page = try scene.page()
+            scene.show(fullPolicyText(isOn: false, ruleText(action: action, isOn: false, bothWays: true)))
+            await page.switchPolicy("x1", .switchOn, try scene.session)
+            #expect(try self.words(page).contains("Direction: Both ways"))
+            #expect(try self.words(page).contains(words))
+        }
+        let block = try await PolicyScene(fullPolicyText(ruleText(action: "drop", bothWays: true)))
+        let blockPage = try block.page()
+        await blockPage.switchPolicy("x1", .switchOff, try block.session)
+        #expect(try words(blockPage).first == "This policy blocks traffic. Without it, traffic that it blocked may be allowed in both directions.")
+    }
+
+    /// Nobody is not the same as something that could not be read.
+    @Test func aSideWithNobodyIsNamed() async throws {
+        for (rule, words) in [
+            (ruleText(from: #""sources":null"#), ["This policy names no sources.", "Destinations: lab, with 1 peer."]),
+            (ruleText(to: #""destinations":[]"#), ["Sources: servers, with 1 peer.", "This policy names no destinations."]),
+        ] {
+            let scene = try await PolicyScene(fullPolicyText(rule))
+            let page = try scene.page(own: nas)
+            await page.askToDelete("x1", try scene.session)
+            #expect(try self.words(page).dropFirst() == words + ["This cannot be undone."])
+            #expect(page.question?.selfLockout == nil)
+        }
+        let scene = try await PolicyScene(fullPolicyText(ruleText(from: #""sources":[5]"#)))
+        let page = try scene.page()
+        await page.askToDelete("x1", try scene.session)
+        #expect(try words(page).contains("Carnelian could not fully read the sources."))
+        #expect(try words(page).contains(unknownDevice))
+    }
+
+    @Test func aGroupOfResourcesIsNotEmpty() async throws {
+        for (peers, resources, words) in [
+            ([], 2, "Sources: servers, with 2 network resources."), (["p1"], 1, "Sources: servers, with 1 peer and 1 network resource."), ([], 0, "Sources: servers, with 0 peers."),
+        ] as [([String], Int, String)] {
+            let scene = try await PolicyScene()
+            let list = (0..<resources).map { #"{"id":"s\#($0)","type":"subnet"}"# }.joined(separator: ",")
+            let group = groupText("servers", peers).replacing(#""resources":[],"resources_count":0"#, with: #""resources":[\#(list)],"resources_count":\#(resources)"#)
+            scene.server.answer("GET /api/groups", 200, "[\(group),\(groupText("lab", ["p2"]))]")
+            let page = try scene.page()
+            await page.switchPolicy("x1", .switchOff, try scene.session)
+            #expect(try self.words(page).contains(words))
         }
     }
 
@@ -243,7 +374,7 @@ struct PolicyModelTests {
         for own in [nas, router] {
             let scene = try await PolicyScene()
             let page = try scene.page(own: own)
-            await page.switchPolicy("x1", try scene.session)
+            await page.switchPolicy("x1", .switchOff, try scene.session)
             #expect(page.question?.selfLockout.map(text) == lockout)
             page.question = nil
             await page.askToDelete("x1", try scene.session)
@@ -252,7 +383,7 @@ struct PolicyModelTests {
         // Neither side.
         let scene = try await PolicyScene(fullPolicyText(ruleText(from: #""sources":[{"id":"g-lab","name":"lab"}]"#)))
         let page = try scene.page(own: nas)
-        await page.switchPolicy("x1", try scene.session)
+        await page.switchPolicy("x1", .switchOff, try scene.session)
         #expect(try #require(page.question).selfLockout == nil)
         #expect(try !words(page).contains(unknownDevice))
     }
@@ -263,7 +394,7 @@ struct PolicyModelTests {
         scene.peers.show(#"{"id":"p3","name":"phone","ip":"100.64.0.3"}"#)
         scene.server.answer("GET /api/groups", 200, "[\(groupText("All", [], count: 9))]")
         let page = try scene.page(own: ["100.64.0.3"])
-        await page.switchPolicy("x1", try scene.session)
+        await page.switchPolicy("x1", .switchOff, try scene.session)
         #expect(page.question?.selfLockout.map(text) == lockout)
     }
 
@@ -272,7 +403,7 @@ struct PolicyModelTests {
             let scene = try await PolicyScene()
             let page = try scene.page()
             scene.server.answer("GET /api/peers", peers == nil ? 500 : 200, peers ?? "{}")
-            await page.switchPolicy("x1", try scene.session)
+            await page.switchPolicy("x1", .switchOff, try scene.session)
             #expect(try #require(page.question).selfLockout == nil)
             #expect(try words(page).last == unknownDevice)
         }
@@ -291,7 +422,7 @@ struct PolicyModelTests {
                 scene.server.fail(one, URLError(.timedOut), after: put)
                 scene.server.answer(PolicyScene.list, 500, onceSent: put)
             }
-            await page.switchPolicy("x1", try scene.session)
+            await page.switchPolicy("x1", .switchOn, try scene.session)
             #expect(page.notice.map { text($0.title) } == "Result unknown for “web”")
             #expect(page.notice?.sentences.map(text) == [words])
             #expect(scene.writes == [put])
@@ -301,7 +432,7 @@ struct PolicyModelTests {
         let page = try scene.page()
         scene.server.fail(put, URLError(.networkConnectionLost))
         scene.server.answer(one, 200, fullPolicyText(), onceSent: put)
-        await page.switchPolicy("x1", try scene.session)
+        await page.switchPolicy("x1", .switchOn, try scene.session)
         #expect(page.notice == nil && page.policy("x1")?.isOn == true)
     }
 
@@ -311,9 +442,39 @@ struct PolicyModelTests {
         let page = try scene.page()
         scene.server.answer(put, 200, fullPolicyText())
         scene.server.answer(one, 200, fullPolicyText(), onceSent: put)
-        await page.switchPolicy("x1", try scene.session)
-        #expect(page.notice.map { text($0.title) } == "Result unknown for “web”")
+        await page.switchPolicy("x1", .switchOn, try scene.session)
+        #expect(page.notice.map { text($0.title) } == "“web” is on, but it has changed")
+        #expect(page.notice?.sentences.map(text) == ["The server does not have everything as you saw it.", different, "Posture checks, removed: current client"])
         #expect(page.policy("x1")?.isOn == true)
+    }
+
+    /// Nothing was sent then, and what is on is not what the user saw.
+    @Test func aPolicySomebodyElseSwitchedOnIsNamed() async throws {
+        for isKnownAtOnce in [true, false] {
+            let scene = try await PolicyScene(off)
+            let page = try scene.page()
+            let wider = fullPolicyText(ruleText(more: ""))
+            scene.show(wider)
+            // Off and changed when it was asked for, and on a moment later.
+            if !isKnownAtOnce { scene.server.answer(one, 200, fullPolicyText(isOn: false, ruleText(isOn: false, more: ""))) }
+            await page.switchPolicy("x1", .switchOn, try scene.session)
+            #expect(scene.writes.isEmpty && page.question == nil)
+            #expect(page.notice.map { text($0.title) } == "“web” is on, but it has changed")
+            #expect(page.notice?.sentences.map(text) == ["Someone else has already switched it, and changed something in it.", different, "Ports: All ports"])
+        }
+    }
+
+    /// The answer got lost, and so did the look after it. Nobody knows whether it was switched off before it went.
+    @Test func aLostSwitchOfAPolicyThatIsGoneStaysUnknown() async throws {
+        let scene = try await PolicyScene()
+        let page = try scene.page()
+        await page.switchPolicy("x1", .switchOff, try scene.session)
+        scene.server.fail(put, URLError(.networkConnectionLost))
+        scene.server.fail(one, URLError(.timedOut), after: put)
+        scene.server.answer(PolicyScene.list, 200, "[]", onceSent: put)
+        await (try #require(page.question)).perform()
+        #expect(page.notice.map { text($0.title) } == "Result unknown for “web”")
+        #expect(page.notice?.sentences.map(text) == ["Carnelian does not find it on the server any more. Someone may have deleted it."])
     }
 
     /// The server can refuse and do it all the same.
@@ -323,7 +484,7 @@ struct PolicyModelTests {
         ] as [(String?, String?, String?)] {
             let scene = try await PolicyScene()
             let page = try scene.page()
-            await page.switchPolicy("x1", try scene.session)
+            await page.switchPolicy("x1", .switchOff, try scene.session)
             scene.server.answer(put, 422, #"{"message":"no"}"#)
             scene.server.answer(PolicyScene.list, list == nil ? 500 : 200, list ?? "{}", onceSent: put)
             await (try #require(page.question)).perform()
@@ -340,7 +501,7 @@ struct PolicyModelTests {
             let scene = try await PolicyScene(off)
             let page = try scene.page()
             scene.server.answer(one, status, body)
-            await page.switchPolicy("x1", try scene.session)
+            await page.switchPolicy("x1", .switchOn, try scene.session)
             #expect(scene.writes.isEmpty)
             #expect(page.notice.map { text($0.title) } == "“web” was not switched on")
             #expect(page.notice?.sentences.map(text) == [words])
@@ -377,6 +538,77 @@ struct PolicyModelTests {
         #expect(try #require(page.question).selfLockout == nil)
     }
 
+    /// "Off" from an old list proves nothing.
+    @Test func anOldListDoesNotPromiseThatNothingChanges() async throws {
+        let scene = try await PolicyScene(off)
+        let page = try scene.page(own: nas)
+        scene.server.answer(PolicyScene.list, 500)
+        await page.askToDelete("x1", try scene.session)
+        #expect(try words(page) == [
+            "This policy no longer allows access between its two sides. Other policies may still allow it.", "Sources: servers, with 1 peer.", "Destinations: lab, with 1 peer.", outdated, "This cannot be undone.",
+        ])
+        #expect(page.question?.selfLockout.map(text) == lockout)
+    }
+
+    @Test func aPolicyThatChangedMeanwhileIsNotDeletedUnasked() async throws {
+        for (before, now, line, effect) in [
+            (off, fullPolicyText(), "State: On", "This policy no longer allows access between its two sides. Other policies may still allow it."),
+            (fullPolicyText(), drop(isOn: true), "Effect: Blocks", "This policy blocks traffic. Without it, traffic that it blocked may be allowed."),
+        ] {
+            let scene = try await PolicyScene(before)
+            let page = try scene.page()
+            await page.askToDelete("x1", try scene.session)
+            let first = try #require(page.question)
+            scene.show(now)
+            await first.perform()
+            #expect(scene.writes.isEmpty)
+            let second = try #require(page.question)
+            #expect(second.id != first.id)
+            #expect(try words(page).prefix(4) == [notDeleted, different, line, effect])
+            scene.server.answer(PolicyScene.list, 200, "[]", onceSent: delete)
+            scene.server.answer(delete)
+            await second.perform()
+            #expect(scene.writes == [delete] && page.deletedIDs == ["x1"])
+        }
+        // The second rule is as good as the first.
+        let scene = try await PolicyScene(fullPolicyText(ruleText(), ruleText()))
+        let page = try scene.page()
+        await page.askToDelete("x1", try scene.session)
+        scene.show(fullPolicyText(ruleText(), ruleText(action: "drop")))
+        await (try #require(page.question)).perform()
+        #expect(scene.writes.isEmpty)
+        #expect(try words(page).prefix(2) == [notDeleted, "This policy no longer allows access between its two sides. Other policies may still allow it."])
+    }
+
+    @Test func whatCannotBeCheckedIsNotDeleted() async throws {
+        for (status, list, isGone, words) in [
+            (500, "[\(fullPolicyText())]", false, unchecked), (200, "[\(fullPolicyText())]", false, unchecked), (404, "[]", true, nil), (404, "{}", false, unchecked),
+            (404, "[\(fullPolicyText())]", false, "The server did not find the policy, although it is still in the list. Try again."),
+        ] as [(Int, String, Bool, String?)] {
+            let scene = try await PolicyScene()
+            let page = try scene.page()
+            await page.askToDelete("x1", try scene.session)
+            scene.server.answer(one, status, "{}")
+            scene.server.answer(PolicyScene.list, 200, list)
+            await (try #require(page.question)).perform()
+            #expect(scene.writes.isEmpty)
+            #expect(page.deletedIDs.contains("x1") == isGone)
+            #expect(page.notice.map { text($0.title) } == (isGone ? nil : "“web” was not deleted"))
+            #expect(page.notice?.sentences.map(text) == words.map { [$0] })
+        }
+    }
+
+    /// The list and the page next to it have a model each.
+    @Test func thePageKnowsWhatTheListDeleted() async throws {
+        let scene = try await PolicyScene()
+        let list = try scene.page(), page = try scene.page()
+        await list.askToDelete("x1", try scene.session)
+        scene.server.answer(delete)
+        scene.server.answer(PolicyScene.list, 200, "[]", onceSent: delete)
+        await (try #require(list.question)).perform()
+        #expect(page.deletedIDs == ["x1"])
+    }
+
     @Test func theListDecidesWhetherItIsGone() async throws {
         for (status, list, isDeleted, title) in [
             (500, "[]", true, nil), (500, "[\(fullPolicyText())]", false, "“web” was not deleted"), (500, "[5]", false, "Result unknown for “web”"), (500, nil, false, "Result unknown for “web”"),
@@ -401,13 +633,13 @@ struct PolicyModelTests {
         let scene = try await PolicyScene(way == .on ? off : fullPolicyText()), gate = Gate(), page = try scene.page(), session = try scene.session
         let line = way == .delete ? delete : put
         scene.server.answer(line, works ? 200 : 403, way == .on ? fullPolicyText() : off)
-        if way == .off { await page.switchPolicy("x1", session) }
+        if way == .off { await page.switchPolicy("x1", .switchOff, session) }
         if way == .delete { await page.askToDelete("x1", session) }
         let question = page.question
         #expect((question == nil) == (way == .on))
         gate.close()
         scene.server.hold(line, at: gate)
-        let change = Task { if let question { await question.perform() } else { await page.switchPolicy("x1", session) } }
+        let change = Task { if let question { await question.perform() } else { await page.switchPolicy("x1", .switchOn, session) } }
         await gate.waitForArrival()
         scene.peers.model.lock()
         gate.open()
@@ -416,6 +648,46 @@ struct PolicyModelTests {
         #expect(note == ConfirmedChanges.Note(change: way == .delete ? .policyDeletion : .policySwitch, isDone: works))
         #expect(text(ChangeNoteView(note: note).title) == (way == .delete ? (works ? "The policy was deleted" : "Deleting was interrupted") : works ? "The policy was switched" : "Switching was interrupted"))
         #expect(page.notice == nil && (page.question == nil) == (way == .on))
+    }
+
+    /// The page or the list was left while the change ran.
+    @Test func aResultNobodySeesBecomesANote() async throws {
+        for (status, comesBack) in [(200, false), (403, false), (200, true), (403, true)] {
+            let scene = try await PolicyScene(off), gate = Gate(), page = try scene.page(), session = try scene.session
+            page.appeared()
+            scene.server.answer(put, status, fullPolicyText())
+            gate.close()
+            scene.server.hold(put, at: gate)
+            let change = Task { await page.switchPolicy("x1", .switchOn, session) }
+            await gate.waitForArrival()
+            page.disappeared()
+            if comesBack { page.appeared() }
+            gate.open()
+            await change.value
+            #expect(scene.peers.app.changes.note == (comesBack ? nil : ConfirmedChanges.Note(change: .policySwitch, isDone: status == 200)))
+            #expect((page.notice != nil) == (comesBack && status == 403))
+        }
+        // A question would come up out of nowhere.
+        let scene = try await PolicyScene(off), gate = Gate(), page = try scene.page(), session = try scene.session
+        page.appeared()
+        scene.show(fullPolicyText(isOn: false, ruleText(isOn: false, more: "")))
+        gate.close()
+        scene.server.hold(one, at: gate)
+        let change = Task { await page.switchPolicy("x1", .switchOn, session) }
+        await gate.waitForArrival()
+        page.disappeared()
+        gate.open()
+        await change.value
+        #expect(page.question == nil)
+        #expect(scene.peers.app.changes.note == ConfirmedChanges.Note(change: .policySwitch, isDone: false))
+    }
+
+    /// Two notices would say the same right after each other.
+    @Test func severalRulesAreExplainedOnce() async throws {
+        let text = fullPolicyText(ruleText(), ruleText())
+        #expect(!PolicyView.saysLaterRules(try policy(text), try await PolicyScene(text).session))
+        #expect(PolicyView.saysLaterRules(try policy(text), try await PolicyScene(text, rights: #""read":true"#).session))
+        #expect(!PolicyView.saysLaterRules(try policy(), try await PolicyScene(rights: #""read":true"#).session))
     }
 
     // MARK: The way from a group

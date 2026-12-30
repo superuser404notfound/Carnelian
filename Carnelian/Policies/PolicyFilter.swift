@@ -40,6 +40,10 @@ enum PolicyLimit: Equatable {
     /// SSH access with one peer as the source. It can be temporary and for one user, and the server does not show that.
     case hiddenUser
     case unknownProtocol(String)
+    /// SSH users of a group that is no source. The server may let them in, and a change would drop them.
+    case strangeSSHUsers
+    /// One side has nobody on it.
+    case emptySide
     case unreadable
 }
 
@@ -64,11 +68,33 @@ extension Policy {
         if rules.count > 1 { return .severalRules }
         if rule.hidesUser { return .hiddenUser }
         // `PolicyDraft` knows these.
-        guard let name = rule.protocolName, !name.isEmpty, !PolicyText.knownProtocols.contains(name) else { return .unreadable }
-        return .unknownProtocol(name)
+        if let name = rule.protocolName, !name.isEmpty, !PolicyText.knownProtocols.contains(name) { return .unknownProtocol(name) }
+        let strangers = !rule.strangeSSHGroups.isEmpty, empty = PolicyNames.End.allCases.filter(rule.isEmpty)
+        // It can be written once these are out of the way, so everything in it was readable.
+        guard strangers || !empty.isEmpty, let mended = without(strangers, empty), PolicyDraft(mended) != nil else { return .unreadable }
+        return strangers ? .strangeSSHUsers : .emptySide
+    }
+
+    private func without(_ users: Bool, _ sides: [PolicyNames.End]) -> Policy? {
+        guard case .object(var policy) = raw, case .array(let rules)? = policy["rules"], case .object(var rule)? = rules.first else { return nil }
+        if users { rule["authorized_groups"] = nil }
+        for side in sides { rule[side.groups] = .array([.object(["id": .string("somebody")])]) }
+        policy["rules"] = .array([.object(rule)])
+        return Policy(raw: .object(policy))
     }
 }
 
 extension Policy.Rule {
+    /// Groups with SSH users that are not a source.
+    var strangeSSHGroups: Set<String> {
+        guard protocolName == PolicyDraft.sshProtocol, let users = authorizedGroups, let sources = sourceGroupIDs else { return [] }
+        return Set(users.keys).subtracting(sources)
+    }
+
+    /// The server says that nobody is on this side, with null or an empty list. A missing side is unknown.
+    @MainActor func isEmpty(_ end: PolicyNames.End) -> Bool {
+        raw[end.groups] != nil && (end == .source ? sourceGroupIDs : destinationGroupIDs)?.isEmpty == true && (raw[end.resource] ?? .null) == .null
+    }
+
     var hidesUser: Bool { protocolName == PolicyDraft.sshProtocol && (raw["sourceResource"] ?? .null) != .null }
 }

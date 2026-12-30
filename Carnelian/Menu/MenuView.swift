@@ -152,7 +152,8 @@ struct MenuView: View {
         case .policy(let id):
             PolicyView(
                 id: id, policies: policies, groups: groups, peers: peers, session: session, isAlone: isAlone,
-                openGroup: { place.path.append(.group($0)) }, openPeer: { place.path.append(.peer($0)) }, close: closeDetail
+                openGroup: { place.path.append(.group($0)) }, openPeer: { place.path.append(.peer($0)) },
+                close: { if place.close(deleted: .policy(id)) { showList() } }
             )
             .id(id)
             .background(Theme.background)
@@ -180,6 +181,10 @@ struct MenuView: View {
             return
         }
         place.selection = nil
+        showList()
+    }
+
+    private func showList() {
         if width == .compact, detailPage.goBack() { return }
         if place.column == .detail { place.column = .content }
     }

@@ -95,6 +95,16 @@ struct PolicyTextTests {
         #expect(PolicyText.sshAccess(try rule(ruleText(protocolName: "netbird-ssh", more: #","authorized_groups":{"g-servers":5}"#)), names) == .unreadable)
     }
 
+    /// Nobody gets in by a policy that is off or blocks.
+    @Test func fullAccessIsExplainedOnlyWhereItCounts() throws {
+        func note(_ rule: String, isOn: Bool? = true) throws -> String? { PolicyText.fullAccessNote(try self.rule(rule), isPolicyOn: isOn).map(text) }
+        #expect(try note(ruleText(protocolName: "netbird-ssh")) == "The sources can sign in on the destinations as any user.")
+        #expect(try note(ruleText(protocolName: "netbird-ssh", bothWays: true)) == "Both sides can sign in on each other as any user.")
+        #expect(try note(ruleText(action: "drop", protocolName: "netbird-ssh")) == nil)
+        #expect(try note(ruleText(protocolName: "netbird-ssh", isOn: false)) == nil)
+        #expect(try note(ruleText(protocolName: "netbird-ssh"), isOn: false) == nil)
+    }
+
     @Test func anyUserIsSpelledOut() throws {
         let sources = #""sources":[{"id":"g-servers","name":"servers"},{"id":"g-ops","name":"ops"}]"#
         let access = PolicyText.sshAccess(try rule(ruleText(from: sources, protocolName: "netbird-ssh", more: #","authorized_groups":{"g-servers":[],"g-ops":["root","deploy"]}"#)), names)
@@ -107,11 +117,20 @@ struct PolicyTextTests {
     @Test func everyLimitHasItsReason() throws {
         for (rules, limit, words) in [
             ([ruleText(), ruleText()], .severalRules, "It has several rules."), ([temporary], .hiddenUser, "It gives SSH access and has a single peer as its source."),
-            ([ruleText(from: #""sources":null"#)], .unreadable, "The server did not send everything"),
+            ([ruleText(from: #""sources":[5]"#)], .unreadable, "The server did not send everything"),
         ] as [([String], PolicyLimit, String)] {
             let one = try policy(#"{"id":"x","name":"n","description":"","enabled":true,"source_posture_checks":null,"rules":[\#(rules.joined(separator: ","))]}"#)
             #expect(one.limit == limit)
             #expect(text(PolicyText.reason(limit)).hasPrefix(words))
+        }
+        // The server said all of this, so nothing was unreadable.
+        for (rule, words) in [
+            (ruleText(from: #""sources":null"#), "It has nobody on one of its sides."), (ruleText(to: #""destinations":[]"#), "It has nobody on one of its sides."),
+            (ruleText(protocolName: "netbird-ssh", more: #","ports":["22"],"authorized_groups":{"g-old":["root"]}"#), "It has SSH users for a group that is not one of its sources. They may be able to sign in all the same."),
+            // Something else is wrong as well.
+            (ruleText(from: #""sources":null"#, more: #","ports":[5]"#), "The server did not send everything"), (ruleText(from: #""x":0"#), "The server did not send everything"),
+        ] {
+            #expect(text(PolicyText.reason(try #require(policy(fullPolicyText(rule)).limit))).hasPrefix(words))
         }
         #expect(try policy().limit == nil)
         #expect(try policy(#"{"id":"x"}"#).limit == .unreadable)
@@ -164,11 +183,16 @@ struct PolicyTextTests {
         #expect(found(PolicyFilter(status: .on)) == ["x1"])
         #expect(found(PolicyFilter(status: .off, text: "servers")) == ["x2"])
         #expect(text(PolicyText.fromTo(list.items[0], names)) == "From servers to lab")
+        #expect(text(PolicyText.fromTo(try policy(fullPolicyText(ruleText(bothWays: true))), names)) == "Between servers and lab, both ways")
+        #expect(text(PolicyText.fromTo(try policy(fullPolicyText(ruleText(from: #""sources":null"#))), names)) == "From nobody to lab")
+        #expect(text(PolicyText.fromTo(try policy(fullPolicyText(ruleText(from: #""sources":[5]"#))), names)) == "From Unknown to lab")
     }
 
     /// Those that could not be read are policies too.
     @Test func noneIsOnlySaidWhenItIsKnown() throws {
         #expect(try ModelList<Policy>(raw: json("[]")).saysThereIsNone)
         #expect(try !ModelList<Policy>(raw: json("[5]")).saysThereIsNone)
+        // The last one that could be read was deleted.
+        #expect(try !ModelList<Policy>(raw: json("[5,\(fullPolicyText())]")).without(["x1"]).saysThereIsNone)
     }
 }
