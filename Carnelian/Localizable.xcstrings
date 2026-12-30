@@ -125,6 +125,29 @@
         }
       }
     },
+    "%lld groups that no longer exist are taken off this user." : {
+      "comment" : "In the question before a user is saved. The placeholder is a number of auto-assigned groups that somebody has deleted.",
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld group that no longer exists is taken off this user."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld groups that no longer exist are taken off this user."
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "%lld more" : {
       "comment" : "Last row of a shortened list. The placeholder is the number of entries that are left out."
     },
@@ -726,6 +749,29 @@
         }
       }
     },
+    "Carnelian does not find %lld groups of this user in the list. The server may refuse every change to the user because of that." : {
+      "comment" : "Notice in the form for a user, above the switch that removes these groups. The placeholder is a number of auto-assigned groups.",
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Carnelian does not find %lld group of this user in the list. The server may refuse every change to the user because of that."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Carnelian does not find %lld groups of this user in the list. The server may refuse every change to the user because of that."
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "Carnelian does not find every group in the list and shows an ID for it." : {
       "comment" : "Note below the auto-assigned groups of a user."
     },
@@ -1043,6 +1089,12 @@
     },
     "If their login still works, they may come back as a new user." : {
       "comment" : "In the question before a user is deleted."
+    },
+    "If they leave, they lose the access that policies give them only through these groups, and may not reach any other peer after that." : {
+      "comment" : "In the question before a user is saved, after the peers they already have may leave these groups."
+    },
+    "If they leave, they lose the access that policies give them only through this group, and may not reach any other peer after that." : {
+      "comment" : "In the question before a user is saved, after the peers they already have may leave the group All."
     },
     "If you copied the token, it may still be in the clipboard, where other apps can get at it." : {
       "comment" : "Notice after signing in with an access token that the user entered. The app does not look into the clipboard. A button to clear it follows."
@@ -1850,6 +1902,9 @@
     "The DNS name changes with the name. Whatever uses the old one no longer finds this peer." : {
       "comment" : "In the question before a peer is saved."
     },
+    "The group All is taken off this user's auto-assigned groups. New peers still join All by themselves." : {
+      "comment" : "In the question before a user is saved. 'All' is the name of a NetBird group, do not translate it."
+    },
     "The group is not on the server" : {
       "comment" : "Title of a notice in the form for a new group. The server did not confirm it, and the list does not have it."
     },
@@ -1995,11 +2050,20 @@
     "The peer was not deleted" : {
       "comment" : "Error title. The reason follows."
     },
+    "The peers they already have leave the group All." : {
+      "comment" : "In the question before a user is saved, after 'The group All is taken off'. 'All' is the name of a NetBird group, do not translate it."
+    },
     "The peers they already have leave these groups too." : {
       "comment" : "In the question before a user is saved, after the auto-assigned groups that are removed."
     },
+    "The peers they already have may leave the group All. Carnelian could not read how the account is set." : {
+      "comment" : "In the question before a user is saved, after 'The group All is taken off'. 'All' is the name of a NetBird group, do not translate it."
+    },
     "The peers they already have may leave these groups too. Carnelian could not read how the account is set." : {
       "comment" : "In the question before a user is saved, after the auto-assigned groups that are removed."
+    },
+    "The peers they already have stay in the group All." : {
+      "comment" : "In the question before a user is saved, after 'The group All is taken off'. 'All' is the name of a NetBird group, do not translate it."
     },
     "The peers they already have stay in these groups." : {
       "comment" : "In the question before a user is saved, after the auto-assigned groups that are removed."
@@ -2274,6 +2338,12 @@
     "There is no group to choose." : {
       "comment" : "In the form for a user, in place of the groups. The group All cannot be chosen there."
     },
+    "They lose the access that policies give them only through these groups, and may not reach any other peer after that." : {
+      "comment" : "In the question before a user is saved, after the peers they already have leave these groups."
+    },
+    "They lose the access that policies give them only through this group, and may not reach any other peer after that." : {
+      "comment" : "In the question before a user is saved, after the peers they already have leave the group All."
+    },
     "This command shows the fingerprint on your server. Put in the name of your certificate file:" : {
       "comment" : "Text above a command line for the user's own server."
     },
@@ -2453,6 +2523,9 @@
     },
     "This user has the auto-assigned group All, and Carnelian leaves it as it is. The server may refuse every change to the user because of it." : {
       "comment" : "Notice in the form for a user. 'All' is the name of a NetBird group, do not translate it."
+    },
+    "This user has the auto-assigned group All. The server may refuse every change to the user because of it." : {
+      "comment" : "Notice in the form for a user, above the switch that removes the group. 'All' is the name of a NetBird group, do not translate it."
     },
     "This user is gone" : {
       "comment" : "In place of a user's page. They are not on the server any more."

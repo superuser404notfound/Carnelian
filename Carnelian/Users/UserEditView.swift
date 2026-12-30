@@ -114,20 +114,34 @@ struct UserEditView: View {
             }
             if model.keepsAll {
                 Notice {
-                    Text("This user has the auto-assigned group All, and Carnelian leaves it as it is. The server may refuse every change to the user because of it.", comment: "Notice in the form for a user. 'All' is the name of a NetBird group, do not translate it.")
+                    if model.badGroupIDs.isEmpty {
+                        Text("This user has the auto-assigned group All, and Carnelian leaves it as it is. The server may refuse every change to the user because of it.", comment: "Notice in the form for a user. 'All' is the name of a NetBird group, do not translate it.")
+                    } else {
+                        Text("This user has the auto-assigned group All. The server may refuse every change to the user because of it.", comment: "Notice in the form for a user, above the switch that removes the group. 'All' is the name of a NetBird group, do not translate it.")
+                    }
                 }
             }
             if model.unknownGroupCount > 0 {
                 Notice {
-                    Text("Carnelian does not find \(model.unknownGroupCount) groups of this user in the list and leaves them as they are. The server may refuse every change to the user because of that.", comment: "Notice in the form for a user. The placeholder is a number of auto-assigned groups.")
+                    if model.badGroupIDs.isEmpty {
+                        Text("Carnelian does not find \(model.unknownGroupCount) groups of this user in the list and leaves them as they are. The server may refuse every change to the user because of that.", comment: "Notice in the form for a user. The placeholder is a number of auto-assigned groups.")
+                    } else {
+                        Text("Carnelian does not find \(model.unknownGroupCount) groups of this user in the list. The server may refuse every change to the user because of that.", comment: "Notice in the form for a user, above the switch that removes these groups. The placeholder is a number of auto-assigned groups.")
+                    }
                 }
             }
             if !model.badGroupIDs.isEmpty {
-                Card {
-                    Toggle(isOn: $model.removesBadGroups) {
-                        Text("Remove \(model.badGroupIDs.count) groups that the server does not accept", comment: "Switch in the form for a user, below the notices about these groups. The placeholder is a number of auto-assigned groups.")
+                VStack(alignment: .leading, spacing: 8) {
+                    Card {
+                        Toggle(isOn: $model.removesBadGroups) {
+                            Text("Remove \(model.badGroupIDs.count) groups that the server does not accept", comment: "Switch in the form for a user, below the notices about these groups. The placeholder is a number of auto-assigned groups.")
+                        }
+                        .padding(14)
                     }
-                    .padding(14)
+                    Text(name: model.badGroupNames.joined(separator: ", "))
+                        .font(.subheadline)
+                        .foregroundStyle(Theme.secondaryInk)
+                        .padding(.horizontal, 14)
                 }
             }
             SettingsSection(

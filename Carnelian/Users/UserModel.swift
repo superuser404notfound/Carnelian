@@ -201,13 +201,17 @@ struct UserFailure: Equatable {
         }
         let hasGroups = await groups.load()
         await loadAccount()
+        // The question before saving asks whether one of them is this device.
+        await peerStore.load()
         guard !reads.isOver, let user else { return }
         let rights = UserRights(user, me: users.me, session: session)
         guard rights.edits else { return }
         editing = UserEditModel(
             // With an old list, a new group would pass for one that is not there.
             user: user, me: users.me, rights: rights, groups: hasGroups ? groups.list : nil, groupsProblem: groups.problem,
-            movesPeers: account?.movesPeersWithGroups, repository: users.repository,
+            movesPeers: account?.movesPeersWithGroups,
+            hasThisDevice: { [peerStore, ownAddresses] in UserPeers(of: user, list: peerStore.list, isCurrent: true, ownAddresses: ownAddresses()).hasThisDevice },
+            repository: users.repository,
             changes: changes, isShown: { [reads] in !reads.isOver }, keep: { [users] in users.add($0) },
             reload: UserEditModel.reload(users, peerStore)
         )

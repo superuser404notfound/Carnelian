@@ -58,6 +58,7 @@ import Observation
     @ObservationIgnored private let me: User?
     @ObservationIgnored private let changesRole: Bool
     @ObservationIgnored private let movesPeers: Bool?
+    @ObservationIgnored private let hasThisDevice: () -> Bool
     /// As it was when the form opened.
     @ObservationIgnored private let opened: User
     /// What was sent and not confirmed. If the server has it, that is not somebody else's change.
@@ -75,7 +76,8 @@ import Observation
     @ObservationIgnored private let keep: (User) -> Void
     @ObservationIgnored private let reload: () async -> ModelList<User>?
 
-    /// `movesPeers` is the setting of the account, nil if it could not be read. `keep` gets the user as the server
+    /// `movesPeers` is the setting of the account, nil if it could not be read. `hasThisDevice` tells whether
+    /// one of the user's peers seems to be this device. `keep` gets the user as the server
     /// confirmed them. `reload` gives all users as the server has them now, or nil if it did not answer or the session is over.
     init(
         user: User,
@@ -84,6 +86,7 @@ import Observation
         groups: ModelList<NetBirdGroup>?,
         groupsProblem: APIError? = nil,
         movesPeers: Bool? = nil,
+        hasThisDevice: @escaping () -> Bool = { false },
         repository: UserRepository,
         changes: ConfirmedChanges = ConfirmedChanges(),
         isShown: @escaping () -> Bool = { true },
@@ -105,6 +108,7 @@ import Observation
         self.groupsProblem = groups == nil ? groupsProblem : nil
         skippedGroupsNote = groups?.skippedNote
         self.movesPeers = movesPeers
+        self.hasThisDevice = hasThisDevice
         self.repository = repository
         self.changes = changes
         self.isShown = isShown
@@ -133,16 +137,22 @@ import Observation
     }
 
     /// The user has the group All. The server takes no change with it, but only the user of the app can decide what to do.
-    var keepsAll: Bool { !autoGroupIDs.isDisjoint(with: idsOfAll) }
+    var keepsAll: Bool { !shownGroupIDs.isDisjoint(with: idsOfAll) }
     /// Groups of the user that are not in the list.
-    var unknownGroupCount: Int { groups.map { groups in autoGroupIDs.subtracting(idsOfAll).subtracting(groups.map(\.id)).count } ?? 0 }
+    var unknownGroupCount: Int { groups.map { groups in shownGroupIDs.subtracting(idsOfAll).subtracting(groups.map(\.id)).count } ?? 0 }
+    /// The server still has the bad ones, whatever the switch says. So the notices about them stay, and the switch in its place.
+    private var shownGroupIDs: Set<NetBirdGroup.ID> { autoGroupIDs.union(badGroupIDs) }
 
     /// Groups of the user that the server takes in no change: All, and those that are gone. Empty if the list of groups is not
     /// whole, because then an unknown one may be there all the same.
     var badGroupIDs: Set<NetBirdGroup.ID> {
         guard hasWholeGroupList else { return [] }
-        return Set(original.autoGroupIDs ?? []).subtracting(knownGroups.filter { !$0.isAll }.map(\.id))
+        return Set(original.autoGroupIDs ?? []).intersection(idsOfAll.union(goneGroupIDs))
     }
+    /// The list is as old as the form. A group that came to the user later can be newer than the list.
+    private var goneGroupIDs: Set<NetBirdGroup.ID> { hasWholeGroupList ? Set(opened.autoGroupIDs ?? []).subtracting(knownGroups.map(\.id)) : [] }
+
+    var badGroupNames: [String] { groupNames(badGroupIDs) }
 
     var removesBadGroups: Bool {
         get { !badGroupIDs.isEmpty && autoGroupIDs.isDisjoint(with: badGroupIDs) }
@@ -194,7 +204,11 @@ import Observation
     func warning() -> ChangeWarning? {
         let risks = risks
         guard !risks.isEmpty else { return nil }
-        return UserQuestions.save(original, risks: risks, removed: groupNames(risks.removes), movesPeers: movesPeers) { [self] in await save() }
+        let gone = risks.removes.intersection(goneGroupIDs)
+        let removed = UserQuestions.RemovedGroups(
+            names: groupNames(risks.removes.subtracting(idsOfAll).subtracting(gone)), hasAll: !risks.removes.isDisjoint(with: idsOfAll), goneCount: gone.count
+        )
+        return UserQuestions.save(original, risks: risks, removed: removed, movesPeers: movesPeers, hasThisDevice: hasThisDevice()) { [self] in await save() }
     }
 
     /// Takes over the chosen sides. Afterwards the changes are compared with what the other person saved, so a third

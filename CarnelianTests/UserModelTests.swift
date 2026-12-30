@@ -42,8 +42,8 @@ final class UserScene {
     }
 
     /// The form behind "Edit".
-    func form(_ id: String = "u-kim") async throws -> (UserEditModel, UserDetailModel) {
-        let page = page(id)
+    func form(_ id: String = "u-kim", ownAddresses: Set<String> = []) async throws -> (UserEditModel, UserDetailModel) {
+        let page = page(id, ownAddresses: ownAddresses)
         await page.edit(session)
         return (try #require(page.editing), page)
     }
