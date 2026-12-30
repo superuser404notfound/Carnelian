@@ -485,6 +485,21 @@ struct PolicyEditModelTests {
         #expect(form.groupChoices(.source).first { $0.id == "g-lab" } == PolicyEditModel.Choice(id: "g-lab", name: "lab", isListed: false))
     }
 
+    @Test func aDeletedPeerStopsAndIsNamed() async throws {
+        let scene = try await PolicyScene()
+        let (_, form) = try await newForm(scene)
+        form.choose(.peer, .destination)
+        form.choose(peer: "p2", .destination)
+        scene.peers.show(peerText())
+        await form.save()
+        #expect(scene.writes.isEmpty && text(form.noticeTitle) == "The policy was not created")
+        #expect(form.noticeSentences.map(text) == ["Carnelian does not find this peer on the server: router. Someone may have deleted it. Look at the choice before you save again."])
+        // Without the list nobody can tell.
+        scene.server.answer("GET /api/peers", 403)
+        await form.save()
+        #expect(scene.writes.isEmpty && form.noticeSentences.map(text) == ["Carnelian cannot read the peers now, so it can only save the one that the policy has already."])
+    }
+
     @Test func whatCannotBeListedStays() async throws {
         let scene = try await PolicyScene(fullPolicyText(checks: #"["c1"]"#))
         scene.server.answer("GET /api/posture-checks", 403)
@@ -515,21 +530,6 @@ struct PolicyEditModelTests {
         #expect(form.conflicts.map(\.id) == ["bidirectional", "ports"])
         #expect(form.conflicts.map { [text($0.title), text($0.mine), text($0.theirs)] } == [
             ["Direction", "Only from source to destination", "Both ways"], ["Ports", "80, 443, 8080", "22, 80, 443"],
-    @Test func aDeletedPeerStopsAndIsNamed() async throws {
-        let scene = try await PolicyScene()
-        let (_, form) = try await newForm(scene)
-        form.choose(.peer, .destination)
-        form.choose(peer: "p2", .destination)
-        scene.peers.show(peerText())
-        await form.save()
-        #expect(scene.writes.isEmpty && text(form.noticeTitle) == "The policy was not created")
-        #expect(form.noticeSentences.map(text) == ["Carnelian does not find this peer on the server: router. Someone may have deleted it. Look at the choice before you save again."])
-        // Without the list nobody can tell.
-        scene.server.answer("GET /api/peers", 403)
-        await form.save()
-        #expect(scene.writes.isEmpty && form.noticeSentences.map(text) == ["Carnelian cannot read the peers now, so it can only save the one that the policy has already."])
-    }
-
         ])
         #expect(text(form.noticeTitle) == "This policy is different on the server now")
         form.keepsOwn = ["bidirectional": false]
@@ -727,6 +727,53 @@ struct PolicyEditModelTests {
         }
     }
 
+    /// The policy that becomes one for SSH gets port 22 only once, and a second save must not take it away.
+    @Test func theSSHPortStaysOnASecondSave() async throws {
+        let scene = try await PolicyScene()
+        let form = try await form(scene)
+        form.choose(protocol: ssh)
+        _ = try await ask(scene, form)
+        scene.server.fail(put, URLError(.networkConnectionLost))
+        await (try #require(form.question)).perform()
+        #expect(form.saved == .notThere && scene.writes == [put])
+        #expect(try rule(scene, put)["ports"] == json(#"["22"]"#))
+        // The slow server makes it after all.
+        scene.show(sshText(nil))
+        await form.save()
+        #expect(scene.writes == [put] && form.questionCount == 1)
+        guard case .saved("x1")? = form.ending else { Issue.record("not saved"); return }
+    }
+
+    @Test func anSSHPortFromAConflictStays() async throws {
+        let scene = try await PolicyScene(sshText(nil, ports: #"["2222"]"#))
+        let form = try await form(scene)
+        form.isBidirectional = true
+        scene.show(sshText(nil, ports: #"["2200"]"#))
+        await form.save()
+        #expect(form.conflicts.map(\.id) == ["ports"])
+        form.keepsOwn = ["ports": true]
+        await form.save()
+        await (try #require(form.question)).perform()
+        #expect(try rule(scene, put)["ports"] == json(#"["2222"]"#))
+    }
+
+    /// The first change arrives late, after the user took the port of the other person.
+    @Test func aPickedSSHPortOutlivesALateChange() async throws {
+        let scene = try await PolicyScene(sshText(nil, ports: #"["2222"]"#))
+        let form = try await form(scene)
+        form.isBidirectional = true
+        scene.server.fail(put, URLError(.networkConnectionLost))
+        await form.save()
+        #expect(form.saved == .notThere)
+        scene.show(sshText(nil, ports: #"["2200"]"#))
+        await form.save()
+        #expect(form.conflicts.map(\.id) == ["ports"])
+        form.keepsOwn = ["ports": false]
+        scene.show(sshText(nil, bothWays: true, ports: #"["2222"]"#))
+        await form.save()
+        #expect(try words(form).contains("Ports: 2200"))
+    }
+
     /// Only what was sent can arrive late, not what a question was about.
     @Test func aCancelledQuestionDoesNotHideALateChange() async throws {
         let scene = try await PolicyScene()
@@ -757,23 +804,6 @@ struct PolicyEditModelTests {
         #expect(form.ending == nil && form.canSave && form.portsText == "443")
         #expect(text(form.noticeTitle) == stopped && form.quote == "“no such thing”")
     }
-    /// The first change arrives late, after the user took the port of the other person.
-    @Test func aPickedSSHPortOutlivesALateChange() async throws {
-        let scene = try await PolicyScene(sshText(nil, ports: #"["2222"]"#))
-        let form = try await form(scene)
-        form.isBidirectional = true
-        scene.server.fail(put, URLError(.networkConnectionLost))
-        await form.save()
-        #expect(form.saved == .notThere)
-        scene.show(sshText(nil, ports: #"["2200"]"#))
-        await form.save()
-        #expect(form.conflicts.map(\.id) == ["ports"])
-        form.keepsOwn = ["ports": false]
-        scene.show(sshText(nil, bothWays: true, ports: #"["2222"]"#))
-        await form.save()
-        #expect(try words(form).contains("Ports: 2200"))
-    }
-
 
     @Test func aRefusalIsNotBelievedWithoutALook() async throws {
         for (now, title) in [(fullPolicyText(), stopped), (nil, "The change may not have been saved completely.")] {
@@ -807,6 +837,22 @@ struct PolicyEditModelTests {
             + (kind == "less" ? ["It is not as you entered it.", "This is different now:", "Sources, removed: All"] : []) + ["Open it and check what it allows."])
     }
 
+    @Test func withoutAListNothingNewIsOffered() async throws {
+        let scene = try await PolicyScene(), session = try scene.session
+        func sheet(_ policies: PolicyStore) -> PolicyFormSheet { PolicyFormSheet(policies: policies, groups: scene.groups, peers: scene.peerStore) { [] } }
+        #expect(sheet(scene.policies).offersNew(session))
+        #expect(!sheet(PolicyStore(session: session)).offersNew(session))
+    }
+
+    /// The page in its place would take the question away half way.
+    @Test func theFormStaysUnderItsQuestion() throws {
+        let found = PolicyEditModel.Ending.found([try policy()])
+        #expect(PolicyEditView.found(found, isAsking: true) == nil && PolicyEditView.found(found, isAsking: false)?.count == 1)
+        // It does not close either, the page comes after the question.
+        #expect(!PolicyEditView.isDone(found) && PolicyEditView.isDone(.saved("x1")) && !PolicyEditView.isDone(nil))
+        #expect(PolicyEditView.found(.saved("x1"), isAsking: false) == nil)
+    }
+
     @Test func aPolicyFromBeforeIsNotTheNewOne() async throws {
         let scene = try await PolicyScene()
         let (sheet, form) = try await newForm(scene)
@@ -837,22 +883,6 @@ struct PolicyEditModelTests {
         #expect(text(form.noticeTitle) == "The policy may have been created")
         scene.show(fullPolicyText())
         await form.save()
-    @Test func withoutAListNothingNewIsOffered() async throws {
-        let scene = try await PolicyScene(), session = try scene.session
-        func sheet(_ policies: PolicyStore) -> PolicyFormSheet { PolicyFormSheet(policies: policies, groups: scene.groups, peers: scene.peerStore) { [] } }
-        #expect(sheet(scene.policies).offersNew(session))
-        #expect(!sheet(PolicyStore(session: session)).offersNew(session))
-    }
-
-    /// The page in its place would take the question away half way.
-    @Test func theFormStaysUnderItsQuestion() throws {
-        let found = PolicyEditModel.Ending.found([try policy()])
-        #expect(PolicyEditView.found(found, isAsking: true) == nil && PolicyEditView.found(found, isAsking: false)?.count == 1)
-        // It does not close either, the page comes after the question.
-        #expect(!PolicyEditView.isDone(found) && PolicyEditView.isDone(.saved("x1")) && !PolicyEditView.isDone(nil))
-        #expect(PolicyEditView.found(.saved("x1"), isAsking: false) == nil)
-    }
-
         #expect(scene.writes == [post, post] && form.saved == .notThere)
         #expect(text(form.noticeTitle) == "The policy is not in the list so far")
     }

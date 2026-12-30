@@ -2907,6 +2907,9 @@
     "The server did not confirm a new user. Somebody with this address was in the list before you tried." : {
       "comment" : "Notice in the form for a new user, below 'Somebody has this email address already'."
     },
+    "The server did not confirm it and does not have it so far. A slow server can still make the change, so Carnelian looks at the policy first if you save again." : {
+      "comment" : "Below 'The change is not on the server so far', in the form for a policy."
+    },
     "The server did not confirm it, and a new link did not arrive. The old link may not work any more. Renew the invite again to get a link that works." : {
       "comment" : "Below 'The invite may have been renewed'."
     },
@@ -2918,9 +2921,6 @@
     },
     "The server did not confirm it, and Carnelian could not find out whether it worked. Load this list again before you try once more." : {
       "comment" : "Notice above the list of setup keys or policies, after the form for a new one was closed."
-    },
-    "The server did not confirm it and does not have it so far. A slow server can still make the change, so Carnelian looks at the policy first if you save again." : {
-      "comment" : "Below 'The change is not on the server so far', in the form for a policy."
     },
     "The server did not confirm it, and it is not in the list so far. A slow server can still create it. In that case it shows up here." : {
       "comment" : "Notice above the list of setup keys or policies, after the form for a new one was closed."
@@ -3057,6 +3057,9 @@
     "The server gave this reason:" : {
       "comment" : "Below a title such as 'The group was not deleted'. The server's own words follow."
     },
+    "The server has an earlier change from this form, but not the latest one." : {
+      "comment" : "Below 'Only some of your changes were saved', in the form for a policy and on its page. The earlier change came late."
+    },
     "The server has no such entry. It may have been deleted. Go back and load the list again." : {
       "comment" : "Error advice for a missing entry."
     },
@@ -3068,9 +3071,6 @@
     },
     "The server is not reachable, so Carnelian could not delete its access token." : {
       "comment" : "Reason why a server was not removed."
-    },
-    "The server has an earlier change from this form, but not the latest one." : {
-      "comment" : "Below 'Only some of your changes were saved', in the form for a policy and on its page. The earlier change came late."
     },
     "The server is not reachable. You are still signed in. Try again, or sign out and keep the token." : {
       "comment" : "Error advice when the server cannot be reached to delete an access token."
@@ -3282,6 +3282,9 @@
     "This command shows the fingerprint on your server. Put in the name of your certificate file:" : {
       "comment" : "Text above a command line for the user's own server."
     },
+    "This counts as soon as it is on:" : {
+      "comment" : "In the question before a policy is saved that is off afterwards. What the changes open then follows, for example that the sources can sign in as any user."
+    },
     "This deletes the user. If their login still works, they may come back and wait for approval again." : {
       "comment" : "Text of the question before a user who waits for approval is rejected."
     },
@@ -3293,9 +3296,6 @@
     },
     "This device could not keep the address of the dashboard, so Carnelian sent nothing. Try again." : {
       "comment" : "Notice in the form for a new user and above the list of invites."
-    },
-    "This counts as soon as it is on:" : {
-      "comment" : "In the question before a policy is saved that is off afterwards. What the changes open then follows, for example that the sources can sign in as any user."
     },
     "This device did not accept the server’s certificate, so no connection was made. It may be self-signed, expired or issued for another name." : {
       "comment" : "Error advice for a TLS certificate the device does not trust."
