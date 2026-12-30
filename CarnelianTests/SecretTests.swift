@@ -19,6 +19,8 @@ private let link = Secret("https://nb.example.com/invite?token=nbi_made-up")
     let secret: ShownSecret
     var isRequested = false
     var warning: ChangeWarning?
+    /// The user is done with the secret, and something else stands in its place.
+    var isDone = false
 
     init(_ secret: ShownSecret) { self.secret = secret }
 
@@ -50,7 +52,7 @@ private struct SharingHost: View {
     var body: some View {
         ZStack {
             Color.white
-            if state.secret.text != nil { ShareSheet(secret: state.secret, isRequested: $state.isRequested, isAsking: state.warning != nil) }
+            if state.secret.text != nil, !state.isDone { ShareSheet(secret: state.secret, isRequested: $state.isRequested, isAsking: state.warning != nil) }
         }
         .confirmChange(item: $state.warning)
     }
@@ -261,6 +263,55 @@ struct SecretTests {
         #expect(coming.viewIfLoaded?.window == nil)
     }
 
+    /// The share sheet has made room for a mail, and the lock comes before the mail does.
+    @Test func aComposerThatComesInAfterTheLockGoesToo() async throws {
+        let state = Sharing(shown()), window = try show(SharingHost(state: state))
+        defer { window.isHidden = true }
+        let page = try #require(window.rootViewController), composer = UIViewController()
+        let sheet = try await state.openSheet(on: page)
+        await withCheckedContinuation { done in sheet.dismiss(animated: false) { done.resume() } }
+        state.lock()
+        // The view has gone, and its last look found nothing.
+        await wait { page.children.isEmpty }
+        try await Task.sleep(for: .milliseconds(100))
+        #expect(page.presentedViewController == nil)
+        await withCheckedContinuation { done in page.present(composer, animated: false) { done.resume() } }
+        await wait { page.presentedViewController == nil }
+        #expect(page.presentedViewController == nil)
+        #expect(composer.viewIfLoaded?.window == nil)
+    }
+
+    /// The list of invites stands in the same sheet as the link before it, and asks its own questions.
+    @Test func whatOpensAfterDoneStays() async throws {
+        let state = Sharing(shown()), window = try show(SharingHost(state: state))
+        defer { window.isHidden = true }
+        let page = try #require(window.rootViewController), question = UIViewController()
+        let sheet = try await state.openSheet(on: page)
+        await withCheckedContinuation { done in sheet.dismiss(animated: false) { done.resume() } }
+        state.isDone = true
+        await wait { page.children.isEmpty }
+        try await Task.sleep(for: .milliseconds(100))
+        await withCheckedContinuation { done in page.present(question, animated: false) { done.resume() } }
+        try await Task.sleep(for: .seconds(2))
+        #expect(page.presentedViewController === question)
+    }
+
+    /// Whoever unlocks right away and opens something keeps it.
+    @Test func aPageOfTheNextSessionStays() async throws {
+        let state = Sharing(shown()), window = try show(PageHost(state: state))
+        defer { window.isHidden = true }
+        let root = try #require(window.rootViewController), next = UIViewController()
+        await wait(atMost: .seconds(20)) { root.presentedViewController.map { $0.viewIfLoaded?.window != nil && !$0.isBeingPresented } ?? false }
+        let page = try #require(root.presentedViewController)
+        _ = try await state.openSheet(on: page)
+        state.lock()
+        await wait(atMost: .seconds(10)) { page.presentedViewController == nil }
+        await withCheckedContinuation { done in root.dismiss(animated: false) { done.resume() } }
+        await withCheckedContinuation { done in root.present(next, animated: false) { done.resume() } }
+        try await Task.sleep(for: .seconds(2))
+        #expect(root.presentedViewController === next)
+    }
+
     private struct PageHost: View {
         let state: Sharing
         @State private var isOpen = true
@@ -285,7 +336,7 @@ struct SecretTests {
         defer { window.isHidden = true }
         let root = try #require(window.rootViewController)
         await wait(atMost: .seconds(20)) { root.presentedViewController.map { $0.viewIfLoaded?.window != nil && !$0.isBeingPresented } ?? false }
-        let page = try #require(root.presentedViewController), sheet = UIViewController(), coordinator = ShareSheet.Coordinator()
+        let page = try #require(root.presentedViewController), sheet = UIViewController(), coordinator = ShareSheet.Coordinator(secret)
         #expect(try !closesByTap(page))
         coordinator.present(sheet, from: page)
         await wait(atMost: .seconds(20)) { sheet.viewIfLoaded?.window != nil && !sheet.isBeingPresented }
@@ -316,7 +367,7 @@ struct SecretTests {
         let window = try show(Color.white)
         defer { window.isHidden = true }
         let page = try #require(window.rootViewController), sheet = UIViewController(), composer = UIViewController()
-        let coordinator = ShareSheet.Coordinator()
+        let coordinator = ShareSheet.Coordinator(shown())
         coordinator.present(sheet, from: page)
         await wait { sheet.viewIfLoaded?.window != nil && !sheet.isBeingPresented }
         if !isOnTop { await withCheckedContinuation { done in sheet.dismiss(animated: false) { done.resume() } } }

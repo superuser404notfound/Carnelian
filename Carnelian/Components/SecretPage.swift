@@ -318,6 +318,7 @@ struct ShareSheet: UIViewControllerRepresentable {
     var isAsking = false
 
     final class Coordinator {
+        private let secret: ShownSecret
         private weak var sheet: UIViewController?
         /// Below the share sheet and what it opened, once the sheet is there. An activity may take the sheet away and come in
         /// its place, so this stays, and `close()` looks for itself.
@@ -325,6 +326,8 @@ struct ShareSheet: UIViewControllerRepresentable {
         private(set) var isClosed = false
         private weak var below: UIViewController?
         private var wasModal = false
+
+        init(_ secret: ShownSecret) { self.secret = secret }
 
         /// With something on top of a sheet, UIKit does not ask the sheet whether a tap beside it may close it, but the
         /// controller below (`-[UIPresentationController _isModal]` in iOS 27.2). On an iPad such a tap sometimes gets past the
@@ -358,12 +361,31 @@ struct ShareSheet: UIViewControllerRepresentable {
         func close() {
             isClosed = true
             releasePage()
-            guard let presenter = sheet?.presentingViewController ?? presenter, presenter.presentedViewController != nil else { return }
-            presenter.dismiss(animated: false)
+            guard let presenter = sheet?.presentingViewController ?? presenter else { return }
+            Self.clear(presenter)
+            // Without a lock the page may live on with something else in it, like the list of invites and its questions.
+            guard secret.text == nil else { return }
+            // A mail can still be on its way when the share sheet has gone, and UIKit can drop a dismissal while something
+            // moves. The page of this secret presents nothing else any more, and what opens after unlocking has another one below it.
+            Task { [weak presenter] in
+                for _ in 0..<Self.looks {
+                    try? await Task.sleep(for: Self.pause)
+                    guard let presenter else { return }
+                    Self.clear(presenter)
+                }
+            }
+        }
+
+        /// About ten seconds. Mail takes a moment to start on an old device.
+        private static let looks = 25, pause = Duration.milliseconds(400)
+
+        private static func clear(_ presenter: UIViewController) {
+            // Without anything on top, UIKit would close the presenter itself.
+            if presenter.presentedViewController != nil { presenter.dismiss(animated: false) }
         }
     }
 
-    func makeCoordinator() -> Coordinator { Coordinator() }
+    func makeCoordinator() -> Coordinator { Coordinator(secret) }
     func makeUIViewController(context: Context) -> UIViewController { UIViewController() }
 
     /// The page loses this view when the secret goes, and the open sheet goes with it.
