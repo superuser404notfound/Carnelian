@@ -151,6 +151,7 @@ public struct PolicyDraft: Equatable, Sendable {
     }
 
     var groupIDs: Set<String> { source.groupIDs.union(destination.groupIDs) }
+    var peerIDs: Set<String> { source.peerIDs.union(destination.peerIDs) }
 
     func sent(inPlaceOf old: PolicyDraft) -> PolicyDraft { old.protocolName == Self.sshProtocol ? sent : sentAsNew }
 
@@ -202,6 +203,9 @@ public struct PolicyDraft: Equatable, Sendable {
 extension PolicyDraft.Side {
     var groupIDs: Set<String> {
         if case .groups(let ids) = self { ids } else { [] }
+    }
+    var peerIDs: Set<String> {
+        if case .resource(let id, "peer") = self { [id] } else { [] }
     }
 }
 

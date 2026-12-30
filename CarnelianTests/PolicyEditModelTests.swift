@@ -485,6 +485,21 @@ struct PolicyEditModelTests {
         #expect(form.conflicts.map(\.id) == ["bidirectional", "ports"])
         #expect(form.conflicts.map { [text($0.title), text($0.mine), text($0.theirs)] } == [
             ["Direction", "Only from source to destination", "Both ways"], ["Ports", "80, 443, 8080", "22, 80, 443"],
+    @Test func aDeletedPeerStopsAndIsNamed() async throws {
+        let scene = try await PolicyScene()
+        let (_, form) = try await newForm(scene)
+        form.choose(.peer, .destination)
+        form.choose(peer: "p2", .destination)
+        scene.peers.show(peerText())
+        await form.save()
+        #expect(scene.writes.isEmpty && text(form.noticeTitle) == "The policy was not created")
+        #expect(form.noticeSentences.map(text) == ["Carnelian does not find this peer on the server: router. Someone may have deleted it. Look at the choice before you save again."])
+        // Without the list nobody can tell.
+        scene.server.answer("GET /api/peers", 403)
+        await form.save()
+        #expect(scene.writes.isEmpty && form.noticeSentences.map(text) == ["Carnelian cannot read the peers now, so it can only save the one that the policy has already."])
+    }
+
         ])
         #expect(text(form.noticeTitle) == "This policy is different on the server now")
         form.keepsOwn = ["bidirectional": false]
@@ -663,6 +678,55 @@ struct PolicyEditModelTests {
         #expect(try rule(scene, put)["ports"] == json(#"["2222"]"#))
     }
 
+    /// The clear no is only about the second one.
+    @Test func aRefusalDoesNotSettleTheChangeBefore() async throws {
+        for arrives in ["never", "before", "after"] {
+            let scene = try await PolicyScene()
+            let form = try await form(scene)
+            form.name = "shop"
+            scene.server.fail(put, URLError(.networkConnectionLost))
+            await form.save()
+            #expect(form.saved == .notThere)
+            scene.server.stopFailing(put)
+            scene.server.answer(put, 422, #"{"message":"no"}"#)
+            form.name = "store"
+            if arrives == "before" { scene.show(fullPolicyText(name: "shop")) }
+            if arrives == "after" { scene.server.answer(one, 200, fullPolicyText(name: "shop"), onceSent: put) }
+            await form.save()
+            #expect(scene.writes == [put, put] && form.canSave && form.quote == "“no”")
+            let latest = ["The latest attempt did not work.", "The server gave this reason:"]
+            if arrives == "never" {
+                #expect(text(form.noticeTitle) == "The change is not on the server so far")
+                #expect(form.noticeSentences.map(text) == ["The server did not confirm it and does not have it so far. A slow server can still make the change, so Carnelian looks at the policy first if you save again."] + latest)
+                #expect(form.closingReport.map { text($0.title) } == "Result unknown for “web”")
+            } else {
+                let words = "The server has an earlier change from this form, but not the latest one."
+                #expect(text(form.noticeTitle) == "Only some of your changes were saved")
+                #expect(form.noticeSentences.map(text) == [words] + latest)
+                #expect(form.closingReport.map { [$0.title] + $0.sentences }?.map(text) == ["Only some of your changes were saved", words])
+            }
+        }
+    }
+
+    /// The same with a new policy.
+    @Test func aRefusalDoesNotSettleTheAttemptBefore() async throws {
+        for hasOld in [false, true] {
+            let scene = try await PolicyScene()
+            let (sheet, form) = try await newForm(scene)
+            if hasOld { scene.show(fullPolicyText(), fullPolicyText(id: "x0", name: "shop")) }
+            scene.server.fail(post, URLError(.networkConnectionLost))
+            await form.save()
+            scene.server.stopFailing(post)
+            scene.server.answer(post, 422, #"{"message":"no"}"#)
+            await form.save()
+            #expect(scene.writes == [post, post] && form.saved == (hasOld ? .taken : .notThere) && form.quote == "“no”")
+            #expect(text(form.noticeTitle) == (hasOld ? "There is no new policy with this name yet" : "The policy is not in the list so far"))
+            #expect(form.noticeSentences.map(text).dropFirst() == ["The latest attempt did not work.", "The server gave this reason:"])
+            sheet.form = nil
+            #expect(scene.policies.lost.finding == .notThere && scene.policies.lost.noticeCount == 1)
+        }
+    }
+
     /// Only what was sent can arrive late, not what a question was about.
     @Test func aCancelledQuestionDoesNotHideALateChange() async throws {
         let scene = try await PolicyScene()
@@ -693,6 +757,23 @@ struct PolicyEditModelTests {
         #expect(form.ending == nil && form.canSave && form.portsText == "443")
         #expect(text(form.noticeTitle) == stopped && form.quote == "“no such thing”")
     }
+    /// The first change arrives late, after the user took the port of the other person.
+    @Test func aPickedSSHPortOutlivesALateChange() async throws {
+        let scene = try await PolicyScene(sshText(nil, ports: #"["2222"]"#))
+        let form = try await form(scene)
+        form.isBidirectional = true
+        scene.server.fail(put, URLError(.networkConnectionLost))
+        await form.save()
+        #expect(form.saved == .notThere)
+        scene.show(sshText(nil, ports: #"["2200"]"#))
+        await form.save()
+        #expect(form.conflicts.map(\.id) == ["ports"])
+        form.keepsOwn = ["ports": false]
+        scene.show(sshText(nil, bothWays: true, ports: #"["2222"]"#))
+        await form.save()
+        #expect(try words(form).contains("Ports: 2200"))
+    }
+
 
     @Test func aRefusalIsNotBelievedWithoutALook() async throws {
         for (now, title) in [(fullPolicyText(), stopped), (nil, "The change may not have been saved completely.")] {

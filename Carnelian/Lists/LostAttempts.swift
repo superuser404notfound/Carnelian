@@ -1,3 +1,4 @@
+import Foundation
 import NetBirdKit
 import Observation
 
@@ -5,9 +6,12 @@ import Observation
 /// by the time they turn up.
 @Observable final class LostAttempts<Model: RawModel> where Model.ID == String {
     private struct Attempt {
+        let number: Int
         let name: String
         let idsBefore: Set<Model.ID>
         let skippedBefore: Int
+        /// The request is out, and no answer has come yet.
+        var isOut = true
     }
 
     /// They stay for later lists: a slow server can still make the entry after a list without it.
@@ -19,8 +23,9 @@ import Observation
     private(set) var noticeCount = 0
     /// What did arrive is not lost, whatever its name.
     @ObservationIgnored private var arrivedIDs: Set<Model.ID> = []
+    @ObservationIgnored private var count = 0
     /// A list can have a new entry before its own answer comes, and until then it would look like a lost one.
-    @ObservationIgnored private var isCreating = false
+    private var isCreating: Bool { open.contains(where: \.isOut) }
     @ObservationIgnored private let name: (Model) -> String?
 
     init(name: @escaping (Model) -> String?) { self.name = name }
@@ -32,15 +37,32 @@ import Observation
     func create<Made, Failure: Error>(
         _ name: String, before list: ModelList<Model>, id: (Made) -> Model.ID, _ make: () async throws(Failure) -> CreateOutcome<Made>
     ) async throws(Failure) -> Made? {
-        isCreating = true
-        defer { isCreating = false }
-        guard case .created(let made) = try await make() else {
-            open.append(Attempt(name: name, idsBefore: Set(list.items.map(\.id)), skippedBefore: list.skipped))
+        count += 1
+        let number = count
+        // Before it goes out: the form can go meanwhile, and a second one must not send the same again.
+        open.append(Attempt(number: number, name: name, idsBefore: Set(list.items.map(\.id)), skippedBefore: list.skipped))
+        let outcome: CreateOutcome<Made>
+        do throws(Failure) {
+            outcome = try await make()
+        } catch {
+            remove(number)
+            throw error
+        }
+        guard case .created(let made) = outcome else {
+            // A lock takes everything away, also what is still out.
+            guard let index = open.firstIndex(where: { $0.number == number }) else { return nil }
+            open[index].isOut = false
             finding = .unknown
             return nil
         }
         arrivedIDs.insert(id(made))
+        remove(number)
         return made
+    }
+
+    private func remove(_ number: Int) {
+        open.removeAll { $0.number == number }
+        if open.isEmpty { finding = nil }
     }
 
     /// Lost entries with one of `names` are not counted as news, the caller says it itself.
@@ -66,13 +88,16 @@ import Observation
 
     var isMissingSome: Bool { !open.isEmpty }
 
-    /// Whether an entry that could not be read may be a lost one with one of the names. Without a list any may.
+    /// Whether an entry that could not be read may be a lost one with one of the names, or one is still out. Without a list any may.
     func mayHave(_ names: Set<String>, in list: ModelList<Model>?) -> Bool {
-        open.contains { attempt in names.contains(attempt.name) && list.map { $0.skipped > attempt.skippedBefore } != false }
+        open.contains { attempt in names.contains(attempt.name) && (attempt.isOut || list.map { $0.skipped > attempt.skippedBefore } != false) }
     }
 
     /// The form is gone, and the list has to say it from now on.
-    func formClosed() { if finding != nil { noticeCount += 1 } }
+    func formClosed() {
+        if finding == nil, isCreating { finding = .unknown }
+        if finding != nil { noticeCount += 1 }
+    }
 }
 
 /// What the lists said about those that have not turned up.
@@ -80,4 +105,6 @@ enum LostFinding {
     /// Only a list can settle it, and none has.
     case unknown
     case notThere
+
+    static let latestFailed = LocalizedStringResource("The latest attempt did not work.", comment: "Notice in the form for a policy or a new setup key, after a sentence about an earlier attempt that the server did not confirm. The reason follows.")
 }

@@ -305,9 +305,39 @@ import Testing
         #expect(rule?["destinations"] == nil)
     }
 
+    /// The server takes any ID here and says nothing.
+    @Test func aDeletedPeerStopsTheSave() async throws {
+        let start = PolicyText()
+        var draft = try start.draft
+        draft.destination = .resource(id: "gone", type: "peer")
+        for (peers, isReadable) in [(Self.list("p"), true), (.status(403), false)] {
+            let transport = ScriptedTransport([Self.groups, peers, .ok(start.text)])
+            let policies = try repository(transport), original = try start.policy
+            #expect(await writeFailure { () throws(PolicyWriteError) in
+                try await policies.save(original, draft: draft, overwriting: [])
+            } == .missing(.peers(["gone"])), "\(isReadable)")
+            #expect(await transport.log == ["GET /api/groups", "GET /api/peers", "GET /api/policies/p1"])
+        }
+        let creating = try repository(ScriptedTransport([Self.groups, Self.list("p")]))
+        #expect(await writeFailure { () throws(PolicyWriteError) in
+            try await creating.create(Self.new { $0.destination = .resource(id: "gone", type: "peer") })
+        } == .missing(.peers(["gone"])))
+    }
+
+    /// Somebody else took the peer out, and the user wants it back after the conflict.
+    @Test func aPeerFromBeforeAConflictIsLookedUp() async throws {
+        let start = PolicyText().with { ($0.sources, $0.sourceResource) = ("null", #"{"id":"p","type":"peer"}"#) }
+        var draft = try start.draft
+        draft.ports = Self.ports(443...443)
+        let transport = ScriptedTransport([Self.groups, Self.list("p"), .ok(PolicyText().text)])
+        let policies = try repository(transport), original = try start.policy
+        _ = await writeFailure { () throws(PolicyWriteError) in try await policies.save(original, draft: draft, overwriting: Self.shown) }
+        #expect(await transport.log.prefix(3) == ["GET /api/groups", "GET /api/peers", "GET /api/policies/p1"])
+    }
+
     @Test func aSideIsEitherGroupsOrAResource() async throws {
         let resource = PolicyText().with { ($0.sources, $0.sourceResource) = ("null", #"{"id":"p","type":"peer"}"#) }
-        let toResource = try await savedRule(PolicyText(), answer: resource) { $0.source = .resource(id: "p", type: "peer") }
+        let toResource = try await savedRule(PolicyText(), lists: [Self.groups, Self.list("p")], answer: resource) { $0.source = .resource(id: "p", type: "peer") }
         #expect(try toResource?["sourceResource"] == Self.json(#"{"id":"p","type":"peer"}"#))
         #expect(toResource?["sources"] == nil)
         let toGroups = try await savedRule(resource, answer: PolicyText()) { $0.source = .groups(["a"]) }

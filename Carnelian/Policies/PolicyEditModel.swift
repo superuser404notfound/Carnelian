@@ -27,6 +27,8 @@ import Observation
         case notThere
         /// The same for a new policy, but one from before has the name.
         case taken
+        /// It has an earlier change of this form, which came late, but not the latest one.
+        case earlier
     }
 
     enum Ending {
@@ -56,9 +58,9 @@ import Observation
     private enum Problem {
         case api(APIError)
         /// By name. Nothing was sent.
-        case missingGroups([String]), missingChecks([String])
+        case missingGroups([String]), missingChecks([String]), missingPeers([String])
         /// The app cannot check whether what the policy got new is there.
-        case unlistedGroups, unlistedChecks
+        case unlistedGroups, unlistedChecks, unlistedPeers
         case gone, notSafe(PolicyLimit?), changedAgain, choices, unchecked
     }
 
@@ -361,8 +363,8 @@ import Observation
         // Somebody else can have changed these two meanwhile, and that is no change of this form.
         if sent.draft.name == start.name, name == start.name { name = new.name }
         if sent.draft.description == start.description, description == start.description { description = new.description }
-        (original, start, saved) = (now, new, .nothing)
-        (chosenSSHPorts, self.sent) = (nil, nil)
+        (original, start, saved) = (now, new, .earlier)
+        self.sent = nil
         return true
     }
 
@@ -416,15 +418,21 @@ import Observation
     /// `current` is what the server had after the change was sent, nil if nobody knows.
     private func settle(_ current: Policy?, _ draft: PolicyDraft, _ change: PolicyChange, _ error: APIError?) {
         problem = error.map(Problem.api)
-        let isRefused = if case .rejected? = error { true } else { false }
+        let isRefused = if case .rejected? = error { true } else { false }, earlier = sent
         if !isRefused { sent = (draft, change) }
         guard let current, let original else { return saved = .unknown }
         let now = PolicyDraft(current)
         // `original` can be older than what the server had, but the latest look is never older than it.
         if let now, now.isSame(as: change.after) { return result = .saved(original.id) }
-        // After a clear no the rest is from somebody else, and the reason and the form stay.
-        if isRefused { return saved = .nothing }
-        if let now, now.isSame(as: change.before) { return saved = error == nil ? .notThere : .nothing }
+        // After a clear no the rest is from somebody else or from an earlier attempt, and the reason and the form stay.
+        if isRefused || error != nil && now?.isSame(as: change.before) == true {
+            if let earlier, let now, now.isSame(as: earlier.change.after) { return saved = .earlier }
+            switch saved {
+            case .nothing, .earlier: return
+            case .unknown, .notThere, .taken: return saved = earlier == nil ? .nothing : .notThere
+            }
+        }
+        if let now, now.isSame(as: change.before) { return saved = .notThere }
         result = .differs(.different(shown(change.after), current, names, checks: policies.checks))
     }
 
@@ -440,6 +448,11 @@ import Observation
         case .missing(.postureChecks(let ids)):
             await policies.loadChecks()
             problem = policies.checksProblem == .forbidden || !canChooseChecks ? .unlistedChecks : .missingChecks(ids.map { checkNames[$0] ?? $0 })
+        case .missing(.peers(let ids)):
+            let old = ids.map { ($0, peerName($0)) }
+            await peers.load()
+            // The list has no name for them any more.
+            problem = peers.problem == .forbidden || !hasPeerList ? .unlistedPeers : .missingPeers(old.map(\.1))
         }
     }
 
@@ -468,6 +481,9 @@ import Observation
             await policies.load()
             result = .saved(policy.id)
         } catch {
+            // An attempt from before can still make its policy.
+            let open = triedNames.filter { policies.lost.mayHave([$0], in: nil) }
+            if !open.isEmpty { saved = before.items.contains { $0.name.map(open.contains) == true } ? .taken : .notThere }
             await explain(error, with: repository)
         }
     }
@@ -561,6 +577,7 @@ import Observation
         case (.unknown, false): LocalizedStringResource("The change may not have been saved completely.", comment: "Title of a notice after a change to a peer, a user, a group, a setup key or a policy.")
         case (.notThere, true): LocalizedStringResource("The policy is not in the list so far", comment: "Title of a notice in the form for a new policy. The server did not confirm it, and the list does not have it.")
         case (.notThere, false): LocalizedStringResource("The change is not on the server so far", comment: "Title of a notice in the form for a policy. The server did not confirm the change, and the policy is as before.")
+        case (.earlier, _): UserSaveReport.savedInPart
         case (.taken, _): LocalizedStringResource("There is no new policy with this name yet", comment: "Title of a notice in the form for a new policy. The server did not confirm it, and an older one in the list has the name.")
         }
     }
@@ -569,8 +586,12 @@ import Observation
         guard conflicts.isEmpty else {
             return [LocalizedStringResource("It changed after you opened the form, so Carnelian sent nothing this time.", comment: "Below 'This policy is different on the server now'."), ConflictSection.advice]
         }
-        return (problem.map(reason) ?? []) + savedSentences
+        let reason = problem.map(reason) ?? []
+        // The words of the server follow after the last sentence.
+        return savedSentences + (reason.isEmpty || saved == .nothing || saved == .unknown ? [] : [LostFinding.latestFailed]) + reason
     }
+
+    private static let hasEarlier = LocalizedStringResource("The server has an earlier change from this form, but not the latest one.", comment: "Below 'Only some of your changes were saved', in the form for a policy and on its page. The earlier change came late.")
 
     private var savedSentences: [LocalizedStringResource] {
         switch (saved, isNew) {
@@ -578,7 +599,8 @@ import Observation
         case (.unknown, true): [LocalizedStringResource("The server did not confirm it, and Carnelian could not find out whether it worked. If you save again, Carnelian checks the list first.", comment: "Notice in the form for a new user, a new setup key or a new policy.")]
         case (.unknown, false): [LocalizedStringResource("Carnelian could not find out what the server has now. If you save again, Carnelian looks at the policy first.", comment: "Notice in the form for a policy, after a change that the server did not confirm.")]
         case (.notThere, true): [LocalizedStringResource("The server did not confirm it. A slow server can still create it, so Carnelian checks the list first if you save again.", comment: "Notice in the form for a new setup key or a new policy that is not in the list so far.")]
-        case (.notThere, false): [LocalizedStringResource("The server did not confirm it, and the policy is still as it was. A slow server can still make the change, so Carnelian looks at the policy first if you save again.", comment: "Below 'The change is not on the server so far', in the form for a policy.")]
+        case (.notThere, false): [LocalizedStringResource("The server did not confirm it and does not have it so far. A slow server can still make the change, so Carnelian looks at the policy first if you save again.", comment: "Below 'The change is not on the server so far', in the form for a policy.")]
+        case (.earlier, _): [Self.hasEarlier]
         case (.taken, _): [LocalizedStringResource("The server did not confirm it. The policy with this name was in the list before you tried. A slow server can still create the new one, so Carnelian checks the list first if you save again.", comment: "Below 'There is no new policy with this name yet'.")]
         }
     }
@@ -596,6 +618,8 @@ import Observation
         case .missingChecks(let missing): [LocalizedStringResource("Carnelian does not find these posture checks on the server: \(names(missing)). Someone may have deleted them. Look at the choice before you save again.", comment: "Reason why a policy was not saved. The placeholder is one or more names of posture checks.")]
         case .unlistedGroups: [LocalizedStringResource("Carnelian cannot read the groups now, so it can only save those that the policy has already.", comment: "Reason why a policy was not saved.")]
         case .unlistedChecks: [LocalizedStringResource("Carnelian cannot read the posture checks now, so it can only save those that the policy has already.", comment: "Reason why a policy was not saved.")]
+        case .missingPeers(let missing): [LocalizedStringResource("Carnelian does not find this peer on the server: \(names(missing)). Someone may have deleted it. Look at the choice before you save again.", comment: "Reason why a policy was not saved. The placeholder is the name of a peer, rarely of two.")]
+        case .unlistedPeers: [LocalizedStringResource("Carnelian cannot read the peers now, so it can only save the one that the policy has already.", comment: "Reason why a policy was not saved.")]
         case .gone: [LocalizedStringResource("Carnelian does not find it on the server any more. Someone may have deleted it.", comment: "Notice below “… was not switched on”. 'It' is a policy.")]
         case .notSafe(let limit): [LocalizedStringResource("Someone else changed the policy, and Carnelian cannot change it safely now.", comment: "Reason why a policy was not saved.")] + (limit.map { [PolicyText.reason($0)] } ?? [])
         case .changedAgain: [LocalizedStringResource("Someone else changed the policy in this moment, so Carnelian sent nothing. Save again to see what is different.", comment: "Reason why a policy was not saved.")]
@@ -609,6 +633,7 @@ import Observation
     var closingReport: PolicySaveReport? {
         if case .differs(let report)? = ending { return report }
         guard ending == nil, let original, saved != .nothing else { return nil }
+        if saved == .earlier { return PolicySaveReport(title: UserSaveReport.savedInPart, sentences: [Self.hasEarlier]) }
         return PolicySaveReport(
             title: LocalizedStringResource("Result unknown for “\(PolicyText.name(original))”", comment: "Title of a notice. A policy was changed, switched or deleted, but no answer came back. The placeholder is its name."),
             sentences: [LocalizedStringResource("The server did not confirm your change, so it may have worked or not. Pull down to load the policy again.", comment: "Notice on the page of a policy, after the form for it was closed.")]

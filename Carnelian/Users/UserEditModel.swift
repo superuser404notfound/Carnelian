@@ -386,7 +386,7 @@ struct UserSaveReport: Equatable {
     /// The page has nothing to say about it.
     var isEmpty: Bool { result == .nothing || result == .saved && isReloaded }
 
-    static let savedInPart = LocalizedStringResource("Only some of your changes were saved", comment: "Title of a notice after a change to a user or a group.")
+    static let savedInPart = LocalizedStringResource("Only some of your changes were saved", comment: "Title of a notice after a change to a user, a group or a policy.")
 
     var title: LocalizedStringResource {
         switch result {

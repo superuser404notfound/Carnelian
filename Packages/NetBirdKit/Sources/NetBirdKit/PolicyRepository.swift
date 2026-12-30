@@ -1,8 +1,9 @@
 /// IDs a policy names that were not found in the list of the server. Mostly they are deleted, but a group made a moment ago
 /// is not in there either, nor is an entry that cannot be read. The server would drop them and say nothing: a group takes
-/// its access with it, and without a posture check the policy is open to devices that fail it.
+/// its access with it, and without a posture check the policy is open to devices that fail it. A peer it does not even look
+/// up, and the policy is saved with one that is gone.
 public enum MissingReference: Error, Equatable, Sendable {
-    case groups(Set<String>), postureChecks(Set<String>)
+    case groups(Set<String>), postureChecks(Set<String>), peers(Set<String>)
 }
 
 /// Why a policy was not written. Nothing was changed.
@@ -41,13 +42,13 @@ public struct PolicyRepository: Sendable {
     }
 
     /// An error means that nothing was created.
-    /// `.missing` also comes when the user may not read the groups or posture checks, then nobody can tell.
+    /// `.missing` also comes when the user may not read the groups, posture checks or peers, then nobody can tell.
     /// `.outcomeUnknown` also stands for a policy that came back different from the draft.
     public func create(_ draft: PolicyDraft) async throws(PolicyWriteError) -> CreateOutcome<Policy> {
         guard !client.isReadOnly else { throw .api(.readOnly) }
         guard draft.problems.isEmpty else { throw .problems(draft.problems) }
         let new = draft.sentAsNew
-        let known = try await Self.wrapped { () throws(APIError) in try await self.known(for: new) }
+        let known = try await Self.wrapped { () throws(APIError) in try await self.known(for: new, had: PolicyDraft()) }
         try known.check(new, had: PolicyDraft())
 
         return try await Self.wrapped { () throws(APIError) in
@@ -62,8 +63,8 @@ public struct PolicyRepository: Sendable {
     /// or has another value by now, comes back as a conflict again. Everything else of the other person stays.
     ///
     /// An error means that nothing was changed.
-    /// `.missing` is about the policy as it would be sent. If the user may not read the groups or posture checks, only
-    /// those the policy has already can be sent.
+    /// `.missing` is about the policy as it would be sent. If the user may not read the groups, posture checks or peers,
+    /// only those the policy has already can be sent. A peer that it has already is never missing.
     ///
     /// A conflict has the server's name of the field and both values: `sources` and `destinations` as a list of IDs or as
     /// a resource, `ports` as texts like "80" and "1000-2000", `authorized_groups` with null for full access.
@@ -79,7 +80,10 @@ public struct PolicyRepository: Sendable {
         guard draft.problems.isEmpty else { throw .problems(draft.problems) }
         let mine = draft.sent(inPlaceOf: start)
         // Before the policy, which has to be as fresh as possible.
-        let known = try await Self.wrapped { () throws(APIError) in try await self.known(for: mine) }
+        let known = try await Self.wrapped { () throws(APIError) in
+            // After a conflict the peer can be one that the policy has no longer.
+            try await self.known(for: mine, had: shown.isEmpty ? start : PolicyDraft())
+        }
         let (fresh, now) = try await writable(id: original.id)
 
         let change = PolicyChange(start: start, mine: mine, now: now)
@@ -155,7 +159,7 @@ public struct PolicyRepository: Sendable {
 
     /// What the server lists. Nil when it was not asked, or when the user may not see it.
     private struct Known {
-        var groupIDs, postureCheckIDs: Set<String>?
+        var groupIDs, postureCheckIDs, peerIDs: Set<String>?
 
         /// `had` is what the server showed right now. Without a list only that may be sent.
         func check(_ draft: PolicyDraft, had now: PolicyDraft) throws(PolicyWriteError) {
@@ -163,13 +167,16 @@ public struct PolicyRepository: Sendable {
             guard groups.isEmpty else { throw .missing(.groups(groups)) }
             let checks = draft.postureCheckIDs.subtracting(postureCheckIDs ?? now.postureCheckIDs)
             guard checks.isEmpty else { throw .missing(.postureChecks(checks)) }
+            let peers = draft.peerIDs.subtracting(now.peerIDs).subtracting(peerIDs ?? [])
+            guard peers.isEmpty else { throw .missing(.peers(peers)) }
         }
     }
 
-    private func known(for draft: PolicyDraft) async throws(APIError) -> Known {
+    private func known(for draft: PolicyDraft, had old: PolicyDraft) async throws(APIError) -> Known {
         var known = Known()
         if !draft.groupIDs.isEmpty { known.groupIDs = try await ids("/api/groups", NetBirdGroup.self) }
         if !draft.postureCheckIDs.isEmpty { known.postureCheckIDs = try await ids("/api/posture-checks", PostureCheck.self) }
+        if !draft.peerIDs.isSubset(of: old.peerIDs) { known.peerIDs = try await ids("/api/peers", Peer.self) }
         return known
     }
 

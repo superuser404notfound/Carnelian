@@ -214,6 +214,46 @@ struct NewSetupKeyModelTests {
         #expect(scene.writes == [post])
     }
 
+    /// The clear no is only about the second one.
+    @Test func aRefusalDoesNotSettleTheAttemptBefore() async throws {
+        for hasOld in [false, true] {
+            let scene = try await SetupKeyScene()
+            let (_, form) = try await sheet(scene)
+            if hasOld { scene.show(keyText(), keyText("k-old", name: "lab")) }
+            scene.server.fail(post, URLError(.networkConnectionLost))
+            await form.save()
+            scene.server.stopFailing(post)
+            scene.server.answer(post, 422, #"{"message":"no more keys"}"#)
+            await form.save()
+            #expect(scene.writes == [post, post] && form.saved == (hasOld ? .taken : .notThere))
+            #expect(text(form.noticeTitle) == (hasOld ? "There is no new setup key with this name yet" : "The setup key is not in the list so far"))
+            #expect(form.noticeSentences.map(text).dropFirst() == ["The latest attempt did not work.", text(APIError.rejected(message: "no more keys").reasonForInvites.text)])
+            #expect(form.quote == "“no more keys”")
+        }
+    }
+
+    /// The form goes while the request is out. The app must not forget it, and not send the same again.
+    @Test(arguments: [true, false]) func aRequestThatIsOutIsRemembered(_ works: Bool) async throws {
+        let scene = try await SetupKeyScene(), gate = Gate()
+        let (sheet, form) = try await sheet(scene)
+        scene.server.answer(post, works ? 200 : 422, works ? created : "{}")
+        gate.close()
+        scene.server.hold(post, at: gate)
+        let creation = Task { await form.save() }
+        await gate.waitForArrival()
+        #expect(scene.keys.isMissingSome && scene.keys.finding == nil)
+        sheet.form = nil
+        #expect(scene.keys.finding == .unknown && scene.keys.noticeCount == 1)
+        await sheet.start(try scene.session)
+        let second = try #require(sheet.form)
+        second.name = "lab"
+        await second.save()
+        #expect(second.saved == .unknown && scene.writes == [post])
+        gate.open()
+        await creation.value
+        #expect(!scene.keys.isMissingSome && scene.keys.finding == nil)
+    }
+
     @Test func withoutAFreshListNothingIsSent() async throws {
         let scene = try await SetupKeyScene()
         let (_, form) = try await sheet(scene)

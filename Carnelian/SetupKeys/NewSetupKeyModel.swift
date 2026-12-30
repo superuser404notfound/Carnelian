@@ -145,11 +145,19 @@ import Observation
             ending = .secret(shown, key.id)
         } catch {
             problem = error
+            saved = whatIsOpen(before)
             guard error == .unexpectedResponse, !autoGroupIDs.isEmpty else { return }
             // A chosen group is gone, or is called All by now.
             groupsWereRefused = true
             await lookAtGroups()
         }
+    }
+
+    /// After a clear no. An attempt from before can still make its key, `list` is from after that one.
+    private func whatIsOpen(_ list: ModelList<SetupKey>) -> Saved {
+        let open = names.filter { keys.mayHaveLost([$0], in: nil) }
+        guard !open.isEmpty else { return .nothing }
+        return list.items.contains { $0.name.map(open.contains) == true } ? .taken : .notThere
     }
 
     /// Without a new list the choice stays, or the next try would make a key without groups.
@@ -208,12 +216,19 @@ import Observation
     var noticeSentences: [LocalizedStringResource] {
         switch saved {
         case .unknown: [LocalizedStringResource("The server did not confirm it, and Carnelian could not find out whether it worked. If you save again, Carnelian checks the list first.", comment: "Notice in the form for a new user, a new setup key or a new policy.")]
-        case .notThere: [LocalizedStringResource("The server did not confirm it. A slow server can still create it, so Carnelian checks the list first if you save again.", comment: "Notice in the form for a new setup key or a new policy that is not in the list so far.")]
-        case .taken: [LocalizedStringResource("The server did not confirm it. The setup key with this name was in the list before you tried. A slow server can still create the new one, so Carnelian checks the list first if you save again.", comment: "Notice in the form for a new setup key, below 'There is no new setup key with this name yet'.")]
-        case .nothing where !droppedGroups.isEmpty: [SetupKeyGroupsModel.dropped(droppedGroups)]
-        case .nothing where groupsWereRefused: [LocalizedStringResource("Carnelian could not check the chosen groups, so it sent nothing. One of them may be gone. Look at the choice again.", comment: "Reason why a new user, an invite or a setup key was not created.")]
-        case .nothing: problem.map { [$0.reasonForInvites.text] } ?? []
+        case .notThere: [LocalizedStringResource("The server did not confirm it. A slow server can still create it, so Carnelian checks the list first if you save again.", comment: "Notice in the form for a new setup key or a new policy that is not in the list so far.")] + latest
+        case .taken: [LocalizedStringResource("The server did not confirm it. The setup key with this name was in the list before you tried. A slow server can still create the new one, so Carnelian checks the list first if you save again.", comment: "Notice in the form for a new setup key, below 'There is no new setup key with this name yet'.")] + latest
+        case .nothing: reason
         }
+    }
+
+    private var latest: [LocalizedStringResource] { reason.isEmpty ? [] : [LostFinding.latestFailed] + reason }
+
+    /// Why the latest attempt did not work.
+    private var reason: [LocalizedStringResource] {
+        if !droppedGroups.isEmpty { return [SetupKeyGroupsModel.dropped(droppedGroups)] }
+        if groupsWereRefused { return [LocalizedStringResource("Carnelian could not check the chosen groups, so it sent nothing. One of them may be gone. Look at the choice again.", comment: "Reason why a new user, an invite or a setup key was not created.")] }
+        return problem.map { [$0.reasonForInvites.text] } ?? []
     }
 
     var quote: String? { problem.flatMap { $0.reasonForInvites.quote } }

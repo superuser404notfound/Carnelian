@@ -380,7 +380,7 @@ struct GroupSaveReport: Equatable {
 
     static let maybeCreated = LocalizedStringResource("The group may have been created", comment: "Title of a notice after making a new group. The server did not confirm it.")
 
-    static let savedInPart = LocalizedStringResource("Only some of your changes were saved", comment: "Title of a notice after a change to a user or a group.")
+    static let savedInPart = LocalizedStringResource("Only some of your changes were saved", comment: "Title of a notice after a change to a user, a group or a policy.")
 
     var title: LocalizedStringResource {
         if isSavedInPart { return Self.savedInPart }
