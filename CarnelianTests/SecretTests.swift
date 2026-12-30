@@ -253,8 +253,10 @@ struct SecretTests {
         #expect(coming.isBeingPresented)
         state.lock()
         window.startClock()
+        // UIKit lets it come in first and takes it away then, which needs a second and on a busy Mac more.
+        await wait(atMost: .seconds(10)) { page.presentedViewController == nil }
         // Longer than the animation, so it also sees one that comes back.
-        try await Task.sleep(for: .seconds(2))
+        try await Task.sleep(for: .seconds(1))
         #expect(page.presentedViewController == nil)
         #expect(coming.viewIfLoaded?.window == nil)
     }

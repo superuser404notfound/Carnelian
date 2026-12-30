@@ -632,7 +632,8 @@ struct BrowserLoginTests {
     @Test func theLimitCountsFromTheLatestLock() async throws {
         let home = try server("home")
         let scene = try ConnectScene(servers: [home])
-        scene.lockLimit = .milliseconds(500)
+        // Real time, and a busy Mac needs a moment between the second lock and its unlocking.
+        scene.lockLimit = .seconds(4)
         await scene.app.model.unlock()
         let gate = Gate()
         gate.close()
@@ -644,7 +645,7 @@ struct BrowserLoginTests {
         let login = Task { await model.signInWithBrowser() }
         await gate.waitForArrival()
         scene.app.model.lock()
-        try await Task.sleep(for: .milliseconds(600))
+        try await Task.sleep(for: .milliseconds(4200))
         await scene.app.model.unlock()
         scene.app.model.lock()
         gate.open()
