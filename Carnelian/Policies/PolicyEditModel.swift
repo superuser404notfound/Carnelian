@@ -117,6 +117,7 @@ import Observation
     /// Names of what the lists have no more or never had.
     private var groupNames: [NetBirdGroup.ID: String] = [:]
     private var checkNames: [PostureCheck.ID: String] = [:]
+    private var peerNames: [Peer.ID: String] = [:]
     /// Every name this form tried for a new policy.
     @ObservationIgnored private var triedNames: Set<String> = []
     /// Lost policies that the list named before this form opened.
@@ -155,6 +156,7 @@ import Observation
     private func learnNames() {
         for group in groups.list?.items ?? [] { groupNames[group.id] = group.displayName }
         for check in policies.checks?.items ?? [] { checkNames[check.id] = check.name }
+        for peer in peers.list?.items ?? [] { peerNames[peer.id] = peer.displayName }
     }
 
     private func fill(_ draft: PolicyDraft) {
@@ -256,7 +258,7 @@ import Observation
 
     var names: PolicyNames { PolicyNames(groups: groups.list, peers: peers.list) }
     private func groupName(_ id: NetBirdGroup.ID) -> String { names.group(id) ?? groupNames[id] ?? id }
-    private func peerName(_ id: Peer.ID) -> String { peers.list?.items.first { $0.id == id }?.displayName ?? id }
+    private func peerName(_ id: Peer.ID) -> String { peers.list?.items.first { $0.id == id }?.displayName ?? peerNames[id] ?? id }
 
     var hasGroupList: Bool { groups.list != nil }
     var groupsNote: LocalizedStringResource? { groups.list?.skippedNote }
@@ -449,10 +451,10 @@ import Observation
             await policies.loadChecks()
             problem = policies.checksProblem == .forbidden || !canChooseChecks ? .unlistedChecks : .missingChecks(ids.map { checkNames[$0] ?? $0 })
         case .missing(.peers(let ids)):
-            let old = ids.map { ($0, peerName($0)) }
+            // The next list has no name for them any more.
+            learnNames()
             await peers.load()
-            // The list has no name for them any more.
-            problem = peers.problem == .forbidden || !hasPeerList ? .unlistedPeers : .missingPeers(old.map(\.1))
+            problem = peers.problem == .forbidden || !hasPeerList ? .unlistedPeers : .missingPeers(ids.map(peerName))
         }
     }
 

@@ -500,6 +500,24 @@ struct PolicyEditModelTests {
         #expect(scene.writes.isEmpty && form.noticeSentences.map(text) == ["Carnelian cannot read the peers now, so it can only save the one that the policy has already."])
     }
 
+    /// The question loads the peers again, and then the list has no name for it any more.
+    @Test func aPeerThatWentBeforeTheQuestionIsNamed() async throws {
+        let scene = try await PolicyScene()
+        let form = try await form(scene)
+        form.choose(.peer, .destination)
+        form.choose(peer: "p2", .destination)
+        scene.peers.show(peerText())
+        _ = try await ask(scene, form)
+        let gone = "Carnelian does not find this peer on the server: router. Someone may have deleted it. Look at the choice before you save again."
+        await (try #require(form.question)).perform()
+        #expect(scene.writes.isEmpty && form.noticeSentences.map(text) == [gone])
+        #expect(form.peerChoices(.destination).contains { $0.id == "p2" && $0.name == "router" && !$0.isListed })
+        // The same without a change in between.
+        _ = await form.save()
+        await (try #require(form.question)).perform()
+        #expect(scene.writes.isEmpty && form.noticeSentences.map(text) == [gone])
+    }
+
     @Test func whatCannotBeListedStays() async throws {
         let scene = try await PolicyScene(fullPolicyText(checks: #"["c1"]"#))
         scene.server.answer("GET /api/posture-checks", 403)
