@@ -53,7 +53,7 @@ struct TokensView: View {
         if model.isShutOut { return Self.shutOut }
         if let failure = model.failure { return [failure.title, failure.text] }
         if !model.lostTokens.isEmpty { return [Self.lostTitle] + model.lostSentences(in: session) }
-        if model.finding == .unknown { return [TokensModel.mayExist, Self.unknownText] }
+        if let text = model.findingText { return [TokensModel.mayExist, text] }
         return model.loadProblem == nil ? [] : [Self.notLoaded]
     }
 
@@ -65,7 +65,6 @@ struct TokensView: View {
         LocalizedStringResource("The token you deleted was probably the one Carnelian signs in with. Open the settings of this server in the app and sign in again.", comment: "Below 'The server does not take this login any more'."),
     ]
     private static let lostTitle = LocalizedStringResource("The new token did not arrive", comment: "Title of a notice. The server made an access token, but the app did not get it.")
-    private static let unknownText = LocalizedStringResource("It did not arrive here, and Carnelian could not find out whether the server made one. Load this list again. If there is a new token in it that was not made elsewhere, nobody has seen it, and it should be deleted.", comment: "Notice above the list of access tokens, below 'The token may have been created'.")
 
     @ViewBuilder private var notices: some View {
         if model.isShutOut {
@@ -83,7 +82,7 @@ struct TokensView: View {
         }
         UnseenNotices(unseen: model.unseen, session: session)
         if !model.lostTokens.isEmpty { ReportNotice(title: Self.lostTitle, sentences: model.lostSentences(in: session)) }
-        if model.finding == .unknown { ReportNotice(title: TokensModel.mayExist, sentences: [Self.unknownText]) }
+        if let text = model.findingText { ReportNotice(title: TokensModel.mayExist, sentences: [text]) }
         if let note = model.list?.skippedNote { Notice { Text(plain: note) } }
     }
 

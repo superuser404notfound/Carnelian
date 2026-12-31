@@ -15,24 +15,18 @@ import Observation
 
     /// A token that was asked for and did not arrive.
     private struct Lost {
-        let id = UUID()
         let name: String
         let idsBefore: Set<AccessToken.ID>
         let skippedBefore: Int
-    }
-
-    /// What the list said about it.
-    enum Finding {
-        /// Only the list can settle it, and it has not.
-        case unknown
-        case notThere
     }
 
     let userID: User.ID
     private(set) var failure: Failure?
     /// Why the server made no token.
     private(set) var problem: APIError?
-    private(set) var finding: Finding?
+    /// The same, if an earlier token turned up meanwhile and took the form away.
+    private var problemOfLatest: APIError?
+    private(set) var finding: LostFinding?
     /// Tokens on the server that are most likely the ones that did not arrive here.
     private(set) var lostIDs: Set<AccessToken.ID> = []
     /// The server stopped taking the login after one of the own tokens was deleted. Until a list loads again.
@@ -40,7 +34,14 @@ import Observation
     /// The new token. Shown in place of the form.
     private(set) var secret: ShownSecret?
     var isFormOpen = false {
-        didSet { if !isFormOpen, let secret, secret.isPending { secret.forgetUnlessBack() } }
+        didSet {
+            guard oldValue, !isFormOpen else { return }
+            if let secret, secret.isPending { secret.forgetUnlessBack() }
+            guard !lost.isEmpty else { return }
+            // The form is gone, and the list has to say it from now on.
+            if finding == nil { finding = .notThere }
+            noticeCount += 1
+        }
     }
     var name = ""
     var days: Int? = TokensModel.defaultDays
@@ -110,7 +111,12 @@ import Observation
         } else {
             LocalizedStringResource("If it was not made elsewhere, somebody who may delete access tokens should delete it.", comment: "Below 'The new token did not arrive', if it is a token of a service user and the user of the app may not delete it.")
         }
-        return lost.map { LocalizedStringResource("“\($0.displayName.withBreakPoints)” is in the list now. It may be the one that did not arrive. In that case nobody has seen it, and it cannot be shown any more.", comment: "Below 'The new token did not arrive' or 'The new setup key did not arrive'. The placeholder is the name of an access token or a setup key.") } + [advice]
+        return lost.map { LocalizedStringResource("“\($0.displayName.withBreakPoints)” is in the list now. It may be the one that did not arrive. In that case nobody has seen it, and it cannot be shown any more.", comment: "Below 'The new token did not arrive' or 'The new setup key did not arrive'. The placeholder is the name of an access token or a setup key.") } + [advice] + Self.latest(problemOfLatest?.reasonForInvites, withQuote: true)
+    }
+
+    private static func latest(_ reason: (text: LocalizedStringResource, quote: String?)?, withQuote: Bool = false) -> [LocalizedStringResource] {
+        guard let reason else { return [] }
+        return [LostFinding.latestFailed, reason.text] + (withQuote ? reason.quote.map { [.finished($0)] } ?? [] : [])
     }
 
     /// Carnelian made it for itself, and this session signs in with it.
@@ -163,7 +169,7 @@ import Observation
         guard await load(), !reads.isOver, offersNew(session), lostIDs == lostBefore else { return noticeCount += 1 }
         // A token whose page iOS took away can be back by now, or be about to.
         guard !isFormOpen, secret?.isPending != true else { return }
-        (name, days, problem, secret) = ("", Self.defaultDays, nil, nil)
+        (name, days, problem, problemOfLatest, secret) = ("", Self.defaultDays, nil, nil, nil)
         if finding == .notThere { finding = nil }
         isFormOpen = true
     }
@@ -202,8 +208,8 @@ import Observation
                 }
             } catch {
                 problem = error
-                // The clear no is only about this one, and those before can still arrive.
-                if !lost.isEmpty { finding = .notThere }
+                // The clear no is only about this one. One before can be there by now.
+                if !lost.isEmpty, await !load() { finding = .unknown }
             }
             return false
         }
@@ -213,6 +219,7 @@ import Observation
     /// The list has the lost token: the form has nothing left to do. Otherwise it stays open and says what is known.
     private func sayWhatIsLost(since before: Set<AccessToken.ID>) {
         if lostIDs != before {
+            problemOfLatest = problem
             isFormOpen = false
             noticeCount += 1
         } else {
@@ -222,14 +229,22 @@ import Observation
 
     static let mayExist = LocalizedStringResource("The token may have been created", comment: "Title of a notice. The server did not confirm a new access token.")
 
+    /// Above the list, below `mayExist`. Nil if everything turned up.
+    var findingText: LocalizedStringResource? {
+        finding == .unknown
+            ? LocalizedStringResource("It did not arrive here, and Carnelian could not find out whether the server made one. Load this list again. If there is a new token in it that was not made elsewhere, nobody has seen it, and it should be deleted.", comment: "Notice above the list of access tokens, below 'The token may have been created'.")
+            : NewSetupKeySheet.text(finding)
+    }
+
     /// What the form says after an attempt that left it open.
     var formNotice: (title: LocalizedStringResource, sentences: [LocalizedStringResource], quote: String?)? {
         let reason = problem?.reasonForInvites
+        let latest = Self.latest(reason)
         return switch finding {
         case .unknown?:
-            (Self.mayExist, [LocalizedStringResource("It did not arrive here, and Carnelian could not find out whether the server made one. If you save again, Carnelian looks at the list first.", comment: "Notice in the form for a new access token, below 'The token may have been created'.")], nil)
+            (Self.mayExist, [LocalizedStringResource("It did not arrive here, and Carnelian could not find out whether the server made one. If you save again, Carnelian looks at the list first.", comment: "Notice in the form for a new access token, below 'The token may have been created'.")] + latest, reason?.quote)
         case .notThere?:
-            (LocalizedStringResource("The token is not in the list", comment: "Title of a notice in the form for a new access token."), [LocalizedStringResource("It did not arrive here, and the list has no new token with this name. You can try again.", comment: "Below 'The token is not in the list'.")] + (reason.map { [LostFinding.latestFailed, $0.text] } ?? []), reason?.quote)
+            (LocalizedStringResource("The token is not in the list so far", comment: "Title of a notice in the form for a new access token."), [LocalizedStringResource("It did not arrive here. A slow server can still create it, so Carnelian looks at the list first if you save again.", comment: "Below 'The token is not in the list so far'.")] + latest, reason?.quote)
         case nil:
             reason.map { (LocalizedStringResource("The token was not created", comment: "Error title above the form for a new access token. The reason follows."), [$0.text], $0.quote) }
         }
@@ -241,7 +256,7 @@ import Observation
             let ids = Set(list.items.map(\.id))
             for entry in unseen where !ids.contains(entry.id) { reads.forgetUnseen(entry.id) }
         }
-        guard let list, let last = lost.last else { return }
+        guard let list, !lost.isEmpty else { return }
         var open: [Lost] = []
         for (index, attempt) in lost.enumerated() {
             // A name can come twice, so one from before does not count.
@@ -256,7 +271,8 @@ import Observation
             lostIDs.formUnion(isLastOfName ? new[...] : new.prefix(1))
         }
         lost = open
-        if open.last?.id != last.id { finding = nil } else if finding == .unknown, list.skipped <= last.skippedBefore { finding = .notThere }
+        // An entry that cannot be read may be one of them, also if it is new since the last list.
+        finding = open.isEmpty ? nil : open.contains { list.skipped > $0.skippedBefore } ? .unknown : .notThere
     }
 
     /// The sheet with the new token, or the list below it, is off the screen. True if it has to come back.

@@ -65,6 +65,20 @@ struct TokensModelTests {
         await question.perform()
     }
 
+    /// The form after a first attempt that the server did not confirm, and that is not in the list.
+    private func lost(_ scene: TokenScene) async throws -> (TokensModel, ServerSession) {
+        scene.show()
+        scene.server.fail(create, URLError(.networkConnectionLost))
+        let model = try await scene.form(), session = try scene.session
+        await model.create(session)
+        #expect(model.finding == .notThere)
+        scene.server.stopFailing(create)
+        return (model, session)
+    }
+
+    /// Below "The token may have been created", above the list.
+    private func listNotice(_ model: TokensModel) -> String? { model.findingText.map(text) }
+
     // MARK: The list
 
     @Test func theNextToExpireComesFirst() async throws {
@@ -411,7 +425,7 @@ struct TokensModelTests {
         scene.server.fail(create, URLError(.networkConnectionLost))
         let model = try await scene.form(), session = try scene.session
         await model.create(session)
-        #expect(model.formNotice.map { text($0.title) } == "The token is not in the list")
+        #expect(model.formNotice.map { text($0.title) } == "The token is not in the list so far")
         if isNewForm {
             model.isFormOpen = false
             await model.startNew(session)
@@ -423,14 +437,84 @@ struct TokensModelTests {
         await model.create(session)
         #expect(scene.posts == 2 && model.isFormOpen)
         let notice = try #require(model.formNotice)
-        #expect(text(notice.title) == "The token is not in the list" && notice.quote == "“no”")
+        #expect(text(notice.title) == "The token is not in the list so far" && notice.quote == "“no”")
         #expect(notice.sentences.map(text) == [
-            "It did not arrive here, and the list has no new token with this name. You can try again.", "The latest attempt did not work.",
+            "It did not arrive here. A slow server can still create it, so Carnelian looks at the list first if you save again.", "The latest attempt did not work.",
             text(APIError.rejected(message: "no").reasonForInvites.text),
         ])
         scene.show(tokenText("t-late", name: "deploy"))
         await model.create(session)
         #expect(scene.posts == 2 && !model.isFormOpen && model.lostTokens.map(\.id) == ["t-late"])
+    }
+
+    /// The refusal can be about the second one while the first one arrives.
+    @Test func anArrivalDuringTheRefusalIsFound() async throws {
+        let scene = try await TokenScene()
+        let (model, session) = try await lost(scene)
+        scene.server.answer(create, 422, #"{"message":"no"}"#)
+        scene.show(tokenText("t-late", name: "deploy"), onceSent: create)
+        await model.create(session)
+        #expect(scene.posts == 2 && !model.isFormOpen && model.lostTokens.map(\.id) == ["t-late"])
+        // The form is gone, so the list has the reason.
+        #expect(model.lostSentences(in: session).map(text).suffix(3) == ["The latest attempt did not work.", text(APIError.rejected(message: "no").reasonForInvites.text), "“no”"])
+        await model.startNew(session)
+        #expect(model.lostSentences(in: session).count == 2)
+    }
+
+    @Test func aRefusalWithoutAListAfterwardsLeavesItOpen() async throws {
+        let scene = try await TokenScene()
+        let (model, session) = try await lost(scene)
+        scene.server.answer(create, 422, #"{"message":"no"}"#)
+        scene.server.answer("GET /api/users/runner/tokens", 500, onceSent: create)
+        await model.create(session)
+        let notice = try #require(model.formNotice)
+        #expect(model.isFormOpen && text(notice.title) == "The token may have been created" && notice.quote == "“no”")
+        #expect(notice.sentences.map(text).suffix(2) == ["The latest attempt did not work.", text(APIError.rejected(message: "no").reasonForInvites.text)])
+    }
+
+    /// The new entry that cannot be read may be the lost one.
+    @Test func anUnreadableEntryStopsTheSecondTry() async throws {
+        let scene = try await TokenScene()
+        let (model, session) = try await lost(scene)
+        scene.show("5")
+        await model.create(session)
+        #expect(scene.posts == 1 && model.isFormOpen && model.finding == .unknown)
+        #expect(model.formNotice.map { text($0.title) } == "The token may have been created")
+        // One that went again was not it.
+        scene.show()
+        await model.create(session)
+        #expect(scene.posts == 2)
+    }
+
+    /// Whoever closes the form still hears about it, also after a later one that worked.
+    @Test(arguments: [true, false]) func closingAfterALossLeavesTheNotice(_ hasList: Bool) async throws {
+        let scene = try await TokenScene()
+        let (model, session) = try await lost(scene)
+        if !hasList {
+            scene.server.answer("GET /api/users/runner/tokens", 500)
+            await model.create(session)
+        }
+        let count = model.noticeCount
+        model.isFormOpen = false
+        #expect(model.noticeCount == count + 1)
+        #expect(listNotice(model)?.hasPrefix(hasList ? "The server did not confirm it, and it is not in the list so far." : "It did not arrive here, and Carnelian could not find out") == true)
+        // The page loads the list then, and that says nothing new.
+        await model.refresh()
+        #expect(model.noticeCount == count + 1 && (listNotice(model) != nil) == true)
+        scene.show()
+        await model.startNew(session)
+        #expect(model.isFormOpen && model.formNotice == nil)
+        model.name = "other"
+        scene.server.answer(create, 200, created)
+        await model.create(session)
+        model.secret?.close()
+        model.isFormOpen = false
+        model.forgetSecret()
+        await model.refresh()
+        #expect(listNotice(model) != nil)
+        scene.show(tokenText("t-late", name: "deploy"))
+        await model.refresh()
+        #expect(listNotice(model) == nil && model.lostTokens.map(\.id) == ["t-late"])
     }
 
     /// The one that did arrive has the same name and is not lost. The one before can still come.

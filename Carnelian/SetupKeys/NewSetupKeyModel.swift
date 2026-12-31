@@ -262,7 +262,7 @@ import Observation
     static func text(_ finding: LostFinding?) -> LocalizedStringResource? {
         switch finding {
         case .unknown?: mayBeInTheList
-        case .notThere?: LocalizedStringResource("The server did not confirm it, and it is not in the list so far. A slow server can still create it. In that case it shows up here.", comment: "Notice above the list of setup keys or policies, after the form for a new one was closed.")
+        case .notThere?: LocalizedStringResource("The server did not confirm it, and it is not in the list so far. A slow server can still create it. In that case it shows up here.", comment: "Notice above the list of access tokens, setup keys or policies, after the form for a new one was closed.")
         case nil: nil
         }
     }

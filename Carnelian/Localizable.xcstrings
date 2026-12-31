@@ -1610,8 +1610,8 @@
     "It did not arrive here, and Carnelian could not find out whether the server made one. Load this list again. If there is a new token in it that was not made elsewhere, nobody has seen it, and it should be deleted." : {
       "comment" : "Notice above the list of access tokens, below 'The token may have been created'."
     },
-    "It did not arrive here, and the list has no new token with this name. You can try again." : {
-      "comment" : "Below 'The token is not in the list'."
+    "It did not arrive here. A slow server can still create it, so Carnelian looks at the list first if you save again." : {
+      "comment" : "Below 'The token is not in the list so far'."
     },
     "It gives SSH access and has a single peer as its source. Such access can be temporary and for one user only. The server does not show that limit, and saving would remove it." : {
       "comment" : "Why the app cannot change a policy."
@@ -2926,7 +2926,7 @@
       "comment" : "Notice above the list of setup keys or policies, after the form for a new one was closed."
     },
     "The server did not confirm it, and it is not in the list so far. A slow server can still create it. In that case it shows up here." : {
-      "comment" : "Notice above the list of setup keys or policies, after the form for a new one was closed."
+      "comment" : "Notice above the list of access tokens, setup keys or policies, after the form for a new one was closed."
     },
     "The server did not confirm it, and the invite is not in the list any more." : {
       "comment" : "Below 'The invite may have been renewed'."
@@ -3165,7 +3165,7 @@
     "The token is gone" : {
       "comment" : "Title of a notice. The server did not confirm that it deleted an access token, or did not find it."
     },
-    "The token is not in the list" : {
+    "The token is not in the list so far" : {
       "comment" : "Title of a notice in the form for a new access token."
     },
     "The token may have been created" : {
