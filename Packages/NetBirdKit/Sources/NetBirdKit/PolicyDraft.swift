@@ -295,6 +295,11 @@ public struct PolicyChange: Equatable, Sendable {
         (before, after, conflicts) = (now, merge.merged, merge.conflicts)
     }
 
+    /// Whether a policy still has something that this change brought, whatever else is in it.
+    public func isPartly(in now: PolicyDraft) -> Bool {
+        !PolicyField.changed(from: before, to: after).isSubset(of: PolicyField.changed(from: now, to: after))
+    }
+
     /// `after` with the values of `before` in some fields. A field has the name it has in a conflict.
     public func taking(_ fields: Set<String>) -> PolicyDraft {
         var draft = after

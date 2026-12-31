@@ -39,6 +39,15 @@ import Testing
         #expect(change.taking(["ports", "sources"]).isSame(as: change.before))
     }
 
+    @Test func aChangeIsThereAsLongAsOnePartOfItIs() throws {
+        let change = try change { ($0.name, $0.description) = ("shop", "mine") }
+        #expect(change.isPartly(in: change.after) && !change.isPartly(in: change.before))
+        #expect(change.isPartly(in: try web.with { ($0.ports, $0.description) = (#"["443"]"#, "mine") }.draft))
+        #expect(!change.isPartly(in: try web.with { ($0.ports, $0.description) = (#"["443"]"#, "theirs") }.draft))
+        // Without a change nothing of it can be there.
+        #expect(!(try self.change { _ in }).isPartly(in: try web.draft))
+    }
+
     @Test func whatCannotBeWrittenIsNoChange() throws {
         #expect(PolicyChange(try web.draft, from: try web.policy, onto: try PolicyText.temporary.policy) == nil)
         #expect(PolicyChange(try web.draft, from: try PolicyText.temporary.policy, onto: try web.policy) == nil)

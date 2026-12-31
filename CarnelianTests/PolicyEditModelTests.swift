@@ -726,6 +726,29 @@ struct PolicyEditModelTests {
         }
     }
 
+    /// Somebody else overwrites the late change, or only something beside it, before the next refusal or during it.
+    @Test(arguments: [true, false], [true, false]) func anEarlierChangeIsOnlyNamedWhileItIsThere(_ isOverwritten: Bool, _ isDuring: Bool) async throws {
+        let scene = try await PolicyScene()
+        func policy(_ description: String, isOn: Bool = true) -> String { fullPolicyText(isOn: isOn).replacing(#""description":"""#, with: #""description":"\#(description)""#, maxReplacements: 1) }
+        let form = try await form(scene)
+        form.description = "for the shop"
+        scene.server.fail(put, URLError(.networkConnectionLost))
+        await form.save()
+        #expect(form.saved == .notThere)
+        scene.server.stopFailing(put)
+        scene.server.answer(put, 422, #"{"message":"no"}"#)
+        form.name = "store"
+        scene.show(policy("for the shop"))
+        await form.save()
+        #expect(form.saved == .earlier && scene.writes == [put, put])
+        let next = isOverwritten ? policy("by Kim") : policy("for the shop", isOn: false)
+        if isDuring { scene.server.answer(one, 200, next, onceSent: put) } else { scene.show(next) }
+        await form.save()
+        #expect(scene.writes == [put, put, put] && form.quote == "“no”" && form.canSave)
+        #expect(text(form.noticeTitle) == (isOverwritten ? stopped : "Only some of your changes were saved"))
+        #expect((form.closingReport == nil) == isOverwritten)
+    }
+
     /// The same with a new policy.
     @Test func aRefusalDoesNotSettleTheAttemptBefore() async throws {
         for hasOld in [false, true] {

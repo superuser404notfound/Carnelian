@@ -110,6 +110,8 @@ import Observation
     @ObservationIgnored private var different: (now: Policy, change: PolicyChange)?
     /// What may still arrive on the server after an answer that settled nothing, with the form at that moment.
     @ObservationIgnored private var sent: (draft: PolicyDraft, change: PolicyChange)?
+    /// The change that `Saved.earlier` is about.
+    @ObservationIgnored private var arrived: PolicyChange?
     /// Whether the attempt that runs came to the point of sending.
     @ObservationIgnored private var isSending = false
     /// The ending of the attempt that runs. The form may go only once the attempt is over, or it would leave a note.
@@ -343,6 +345,7 @@ import Observation
             }
             policies.add(policy)
             let draft = follow(policy) ? self.draft ?? draft : draft
+            forgetEarlier(unlessIn: policy)
             let original = self.original ?? original
             change = PolicyChange(draft, from: original, onto: policy)
             if let change, await showConflicts(change, policy) { return }
@@ -365,9 +368,15 @@ import Observation
         // Somebody else can have changed these two meanwhile, and that is no change of this form.
         if sent.draft.name == start.name, name == start.name { name = new.name }
         if sent.draft.description == start.description, description == start.description { description = new.description }
-        (original, start, saved) = (now, new, .earlier)
+        (original, start, saved, arrived) = (now, new, .earlier, sent.change)
         self.sent = nil
         return true
+    }
+
+    /// Somebody else can have overwritten it since.
+    private func forgetEarlier(unlessIn now: Policy) {
+        guard saved == .earlier, let arrived, let now = PolicyDraft(now), !arrived.isPartly(in: now) else { return }
+        saved = .nothing
     }
 
     private var idsOfAll: Set<NetBirdGroup.ID> { Set(groupNames.keys.filter { groupName($0) == NetBirdGroup.nameOfAll }) }
@@ -428,9 +437,10 @@ import Observation
         if let now, now.isSame(as: change.after) { return result = .saved(original.id) }
         // After a clear no the rest is from somebody else or from an earlier attempt, and the reason and the form stay.
         if isRefused || error != nil && now?.isSame(as: change.before) == true {
-            if let earlier, let now, now.isSame(as: earlier.change.after) { return saved = .earlier }
+            if let earlier, let now, now.isSame(as: earlier.change.after) { return (saved, arrived) = (.earlier, earlier.change) }
             switch saved {
-            case .nothing, .earlier: return
+            case .nothing: return
+            case .earlier: return forgetEarlier(unlessIn: current)
             case .unknown, .notThere, .taken: return saved = earlier == nil ? .nothing : .notThere
             }
         }
