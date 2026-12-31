@@ -254,6 +254,37 @@ struct NewSetupKeyModelTests {
         #expect(!scene.keys.isMissingSome && scene.keys.finding == nil)
     }
 
+    /// The first form goes while its request is out, and the second one asks for another key.
+    @Test(arguments: [true, false]) func aRequestThatIsOutDoesNotHideAnotherLostKey(_ arrived: Bool) async throws {
+        let scene = try await SetupKeyScene(), gate = Gate()
+        let (sheet, form) = try await sheet(scene)
+        scene.server.answer(post, 200, created)
+        gate.close()
+        scene.server.hold(post, at: gate)
+        let creation = Task { await form.save() }
+        await gate.waitForArrival()
+        sheet.form = nil
+        await sheet.start(try scene.session)
+        let second = try #require(sheet.form)
+        second.name = "shop"
+        // The first one is at the gate already.
+        scene.server.fail(post, URLError(.networkConnectionLost))
+        scene.server.answer(list, 200, "[\(keyText("k-new", name: "lab")),\(keyText())\(arrived ? ",\(keyText("k-shop", name: "shop"))" : "")]", onceSent: post)
+        await second.save()
+        if arrived {
+            guard case .found(let keys)? = second.ending else { Issue.record("\(second.saved)"); return }
+            #expect(keys.map(\.id) == ["k-shop"])
+        } else {
+            #expect(second.ending == nil && second.saved == .notThere)
+        }
+        // The one that is out is neither lost nor settled.
+        #expect(scene.keys.lostIDs == (arrived ? ["k-shop"] : []) && scene.keys.finding == .unknown)
+        #expect(scene.writes == [post, post])
+        gate.open()
+        await creation.value
+        #expect(scene.keys.isMissingSome != arrived && !scene.keys.lostIDs.contains("k-new"))
+    }
+
     @Test func withoutAFreshListNothingIsSent() async throws {
         let scene = try await SetupKeyScene()
         let (_, form) = try await sheet(scene)

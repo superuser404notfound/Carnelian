@@ -24,8 +24,6 @@ import Observation
     /// What did arrive is not lost, whatever its name.
     @ObservationIgnored private var arrivedIDs: Set<Model.ID> = []
     @ObservationIgnored private var count = 0
-    /// A list can have a new entry before its own answer comes, and until then it would look like a lost one.
-    private var isCreating: Bool { open.contains(where: \.isOut) }
     @ObservationIgnored private let name: (Model) -> String?
 
     init(name: @escaping (Model) -> String?) { self.name = name }
@@ -67,9 +65,15 @@ import Observation
 
     /// Lost entries with one of `names` are not counted as news, the caller says it itself.
     func settle(_ list: ModelList<Model>, quietFor names: Set<String>) {
-        guard !isCreating, !open.isEmpty else { return }
+        guard !open.isEmpty else { return }
+        // A list can have a new entry before its own answer comes, and until then it would look like a lost one.
+        let namesOut = Set(open.filter(\.isOut).map(\.name))
         var left: [Attempt] = []
         for (index, attempt) in open.enumerated() {
+            guard !namesOut.contains(attempt.name) else {
+                left.append(attempt)
+                continue
+            }
             // A name can come twice, so one from before does not count.
             let known = attempt.idsBefore.union(ids).union(arrivedIDs)
             let new = list.items.filter { name($0) == attempt.name && !known.contains($0.id) }.map(\.id)
@@ -83,7 +87,7 @@ import Observation
             if !names.contains(attempt.name) { noticeCount += 1 }
         }
         open = left
-        if left.isEmpty { finding = nil } else if finding == .unknown, left.allSatisfy({ list.skipped <= $0.skippedBefore }) { finding = .notThere }
+        if left.isEmpty { finding = nil } else if finding == .unknown, left.allSatisfy({ !namesOut.contains($0.name) && list.skipped <= $0.skippedBefore }) { finding = .notThere }
     }
 
     var isMissingSome: Bool { !open.isEmpty }
@@ -95,7 +99,7 @@ import Observation
 
     /// The form is gone, and the list has to say it from now on.
     func formClosed() {
-        if finding == nil, isCreating { finding = .unknown }
+        if finding == nil, open.contains(where: \.isOut) { finding = .unknown }
         if finding != nil { noticeCount += 1 }
     }
 }
