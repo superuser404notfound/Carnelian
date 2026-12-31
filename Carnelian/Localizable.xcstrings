@@ -2934,6 +2934,9 @@
     "The server did not confirm it, and the invite is still in the list. Try again." : {
       "comment" : "Notice about an invite."
     },
+    "The server did not confirm it, and the list has no new one so far. A slow server can still create it, so load the lists of users and invites again before you try once more." : {
+      "comment" : "Notice above the list of users, after the form for a new user was closed. 'It' is a user or an invite."
+    },
     "The server did not confirm it, and the token is still in the list. Try again." : {
       "comment" : "Below 'The token may not have been deleted'."
     },

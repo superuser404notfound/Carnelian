@@ -291,6 +291,19 @@ struct NewUserModelTests {
         sheets.sheet = nil
         #expect(sheets.report.map(text) == (isInvite ? "The invite may have been created" : "The user may have been created"))
         #expect(sheets.noticeCount == 1)
+        // The form had looked, and it was not there.
+        #expect(!text(sheets.reportText).contains("could not find out"))
+    }
+
+    @Test func closingWithoutAListSaysThatNobodyKnows() async throws {
+        let scene = try await scene()
+        let (form, sheets) = try await form(scene)
+        scene.server.fail(createInvite, URLError(.networkConnectionLost))
+        await form.save()
+        scene.server.answer("GET /api/users/invites", 500)
+        await form.save()
+        sheets.sheet = nil
+        #expect(form.saved == .unknown && text(sheets.reportText).contains("could not find out"))
     }
 
     /// The two are in different lists, and the notice is about the one that is open.

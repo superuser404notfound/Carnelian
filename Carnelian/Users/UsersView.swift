@@ -64,7 +64,7 @@ struct UsersView: View {
             }
         }
         .showsReport(sheets.noticeCount, at: $position) {
-            sheets.report.map { [$0, UserSheets.mayBeInTheList] } ?? (users.problem == nil ? [] : [Self.notLoaded])
+            sheets.report.map { [$0, sheets.reportText] } ?? (users.problem == nil ? [] : [Self.notLoaded])
         }
         .showsReport(session.reads.unseenCount, at: $position) { sheets.unseen(session).last.map { [UnseenSecret.title] + $0.sentences(in: session) } ?? [] }
         .task { if !sheets.hasAskedForAccount { await sheets.loadAccount(session) } }
@@ -93,7 +93,7 @@ struct UsersView: View {
                 all: LocalizedStringResource("All", comment: "Filter that shows every entry of a list. Not the NetBird group of the same name."),
                 statuses: UserFilter.Status.allCases, chosen: $filter.status, isCovered: isCovered, title: \.title, count: model.count
             ) { RoleMenu(roles: model.roles, role: $filter.role) }
-            if let report = sheets.report { ReportNotice(title: report, sentences: [UserSheets.mayBeInTheList]) }
+            if let report = sheets.report { ReportNotice(title: report, sentences: [sheets.reportText]) }
             UnseenNotices(unseen: sheets.unseen(session), session: session)
             if let problem = users.problem { NotLoaded(Self.notLoaded, problem: problem) }
             if let note = model.list.skippedNote {

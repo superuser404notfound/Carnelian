@@ -467,7 +467,7 @@ final class InviteStore {
             }
             // Closed before anybody knew, or a slow server can still make it. The next whole list of what was sent ends the notice.
             guard case .new(let form)? = oldValue, form.ending == nil, form.saved != .nothing else { return }
-            notice = (form.concernsInvite, version(ofInvites: form.concernsInvite))
+            notice = (form.concernsInvite, form.saved == .unknown, version(ofInvites: form.concernsInvite))
             noticeCount += 1
         }
     }
@@ -496,7 +496,7 @@ final class InviteStore {
         }
     }
 
-    private var notice: (isInvite: Bool, version: Int)?
+    private var notice: (isInvite: Bool, isUnknown: Bool, version: Int)?
     private func version(ofInvites isInvite: Bool) -> Int { isInvite ? invites.completeVersion : users.completeVersion }
     private(set) var noticeCount = 0
     private(set) var isPreparing = false
@@ -505,7 +505,12 @@ final class InviteStore {
     private(set) var hasAskedForAccount = false
     let invites: InviteStore
 
-    static let mayBeInTheList = LocalizedStringResource("The server did not confirm it, and Carnelian could not find out whether it worked. Load the lists of users and invites again before you try once more.", comment: "Notice above the list of users, after the form for a new user was closed.")
+    /// Below `report`.
+    var reportText: LocalizedStringResource {
+        notice?.isUnknown == false
+            ? LocalizedStringResource("The server did not confirm it, and the list has no new one so far. A slow server can still create it, so load the lists of users and invites again before you try once more.", comment: "Notice above the list of users, after the form for a new user was closed. 'It' is a user or an invite.")
+            : LocalizedStringResource("The server did not confirm it, and Carnelian could not find out whether it worked. Load the lists of users and invites again before you try once more.", comment: "Notice above the list of users, after the form for a new user was closed.")
+    }
 
     @ObservationIgnored private let users: UserStore
     @ObservationIgnored private let groups: GroupStore
