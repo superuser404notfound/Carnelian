@@ -3758,6 +3758,9 @@
     "Your NetBird user may not see anything that Carnelian can show." : {
       "comment" : "In place of the menu rows, when the user's role gives no access."
     },
+    "Your NetBird user may not see the groups, so Carnelian shows IDs in place of their names." : {
+      "comment" : "Note below the auto-assigned groups of a user or a setup key, if the role of the user of the app gives no access to groups."
+    },
     "Your other devices get the name and the address of each server through iCloud Keychain. Logins never leave this device." : {
       "comment" : "Note below the switch that syncs the list of servers."
     },

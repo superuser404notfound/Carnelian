@@ -16,7 +16,8 @@ import Observation
 
     @ObservationIgnored private let read: @Sendable () async throws(APIError) -> ModelList<Model>
     @ObservationIgnored private let reads: SessionReads
-    @ObservationIgnored private let isAllowed: Bool
+    /// Without the right nothing is loaded, and nothing fails.
+    @ObservationIgnored let isAllowed: Bool
     @ObservationIgnored private var attempt = 0
     /// Whether the latest load brought a list.
     @ObservationIgnored private var hasLoaded = false

@@ -134,6 +134,24 @@ struct UserPageTests {
         #expect(scene.page().groupsNote.map(text) == "Carnelian does not find every group in the list and shows an ID for it.")
     }
 
+    /// Nothing is loaded then, and nothing fails.
+    @Test func withoutTheRightToReadGroupsTheIDsAreExplained() async throws {
+        let all = #""groups":{"create":true,"read":true,"update":true,"delete":true}"#
+        #expect(userWithAllRights.contains(all))
+        let scene = try await UserScene(user: userWithAllRights.replacing(all, with: #""groups":{"read":false}"#))
+        #expect(scene.groups.list == nil && scene.groups.problem == nil)
+        let note = "Your NetBird user may not see the groups, so Carnelian shows IDs in place of their names."
+        #expect(scene.page().groupsNote.map(text) == note)
+        let keys = SetupKeyStore(session: scene.session)
+        scene.server.answer(SetupKeyScene.list, 200, "[\(keyText(groups: ["g-lab"]))]")
+        await keys.load()
+        #expect(SetupKeyModel(id: "k1", keys: keys, groups: scene.groups, session: scene.session).groupsNote.map(text) == note)
+        // Without an ID there is nothing to explain.
+        scene.show(meText, userText(groups: []))
+        await scene.users.load()
+        #expect(scene.page().groupsNote == nil)
+    }
+
     @Test func thePageSaysWhatItDoesNotKnowAboutThePeers() async throws {
         let scene = try await UserScene()
         let none = "No peer belongs to this user.", old = "Carnelian could not load the peers again, so this may be out of date."

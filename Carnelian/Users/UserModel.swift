@@ -153,6 +153,7 @@ struct UserFailure: Equatable {
     /// If an ID stands in for at least one of these groups. Nil also as long as the list is still on its way.
     static func note(onIDs ids: [NetBirdGroup.ID]?, _ groups: GroupStore) -> LocalizedStringResource? {
         guard let ids, !ids.isEmpty else { return nil }
+        guard groups.mayBeRead else { return UserView.hiddenGroups }
         guard let list = groups.list else { return groups.problem == nil ? nil : UserView.unreadGroups }
         return ids.allSatisfy { list.has($0) == true } ? nil : UserView.unnamedGroups
     }

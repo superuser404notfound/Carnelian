@@ -17,6 +17,7 @@ final class GroupStore {
     var problem: APIError? { records.problem }
     var version: Int { records.version }
     var isLoading: Bool { records.isLoading }
+    var mayBeRead: Bool { records.isAllowed }
 
     @discardableResult func load() async -> Bool { await records.load() }
     func add(_ group: NetBirdGroup) { records.add(group) }
