@@ -241,6 +241,97 @@ struct NewUserModelTests {
         #expect(scene.writes.count == 1)
     }
 
+    enum Made: CaseIterable { case serviceUser, invite, password }
+
+    /// The clear no is only about the second one, also if that is about somebody else.
+    @Test(arguments: Made.allCases, [true, false]) func aRefusalDoesNotSettleTheAttemptBefore(_ made: Made, _ isSomebodyElse: Bool) async throws {
+        let scene = try await scene(), isInvite = made == .invite, line = isInvite ? createInvite : createUser
+        let (form, sheets) = try await form(scene, isServiceUser: made == .serviceUser)
+        if made == .password { form.way = .password }
+        scene.server.fail(line, URLError(.networkConnectionLost))
+        await form.save()
+        #expect(form.saved == .notThere)
+        scene.server.stopFailing(line)
+        scene.server.answer(line, 422, #"{"message":"no"}"#)
+        if isSomebodyElse { (form.name, form.email) = ("Lee", made == .serviceUser ? "" : "lee@new.example") }
+        await form.save()
+        #expect(scene.writes == [line, line] && form.saved == .notThere && form.canSave)
+        #expect(text(form.noticeTitle) == (isInvite ? "The invite is not on the server" : "The user is not on the server"))
+        #expect(form.noticeSentences.map(text) == [
+            "The server did not confirm it, and it is not in the list. You can try again.", "The latest attempt did not work.",
+            text(APIError.rejected(message: "no").reasonForInvites.text),
+        ])
+        #expect(form.quote == "“no”")
+        // The first one was only slow.
+        switch made {
+        case .serviceUser: scene.show(meText, userText("u-new", name: "Kim", isService: true))
+        case .invite: scene.server.answer("GET /api/users/invites", 200, "[\(inviteText())]")
+        case .password: scene.show(meText, newUserText(password: nil))
+        }
+        await form.save()
+        #expect(scene.writes == [line, line])
+        switch form.ending {
+        case .inviteWithoutLink(let email)?: #expect(isInvite && email == "kim@new.example")
+        case .found(let user, let mayHavePassword)?: #expect(!isInvite && user.id == "u-new" && mayHavePassword == (made == .password))
+        default: Issue.record("The form does not say that the first one arrived")
+        }
+        sheets.sheet = nil
+        #expect(sheets.report == nil)
+    }
+
+    @Test(arguments: Made.allCases) func closingAfterARefusalLeavesTheNotice(_ made: Made) async throws {
+        let scene = try await scene(), isInvite = made == .invite, line = isInvite ? createInvite : createUser
+        let (form, sheets) = try await form(scene, isServiceUser: made == .serviceUser)
+        if made == .password { form.way = .password }
+        scene.server.fail(line, URLError(.networkConnectionLost))
+        await form.save()
+        scene.server.stopFailing(line)
+        scene.server.answer(line, 422, #"{"message":"no"}"#)
+        await form.save()
+        sheets.sheet = nil
+        #expect(sheets.report.map(text) == (isInvite ? "The invite may have been created" : "The user may have been created"))
+        #expect(sheets.noticeCount == 1)
+    }
+
+    /// The two are in different lists, and the notice is about the one that is open.
+    @Test func aRefusedPasswordDoesNotSettleTheInviteBefore() async throws {
+        let scene = try await scene()
+        let (form, sheets) = try await form(scene)
+        scene.server.fail(createInvite, URLError(.networkConnectionLost))
+        await form.save()
+        form.way = .password
+        scene.server.answer(createUser, 409, #"{"message":"taken"}"#)
+        await form.save()
+        #expect(scene.writes == [createInvite, createUser])
+        #expect(text(form.noticeTitle) == "The invite is not on the server" && form.quote?.contains("taken") == true)
+        // Without its list nothing more is sent.
+        scene.server.answer("GET /api/users/invites", 500)
+        await form.save()
+        #expect(form.saved == .unknown && scene.writes.count == 2)
+        #expect(text(form.noticeTitle) == "The invite may have been created")
+        scene.server.answer("GET /api/users/invites", 200, "[\(inviteText())]")
+        await form.save()
+        guard case .inviteWithoutLink(email: "kim@new.example")? = form.ending else { Issue.record("not found"); return }
+        #expect(scene.writes.count == 2)
+        sheets.sheet = nil
+    }
+
+    /// The second one is lost too, and then the first one turns up.
+    @Test func aSecondLossDoesNotHideTheFirst() async throws {
+        let scene = try await scene()
+        let (form, _) = try await form(scene)
+        form.way = .password
+        scene.server.fail(createUser, URLError(.networkConnectionLost))
+        await form.save()
+        (form.name, form.email) = ("Lee", "lee@new.example")
+        await form.save()
+        #expect(form.saved == .notThere && scene.writes == [createUser, createUser])
+        scene.show(meText, newUserText(password: nil))
+        await form.save()
+        guard case .found(let user, mayHavePassword: true)? = form.ending else { Issue.record("not found"); return }
+        #expect(user.id == "u-new" && scene.writes.count == 2)
+    }
+
     @Test func withoutAListNothingIsSentAgain() async throws {
         let scene = try await scene()
         let (form, sheets) = try await form(scene)

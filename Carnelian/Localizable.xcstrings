@@ -2685,7 +2685,7 @@
       "comment" : "Only spoken by VoiceOver, on a new setup key."
     },
     "The latest attempt did not work." : {
-      "comment" : "Notice in the form for a policy or a new setup key, after a sentence about an earlier attempt that the server did not confirm. The reason follows."
+      "comment" : "Notice in a form, after a sentence about an earlier attempt that the server did not confirm. The reason follows."
     },
     "The limit to certain SSH users goes with it: %@" : {
       "comment" : "In the question before a policy for SSH becomes one for another protocol. The placeholder is one or more groups, each with the users it could sign in as."

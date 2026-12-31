@@ -110,5 +110,5 @@ enum LostFinding {
     case unknown
     case notThere
 
-    static let latestFailed = LocalizedStringResource("The latest attempt did not work.", comment: "Notice in the form for a policy or a new setup key, after a sentence about an earlier attempt that the server did not confirm. The reason follows.")
+    static let latestFailed = LocalizedStringResource("The latest attempt did not work.", comment: "Notice in a form, after a sentence about an earlier attempt that the server did not confirm. The reason follows.")
 }
