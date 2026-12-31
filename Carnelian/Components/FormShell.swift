@@ -29,6 +29,14 @@ struct FormShell<Content: View>: View {
                 .navigationBarTitleDisplayMode(.inline)
                 .solidTopBar()
                 .toolbar {
+                    // Between the two buttons of a narrow iPhone the bar cuts "Change password" off. The title itself stays for VoiceOver.
+                    ToolbarItem(placement: .principal) {
+                        Text(plain: title)
+                            .font(.headline)
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.6)
+                            .accessibilityAddTraits(.isHeader)
+                    }
                     ToolbarItem(placement: .cancellationAction) {
                         Button(action: dismiss.callAsFunction) {
                             Text("Cancel", comment: "Button that closes a confirmation without changing anything.")
