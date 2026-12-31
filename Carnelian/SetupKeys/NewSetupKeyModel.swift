@@ -216,7 +216,7 @@ import Observation
     var noticeSentences: [LocalizedStringResource] {
         switch saved {
         case .unknown: [LocalizedStringResource("The server did not confirm it, and Carnelian could not find out whether it worked. If you save again, Carnelian checks the list first.", comment: "Notice in the form for a new user, a new setup key or a new policy.")]
-        case .notThere: [LocalizedStringResource("The server did not confirm it. A slow server can still create it, so Carnelian checks the list first if you save again.", comment: "Notice in the form for a new setup key or a new policy that is not in the list so far.")] + latest
+        case .notThere: [LocalizedStringResource("The server did not confirm it. A slow server can still create it, so Carnelian checks the list first if you save again.", comment: "Notice in the form for a new user, a new setup key or a new policy that is not in the list so far.")] + latest
         case .taken: [LocalizedStringResource("The server did not confirm it. The setup key with this name was in the list before you tried. A slow server can still create the new one, so Carnelian checks the list first if you save again.", comment: "Notice in the form for a new setup key, below 'There is no new setup key with this name yet'.")] + latest
         case .nothing: reason
         }

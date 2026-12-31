@@ -2657,7 +2657,7 @@
     "The invite is gone" : {
       "comment" : "Title of a notice. The server did not confirm that it deleted an invite, or did not find it."
     },
-    "The invite is not on the server" : {
+    "The invite is not in the list so far" : {
       "comment" : "Title of a notice in the form for a new user. The server did not confirm the invite, and the list does not have it."
     },
     "The invite may have been created" : {
@@ -2686,6 +2686,9 @@
     },
     "The latest attempt did not work." : {
       "comment" : "Notice in a form, after a sentence about an earlier attempt that the server did not confirm. The reason follows."
+    },
+    "The latest attempt, for %@, did not work." : {
+      "comment" : "On the page about a new user or an invite from an earlier attempt. The placeholder is the email address or the name in the latest attempt. The reason follows."
     },
     "The limit to certain SSH users goes with it: %@" : {
       "comment" : "In the question before a policy for SSH becomes one for another protocol. The placeholder is one or more groups, each with the users it could sign in as."
@@ -2925,9 +2928,6 @@
     "The server did not confirm it, and it is not in the list so far. A slow server can still create it. In that case it shows up here." : {
       "comment" : "Notice above the list of setup keys or policies, after the form for a new one was closed."
     },
-    "The server did not confirm it, and it is not in the list. You can try again." : {
-      "comment" : "Notice in the form for a new user."
-    },
     "The server did not confirm it, and the invite is not in the list any more." : {
       "comment" : "Below 'The invite may have been renewed'."
     },
@@ -2947,7 +2947,7 @@
       "comment" : "Notice on the page of an invited user."
     },
     "The server did not confirm it. A slow server can still create it, so Carnelian checks the list first if you save again." : {
-      "comment" : "Notice in the form for a new setup key or a new policy that is not in the list so far."
+      "comment" : "Notice in the form for a new user, a new setup key or a new policy that is not in the list so far."
     },
     "The server did not confirm it. The policy with this name was in the list before you tried. A slow server can still create the new one, so Carnelian checks the list first if you save again." : {
       "comment" : "Below 'There is no new policy with this name yet'."
@@ -3195,7 +3195,7 @@
     "The two new entries are not the same." : {
       "comment" : "Below the field that repeats a new password."
     },
-    "The user is not on the server" : {
+    "The user is not in the list so far" : {
       "comment" : "Title of a notice in the form for a new user. The server did not confirm the user, and the list does not have them."
     },
     "The user it belongs to can delete it in the NetBird dashboard, if their role allows it." : {
@@ -3383,6 +3383,12 @@
     },
     "This group is gone" : {
       "comment" : "In place of a group's page. It is not on the server any more."
+    },
+    "This is about %@." : {
+      "comment" : "Notice above the list of users, after the form for a new user was closed. The placeholder is one or more email addresses or names of new users that the server did not confirm."
+    },
+    "This is about an earlier attempt. This time Carnelian looked at the list first and sent nothing for %@." : {
+      "comment" : "On the page about a new user or an invite from an earlier attempt. The placeholder is the email address or the name in the latest attempt."
     },
     "This is different now:" : {
       "comment" : "Somebody else changed a policy. The parts that changed follow, each with its new value or what was added and removed."

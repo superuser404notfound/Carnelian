@@ -127,7 +127,8 @@ final class InviteStore {
     let dashboard: DashboardInput
 
     private(set) var isSaving = false
-    private(set) var saved = Saved.nothing
+    /// About the attempt that matters most, of those that the server did not confirm.
+    var saved: Saved { lost.worst?.saved ?? .nothing }
     private(set) var problem: APIError?
     private(set) var ending: Ending?
     /// Nothing was sent, because one of the chosen groups is gone or could not be checked.
@@ -140,18 +141,13 @@ final class InviteStore {
     @ObservationIgnored let roles: [String]
     /// Nil if the account could not be read.
     @ObservationIgnored let hasBuiltInLogin: Bool?
-    private struct Attempt {
-        let way: Way?
-        let name, email: String
-        var idsBefore: Set<String> = []
-    }
-
     /// The latest one, whatever came of it.
-    private var sent: Attempt?
-    /// Those that the server did not confirm, the latest last. They stay: a slow server can still make one after a list without it.
-    private var lost: [Attempt] = []
-    /// The one of them that `saved` is about.
-    private var unsettled: Attempt?
+    private var sent: LostUsers.Attempt?
+    /// Another one had turned up, so the latest was not sent.
+    private var isHeldBack = false
+    /// The one that `ending` is about, if it is not the latest.
+    private var arrived: LostUsers.Attempt?
+    @ObservationIgnored let lost: LostUsers
     @ObservationIgnored private let users: UserStore
     @ObservationIgnored private let invites: InviteStore
     @ObservationIgnored private let groupStore: GroupStore
@@ -162,6 +158,7 @@ final class InviteStore {
         self.isServiceUser = isServiceUser
         self.users = users
         self.invites = invites
+        lost = LostUsers(users: users, invites: invites)
         groupStore = groups
         self.groups = hasGroups ? Self.choice(groups.list) : nil
         reads = session.reads
@@ -215,13 +212,13 @@ final class InviteStore {
     func save() async {
         guard canSave else { return }
         dashboard.forgetProblem()
+        (problem, groupsWereRefused, isHeldBack) = (nil, false, false)
         var link: ServerAddress?
         if way == .link {
             link = dashboard.store()
             guard link != nil else { return attemptCount += 1 }
         }
         isSaving = true
-        problem = nil
         await changes.run(isShown: { [reads] in !reads.isOver }) { deadline in
             await send(with: users.repository.limited(by: deadline), dashboard: link)
             return switch ending {
@@ -233,7 +230,9 @@ final class InviteStore {
         isSaving = false
         switch ending {
         // Not before: whoever locks the app while the list loads has seen the secret, and needs no note about it.
-        case .secret?, .created?: await loadList()
+        case .secret?, .created?:
+            if !lost.has(invites: sent?.way == .link) { await loadList() }
+            await lost.look()
         case .inviteWithoutLink?, .userWithoutPassword?, .found?: break
         case nil: attemptCount += 1
         }
@@ -243,34 +242,48 @@ final class InviteStore {
 
     private func send(with repository: UserRepository, dashboard: ServerAddress?) async {
         // Another one is only made if those before came to nothing so far.
-        if !lost.isEmpty {
+        if !lost.open.isEmpty {
             await look()
-            guard ending == nil, saved != .unknown else { return }
+            guard mayGoOn() else { return }
         }
-        let (name, email) = (trimmedName, trimmedEmail)
-        sent = Attempt(way: way, name: name, email: email)
+        let attempt = entered
+        sent = attempt
         do throws(APIError) {
-            // Somebody else can have made one while the form was open.
-            sent?.idsBefore = Set(way == .link ? try await repository.invites().items.map(\.id) : try await repository.users().items.map(\.id))
+            // Somebody else can have made one while the form was open, and one of those before can have arrived since the look.
+            if way == .link {
+                let list = try await repository.invites()
+                sent?.idsBefore = Set(list.items.map(\.id))
+                lost.settle(list)
+            } else {
+                let list = try await repository.users()
+                sent?.idsBefore = Set(list.items.map(\.id))
+                lost.settle(list)
+            }
         } catch {
-            // Nothing was sent, and that is not because of the groups.
-            (problem, groupsWereRefused) = (error, false)
+            // Nothing was sent.
+            problem = error
             return
         }
+        takeFound()
+        guard mayGoOn() else { return }
+        let (name, email) = (attempt.name, attempt.email)
         do throws(APIError) {
             if isServiceUser {
                 guard case .created(let user) = try await repository.createServiceUser(name: name, role: role) else { return await lookAfterLoss() }
                 users.add(user)
+                lost.know(user.id)
                 ending = .created(user)
             } else if way == .link, let dashboard {
                 guard case .created(let (invite, token)) = try await repository.createInvite(name: name, email: email, role: role, autoGroupIDs: autoGroupIDs.sorted(), days: days)
                 else { return await lookAfterLoss() }
                 invites.add(invite)
+                lost.know(invite.id)
                 show(Secret(InviteLink.url(token: token, dashboard: dashboard).absoluteString), .inviteLink(email: email, expiresAt: invite.expiresAt), of: invite.id)
             } else {
                 guard case .created(let (user, password)) = try await repository.createUser(name: name, email: email, role: role, autoGroupIDs: autoGroupIDs.sorted())
                 else { return await lookAfterLoss() }
                 users.add(user)
+                lost.know(user.id)
                 if let password { show(password, .password(email: email), of: user.id, isUser: true) } else {
                     // Another login service shows none, and there is nothing wrong with that.
                     ending = hasBuiltInLogin == true ? .userWithoutPassword(user) : .created(user)
@@ -280,6 +293,8 @@ final class InviteStore {
             problem = error
             groupsWereRefused = error == .unexpectedResponse && !autoGroupIDs.isEmpty
             if groupsWereRefused { await loadGroups() }
+            // The clear no is only about this one. One before can be there by now, and may be the reason.
+            if !lost.open.isEmpty { await look() }
         }
     }
 
@@ -300,52 +315,28 @@ final class InviteStore {
 
     private func lookAfterLoss() async {
         guard let sent else { return }
-        lost.append(sent)
-        // The form can go while this looks.
-        (saved, unsettled) = (.unknown, sent)
+        // Before the look: the form can go meanwhile.
+        lost.add(sent)
         await look()
     }
 
     /// Whether one of those that were lost is on the server. Settles `saved`, or ends the form.
     private func look() async {
-        for isInvite in [true, false] {
-            guard let last = lost.last(where: { ($0.way == .link) == isInvite }) else { continue }
-            guard await isInvite ? invites.load() : users.load() else { return (saved, unsettled) = (.unknown, last) }
-        }
-        var findings: [(saved: Saved, attempt: Attempt)] = []
-        for attempt in lost.reversed() {
-            guard let saved = attempt.way == .link ? lookForInvite(attempt) : lookForUser(attempt) else { return }
-            findings.append((saved, attempt))
-        }
-        guard let worst = findings.first(where: { $0.saved == .unknown }) ?? findings.first else { return }
-        (saved, unsettled) = worst
+        await lost.look()
+        takeFound()
     }
 
-    /// Nil if it is there. Then the form has its ending. The same for `lookForUser`.
-    private func lookForInvite(_ attempt: Attempt) -> Saved? {
-        guard let list = invites.list else { return .unknown }
-        let found = list.items.filter { $0.email?.lowercased() == attempt.email.lowercased() }
-        if found.contains(where: { !attempt.idsBefore.contains($0.id) }) {
-            ending = .inviteWithoutLink(email: attempt.email)
-            return nil
-        }
-        return !found.isEmpty ? .taken : list.skipped == 0 ? .notThere : .unknown
+    private func takeFound() {
+        guard ending == nil, let found = lost.takeFound() else { return }
+        (ending, arrived) = (found.ending, found.attempt)
     }
 
-    private func lookForUser(_ attempt: Attempt) -> Saved? {
-        guard let list = users.list else { return .unknown }
-        let isSame = { (user: User) in user.email?.lowercased() == attempt.email.lowercased() }
-        // Names can come twice, so somebody from before does not count.
-        let found = list.items.first { user in
-            !attempt.idsBefore.contains(user.id) && (isServiceUser ? user.isServiceUser == true && user.name == attempt.name : isSame(user))
-        }
-        if let found {
-            ending = .found(found, mayHavePassword: attempt.way == .password)
-            return nil
-        }
-        guard list.skipped == 0 else { return .unknown }
-        return !isServiceUser && list.items.contains(where: isSame) ? .taken : .notThere
+    private func mayGoOn() -> Bool {
+        isHeldBack = ending != nil
+        return ending == nil && saved != .unknown
     }
+
+    private var entered: LostUsers.Attempt { LostUsers.Attempt(way: way, name: trimmedName, email: isServiceUser ? "" : trimmedEmail) }
 
     /// Nil if the list has them no more.
     func user(_ id: User.ID) -> User? { users.list?.items.first { $0.id == id } }
@@ -354,33 +345,50 @@ final class InviteStore {
 
     /// The page in place of the form, if there is no secret to show. Its advice depends on what the user may do in the current session.
     func outcome(in session: ServerSession) -> (title: LocalizedStringResource, text: LocalizedStringResource)? {
+        guard let ending, let words = Self.words(for: ending, in: session) else { return nil }
+        return latest.isEmpty ? words : (words.title, LocalizedStringResource(paragraphs: [words.text] + latest))
+    }
+
+    /// The page is about an attempt before, and this is what became of the latest one.
+    private var latest: [LocalizedStringResource] {
+        guard let arrived else { return [] }
+        let (latest, isSame) = (entered, arrived.isFor(entered))
+        if let reason {
+            let title = isSame ? LostFinding.latestFailed : LocalizedStringResource("The latest attempt, for \(latest.label.withBreakPoints), did not work.", comment: "On the page about a new user or an invite from an earlier attempt. The placeholder is the email address or the name in the latest attempt. The reason follows.")
+            return [title, reason] + (quote.map { [.finished($0)] } ?? [])
+        }
+        guard isHeldBack, !isSame else { return [] }
+        return [LocalizedStringResource("This is about an earlier attempt. This time Carnelian looked at the list first and sent nothing for \(latest.label.withBreakPoints).", comment: "On the page about a new user or an invite from an earlier attempt. The placeholder is the email address or the name in the latest attempt.")]
+    }
+
+    static func words(for ending: Ending, in session: ServerSession) -> (title: LocalizedStringResource, text: LocalizedStringResource)? {
         switch ending {
-        case .inviteWithoutLink(let email)?: (
+        case .inviteWithoutLink(let email): (
             LocalizedStringResource("The link did not arrive", comment: "Title of a page. An invite was made, but its link is lost."),
             LocalizedStringResource(paragraphs: [
                 LocalizedStringResource("The server did not confirm the invite. One for \(email.withBreakPoints) is in the list now and may be the one, if nobody else made it meanwhile. Carnelian did not get its link and cannot fetch it later.", comment: "On the page after a new invite whose link is lost. The placeholder is an email address. The text goes on with who can get a new link."),
-                Self.newLink(in: session),
+                newLink(in: session),
             ])
         )
-        case .userWithoutPassword(let user)?: (
+        case .userWithoutPassword(let user): (
             LocalizedStringResource("The password did not arrive", comment: "Title of a page. A user was made, but their password is lost."),
             session.deletesUsers
                 ? LocalizedStringResource("\(user.displayName.withBreakPoints) is on the server now, but Carnelian did not get the password and cannot fetch it later. Delete the user and create them again.", comment: "On the page after a new user whose password is lost. The placeholder is the name of the user.")
                 : LocalizedStringResource("\(user.displayName.withBreakPoints) is on the server now, but Carnelian did not get the password and cannot fetch it later. Somebody who may delete users has to delete them. After that you can create them again.", comment: "On the page after a new user whose password is lost, if the user of the app may not delete users. The placeholder is the name of the new user.")
         )
-        case .found(let user, true)?: (
-            Self.maybeCreated,
+        case .found(let user, true): (
+            maybeCreated,
             LocalizedStringResource(paragraphs: [
-                Self.mayBeTheOne(user),
+                mayBeTheOne(user),
                 // No advice to delete them. It could be somebody a colleague has just made.
                 LocalizedStringResource("If the server made up a password, Carnelian did not get it and cannot fetch it later. Ask whoever else manages this network before you do anything with this user.", comment: "On the page after a new user that the server did not confirm, after 'may be the one, if nobody else created them meanwhile'."),
             ])
         )
-        case .found(let user, false)?: (
-            Self.maybeCreated,
-            Self.mayBeTheOne(user)
+        case .found(let user, false): (
+            maybeCreated,
+            mayBeTheOne(user)
         )
-        case .secret?, .created?, nil: nil
+        case .secret, .created: nil
         }
     }
 
@@ -400,37 +408,38 @@ final class InviteStore {
     private var isDashboardNotStored: Bool { way == .link && dashboard.isNotStored }
 
     /// Whether the notice is about an invite. The choice on screen can be another one by now.
-    var concernsInvite: Bool { (saved != .nothing ? unsettled?.way : problem == nil ? way : sent?.way) == .link }
+    var concernsInvite: Bool { (saved != .nothing ? lost.worst?.way : problem == nil ? way : sent?.way) == .link }
 
     var noticeTitle: LocalizedStringResource {
         switch (saved, concernsInvite ? Way.link : nil) {
         case (.unknown, .link?): Self.maybeInvited
         case (.unknown, _): Self.maybeCreated
-        case (.notThere, .link?): LocalizedStringResource("The invite is not on the server", comment: "Title of a notice in the form for a new user. The server did not confirm the invite, and the list does not have it.")
+        case (.notThere, .link?): LocalizedStringResource("The invite is not in the list so far", comment: "Title of a notice in the form for a new user. The server did not confirm the invite, and the list does not have it.")
         case (.taken, .link?): LocalizedStringResource("There is an invite for this address already", comment: "Title of a notice in the form for a new user. The server did not confirm the invite, and an older one in the list has the address.")
         case (.taken, _): LocalizedStringResource("Somebody has this email address already", comment: "Title of a notice in the form for a new user. The server did not confirm the user, and somebody else in the list has the address.")
-        case (.notThere, _): LocalizedStringResource("The user is not on the server", comment: "Title of a notice in the form for a new user. The server did not confirm the user, and the list does not have them.")
+        case (.notThere, _): LocalizedStringResource("The user is not in the list so far", comment: "Title of a notice in the form for a new user. The server did not confirm the user, and the list does not have them.")
         case (_, .link?): LocalizedStringResource("The invite was not created", comment: "Error title above the form for a new user. The reason follows.")
         case (_, _): LocalizedStringResource("The user was not created", comment: "Error title above the form for a new user. The reason follows.")
         }
     }
 
     var noticeSentences: [LocalizedStringResource] {
-        if isDashboardNotStored { return [DashboardField.notStored] }
         let sentences: [LocalizedStringResource] = switch saved {
         case .nothing: []
         case .unknown: [LocalizedStringResource("The server did not confirm it, and Carnelian could not find out whether it worked. If you save again, Carnelian checks the list first.", comment: "Notice in the form for a new user, a new setup key or a new policy.")]
         case .taken where concernsInvite: [LocalizedStringResource("The server did not confirm a new invite. One for this address was in the list before you tried.", comment: "Notice in the form for a new user, below 'There is an invite for this address already'.")]
         case .taken: [LocalizedStringResource("The server did not confirm a new user. Somebody with this address was in the list before you tried.", comment: "Notice in the form for a new user, below 'Somebody has this email address already'.")]
-        case .notThere: [LocalizedStringResource("The server did not confirm it, and it is not in the list. You can try again.", comment: "Notice in the form for a new user.")]
-        }
-        let reason: LocalizedStringResource? = switch problem {
-        case .unexpectedResponse? where groupsWereRefused: LocalizedStringResource("Carnelian could not check the chosen groups, so it sent nothing. One of them may be gone. Look at the choice again.", comment: "Reason why a new user, an invite or a setup key was not created.")
-        case let problem?: problem.reasonForInvites.text
-        case nil: nil
+        case .notThere: [LocalizedStringResource("The server did not confirm it. A slow server can still create it, so Carnelian checks the list first if you save again.", comment: "Notice in the form for a new user, a new setup key or a new policy that is not in the list so far.")]
         }
         guard let reason else { return sentences }
         return sentences + (saved == .nothing ? [] : [LostFinding.latestFailed]) + [reason]
+    }
+
+    /// Why the latest attempt did not work.
+    private var reason: LocalizedStringResource? {
+        if isDashboardNotStored { return DashboardField.notStored }
+        if groupsWereRefused { return LocalizedStringResource("Carnelian could not check the chosen groups, so it sent nothing. One of them may be gone. Look at the choice again.", comment: "Reason why a new user, an invite or a setup key was not created.") }
+        return problem?.reasonForInvites.text
     }
 
     var quote: String? { problem.flatMap { $0.reasonForInvites.quote } }
@@ -465,16 +474,18 @@ final class InviteStore {
                 returning = old
                 secret.forgetUnlessBack()
             }
-            // Closed before anybody knew, or a slow server can still make it. The next whole list of what was sent ends the notice.
-            guard case .new(let form)? = oldValue, form.ending == nil, form.saved != .nothing else { return }
-            notice = (form.concernsInvite, form.saved == .unknown, version(ofInvites: form.concernsInvite))
+            // Closed before anybody knew, or a slow server can still make it.
+            guard case .new(let form)? = oldValue, !form.lost.isEmpty else { return }
+            form.lost.noteVersions()
+            closed.removeAll { $0 === form.lost }
+            closed.append(form.lost)
             noticeCount += 1
         }
     }
-    var report: LocalizedStringResource? {
-        guard let notice, notice.version == version(ofInvites: notice.isInvite) else { return nil }
-        return notice.isInvite ? NewUserModel.maybeInvited : NewUserModel.maybeCreated
-    }
+    /// What forms that are gone have left open.
+    private var closed: [LostUsers] = []
+    func reports(in session: ServerSession) -> [LostUsers.Report] { closed.flatMap { $0.reports(in: session) } }
+
     /// It went with a secret that nobody has yet.
     @ObservationIgnored private var returning: Sheet?
 
@@ -496,21 +507,12 @@ final class InviteStore {
         }
     }
 
-    private var notice: (isInvite: Bool, isUnknown: Bool, version: Int)?
-    private func version(ofInvites isInvite: Bool) -> Int { isInvite ? invites.completeVersion : users.completeVersion }
     private(set) var noticeCount = 0
     private(set) var isPreparing = false
     /// Nil if it could not be read. `hasAskedForAccount` tells whether anybody tried.
     private(set) var account: Account?
     private(set) var hasAskedForAccount = false
     let invites: InviteStore
-
-    /// Below `report`.
-    var reportText: LocalizedStringResource {
-        notice?.isUnknown == false
-            ? LocalizedStringResource("The server did not confirm it, and the list has no new one so far. A slow server can still create it, so load the lists of users and invites again before you try once more.", comment: "Notice above the list of users, after the form for a new user was closed. 'It' is a user or an invite.")
-            : LocalizedStringResource("The server did not confirm it, and Carnelian could not find out whether it worked. Load the lists of users and invites again before you try once more.", comment: "Notice above the list of users, after the form for a new user was closed.")
-    }
 
     @ObservationIgnored private let users: UserStore
     @ObservationIgnored private let groups: GroupStore
