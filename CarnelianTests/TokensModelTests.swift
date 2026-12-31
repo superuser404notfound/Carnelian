@@ -404,6 +404,35 @@ struct TokensModelTests {
         #expect(model.lostTokens.map(\.id) == ["t-late"])
     }
 
+    /// The clear no is only about the second one, also in a form that opened after the loss.
+    @Test(arguments: [true, false]) func aRefusalDoesNotSettleTheAttemptBefore(_ isNewForm: Bool) async throws {
+        let scene = try await TokenScene()
+        scene.show()
+        scene.server.fail(create, URLError(.networkConnectionLost))
+        let model = try await scene.form(), session = try scene.session
+        await model.create(session)
+        #expect(model.formNotice.map { text($0.title) } == "The token is not in the list")
+        if isNewForm {
+            model.isFormOpen = false
+            await model.startNew(session)
+            #expect(model.isFormOpen && model.formNotice == nil)
+            model.name = "deploy"
+        }
+        scene.server.stopFailing(create)
+        scene.server.answer(create, 422, #"{"message":"no"}"#)
+        await model.create(session)
+        #expect(scene.posts == 2 && model.isFormOpen)
+        let notice = try #require(model.formNotice)
+        #expect(text(notice.title) == "The token is not in the list" && notice.quote == "“no”")
+        #expect(notice.sentences.map(text) == [
+            "It did not arrive here, and the list has no new token with this name. You can try again.", "The latest attempt did not work.",
+            text(APIError.rejected(message: "no").reasonForInvites.text),
+        ])
+        scene.show(tokenText("t-late", name: "deploy"))
+        await model.create(session)
+        #expect(scene.posts == 2 && !model.isFormOpen && model.lostTokens.map(\.id) == ["t-late"])
+    }
+
     /// The one that did arrive has the same name and is not lost. The one before can still come.
     @Test func theTokenOfTheSecondTryIsNotTheLostOne() async throws {
         let scene = try await TokenScene()

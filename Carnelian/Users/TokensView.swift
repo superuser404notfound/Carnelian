@@ -53,7 +53,7 @@ struct TokensView: View {
         if model.isShutOut { return Self.shutOut }
         if let failure = model.failure { return [failure.title, failure.text] }
         if !model.lostTokens.isEmpty { return [Self.lostTitle] + model.lostSentences(in: session) }
-        if model.finding == .unknown { return [NewTokenView.unknownTitle, Self.unknownText] }
+        if model.finding == .unknown { return [TokensModel.mayExist, Self.unknownText] }
         return model.loadProblem == nil ? [] : [Self.notLoaded]
     }
 
@@ -83,7 +83,7 @@ struct TokensView: View {
         }
         UnseenNotices(unseen: model.unseen, session: session)
         if !model.lostTokens.isEmpty { ReportNotice(title: Self.lostTitle, sentences: model.lostSentences(in: session)) }
-        if model.finding == .unknown { ReportNotice(title: NewTokenView.unknownTitle, sentences: [Self.unknownText]) }
+        if model.finding == .unknown { ReportNotice(title: TokensModel.mayExist, sentences: [Self.unknownText]) }
         if let note = model.list?.skippedNote { Notice { Text(plain: note) } }
     }
 
@@ -170,7 +170,6 @@ private struct NewTokenView: View {
     @State private var warning: ChangeWarning?
 
     static let title = ShownSecret.Kind.accessTokenTitle
-    static let unknownTitle = LocalizedStringResource("The token may have been created", comment: "Title of a notice. The server did not confirm a new access token.")
     private static let nameTitle = LocalizedStringResource("Name", comment: "Label of the field with the name of a server, a peer, a group, a policy or a setup key.")
     private static let daysTitle = LocalizedStringResource("Days until the token expires", comment: "Label of a number field.")
 
@@ -189,11 +188,11 @@ private struct NewTokenView: View {
             // Not tied to the view: a lock takes it away, and a change goes on to its end.
             save: { Task { await model.create(session) } }, finish: {}
         ) {
-            if let notice {
+            if let notice = model.formNotice {
                 Notice {
                     Text(plain: notice.title)
                         .font(.headline)
-                    Text(plain: notice.text)
+                    Sentences(texts: notice.sentences)
                     if let quote = notice.quote { Text(verbatim: quote) }
                 }
             }
@@ -215,16 +214,5 @@ private struct NewTokenView: View {
         }
     }
 
-    private var notice: (title: LocalizedStringResource, text: LocalizedStringResource, quote: String?)? {
-        switch model.finding {
-        case .unknown?:
-            (Self.unknownTitle, LocalizedStringResource("It did not arrive here, and Carnelian could not find out whether the server made one. If you save again, Carnelian looks at the list first.", comment: "Notice in the form for a new access token, below 'The token may have been created'."), nil)
-        case .notThere?:
-            (LocalizedStringResource("The token is not in the list", comment: "Title of a notice in the form for a new access token."), LocalizedStringResource("It did not arrive here, and the list has no new token with this name. You can try again.", comment: "Below 'The token is not in the list'."), nil)
-        case nil:
-            model.problem.map { (LocalizedStringResource("The token was not created", comment: "Error title above the form for a new access token. The reason follows."), $0.reasonForInvites.text, $0.reasonForInvites.quote) }
-        }
-    }
-
-    private func result() -> [LocalizedStringResource] { notice.map { [$0.title, $0.text] } ?? [] }
+    private func result() -> [LocalizedStringResource] { model.formNotice.map { [$0.title] + $0.sentences } ?? [] }
 }

@@ -202,6 +202,8 @@ import Observation
                 }
             } catch {
                 problem = error
+                // The clear no is only about this one, and those before can still arrive.
+                if !lost.isEmpty { finding = .notThere }
             }
             return false
         }
@@ -215,6 +217,21 @@ import Observation
             noticeCount += 1
         } else {
             attemptCount += 1
+        }
+    }
+
+    static let mayExist = LocalizedStringResource("The token may have been created", comment: "Title of a notice. The server did not confirm a new access token.")
+
+    /// What the form says after an attempt that left it open.
+    var formNotice: (title: LocalizedStringResource, sentences: [LocalizedStringResource], quote: String?)? {
+        let reason = problem?.reasonForInvites
+        return switch finding {
+        case .unknown?:
+            (Self.mayExist, [LocalizedStringResource("It did not arrive here, and Carnelian could not find out whether the server made one. If you save again, Carnelian looks at the list first.", comment: "Notice in the form for a new access token, below 'The token may have been created'.")], nil)
+        case .notThere?:
+            (LocalizedStringResource("The token is not in the list", comment: "Title of a notice in the form for a new access token."), [LocalizedStringResource("It did not arrive here, and the list has no new token with this name. You can try again.", comment: "Below 'The token is not in the list'.")] + (reason.map { [LostFinding.latestFailed, $0.text] } ?? []), reason?.quote)
+        case nil:
+            reason.map { (LocalizedStringResource("The token was not created", comment: "Error title above the form for a new access token. The reason follows."), [$0.text], $0.quote) }
         }
     }
 
