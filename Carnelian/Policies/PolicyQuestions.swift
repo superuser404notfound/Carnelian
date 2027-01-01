@@ -158,8 +158,8 @@ enum PolicyQuestions {
                 ? LocalizedStringResource("Sources: \(names). Carnelian could not read how many peers these are.", comment: "In the question before a policy is switched or deleted. The placeholder is one or more names of groups.")
                 : LocalizedStringResource("Destinations: \(names). Carnelian could not read how many peers these are.", comment: "In the question before a policy is switched or deleted. The placeholder is one or more names of groups.")
         }
-        // A single peer can be in one of the groups as well, so the two are not added. In a group without peers it cannot be.
-        let content = String(localized: Self.content(count == 0 ? peers : count, side.resourceCount ?? 0))
+        // A single peer or resource can be in one of the groups as well, so the two are not added. The larger number is certain.
+        let content = String(localized: Self.content(max(count, peers), side.resourceCount.map { max($0, resources) } ?? 0))
         // Without this sentence, it would read as if there were none.
         guard side.resourceCount != nil else {
             return end == .source
@@ -176,10 +176,10 @@ enum PolicyQuestions {
     }
 
     private static func content(_ peers: Int, _ resources: Int) -> LocalizedStringResource {
-        let peerText = LocalizedStringResource("\(peers) peers", comment: "The number of peers in a group. 'Peer' is a NetBird term. It stands alone, or in '3 peers and 1 network resource'.")
+        let peerText = LocalizedStringResource("\(peers) peers", comment: "The number of peers in a group or on a side of a policy. 'Peer' is a NetBird term. It stands alone, or in '3 peers and 1 network resource'.")
         guard resources > 0 else { return peerText }
-        let resourceText = LocalizedStringResource("\(resources) network resources", comment: "The number of network resources in a group. 'Network resource' is a NetBird term. It stands alone, or in '3 peers and 1 network resource'.")
-        return peers == 0 ? resourceText : LocalizedStringResource("\(String(localized: peerText)) and \(String(localized: resourceText))", comment: "What is in one or more groups: peers first, network resources second. Example: '3 peers and 1 network resource'. It stands alone or after 'This includes:'.")
+        let resourceText = LocalizedStringResource("\(resources) network resources", comment: "The number of network resources in a group or on a side of a policy. 'Network resource' is a NetBird term. It stands alone, or in '3 peers and 1 network resource'.")
+        return peers == 0 ? resourceText : LocalizedStringResource("\(String(localized: peerText)) and \(String(localized: resourceText))", comment: "What is in one or more groups or on a side of a policy: peers first, network resources second. Example: '3 peers and 1 network resource'. It stands alone or after 'This includes:'.")
     }
 
     // MARK: Saving

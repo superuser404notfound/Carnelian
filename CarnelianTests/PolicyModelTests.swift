@@ -435,7 +435,7 @@ struct PolicyModelTests {
         }
     }
 
-    /// The peer can be in the group, too, and the app does not look. So the number is only about the group.
+    /// The peer can be in the group, too, and the app does not look. So the two are not added.
     @Test func aSinglePeerNextToAGroupIsNotCounted() async throws {
         let scene = try await PolicyScene(fullPolicyText(ruleText(), ruleText(to: #""destinations":null,"destinationResource":{"id":"p1","type":"peer"}"#)))
         let page = try scene.page()
@@ -453,6 +453,25 @@ struct PolicyModelTests {
             await page.askToDelete("x1", try scene.session)
             #expect(try words(page).contains("Destinations: lab, nas. This includes: 1 peer.\(more)"))
         }
+    }
+
+    /// "0 peers" alone would read as if the policy reached nothing.
+    @Test func aSingleResourceNextToAnEmptyGroupIsCounted() async throws {
+        let scene = try await PolicyScene(fullPolicyText(ruleText(), ruleText(to: #""destinations":null,"destinationResource":{"id":"r1","type":"subnet"}"#)))
+        scene.server.answer("GET /api/groups", 200, "[\(groupText("servers", ["p1"])),\(groupText("lab", []))]")
+        let page = try scene.page()
+        await page.askToDelete("x1", try scene.session)
+        #expect(try words(page).contains("Destinations: lab, r1. This includes: 1 network resource."))
+    }
+
+    /// The group has one peer, but the sentence names two.
+    @Test func theNumberIsNeverLowerThanTheSinglePeersNamed() async throws {
+        let singles = ["p1", "p2"].map { ruleText(to: #""destinations":null,"destinationResource":{"id":"\#($0)","type":"peer"}"#) }
+        let scene = try await PolicyScene(fullPolicyText(ruleText(), singles[0], singles[1]))
+        scene.server.answer("GET /api/groups", 200, "[\(groupText("servers", ["p1"])),\(groupText("lab", ["p2"]))]")
+        let page = try scene.page()
+        await page.askToDelete("x1", try scene.session)
+        #expect(try words(page).contains("Destinations: lab, nas, router. This includes: 2 peers."))
     }
 
     /// They are all named, so their number is known.

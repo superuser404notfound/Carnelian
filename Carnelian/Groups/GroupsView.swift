@@ -139,7 +139,7 @@ struct GroupCounts: View {
 
     var body: some View {
         let counts = [
-            group.peerCount.map { LocalizedStringResource("\($0) peers", comment: "The number of peers in a group. 'Peer' is a NetBird term. It stands alone, or in '3 peers and 1 network resource'.") },
+            group.peerCount.map { LocalizedStringResource("\($0) peers", comment: "The number of peers in a group or on a side of a policy. 'Peer' is a NetBird term. It stands alone, or in '3 peers and 1 network resource'.") },
             group.resourceCount.map { LocalizedStringResource("\($0) resources", comment: "The number of network resources in a group. 'Resource' is a NetBird term.") },
         ].compactMap(\.self)
         if !counts.isEmpty {

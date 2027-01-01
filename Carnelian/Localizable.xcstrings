@@ -133,7 +133,7 @@
       }
     },
     "%@ and %@" : {
-      "comment" : "What is in one or more groups: peers first, network resources second. Example: '3 peers and 1 network resource'. It stands alone or after 'This includes:'.",
+      "comment" : "What is in one or more groups or on a side of a policy: peers first, network resources second. Example: '3 peers and 1 network resource'. It stands alone or after 'This includes:'.",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -520,7 +520,7 @@
       }
     },
     "%lld network resources" : {
-      "comment" : "The number of network resources in a group. 'Network resource' is a NetBird term. It stands alone, or in '3 peers and 1 network resource'.",
+      "comment" : "The number of network resources in a group or on a side of a policy. 'Network resource' is a NetBird term. It stands alone, or in '3 peers and 1 network resource'.",
       "localizations" : {
         "de" : {
           "variations" : {
@@ -595,7 +595,7 @@
       }
     },
     "%lld peers" : {
-      "comment" : "The number of peers in a group. 'Peer' is a NetBird term. It stands alone, or in '3 peers and 1 network resource'.",
+      "comment" : "The number of peers in a group or on a side of a policy. 'Peer' is a NetBird term. It stands alone, or in '3 peers and 1 network resource'.",
       "localizations" : {
         "de" : {
           "variations" : {
