@@ -321,9 +321,7 @@ struct BrowserLoginTests {
         scene.sheet.act = { sheet, url async throws(LoginSheetError) in
             for _ in 0..<30 {
                 let client = try? LoopbackSocket.connecting(to: url.redirectPort, .v4)
-                for _ in 0..<50 where (try? client?.send(Data("GET /none HTTP/1.1\r\n\r\n".utf8))) != true {
-                    try? await Task.sleep(for: .milliseconds(1))
-                }
+                if let client { await send("GET /none HTTP/1.1\r\n\r\n", on: client) }
                 client?.close()
             }
             return try await sheet.follow(url)
@@ -340,6 +338,46 @@ struct BrowserLoginTests {
         }
         #expect(await failure(scene) == nil)
         silent.forEach { $0.cancel() }
+    }
+
+    /// Somebody asks for nonsense all the time, and the browser has connected but not spoken yet.
+    @Test func answeredConnectionsGoBeforeTheBrowser() async throws {
+        let scene = try offering()
+        scene.sheet.act = { _, url async throws(LoginSheetError) in
+            let port = url.redirectPort
+            @MainActor func answer(_ socket: LoopbackSocket) async -> String {
+                for _ in 0..<200 {
+                    guard let data = try? socket.receive(atMost: 1000) else {
+                        try? await Task.sleep(for: .milliseconds(5))
+                        continue
+                    }
+                    return String(decoding: data, as: UTF8.self)
+                }
+                return ""
+            }
+            do {
+                var others: [LoopbackSocket] = []
+                for _ in 0..<8 {
+                    let other = try LoopbackSocket.connecting(to: port, .v4)
+                    others.append(other)
+                    await send("GET /none HTTP/1.1\r\nHost: localhost:\(port)\r\n\r\n", on: other)
+                }
+                for other in others {
+                    let text = await answer(other)
+                    #expect(text.contains(" 404 "), "\(text)")
+                }
+                let browser = try LoopbackSocket.connecting(to: port, .v4)
+                try await Task.sleep(for: .milliseconds(50))
+                others.append(try .connecting(to: port, .v4))
+                try await Task.sleep(for: .milliseconds(50))
+                await send("GET /?code=the-code&state=\(url.query("state")) HTTP/1.1\r\nHost: localhost:\(port)\r\n\r\n", on: browser)
+                guard let location = await answer(browser).header("Location") else { throw LoginSheetError.failed }
+                return URL(string: location)!
+            } catch {
+                throw .failed
+            }
+        }
+        #expect(await failure(scene) == nil)
     }
 
     // MARK: Return to the app
@@ -398,6 +436,70 @@ struct BrowserLoginTests {
             return callback
         }
         #expect(result == nil)
+    }
+
+    private func follow(_ url: URL, _ sheet: FakeSheet) async throws(LoginSheetError) -> URL {
+        for _ in 0..<40 {
+            if let callback = try? await sheet.follow(url) { return callback }
+            try? await Task.sleep(for: .milliseconds(100))
+        }
+        throw .failed
+    }
+
+    /// The socket here is a connection, and nobody can accept on one. It says so once its other side hangs up, which is
+    /// together with the check after the return. Both want the port open again, and it is opened once.
+    @Test func aListenerThatBreaksIsOpenedAgainOnce() async throws {
+        let scene = try offering()
+        let other = try LoopbackSocket.listening(on: scene.ports[1], .v4)
+        var opened = 0
+        let result = await returning(scene, open: { port, family throws(LoopbackSocket.Failure) in
+            if family == .v4 { opened += 1 }
+            if family == .v4, opened == 1 { return try .connecting(to: scene.ports[1], .v4) }
+            return try .listening(on: port, family)
+        }) { _, sheet, url async throws(LoginSheetError) in
+            var end: LoopbackSocket?
+            for _ in 0..<50 where end == nil {
+                end = try? other.accept()
+                try? await Task.sleep(for: .milliseconds(10))
+            }
+            #expect(end != nil)
+            end?.close()
+            comeBack()
+            return try await self.follow(url, sheet)
+        }
+        #expect(result == nil)
+        #expect(opened == 2)
+        other.close()
+    }
+
+    /// The same without a return to the app.
+    @Test func aListenerThatBreaksByItselfIsOpenedAgain() async throws {
+        let scene = try offering()
+        let other = try LoopbackSocket.listening(on: scene.ports[1], .v4)
+        other.onEvent { (try? other.accept())?.close() }
+        var opened = 0
+        let result = await returning(scene, open: { port, family throws(LoopbackSocket.Failure) in
+            if family == .v4 { opened += 1 }
+            if family == .v4, opened == 1 { return try .connecting(to: scene.ports[1], .v4) }
+            return try .listening(on: port, family)
+        }) { _, sheet, url async throws(LoginSheetError) in try await self.follow(url, sheet) }
+        #expect(result == nil)
+        other.close()
+    }
+
+    /// A connection from before shares the port with the lost socket.
+    @Test func anOpenConnectionDoesNotKeepTheLostPort() async throws {
+        let scene = try offering()
+        var silent: [NWConnection] = []
+        let result = await returning(scene) { listener, sheet, url async throws(LoginSheetError) in
+            for host in ["127.0.0.1", "::1"] as [NWEndpoint.Host] { silent.append(await silentConnection(to: url.redirectPort, at: host)) }
+            try? await Task.sleep(for: .milliseconds(200))
+            for socket in listener.sockets { socket.close() }
+            comeBack()
+            return try await self.follow(url, sheet)
+        }
+        #expect(result == nil)
+        silent.forEach { $0.cancel() }
     }
 
     /// Otherwise the user types his password and lands on the page of another app.
