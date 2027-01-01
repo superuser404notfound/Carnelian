@@ -487,6 +487,44 @@ struct BrowserLoginTests {
         other.close()
     }
 
+    /// Every new one breaks too, as soon as it is there.
+    @Test func aListenerThatKeepsBreakingEndsTheLogin() async throws {
+        let scene = try offering()
+        let other = try LoopbackSocket.listening(on: scene.ports[1], .v4)
+        other.onEvent { (try? other.accept())?.close() }
+        let result = await returning(scene, open: { port, family throws(LoopbackSocket.Failure) in
+            try family == .v4 ? .connecting(to: scene.ports[1], .v4) : .listening(on: port, family)
+        }) { _, _, _ async throws(LoginSheetError) in
+            try? await Task.sleep(for: .seconds(5))
+            throw .dismissed
+        }
+        #expect(result == .portNotOpened(code: EINVAL))
+        other.close()
+    }
+
+    /// The check after the return cannot succeed: its port belongs to a socket that never answers, and the listener has
+    /// another one. The redirect comes while the check still waits.
+    @Test func theRedirectDuringTheCheckIsNotCutOff() async throws {
+        let scene = try offering()
+        let silent = try LoopbackSocket.listening(on: scene.ports[0], .v4)
+        var opened = 0
+        let result = await returning(scene, open: { port, family throws(LoopbackSocket.Failure) in
+            if family == .v4 { opened += 1 }
+            return try .listening(on: family == .v4 ? scene.ports[1] : port, family)
+        }) { listener, _, url async throws(LoginSheetError) in
+            comeBack()
+            try? await Task.sleep(for: .milliseconds(200))
+            guard let browser = try? LoopbackSocket.connecting(to: scene.ports[1], .v4) else { throw .failed }
+            await send("GET /?code=the-code&state=\(url.query("state")) HTTP/1.1\r\nHost: localhost:\(url.redirectPort)\r\n\r\n", on: browser)
+            try? await Task.sleep(for: .seconds(3))
+            #expect(listener.redirect == .code("the-code"))
+            return listener.callback
+        }
+        #expect(result == nil)
+        #expect(opened == 1)
+        silent.close()
+    }
+
     /// A connection from before shares the port with the lost socket.
     @Test func anOpenConnectionDoesNotKeepTheLostPort() async throws {
         let scene = try offering()

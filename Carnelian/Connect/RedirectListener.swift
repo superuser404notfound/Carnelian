@@ -34,6 +34,7 @@ final class RedirectListener {
 
     private static let maxRequestSize = 8192
     private static let maxClients = 8
+    private static let maxBreaks = 5
 
     let port: UInt16
     /// Where the browser goes at the end, which closes the sheet.
@@ -51,6 +52,8 @@ final class RedirectListener {
     private var isClosed = false
     /// Each look at the sockets waits for the one before, so nothing is opened twice.
     private let looks = AsyncStream.makeStream(of: Void.self, bufferingPolicy: .bufferingNewest(1))
+    /// How often a listener broke without a connection in between.
+    private var breaks: [LoopbackSocket.Family: Int] = [:]
     private var looking: Task<Void, Never>?
     private var returns: Task<Void, Never>?
     /// Paths of the app's own requests, and those that came in.
@@ -132,11 +135,16 @@ final class RedirectListener {
         listener.onEvent { [weak self, weak listener] in
             guard let self, let listener else { return }
             do throws(LoopbackSocket.Failure) {
-                if let socket = try listener.accept() { accept(socket, family) }
+                guard let socket = try listener.accept() else { return }
+                breaks[family] = nil
+                accept(socket, family)
             } catch {
                 SafeLog.event("login port broken", code: Int(error.code))
                 // It would fail again at once, and for ever. A new one may work.
                 listener.close()
+                breaks[family, default: 0] += 1
+                // That does not help when the system has run out of something.
+                if breaks[family, default: 0] >= Self.maxBreaks || [EMFILE, ENFILE, ENOBUFS, ENOMEM].contains(error.code) { return lose(error) }
                 looks.continuation.yield()
             }
         }
@@ -159,6 +167,8 @@ final class RedirectListener {
         for family in LoopbackSocket.Family.allCases {
             guard !isClosed, redirect == nil, let listener = listeners[family] else { continue }
             if listener.isOpen, await works(family) { continue }
+            // The redirect can come during the check, and closing would cut off the answer to it.
+            guard !isClosed, redirect == nil else { return }
             listener.close()
             // They share the port with the listener, and nobody gets it while one of them is open.
             for client in clients where client.family == family { remove(client) }
