@@ -621,7 +621,22 @@ struct NewUserModelTests {
             The server did not confirm the new user. Kim is in the list now and may be the one, if nobody else created them meanwhile.
 
             If the server made up a password, Carnelian did not get it and cannot fetch it later. Ask whoever else manages this network before you do anything with this user.
+
+            This is about an earlier attempt. This time Carnelian looked at the list first and sent nothing for kim@new.example.
             """)
+    }
+
+    /// An invite and a user with the same address are two things.
+    @Test(arguments: [true, false]) func theOtherWayForTheSameAddressIsAnotherAttempt(_ isRefused: Bool) async throws {
+        let scene = try await scene()
+        let (form, _) = try await lostForm(scene, .invite)
+        form.way = .password
+        if isRefused { scene.server.answer(createUser, 409, #"{"message":"no"}"#) }
+        kimArrives(scene, .invite, onceSent: isRefused ? createUser : nil)
+        await form.save()
+        expectKim(form, .invite)
+        #expect(scene.writes.count == (isRefused ? 2 : 1))
+        #expect(text(try #require(form.outcome(in: scene.session)).text).contains(isRefused ? "The latest attempt, for kim@new.example, did not work." : "sent nothing for kim@new.example."))
     }
 
     @Test(arguments: [

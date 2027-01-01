@@ -16,7 +16,10 @@ import Observation
         /// What a text calls it. A service user has no address.
         var label: String { email.isEmpty ? name : email }
 
-        func isFor(_ other: Attempt) -> Bool { email.isEmpty ? name == other.name : email.lowercased() == other.email.lowercased() }
+        /// An invite and a user with the same address are two things.
+        func isFor(_ other: Attempt) -> Bool {
+            isInvite == other.isInvite && (email.isEmpty ? name == other.name : email.lowercased() == other.email.lowercased())
+        }
     }
 
     struct Found {
