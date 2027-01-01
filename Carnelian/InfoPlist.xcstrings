@@ -5,6 +5,12 @@
       "comment" : "Reason in the system's question whether the app may use Face ID.",
       "extractionState" : "manual",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Carnelian entsperrt mit Face ID deine gespeicherten Server-Zugangsdaten."
+          }
+        },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
@@ -17,6 +23,12 @@
       "comment" : "Reason in the system's question whether the app may find and connect to devices in the local network.",
       "extractionState" : "manual",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Carnelian verbindet sich mit NetBird-Servern in deinem lokalen Netzwerk."
+          }
+        },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
