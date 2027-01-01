@@ -359,7 +359,7 @@ private struct MenuList: View {
         case .folded(let count):
             Button { openWaiting(nil) } label: {
                 NavigationRow(
-                    symbol: "hourglass", title: Text("Users waiting for approval", comment: "Row in the menu, under 'Needs attention', in place of three or more users. Their number comes next to it."),
+                    symbol: "hourglass", title: Text("Users waiting for approval", comment: "Row in the menu, under 'Needs attention', in place of three or more users. Their number comes next to it. The row is narrow, so 'waiting users' is enough."),
                     detail: count.map { Text(verbatim: $0.formatted()) }
                 )
             }

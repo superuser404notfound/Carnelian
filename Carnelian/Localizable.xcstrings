@@ -12006,12 +12006,12 @@
       }
     },
     "Users waiting for approval" : {
-      "comment" : "Row in the menu, under 'Needs attention', in place of three or more users. Their number comes next to it.",
+      "comment" : "Row in the menu, under 'Needs attention', in place of three or more users. Their number comes next to it. The row is narrow, so 'waiting users' is enough.",
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Benutzer warten auf Genehmigung"
+            "value" : "Wartende Benutzer"
           }
         }
       }
