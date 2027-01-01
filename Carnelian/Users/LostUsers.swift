@@ -49,13 +49,13 @@ import Observation
 
     fileprivate func forgetFound(_ id: String) { found.removeAll { $0.id == id } }
 
-    /// `knownIDs` are on the server and belong to an attempt already.
+    /// `knownIDs` are on the server and belong to an attempt already. What is for the same as `out` has to wait for its answer.
     fileprivate func settle<Model: RawModel>(
-        _ list: ModelList<Model>, isInvite: Bool, knownIDs: inout Set<String>, isIt: (Model, Attempt) -> Bool, ending: (Model, Attempt) -> NewUserModel.Ending
+        _ list: ModelList<Model>, isInvite: Bool, knownIDs: inout Set<String>, out: Attempt?, isIt: (Model, Attempt) -> Bool, ending: (Model, Attempt) -> NewUserModel.Ending
     ) where Model.ID == String {
         var left: [Attempt] = []
         for var attempt in open.reversed() {
-            guard attempt.isInvite == isInvite else {
+            guard attempt.isInvite == isInvite, out?.isFor(attempt) != true else {
                 left.append(attempt)
                 continue
             }
@@ -82,6 +82,17 @@ import Observation
     /// Counts what turned up after its form was gone.
     private(set) var noticeCount = 0
     @ObservationIgnored private var knownIDs: Set<String> = []
+    /// The request is out, and no answer has come yet. A list can have the new one before, and it would look like a lost one.
+    @ObservationIgnored private var out: LostUsers.Attempt?
+    @ObservationIgnored private var hasLeftAlone = false
+
+    func isOut(_ attempt: LostUsers.Attempt) { (out, hasLeftAlone) = (attempt, false) }
+
+    /// True if a list came meanwhile and could not settle everything.
+    @discardableResult func isAnswered() -> Bool {
+        out = nil
+        return hasLeftAlone
+    }
 
     func add(_ form: LostUsers) { forms.append(form) }
 
@@ -89,6 +100,7 @@ import Observation
     func know(_ id: String) {
         knownIDs.insert(id)
         forgetFound(id)
+        isAnswered()
     }
 
     /// Nothing is left to say about it.
@@ -112,10 +124,11 @@ import Observation
     private func settle<Model: RawModel>(
         _ list: ModelList<Model>, isInvite: Bool, isIt: (Model, LostUsers.Attempt) -> Bool, ending: (Model, LostUsers.Attempt) -> NewUserModel.Ending
     ) where Model.ID == String {
+        if let out, out.isInvite == isInvite, forms.contains(where: { $0.open.contains(where: out.isFor) }) { hasLeftAlone = true }
         // The latest first: the form that is open has to say what came of it.
         for form in forms.reversed() {
             let before = form.found.count
-            form.settle(list, isInvite: isInvite, knownIDs: &knownIDs, isIt: isIt, ending: ending)
+            form.settle(list, isInvite: isInvite, knownIDs: &knownIDs, out: out, isIt: isIt, ending: ending)
             if form.isClosed, form.found.count > before { noticeCount += 1 }
         }
     }

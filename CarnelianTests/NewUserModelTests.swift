@@ -527,6 +527,48 @@ struct NewUserModelTests {
         #expect(reports(sheets, scene).isEmpty)
     }
 
+    enum Answer: CaseIterable { case confirmed, none, refused }
+
+    /// A list can have the new one before its own answer comes, and until then it would look like the one of the form before.
+    @Test(arguments: Made.allCases, Answer.allCases) func aRequestThatIsOutIsNotTakenForTheLostOne(_ made: Made, _ answer: Answer) async throws {
+        let scene = try await scene()
+        let (_, sheets) = try await lostForm(scene, made)
+        sheets.sheet = nil
+        let (form, _) = try await form(scene, isServiceUser: made == .serviceUser, sheets: sheets)
+        if made == .password { form.way = .password }
+        switch answer {
+        case .confirmed: scene.server.answer(made.line, 200, made == .invite ? inviteText(token: "nbi_made-up") : made == .password ? newUserText(password: "made-up-pass") : made.kim)
+        case .none: scene.server.answer(made.line, 500)
+        case .refused: scene.server.answer(made.line, 409, #"{"message":"no"}"#)
+        }
+        let gate = Gate()
+        gate.close()
+        scene.server.hold(made.line, at: gate)
+        let saving = Task { await form.save() }
+        await gate.waitForArrival()
+        kimArrives(scene, made)
+        await load(made, sheets, scene)
+        #expect(reports(sheets, scene).map { $0[1] } == [made.about] && sheets.noticeCount == 1)
+        gate.open()
+        await saving.value
+        switch answer {
+        case .confirmed:
+            #expect(form.ending != nil)
+            secret(form)?.close()
+        case .none: expectKim(form, made)
+        case .refused: #expect(form.ending == nil && text(form.noticeTitle) == (made.isInvite ? "The invite was not created" : "The user was not created"))
+        }
+        sheets.sheet = nil
+        let left = reports(sheets, scene)
+        if answer == .refused {
+            // Then it was the first one.
+            #expect(left.count == 1 && left.first.map(isKimThere) == true)
+        } else {
+            // A name can come twice, so the first one can still come.
+            #expect(left.map { $0[1] } == (made == .serviceUser ? [made.about] : []))
+        }
+    }
+
     /// The advice was to renew it, and now somebody has a link.
     @Test func aRenewedInviteIsNotLostAnyMore() async throws {
         let scene = try await scene()

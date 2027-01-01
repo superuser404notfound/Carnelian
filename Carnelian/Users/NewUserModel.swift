@@ -275,6 +275,7 @@ final class InviteStore {
         takeFound()
         guard mayGoOn() else { return }
         let (name, email) = (attempt.name, attempt.email)
+        users.lost.isOut(attempt)
         do throws(APIError) {
             if isServiceUser {
                 guard case .created(let user) = try await repository.createServiceUser(name: name, role: role) else { return await lookAfterLoss() }
@@ -300,7 +301,9 @@ final class InviteStore {
         } catch {
             problem = error
             groupsWereRefused = error == .unexpectedResponse && !autoGroupIDs.isEmpty
+            let hasLeftAlone = users.lost.isAnswered()
             if groupsWereRefused { await loadGroups() }
+            if hasLeftAlone { await loadList() }
             // The clear no is only about this one. One before can be there by now, and may be the reason.
             if !lost.open.isEmpty { await look() }
         }
@@ -323,6 +326,7 @@ final class InviteStore {
 
     private func lookAfterLoss() async {
         guard let sent else { return }
+        users.lost.isAnswered()
         // Before the look: the form can go meanwhile.
         lost.add(sent)
         await look()
