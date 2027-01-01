@@ -77,6 +77,7 @@ import Observation
             // An address is there only once, so this one was for the same.
             if attempt.way != nil, same.contains(where: { knownIDs.contains($0.id) && !attempt.idsBefore.contains($0.id) }) { continue }
             let isTaken = attempt.way != nil && !same.isEmpty
+            // The server refuses a second invite for an address, so an older one rules the new one out, whatever could not be read.
             attempt.saved = isInvite && isTaken ? .taken : list.skipped > 0 ? .unknown : isTaken ? .taken : .notThere
             left.append(attempt)
         }
