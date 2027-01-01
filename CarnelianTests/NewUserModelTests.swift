@@ -513,6 +513,20 @@ struct NewUserModelTests {
         #expect(form.saved == .taken && form.ending == nil)
     }
 
+    /// With an entry that cannot be read, a list does not prove that somebody is gone. The one who deleted them knows.
+    @Test(arguments: Made.allCases) func aDeletedOneIsNotInTheListAnyMore(_ made: Made) async throws {
+        let scene = try await scene()
+        let (_, sheets) = try await lostForm(scene, made)
+        sheets.sheet = nil
+        kimArrives(scene, made)
+        await load(made, sheets, scene)
+        #expect(reports(sheets, scene).first.map(isKimThere) == true)
+        if made.isInvite { sheets.invites.forget("i-kim") } else { scene.users.forget("u-new") }
+        scene.server.answer(made.list, 200, "[5]")
+        await load(made, sheets, scene)
+        #expect(reports(sheets, scene).isEmpty)
+    }
+
     /// The advice was to renew it, and now somebody has a link.
     @Test func aRenewedInviteIsNotLostAnyMore() async throws {
         let scene = try await scene()

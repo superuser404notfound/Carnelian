@@ -32,7 +32,10 @@ final class UserStore {
     }
     /// Also in place of an older entry.
     func add(_ user: User) { records.add(user) }
-    func forget(_ id: User.ID) { records.forget(id) }
+    func forget(_ id: User.ID) {
+        records.forget(id)
+        lost.forgetFound(id)
+    }
 }
 
 /// What can be done with a user right on their page, apart from the form.

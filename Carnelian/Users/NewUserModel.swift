@@ -25,7 +25,10 @@ final class InviteStore {
         return hasLoaded
     }
     func add(_ invite: UserInvite) { records.add(invite) }
-    func forget(_ id: UserInvite.ID) { records.forget(id) }
+    func forget(_ id: UserInvite.ID) {
+        records.forget(id)
+        lost.forgetFound(id)
+    }
 }
 
 /// The field with the address of the dashboard, where invite links lead to.
