@@ -153,8 +153,8 @@ struct SecretTests {
         let session = try await session(update: update, delete: delete)
         let link = shown(), password = ShownSecret(Secret("made-up"), kind: .password(email: "kim@example.com"))
         let renew = update ? "If you need a link later, renew the invite." : "If you need a link later, somebody who may change users has to renew the invite."
-        let again = delete ? "If it gets lost, delete the user and create them again."
-            : "If it gets lost, somebody who may delete users has to delete this one. After that you can create them again."
+        let again = delete ? "If it gets lost, delete the user, then create the user again."
+            : "If it gets lost, somebody who may delete users has to delete this user. After that you can create the user again."
         for (secret, advice) in [(link, renew), (password, again)] {
             let wayBack = secret.kind.wayBack(in: session)
             #expect(text(wayBack) == advice)

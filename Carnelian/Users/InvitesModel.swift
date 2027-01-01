@@ -232,7 +232,7 @@ enum InviteQuestions {
     static func delete(_ invite: UserInvite, perform: @escaping () async -> Void) -> ChangeWarning {
         ChangeWarning(
             title: LocalizedStringResource("Delete the invite for \(invite.displayName.withBreakPoints)?", comment: "Title of a question. The placeholder is the name of a person."),
-            consequence: LocalizedStringResource("Its link stops working at once. To let this person in later, invite them again.", comment: "Text of the question before an invite is deleted."),
+            consequence: LocalizedStringResource("Its link stops working at once. To let this person in later, create a new invite.", comment: "Text of the question before an invite is deleted. 'Its' is the invite."),
             selfLockout: nil, actionTitle: deleteTitle, perform: perform
         )
     }

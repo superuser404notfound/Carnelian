@@ -107,7 +107,7 @@ struct UserView: View {
             if user.state == .pending { actions([.approve, .reject]) }
             if user.state != .pending, session.allows(.update, .users), !user.isEditable {
                 Notice {
-                    Text("The server did not send everything about this user, so Carnelian cannot change them safely. Use the NetBird dashboard.", comment: "Notice on the page of a user that can only be shown.")
+                    Text("The server did not send everything about this user, so Carnelian cannot change this user safely. Use the NetBird dashboard.", comment: "Notice on the page of a user that can only be shown.")
                 }
             }
             values(user)

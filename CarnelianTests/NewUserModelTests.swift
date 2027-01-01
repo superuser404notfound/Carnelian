@@ -404,7 +404,7 @@ struct NewUserModelTests {
         if made.isInvite { await sheets.invites.load() } else { await scene.users.load() }
     }
 
-    private func isKimThere(_ report: [String]) -> Bool { report[0] != "The invite may have been created" && report[1].contains("is in the list now and may be the one") }
+    private func isKimThere(_ report: [String]) -> Bool { report[0] != "The invite may have been created" && report[1].contains("is in the list now and may be") }
 
     /// The page of the new user opens right after the form and loads the list. Nobody has read the notice by then.
     @Test(arguments: [Made.serviceUser, .password], [true, false]) func theNewUsersPageLeavesTheNotice(_ made: Made, _ arrives: Bool) async throws {
@@ -576,7 +576,7 @@ struct NewUserModelTests {
         kimArrives(scene, made)
         await load(made, sheets, scene)
         #expect(form.hasNotice && form.ending == nil && text(form.noticeTitle) == made.mayExist)
-        #expect(form.noticeSentences.count == 1 && form.noticeSentences.first.map(text)?.contains("is in the list now and may be the one") == true)
+        #expect(form.noticeSentences.count == 1 && form.noticeSentences.first.map(text)?.contains("is in the list now and may be") == true)
         enterLee(form)
         await form.save()
         #expect(scene.writes.count == 1)
@@ -635,7 +635,7 @@ struct NewUserModelTests {
         let report = try #require(reports(sheets, scene).first)
         #expect(reports(sheets, scene).count == 1 && report[0] == "The user may have been created")
         #expect(report[1] == (arrivals == 2
-            ? "The server did not confirm the new user. Kim is in the list now and may be the one, if nobody else created them meanwhile." : "This is about Kim."))
+            ? "The server did not confirm the new user. Kim is in the list now and may be this new user, if nobody else created the user meanwhile." : "This is about Kim."))
     }
 
     /// An address is there only once, so nothing is left to say about the attempt before.
@@ -838,7 +838,7 @@ struct NewUserModelTests {
         #expect(scene.writes == [createUser])
         // Somebody else may have made them, so nobody is told to delete them.
         #expect(text(try #require(form.outcome(in: scene.session)).text) == """
-            The server did not confirm the new user. Kim is in the list now and may be the one, if nobody else created them meanwhile.
+            The server did not confirm the new user. Kim is in the list now and may be this new user, if nobody else created the user meanwhile.
 
             If the server made up a password, Carnelian did not get it and cannot fetch it later. Ask whoever else manages this network before you do anything with this user.
 
@@ -880,8 +880,8 @@ struct NewUserModelTests {
         form.way = .password
         await form.save()
         let mayNot = try await session(update: true, delete: false)
-        #expect(text(try #require(form.outcome(in: scene.session)).text).hasSuffix("Delete the user and create them again."))
-        #expect(text(try #require(form.outcome(in: mayNot)).text).hasSuffix("Somebody who may delete users has to delete them. After that you can create them again."))
+        #expect(text(try #require(form.outcome(in: scene.session)).text).hasSuffix("Delete the user, then create the user again."))
+        #expect(text(try #require(form.outcome(in: mayNot)).text).hasSuffix("Somebody who may delete users has to delete this user. After that you can create the user again."))
     }
 
     /// The choice on screen can be another one by now.
@@ -947,7 +947,7 @@ struct NewUserModelTests {
         guard case .found(let user, _)? = form.ending else { Issue.record("not found"); return }
         #expect(user.id == "s-new")
         #expect(scene.writes.count == 1)
-        #expect(text(try #require(form.outcome(in: scene.session)).text) == "The server did not confirm the new user. Kim is in the list now and may be the one, if nobody else created them meanwhile.")
+        #expect(text(try #require(form.outcome(in: scene.session)).text) == "The server did not confirm the new user. Kim is in the list now and may be this new user, if nobody else created the user meanwhile.")
     }
 
     /// Not the one that was just sent, so nobody is told to renew it.

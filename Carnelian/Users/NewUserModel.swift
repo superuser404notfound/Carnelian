@@ -393,15 +393,15 @@ final class InviteStore {
         case .userWithoutPassword(let user): (
             LocalizedStringResource("The password did not arrive", comment: "Title of a page. A user was made, but their password is lost."),
             session.deletesUsers
-                ? LocalizedStringResource("\(user.displayName.withBreakPoints) is on the server now, but Carnelian did not get the password and cannot fetch it later. Delete the user and create them again.", comment: "On the page after a new user whose password is lost. The placeholder is the name of the user.")
-                : LocalizedStringResource("\(user.displayName.withBreakPoints) is on the server now, but Carnelian did not get the password and cannot fetch it later. Somebody who may delete users has to delete them. After that you can create them again.", comment: "On the page after a new user whose password is lost, if the user of the app may not delete users. The placeholder is the name of the new user.")
+                ? LocalizedStringResource("\(user.displayName.withBreakPoints) is on the server now, but Carnelian did not get the password and cannot fetch it later. Delete the user, then create the user again.", comment: "On the page after a new user whose password is lost. The placeholder is the name of the user.")
+                : LocalizedStringResource("\(user.displayName.withBreakPoints) is on the server now, but Carnelian did not get the password and cannot fetch it later. Somebody who may delete users has to delete this user. After that you can create the user again.", comment: "On the page after a new user whose password is lost, if the user of the app is not allowed to delete users. The placeholder is the name of the new user.")
         )
         case .found(let user, true): (
             maybeCreated,
             LocalizedStringResource(paragraphs: [
                 mayBeTheOne(user),
                 // No advice to delete them. It could be somebody a colleague has just made.
-                LocalizedStringResource("If the server made up a password, Carnelian did not get it and cannot fetch it later. Ask whoever else manages this network before you do anything with this user.", comment: "On the page after a new user that the server did not confirm, after 'may be the one, if nobody else created them meanwhile'."),
+                LocalizedStringResource("If the server made up a password, Carnelian did not get it and cannot fetch it later. Ask whoever else manages this network before you do anything with this user.", comment: "On the page after a new user that the server did not confirm, after 'may be this new user, if nobody else created the user meanwhile'."),
             ])
         )
         case .found(let user, false): (
@@ -425,7 +425,7 @@ final class InviteStore {
     }
 
     private static func mayBeTheOne(_ user: User) -> LocalizedStringResource {
-        LocalizedStringResource("The server did not confirm the new user. \(user.displayName.withBreakPoints) is in the list now and may be the one, if nobody else created them meanwhile.", comment: "On the page after a new user that the server did not confirm, and in its form. The placeholder is the name of the user.")
+        LocalizedStringResource("The server did not confirm the new user. \(user.displayName.withBreakPoints) is in the list now and may be this new user, if nobody else created the user meanwhile.", comment: "On the page after a new user that the server did not confirm, and in its form. The placeholder is the name of the user in the list. The app does not know whether it is the one that was just created.")
     }
 
     private static func newLink(in session: ServerSession) -> LocalizedStringResource {

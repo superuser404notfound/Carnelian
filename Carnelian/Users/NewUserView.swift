@@ -133,9 +133,9 @@ struct NewUserView: View {
 
     private func explanation(_ way: NewUserModel.Way) -> LocalizedStringResource {
         switch way {
-        case .link: LocalizedStringResource("You send them a link, and they choose a password.", comment: "Below the choice 'Invite link' in the form for a new user.")
-        case .password: LocalizedStringResource("The server makes up a password, and you give it to them.", comment: "Below the choice 'With a password' in the form for a new user.")
-        case .invitation: LocalizedStringResource("The server asks the login service of this network to invite them. That service decides whether a message goes out.", comment: "Below the choice 'Send an invitation' in the form for a new user.")
+        case .link: LocalizedStringResource("You send a link to this person, who then chooses a password.", comment: "Below the choice 'Invite link' in the form for a new user.")
+        case .password: LocalizedStringResource("The server makes up a password, and you give it to this person.", comment: "Below the choice 'With a password' in the form for a new user.")
+        case .invitation: LocalizedStringResource("The server asks the login service of this network to invite this person. That service decides whether a message goes out.", comment: "Below the choice 'Send an invitation' in the form for a new user.")
         }
     }
 

@@ -203,11 +203,11 @@ struct GroupPageTests {
         let page = scene.page("g-lab"), refuses = "the server refuses and keeps it."
         #expect(try text(#require(await page.deleteWarning()).consequence).hasSuffix(refuses))
         scene.server.answer("GET /api/users/invites", 200, "[\(inviteText(groups: ["g-lab"])),\(inviteText("i-lee", email: "lee@new.example", groups: ["g-servers"]))]")
-        #expect(try text(#require(await page.deleteWarning()).consequence).hasSuffix(refuses + "\n\nOpen invites do not stop it. These have this group: Kim. Whoever accepts one later gets a deleted group, and Carnelian cannot change or block them then."))
+        #expect(try text(#require(await page.deleteWarning()).consequence).hasSuffix(refuses + "\n\nOpen invites do not stop the server. These have this group: Kim. Whoever accepts one later gets a deleted group, and Carnelian cannot change or block this user then."))
         #expect(scene.writes.isEmpty)
     }
 
-    private static let unchecked = "Carnelian could not check all open invites, and they do not stop the server. If one has this group, whoever accepts it later gets a deleted group, and Carnelian cannot change or block them then."
+    private static let unchecked = "Carnelian could not check all open invites, and they do not stop the server. If one has this group, whoever accepts it later gets a deleted group, and Carnelian cannot change or block this user then."
 
     @Test(arguments: ["failed", "broken entry", "no groups"]) func invitesThatCouldNotBeReadAreSaid(_ gap: String) async throws {
         let scene = try await GroupScene()

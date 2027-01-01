@@ -215,7 +215,7 @@ struct UserPageTests {
         let scene = try await UserScene()
         let warning = try #require(await scene.page().warning(for: .block, scene.session))
         #expect(text(warning.title) == "Block Kim?")
-        #expect(text(warning.consequence) == "Kim can no longer use this network.\n\n1 peer can no longer connect: laptop.\n\nAfter unblocking, someone has to sign in again on each of their peers.")
+        #expect(text(warning.consequence) == "Kim can no longer use this network.\n\n1 peer can no longer connect: laptop.\n\nAfter unblocking, someone has to sign in again on each peer of this user.")
         // Counted now, not when the page was opened.
         scene.peers.show(peerText("p2", name: "laptop", more: #","user_id":"u-kim""#), peerText("p3", name: "phone", more: #","user_id":"u-kim""#))
         #expect(try await consequence(scene, scene.page(), .block).contains("2 peers can no longer connect: laptop, phone."))
@@ -228,11 +228,11 @@ struct UserPageTests {
         let scene = try await UserScene()
         let warning = try #require(await scene.page().warning(for: .delete, scene.session))
         #expect(text(warning.title) == "Delete the user “Kim”?")
-        #expect(text(warning.consequence) == "Kim can no longer use this network.\n\n1 peer is deleted too: laptop.\n\nIf their login still works, they may come back as a new user.")
+        #expect(text(warning.consequence) == "Kim can no longer use this network.\n\n1 peer is deleted too: laptop.\n\nIf the login of this person still works, the person may come back as a new user.")
         #expect(!text(warning.consequence).contains("never"))
         scene.show(meText, userText(isService: true))
         scene.server.answer("GET /api/peers", 200, "[]")
-        #expect(try await consequence(scene, scene.page(), .delete) == "Kim can no longer use this network. Their access tokens stop working.")
+        #expect(try await consequence(scene, scene.page(), .delete) == "Kim can no longer use this network. The access tokens of this user stop working.")
     }
 
     enum Gap: CaseIterable { case failed, forbidden, old, brokenEntry, noOwner }
@@ -270,13 +270,13 @@ struct UserPageTests {
         scene.show(meText, userText(isPending: true, isBlocked: true))
         let warning = try #require(await scene.page().warning(for: .reject, scene.session))
         #expect(text(warning.title) == "Reject Kim?")
-        #expect(text(warning.consequence) == "This deletes the user. If their login still works, they may come back and wait for approval again.")
+        #expect(text(warning.consequence) == "This deletes the user. If the login of this person still works, the person may come back and wait for approval again.")
     }
 
     @Test func unblockingSaysThatThePeersSignInAgain() async throws {
         let scene = try await UserScene()
         scene.show(meText, userText(status: "blocked", isBlocked: true))
-        #expect(try await consequence(scene, scene.page(), .unblock) == "Kim can use this network again. Someone has to sign in on their peers again before these can connect.")
+        #expect(try await consequence(scene, scene.page(), .unblock) == "Kim can use this network again. Someone has to sign in on the peers of this user again before these can connect.")
     }
 
     @Test(arguments: [UserAction.block, .delete]) func theOwnDeviceWarns(_ action: UserAction) async throws {
@@ -483,7 +483,7 @@ struct UserPageTests {
         await page.edit(scene.session)
         #expect(page.editing == nil)
         #expect(!page.offersEditing(scene.session))
-        #expect(page.tooLate(isOffered: false).map(text) == "This user has changed meanwhile. The page shows how they are now.")
+        #expect(page.tooLate(isOffered: false).map(text) == "This user has changed meanwhile. The page shows the current state.")
         scene.show(meText)
         await page.edit(scene.session)
         #expect(page.tooLate(isOffered: false).map(text) == "This user is gone")

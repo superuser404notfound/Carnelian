@@ -79,7 +79,7 @@ struct UserFailure: Equatable {
         // The built-in login answers like this for everybody. It is only offered there if the account cannot be read.
         return action == .resend
             ? LocalizedStringResource("The server found no account to invite, although the user is still in the list. NetBird’s built-in login sends no invitations.", comment: "Below 'The invitation was not sent'.")
-            : LocalizedStringResource("The server did not find the user, although they are still in the list. Try again.", comment: "Below a title such as 'The user was not blocked'.")
+            : LocalizedStringResource("The server did not find the user, although the user is still in the list. Try again.", comment: "Below a title such as 'The user was not blocked'.")
     }
 
     var quote: String? { Self.reason(error).quote }
@@ -282,7 +282,7 @@ struct UserFailure: Equatable {
     /// `isOffered` tells whether it is still there.
     func tooLate(isOffered: Bool) -> LocalizedStringResource? {
         guard !isOffered, !isDeleted, !reads.isOver else { return nil }
-        if user != nil { return LocalizedStringResource("This user has changed meanwhile. The page shows how they are now.", comment: "Only spoken by VoiceOver, when a button is gone after a tap on it.") }
+        if user != nil { return LocalizedStringResource("This user has changed meanwhile. The page shows the current state.", comment: "Only spoken by VoiceOver, when a button is gone after a tap on it.") }
         return users.list.map { $0.skipped == 0 ? UserView.isGone : UserView.isNotFound }
     }
 

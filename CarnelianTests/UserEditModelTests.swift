@@ -21,7 +21,7 @@ struct UserEditTests {
             form.role = role
             let warning = try #require(form.warning())
             #expect(text(warning.title) == "Save the changes to the user “Kim”?")
-            #expect(text(warning.consequence) == "Their role changes from Admin to \(text(UserRole.title(role))), so they may see and change less in NetBird than before.")
+            #expect(text(warning.consequence) == "The role changes from Admin to \(text(UserRole.title(role))), so this user may be able to see and change less in NetBird than before.")
         }
         form.role = "admin"
         #expect(form.warning() == nil)
@@ -48,7 +48,7 @@ struct UserEditTests {
     }
 
     enum Setting: CaseIterable { case moves, stays, unreadable, forbidden }
-    private let lost = "lose the access that policies give them only through these groups, and may not reach any other peer after that."
+    private let lost = "lose the access that policies give them only through these groups. After that they may be unable to reach any other peer."
     private var lostOne: String { lost.replacing("these groups", with: "this group") }
 
     @Test(arguments: Setting.allCases) func removingGroupsAsks(_ setting: Setting) async throws {
@@ -59,9 +59,9 @@ struct UserEditTests {
         #expect(scene.server.lines.contains("GET /api/accounts") == (setting != .forbidden))
         form.autoGroupIDs = ["g-servers"]
         let end = switch setting {
-        case .moves: "The peers they already have leave this group too.\n\nThey \(lostOne)"
-        case .stays: "The peers they already have stay in this group."
-        case .unreadable, .forbidden: "The peers they already have may leave this group too. Carnelian could not read how the account is set.\n\nIf they leave, they \(lostOne)"
+        case .moves: "The peers this user already has leave this group too.\n\nThese peers \(lostOne)"
+        case .stays: "The peers this user already has stay in this group."
+        case .unreadable, .forbidden: "The peers this user already has may leave this group too. Carnelian could not read how the account is set.\n\nIf these peers leave, they \(lostOne)"
         }
         #expect(text(try #require(form.warning()).consequence) == "New peers of this user no longer join 1 group: lab.\n\n\(end)")
         // More than one.
@@ -233,16 +233,16 @@ struct UserEditTests {
         let (form, _) = try await scene.form()
         form.removesBadGroups = true
         let end = switch setting {
-        case .moves: "The peers they already have leave the group All.\n\nThey \(lost.replacing("these groups", with: "this group"))"
-        case .stays: "The peers they already have stay in the group All."
-        case .unreadable, .forbidden: "The peers they already have may leave the group All. Carnelian could not read how the account is set.\n\nIf they leave, they \(lost.replacing("these groups", with: "this group"))"
+        case .moves: "The peers this user already has leave the group All.\n\nThese peers \(lost.replacing("these groups", with: "this group"))"
+        case .stays: "The peers this user already has stay in the group All."
+        case .unreadable, .forbidden: "The peers this user already has may leave the group All. Carnelian could not read how the account is set.\n\nIf these peers leave, they \(lost.replacing("these groups", with: "this group"))"
         }
         // The server puts every new peer into All, whatever the user has.
         let all = "The group All is taken off this user's auto-assigned groups. New peers still join All by themselves."
         #expect(text(try #require(form.warning()).consequence) == "\(all)\n\n\(end)")
         form.autoGroupIDs = []
         let both = text(try #require(form.warning()).consequence)
-        #expect(both.hasPrefix("New peers of this user no longer join 1 group: lab.\n\n\(all)\n\nThe peers they already have"))
+        #expect(both.hasPrefix("New peers of this user no longer join 1 group: lab.\n\n\(all)\n\nThe peers this user already has"))
         #expect(both.contains("these groups") && !both.contains("this group"))
         #expect(scene.writes.isEmpty)
     }
@@ -258,7 +258,7 @@ struct UserEditTests {
         #expect(warning.selfLockout == nil)
         form.autoGroupIDs = []
         warning = try #require(form.warning())
-        #expect(text(warning.consequence) == "New peers of this user no longer join 1 group: lab.\n\nThe peers they already have leave this group too.\n\nThey \(lostOne)\n\n1 group that no longer exists is taken off this user.")
+        #expect(text(warning.consequence) == "New peers of this user no longer join 1 group: lab.\n\nThe peers this user already has leave this group too.\n\nThese peers \(lostOne)\n\n1 group that no longer exists is taken off this user.")
         scene.show(meText, kim("user", ["g-old", "g-older"]))
         let (other, _) = try await scene.form()
         other.removesBadGroups = true

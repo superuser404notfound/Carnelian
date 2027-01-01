@@ -801,9 +801,9 @@ struct BrowserLoginTests {
         let model = await scene.connectToBrowserStep(to: home)
         await model.signInWithBrowser()
         #expect(model.oldTokenMayRemain)
-        #expect(text(model.oldTokenPlace.text) == "If it belongs to the user you are signed in with, you find it in Carnelian under Users, on your own page. Otherwise that user can delete it in the NetBird dashboard, if their role allows it.")
+        #expect(text(model.oldTokenPlace.text) == "If it belongs to the user you are signed in with, you find it in Carnelian under Users, on your own page. Otherwise the user it belongs to can delete it in the NetBird dashboard, if the role of that user allows it.")
         scene.app.model.lock()
-        #expect(text(model.oldTokenPlace.text) == "The user it belongs to can delete it in the NetBird dashboard, if their role allows it.")
+        #expect(text(model.oldTokenPlace.text) == "The user it belongs to can delete it in the NetBird dashboard, if the role of that user allows it.")
     }
 
     /// The new token belongs to whoever signed in with the browser, not to the user of the open session.

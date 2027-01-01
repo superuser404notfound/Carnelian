@@ -141,13 +141,13 @@ extension ShownSecret.Kind {
     var purpose: [LocalizedStringResource] {
         switch self {
         case .inviteLink(let email, let expiresAt):
-            var sentences = [LocalizedStringResource("Send this link to \(email.withBreakPoints). They choose their password there and then are a user of this network.", comment: "Above a new invite link. The placeholder is an email address.")]
+            var sentences = [LocalizedStringResource("Send this link to \(email.withBreakPoints). This person chooses a password there and is a user of this network after that.", comment: "Above a new invite link. The placeholder is an email address. 'There' is the page that the link opens.")]
             if let expiresAt {
                 sentences.append(LocalizedStringResource("It works once, until \(expiresAt.formatted(date: .long, time: .shortened)).", comment: "Above a new invite link. The placeholder is a date with the time."))
             }
             return sentences
         case .password(let email):
-            return [LocalizedStringResource("The server made up this password for \(email.withBreakPoints). They sign in with the email address and this password.", comment: "Above the password of a new user. The placeholder is an email address.")]
+            return [LocalizedStringResource("The server made up this password for \(email.withBreakPoints). This person signs in with the email address and this password.", comment: "Above the password of a new user. The placeholder is an email address.")]
         case .accessToken(let user, let expiresAt):
             return [Self.tokenPower(user: user), expiresAt.map {
                 LocalizedStringResource("It works until \($0.formatted(date: .long, time: .shortened)).", comment: "Above a new access token or a new setup key. The placeholder is a date with the time.")
@@ -174,8 +174,8 @@ extension ShownSecret.Kind {
         switch self {
         case .inviteLink where session.renewsInvites: LocalizedStringResource("If you need a link later, renew the invite.", comment: "On the page of an invite link that is shown only once, and in the question before it closes.")
         case .inviteLink: LocalizedStringResource("If you need a link later, somebody who may change users has to renew the invite.", comment: "On the page of an invite link that is shown only once, and in the question before it closes, if the user of the app may not renew invites.")
-        case .password where session.deletesUsers: LocalizedStringResource("If it gets lost, delete the user and create them again.", comment: "On the page of a password that is shown only once, and in the question before it closes.")
-        case .password: LocalizedStringResource("If it gets lost, somebody who may delete users has to delete this one. After that you can create them again.", comment: "On the page of a password that is shown only once, and in the question before it closes, if the user of the app may not delete users.")
+        case .password where session.deletesUsers: LocalizedStringResource("If it gets lost, delete the user, then create the user again.", comment: "On the page of a password that is shown only once, and in the question before it closes. 'It' is the password.")
+        case .password: LocalizedStringResource("If it gets lost, somebody who may delete users has to delete this user. After that you can create the user again.", comment: "On the page of a password that is shown only once, and in the question before it closes, if the user of the app is not allowed to delete users. 'It' is the password.")
         case .accessToken where session.allows(.delete, module: UserRights.tokens): LocalizedStringResource("If it gets lost, delete the token in the list and create a new one.", comment: "On the page of an access token that is shown only once, and in the question before it closes.")
         case .accessToken(user: nil, _): LocalizedStringResource("If it gets lost, you need a new one. Only you can delete the lost one, with read-only mode off and a role that allows it.", comment: "On the page of an access token of the user of the app that is shown only once, and in the question before it closes, if they may not delete it now.")
         case .accessToken: LocalizedStringResource("If it gets lost, you need a new one. Somebody who may delete access tokens should delete the lost one.", comment: "On the page of an access token that is shown only once, and in the question before it closes, if it is for a service user and the user of the app may not delete access tokens.")

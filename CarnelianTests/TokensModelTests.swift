@@ -754,7 +754,7 @@ struct TokenPlaceTests {
         #expect(try place(auditor) == words)
         try auditor.peers.model.setReadOnly(true, for: auditor.peers.home)
         #expect(try place(auditor) == words)
-        #expect(try place(auditor, of: .unknown) == "The user it belongs to can delete it in the NetBird dashboard, if their role allows it.")
+        #expect(try place(auditor, of: .unknown) == "The user it belongs to can delete it in the NetBird dashboard, if the role of that user allows it.")
     }
 
     @Test func theTokenOfAnotherUserIsNotHere() async throws {
@@ -762,7 +762,7 @@ struct TokenPlaceTests {
         let words = "It belongs to another user than the one Carnelian is signed in with. That user can delete it in the NetBird dashboard."
         #expect(try place(scene, of: .user("user-two")) == words)
         #expect(try place(scene, pin: String(repeating: "ab", count: 32), of: .user("user-two")) == words + "\n\n" + elsewhere)
-        #expect(try place(scene, of: .unknown).hasSuffix("Otherwise that user can delete it in the NetBird dashboard, if their role allows it.\n\n" + elsewhere))
+        #expect(try place(scene, of: .unknown).hasSuffix("Otherwise the user it belongs to can delete it in the NetBird dashboard, if the role of that user allows it.\n\n" + elsewhere))
     }
 
     @Test func anotherServerIsNotTheOpenOne() async throws {

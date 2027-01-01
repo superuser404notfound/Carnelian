@@ -63,20 +63,20 @@
     "%@ can no longer use this network." : {
       "comment" : "In the question before a user is blocked or deleted. The placeholder is their name."
     },
-    "%@ can no longer use this network. Their access tokens stop working." : {
-      "comment" : "In the question before a service user is deleted. The placeholder is their name."
+    "%@ can no longer use this network. The access tokens of this user stop working." : {
+      "comment" : "In the question before a service user is deleted. The placeholder is the name of this service user, a user for programs."
     },
     "%@ can no longer use this network. To come back, it has to be added again." : {
       "comment" : "Text of the question before a peer is deleted. The placeholder is its name."
     },
-    "%@ can use this network again. Someone has to sign in on their peers again before these can connect." : {
-      "comment" : "Text of the question before a user is unblocked. The placeholder is their name."
+    "%@ can use this network again. Someone has to sign in on the peers of this user again before these can connect." : {
+      "comment" : "Text of the question before a user is unblocked. The placeholder is the name of the user. 'These' are the peers."
     },
-    "%@ is on the server now, but Carnelian did not get the password and cannot fetch it later. Delete the user and create them again." : {
+    "%@ is on the server now, but Carnelian did not get the password and cannot fetch it later. Delete the user, then create the user again." : {
       "comment" : "On the page after a new user whose password is lost. The placeholder is the name of the user."
     },
-    "%@ is on the server now, but Carnelian did not get the password and cannot fetch it later. Somebody who may delete users has to delete them. After that you can create them again." : {
-      "comment" : "On the page after a new user whose password is lost, if the user of the app may not delete users. The placeholder is the name of the new user."
+    "%@ is on the server now, but Carnelian did not get the password and cannot fetch it later. Somebody who may delete users has to delete this user. After that you can create the user again." : {
+      "comment" : "On the page after a new user whose password is lost, if the user of the app is not allowed to delete users. The placeholder is the name of the new user."
     },
     "%@, added" : {
       "comment" : "Label of what came to a part of a policy. The placeholder is the part, for example 'Sources'. Names follow after a colon."
@@ -566,8 +566,8 @@
     "After it was offline for too long, this peer may need a new sign-in before it can connect." : {
       "comment" : "In the question before a peer is saved. 'Login expires when inactive' was switched on."
     },
-    "After unblocking, someone has to sign in again on each of their peers." : {
-      "comment" : "In the question before a user is blocked, after the number of their peers."
+    "After unblocking, someone has to sign in again on each peer of this user." : {
+      "comment" : "In the question before a user is blocked, after the number of peers that can no longer connect."
     },
     "After you sign in, Carnelian creates an access token for itself. Only this token is saved, and only on this device. The browser login is thrown away." : {
       "comment" : "Text of the step before the login page opens."
@@ -742,7 +742,7 @@
     "Carnelian closed the page before you could see the result. The new user is on the server." : {
       "comment" : "Note after unlocking the app. 'User' is a NetBird term."
     },
-    "Carnelian closed the page before you could see the result. The new user may be on the server or not. Look for them in the list before you try again." : {
+    "Carnelian closed the page before you could see the result. The new user may be on the server or not. Look for this user in the list before you try again." : {
       "comment" : "Note after unlocking the app. 'User' is a NetBird term."
     },
     "Carnelian closed the page before you could see the result. The peer is no longer on the server." : {
@@ -793,8 +793,8 @@
     "Carnelian contacts this server only after you continue." : {
       "comment" : "Below the address of a server that is in the list but has no login here."
     },
-    "Carnelian could not check all open invites, and they do not stop the server. If one has this group, whoever accepts it later gets a deleted group, and Carnelian cannot change or block them then." : {
-      "comment" : "In the question before a group is deleted, after the sentence that the server refuses if something uses the group."
+    "Carnelian could not check all open invites, and they do not stop the server. If one has this group, whoever accepts it later gets a deleted group, and Carnelian cannot change or block this user then." : {
+      "comment" : "In the question before a group is deleted, after the sentence that the server refuses if something uses the group. 'They' are the invites, 'this user' is whoever accepts one."
     },
     "Carnelian could not check the chosen groups, so it sent nothing. One of them may be gone. Look at the choice again." : {
       "comment" : "Reason why a new user, an invite or a setup key was not created."
@@ -1484,8 +1484,8 @@
     "I replaced the certificate" : {
       "comment" : "Button below a certificate warning. Leads to a page that compares both certificates and asks."
     },
-    "If it belongs to the user you are signed in with, you find it in Carnelian under Users, on your own page. Otherwise that user can delete it in the NetBird dashboard, if their role allows it." : {
-      "comment" : "Where to delete an access token that is left on the server, if the app does not know whose it is. 'Users' is the row in the menu, keep it in English."
+    "If it belongs to the user you are signed in with, you find it in Carnelian under Users, on your own page. Otherwise the user it belongs to can delete it in the NetBird dashboard, if the role of that user allows it." : {
+      "comment" : "Where to delete an access token that is left on the server, if the app does not know whose it is. 'It' is the token. 'Users' is the row in the menu, keep it in English."
     },
     "If it gets lost, delete the setup key and create a new one." : {
       "comment" : "On the page of a setup key that is shown only once, and in the question before it closes."
@@ -1493,11 +1493,11 @@
     "If it gets lost, delete the token in the list and create a new one." : {
       "comment" : "On the page of an access token that is shown only once, and in the question before it closes."
     },
-    "If it gets lost, delete the user and create them again." : {
-      "comment" : "On the page of a password that is shown only once, and in the question before it closes."
+    "If it gets lost, delete the user, then create the user again." : {
+      "comment" : "On the page of a password that is shown only once, and in the question before it closes. 'It' is the password."
     },
-    "If it gets lost, somebody who may delete users has to delete this one. After that you can create them again." : {
-      "comment" : "On the page of a password that is shown only once, and in the question before it closes, if the user of the app may not delete users."
+    "If it gets lost, somebody who may delete users has to delete this user. After that you can create the user again." : {
+      "comment" : "On the page of a password that is shown only once, and in the question before it closes, if the user of the app is not allowed to delete users. 'It' is the password."
     },
     "If it gets lost, you need a new one. Only you can delete the lost one, with read-only mode off and a role that allows it." : {
       "comment" : "On the page of an access token of the user of the app that is shown only once, and in the question before it closes, if they may not delete it now."
@@ -1538,17 +1538,17 @@
     "If something still uses the group, for example a route, the server refuses and keeps it." : {
       "comment" : "In the question before a group is deleted."
     },
+    "If the login of this person still works, the person may come back as a new user." : {
+      "comment" : "In the question before a user is deleted. The login is the account at the login service, with which somebody signs in to NetBird."
+    },
     "If the server made up a password, Carnelian did not get it and cannot fetch it later. Ask whoever else manages this network before you do anything with this user." : {
-      "comment" : "On the page after a new user that the server did not confirm, after 'may be the one, if nobody else created them meanwhile'."
+      "comment" : "On the page after a new user that the server did not confirm, after 'may be this new user, if nobody else created the user meanwhile'."
     },
-    "If their login still works, they may come back as a new user." : {
-      "comment" : "In the question before a user is deleted."
+    "If these peers leave, they lose the access that policies give them only through these groups. After that they may be unable to reach any other peer." : {
+      "comment" : "In the question before a user is saved, after the sentence that the peers of this user may leave these groups. 'They' are these peers. The possibility is meant, not a ban."
     },
-    "If they leave, they lose the access that policies give them only through these groups, and may not reach any other peer after that." : {
-      "comment" : "In the question before a user is saved, after the peers they already have may leave these groups."
-    },
-    "If they leave, they lose the access that policies give them only through this group, and may not reach any other peer after that." : {
-      "comment" : "In the question before a user is saved, after the peers they already have may leave the group All or another one."
+    "If these peers leave, they lose the access that policies give them only through this group. After that they may be unable to reach any other peer." : {
+      "comment" : "In the question before a user is saved, after the sentence that the peers of this user may leave the group All or another one. 'They' are these peers. The possibility is meant, not a ban."
     },
     "If you copied the token, it may still be in the clipboard, where other apps can get at it." : {
       "comment" : "Notice after signing in with an access token that the user entered. The app does not look into the clipboard. A button to clear it follows."
@@ -1742,8 +1742,8 @@
     "It works until %@." : {
       "comment" : "Above a new access token or a new setup key. The placeholder is a date with the time."
     },
-    "Its link stops working at once. To let this person in later, invite them again." : {
-      "comment" : "Text of the question before an invite is deleted."
+    "Its link stops working at once. To let this person in later, create a new invite." : {
+      "comment" : "Text of the question before an invite is deleted. 'Its' is the invite."
     },
     "Its login can expire now. If the last sign-in is too long ago, the peer may go offline soon and stay offline until someone signs in on it." : {
       "comment" : "In the question before a peer is saved. 'Login expires' was switched on."
@@ -2065,8 +2065,8 @@
     "Only this was saved: %@" : {
       "comment" : "Title of a notice after a change to a peer. The placeholder is one or more new values, like an IP address or 'SSH access: Off'."
     },
-    "Open invites do not stop it. These have this group: %@. Whoever accepts one later gets a deleted group, and Carnelian cannot change or block them then." : {
-      "comment" : "In the question before a group is deleted, after the sentence that the server refuses if something uses the group. The placeholder is one or more names of invited people."
+    "Open invites do not stop the server. These have this group: %@. Whoever accepts one later gets a deleted group, and Carnelian cannot change or block this user then." : {
+      "comment" : "In the question before a group is deleted, after the sentence that the server refuses if something uses the group. The placeholder is one or more names of invited people, 'these' are their invites. 'This user' is whoever accepts one."
     },
     "Open it" : {
       "comment" : "Button below the notice that a server is in the list already."
@@ -2326,8 +2326,8 @@
     "Send the certificate to this device, for example with AirDrop, and open it. If you have your own certificate authority, take its certificate." : {
       "comment" : "Step 1 of installing a certificate."
     },
-    "Send this link to %@. They choose their password there and then are a user of this network." : {
-      "comment" : "Above a new invite link. The placeholder is an email address."
+    "Send this link to %@. This person chooses a password there and is a user of this network after that." : {
+      "comment" : "Above a new invite link. The placeholder is an email address. 'There' is the page that the link opens."
     },
     "Sending the invitation was interrupted" : {
       "comment" : "Title of a note after unlocking the app. It is not known whether an invitation was sent again."
@@ -2872,31 +2872,31 @@
     "The peer was not deleted" : {
       "comment" : "Error title. The reason follows."
     },
-    "The peers they already have leave the group All." : {
+    "The peers this user already has leave the group All." : {
       "comment" : "In the question before a user is saved, after 'The group All is taken off'. 'All' is the name of a NetBird group, do not translate it."
     },
-    "The peers they already have leave these groups too." : {
+    "The peers this user already has leave these groups too." : {
       "comment" : "In the question before a user is saved, after the auto-assigned groups that are removed."
     },
-    "The peers they already have leave this group too." : {
+    "The peers this user already has leave this group too." : {
       "comment" : "In the question before a user is saved, after the one auto-assigned group that is removed."
     },
-    "The peers they already have may leave the group All. Carnelian could not read how the account is set." : {
+    "The peers this user already has may leave the group All. Carnelian could not read how the account is set." : {
+      "comment" : "In the question before a user is saved, after 'The group All is taken off'. 'May' is a possibility: a setting of the NetBird account decides. 'All' is the name of a NetBird group, do not translate it."
+    },
+    "The peers this user already has may leave these groups too. Carnelian could not read how the account is set." : {
+      "comment" : "In the question before a user is saved, after the auto-assigned groups that are removed. 'May' is a possibility: a setting of the NetBird account decides."
+    },
+    "The peers this user already has may leave this group too. Carnelian could not read how the account is set." : {
+      "comment" : "In the question before a user is saved, after the one auto-assigned group that is removed. 'May' is a possibility: a setting of the NetBird account decides."
+    },
+    "The peers this user already has stay in the group All." : {
       "comment" : "In the question before a user is saved, after 'The group All is taken off'. 'All' is the name of a NetBird group, do not translate it."
     },
-    "The peers they already have may leave these groups too. Carnelian could not read how the account is set." : {
+    "The peers this user already has stay in these groups." : {
       "comment" : "In the question before a user is saved, after the auto-assigned groups that are removed."
     },
-    "The peers they already have may leave this group too. Carnelian could not read how the account is set." : {
-      "comment" : "In the question before a user is saved, after the one auto-assigned group that is removed."
-    },
-    "The peers they already have stay in the group All." : {
-      "comment" : "In the question before a user is saved, after 'The group All is taken off'. 'All' is the name of a NetBird group, do not translate it."
-    },
-    "The peers they already have stay in these groups." : {
-      "comment" : "In the question before a user is saved, after the auto-assigned groups that are removed."
-    },
-    "The peers they already have stay in this group." : {
+    "The peers this user already has stay in this group." : {
       "comment" : "In the question before a user is saved, after the one auto-assigned group that is removed."
     },
     "The policy counts only for sources that pass all of these." : {
@@ -2923,10 +2923,21 @@
     "The policy was switched" : {
       "comment" : "Title of a note after unlocking the app. Switching a policy on or off worked while the app was locked. 'Policy' is a NetBird term."
     },
+    "The role changes from %@ to %@, so this user may be able to see and change less in NetBird than before." : {
+      "comment" : "In the question before a user is saved. The placeholders are roles, for example Admin and Auditor. The possibility is meant, not a ban.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "The role changes from %1$@ to %2$@, so this user may be able to see and change less in NetBird than before."
+          }
+        }
+      }
+    },
     "The server answered in a way Carnelian does not expect. Someone else may have changed this user meanwhile." : {
       "comment" : "Reason why a change to a user did not work."
     },
-    "The server asks the login service of this network to invite them. That service decides whether a message goes out." : {
+    "The server asks the login service of this network to invite this person. That service decides whether a message goes out." : {
       "comment" : "Below the choice 'Send an invitation' in the form for a new user."
     },
     "The server changes no setup key that has the auto-assigned group All or one that is gone. If that is the reason, delete the setup key instead. It stops working then too." : {
@@ -3043,8 +3054,8 @@
     "The server did not confirm the new policy. These policies are new in the list, and one of them may be it." : {
       "comment" : "Below 'The policy may have been created'. The policies follow below."
     },
-    "The server did not confirm the new user. %@ is in the list now and may be the one, if nobody else created them meanwhile." : {
-      "comment" : "On the page after a new user that the server did not confirm, and in its form. The placeholder is the name of the user."
+    "The server did not confirm the new user. %@ is in the list now and may be this new user, if nobody else created the user meanwhile." : {
+      "comment" : "On the page after a new user that the server did not confirm, and in its form. The placeholder is the name of the user in the list. The app does not know whether it is the one that was just created."
     },
     "The server did not confirm your change, so it may have worked or not. Pull down to load the policy again." : {
       "comment" : "Notice on the page of a policy, after the form for it was closed."
@@ -3061,7 +3072,7 @@
     "The server did not find the setup key, although it is still in the list. Try again." : {
       "comment" : "Below 'The setup key was not revoked' or 'The setup key was not deleted'."
     },
-    "The server did not find the user, although they are still in the list. Try again." : {
+    "The server did not find the user, although the user is still in the list. Try again." : {
       "comment" : "Below a title such as 'The user was not blocked'."
     },
     "The server did not send everything about it, or sent something that Carnelian cannot read." : {
@@ -3076,7 +3087,7 @@
     "The server did not send everything about this setup key, so Carnelian cannot change it safely. Use the NetBird dashboard." : {
       "comment" : "Notice on the page of a setup key that can only be shown or deleted."
     },
-    "The server did not send everything about this user, so Carnelian cannot change them safely. Use the NetBird dashboard." : {
+    "The server did not send everything about this user, so Carnelian cannot change this user safely. Use the NetBird dashboard." : {
       "comment" : "Notice on the page of a user that can only be shown."
     },
     "The server does not accept this login any more, so Carnelian cannot delete its access token with it. It may have expired." : {
@@ -3124,10 +3135,10 @@
     "The server is not reachable. You are still signed in. Try again, or sign out and keep the token." : {
       "comment" : "Error advice when the server cannot be reached to delete an access token."
     },
-    "The server made up this password for %@. They sign in with the email address and this password." : {
+    "The server made up this password for %@. This person signs in with the email address and this password." : {
       "comment" : "Above the password of a new user. The placeholder is an email address."
     },
-    "The server makes up a password, and you give it to them." : {
+    "The server makes up a password, and you give it to this person." : {
       "comment" : "Below the choice 'With a password' in the form for a new user."
     },
     "The server names no destinations here." : {
@@ -3250,7 +3261,7 @@
     "The user is not in the list so far" : {
       "comment" : "Title of a notice in the form for a new user. The server did not confirm the user, and the list does not have them."
     },
-    "The user it belongs to can delete it in the NetBird dashboard, if their role allows it." : {
+    "The user it belongs to can delete it in the NetBird dashboard, if the role of that user allows it." : {
       "comment" : "Where to delete an access token that is left on the server. 'It' is the token."
     },
     "The user may have been created" : {
@@ -3282,9 +3293,6 @@
     },
     "The values you chose do not go together yet. Look at the marked parts of the form." : {
       "comment" : "Reason why a policy was not saved, after the user picked one of two values for some parts."
-    },
-    "Their role changes from %@ to %@, so they may see and change less in NetBird than before." : {
-      "comment" : "In the question before a user is saved. The placeholders are roles, for example Admin and Auditor."
     },
     "There are no access tokens." : {
       "comment" : "In place of the list of a user's access tokens."
@@ -3325,11 +3333,11 @@
     "These groups are gone, are called All by now or could not be read, so they are no longer chosen: %@. Look at the choice before you save again." : {
       "comment" : "Reason why a setup key or its groups were not saved. The placeholder is a list of group names. 'All' is the name of a NetBird group, do not translate it."
     },
-    "They lose the access that policies give them only through these groups, and may not reach any other peer after that." : {
-      "comment" : "In the question before a user is saved, after the peers they already have leave these groups."
+    "These peers lose the access that policies give them only through these groups. After that they may be unable to reach any other peer." : {
+      "comment" : "In the question before a user is saved, after the sentence that the peers of this user leave these groups. 'They' are these peers. The possibility is meant, not a ban."
     },
-    "They lose the access that policies give them only through this group, and may not reach any other peer after that." : {
-      "comment" : "In the question before a user is saved, after the peers they already have leave the group All or another one."
+    "These peers lose the access that policies give them only through this group. After that they may be unable to reach any other peer." : {
+      "comment" : "In the question before a user is saved, after the sentence that the peers of this user leave the group All or another one. 'They' are these peers. The possibility is meant, not a ban."
     },
     "This cannot be undone." : {
       "comment" : "Last sentence of the question before a policy is deleted."
@@ -3337,8 +3345,8 @@
     "This command shows the fingerprint on your server. Put in the name of your certificate file:" : {
       "comment" : "Text above a command line for the user's own server."
     },
-    "This deletes the user. If their login still works, they may come back and wait for approval again." : {
-      "comment" : "Text of the question before a user who waits for approval is rejected."
+    "This deletes the user. If the login of this person still works, the person may come back and wait for approval again." : {
+      "comment" : "Text of the question before a user who waits for approval is rejected. The login is the account at the login service, with which somebody signs in to NetBird."
     },
     "This device also forgets the login for the earlier address %@. The access token of that login may stay valid there until it expires or somebody deletes it." : {
       "comment" : "In the question before removing a server whose address has changed. The placeholder is the address it had before."
@@ -3592,7 +3600,7 @@
     "This token cannot be used here" : {
       "comment" : "Error title. The server knows the pasted access token but does not say whose it is."
     },
-    "This user has changed meanwhile. The page shows how they are now." : {
+    "This user has changed meanwhile. The page shows the current state." : {
       "comment" : "Only spoken by VoiceOver, when a button is gone after a tap on it."
     },
     "This user has the auto-assigned group All, and Carnelian leaves it as it is. The server may refuse every change to the user because of it." : {
@@ -3801,7 +3809,7 @@
     "You have neither copied nor shared it, and Carnelian cannot show it again." : {
       "comment" : "Question before the page with an invite link, a password, an access token or a setup key closes."
     },
-    "You send them a link, and they choose a password." : {
+    "You send a link to this person, who then chooses a password." : {
       "comment" : "Below the choice 'Invite link' in the form for a new user."
     },
     "You will get a reminder in time." : {
