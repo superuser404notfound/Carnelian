@@ -159,10 +159,13 @@ struct NavigationRow: View {
                             .font(.subheadline)
                             .foregroundStyle(Theme.secondaryInk)
                     }
-                    .frame(maxWidth: .infinity, alignment: .leading)
+                    // The title takes what it needs and the detail gets the rest. Half each left no room for "2 von 2 online" on an iPad.
+                    .layoutPriority(1)
                     detail?
                         .foregroundStyle(Theme.secondaryInk)
+                        .frame(maxWidth: .infinity, alignment: typeSize.isAccessibilitySize ? .leading : .trailing)
                 }
+                .frame(maxWidth: .infinity, alignment: .leading)
                 Image(systemName: "chevron.forward")
                     .font(.footnote.weight(.semibold))
                     .foregroundStyle(Theme.secondaryInk)
