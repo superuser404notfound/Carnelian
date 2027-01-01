@@ -34,6 +34,36 @@ private let link = Secret("https://nb.example.com/invite?token=nbi_made-up")
     }
 }
 
+private extension UIWindow {
+    /// Everything that moves in it stops where it is, until `startClock()`.
+    func stopClock() {
+        layer.timeOffset = layer.convertTime(CACurrentMediaTime(), from: nil)
+        layer.speed = 0
+    }
+
+    func startClock() {
+        (layer.speed, layer.timeOffset) = (1, 0)
+    }
+}
+
+/// Brings a page in and never gets done with it, until `finish()`.
+private final class EndlessTransition: NSObject, UIViewControllerTransitioningDelegate, UIViewControllerAnimatedTransitioning {
+    private(set) var context: (any UIViewControllerContextTransitioning)?
+
+    func animationController(forPresented presented: UIViewController, presenting: UIViewController, source: UIViewController) -> (any UIViewControllerAnimatedTransitioning)? { self }
+    func transitionDuration(using context: (any UIViewControllerContextTransitioning)?) -> TimeInterval { 0.3 }
+
+    func animateTransition(using context: any UIViewControllerContextTransitioning) {
+        if let view = context.view(forKey: .to) { context.containerView.addSubview(view) }
+        self.context = context
+    }
+
+    func finish() {
+        context?.completeTransition(true)
+        context = nil
+    }
+}
+
 private struct SharingHost: View {
     @Bindable var state: Sharing
 
@@ -254,6 +284,73 @@ struct SecretTests {
         #expect(page.presentedViewController == nil)
         #expect(coming.viewIfLoaded?.window == nil)
         return isInTime
+    }
+
+    /// The clock of the window stands still and stays so, which holds a page on its way in for good. UIKit drops every
+    /// dismissal until a page is in, so asking again is not enough.
+    @Test(arguments: [false, true]) func aLockClosesAPageThatIsStuckOnItsWayIn(_ isComposer: Bool) async throws {
+        let state = Sharing(shown()), window = try show(SharingHost(state: state))
+        defer {
+            window.startClock()
+            window.isHidden = true
+        }
+        let page = try #require(window.rootViewController)
+        let coming: UIViewController
+        if isComposer {
+            let sheet = try await state.openSheet(on: page)
+            window.stopClock()
+            coming = UIViewController()
+            sheet.present(coming, animated: true)
+        } else {
+            window.stopClock()
+            state.isRequested = true
+            await wait(atMost: .seconds(20)) { page.presentedViewController != nil }
+            coming = try #require(page.presentedViewController)
+        }
+        await wait(atMost: .seconds(20)) { coming.viewIfLoaded?.window != nil }
+        #expect(coming.isBeingPresented)
+        state.lock()
+        await wait(atMost: .seconds(10)) { page.presentedViewController == nil && coming.viewIfLoaded?.window == nil }
+        #expect(page.presentedViewController == nil)
+        #expect(coming.viewIfLoaded?.window == nil)
+    }
+
+    /// A mail whose way in does not depend on a clock, so nothing ends it from outside. It goes as soon as it is in, however
+    /// many looks that takes.
+    @Test func aLockWaitsForAPageThatTakesLongToComeIn() async throws {
+        let window = try show(Color.white)
+        defer { window.isHidden = true }
+        let page = try #require(window.rootViewController), sheet = UIViewController(), composer = UIViewController()
+        let secret = shown(), coordinator = ShareSheet.Coordinator(secret, pause: .milliseconds(20)), transition = EndlessTransition()
+        coordinator.present(sheet, from: page)
+        await wait { sheet.viewIfLoaded?.window != nil && !sheet.isBeingPresented }
+        composer.modalPresentationStyle = .custom
+        composer.transitioningDelegate = transition
+        sheet.present(composer, animated: true)
+        await wait { transition.context != nil }
+        secret.appDidLock()
+        coordinator.close()
+        // Far more than 25 looks, which is where a lock used to stop looking.
+        try await Task.sleep(for: .seconds(2))
+        #expect(composer.isBeingPresented)
+        transition.finish()
+        await wait { page.presentedViewController == nil }
+        #expect(page.presentedViewController == nil)
+        #expect(composer.viewIfLoaded?.window == nil)
+    }
+
+    /// The sheet hears of the lock itself. It does not depend on SwiftUI taking its view away.
+    @Test func aLockClosesTheSheetWithoutItsView() async throws {
+        let window = try show(Color.white)
+        defer { window.isHidden = true }
+        let page = try #require(window.rootViewController), sheet = UIViewController()
+        let secret = shown(), coordinator = ShareSheet.Coordinator(secret)
+        coordinator.present(sheet, from: page)
+        await wait { sheet.viewIfLoaded?.window != nil && !sheet.isBeingPresented }
+        secret.appDidLock()
+        await wait { page.presentedViewController == nil }
+        #expect(page.presentedViewController == nil)
+        #expect(coordinator.isClosed)
     }
 
     /// The share sheet has made room for a mail, and the lock comes before the mail does.

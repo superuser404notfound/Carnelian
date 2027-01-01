@@ -343,7 +343,26 @@ struct ShareSheet: UIViewControllerRepresentable {
         private weak var below: UIViewController?
         private var wasModal = false
 
-        init(_ secret: ShownSecret) { self.secret = secret }
+        /// Between two looks after a lock.
+        private let pause: Duration
+
+        private var isLooking = false
+
+        init(_ secret: ShownSecret, pause: Duration = .milliseconds(400)) {
+            self.secret = secret
+            self.pause = pause
+            closeAtLock()
+        }
+
+        /// The sheet hears of the lock itself, in case SwiftUI is late with taking the view away.
+        private func closeAtLock() {
+            withObservationTracking { _ = secret.text } onChange: { [weak self] in
+                Task { @MainActor in
+                    guard let self else { return }
+                    if self.secret.text == nil { self.close() } else { self.closeAtLock() }
+                }
+            }
+        }
 
         /// With something on top of a sheet, UIKit does not ask the sheet whether a tap beside it may close it, but the
         /// controller below (`-[UIPresentationController _isModal]` in iOS 27.2). On an iPad such a tap sometimes gets past the
@@ -380,24 +399,45 @@ struct ShareSheet: UIViewControllerRepresentable {
             guard let presenter = sheet?.presentingViewController ?? presenter else { return }
             Self.clear(presenter)
             // Without a lock the page may live on with something else in it, like the list of invites and its questions.
-            guard secret.text == nil else { return }
-            // A mail can still be on its way when the share sheet has gone, and UIKit can drop a dismissal while something
-            // moves. The page of this secret presents nothing else any more, and what opens after unlocking has another one below it.
-            Task { [weak presenter] in
-                for _ in 0..<Self.looks {
-                    try? await Task.sleep(for: Self.pause)
+            guard secret.text == nil, !isLooking else { return }
+            isLooking = true
+            // A mail can still be on its way when the share sheet has gone. The page of this secret presents nothing else any
+            // more, and what opens after unlocking has another one below it.
+            Task { [weak presenter, pause] in
+                var looks = 0, wasOpen = false
+                while true {
+                    try? await Task.sleep(for: pause)
                     guard let presenter else { return }
+                    looks += 1
+                    let isOpen = presenter.presentedViewController != nil
+                    // UIKit closes nothing while a page is on its way in or out, it waits for the end of that. One that never
+                    // got there was seen once on an iPad, 11 s after a lock. Taking away what moves ends it. Once more after
+                    // that, an iPhone counts a page as closed while its picture still waits for the end.
+                    if looks > Self.patience, isOpen || wasOpen { Self.stop(presenter.viewIfLoaded?.window?.layer) }
+                    wasOpen = isOpen
+                    // Nothing came, or everything went.
+                    guard isOpen || looks < Self.looks else { return }
+                    if looks == Self.looks { SafeLog.event("page over a secret still open after a lock") }
                     Self.clear(presenter)
                 }
             }
         }
 
-        /// About ten seconds. Mail takes a moment to start on an old device.
-        private static let looks = 25, pause = Duration.milliseconds(400)
+        /// About ten seconds for a mail to turn up, it takes a moment to start on an old device. What is there after that is
+        /// asked to go for as long as it stays.
+        private static let looks = 25
+        /// A page is in or out after half a second, on a busy device after a few. These looks leave it that time. The lock
+        /// screen is above everything that stops after them.
+        private static let patience = 3
 
         private static func clear(_ presenter: UIViewController) {
             // Without anything on top, UIKit would close the presenter itself.
             if presenter.presentedViewController != nil { presenter.dismiss(animated: false) }
+        }
+
+        private static func stop(_ layer: CALayer?) {
+            layer?.removeAllAnimations()
+            layer?.sublayers?.forEach(stop)
         }
     }
 
