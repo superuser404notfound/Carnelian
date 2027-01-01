@@ -435,12 +435,39 @@ struct PolicyModelTests {
         }
     }
 
-    /// The number is only about the groups, the peer next to them is not in it.
+    /// The peer can be in the group, too, and the app does not look. So the number is only about the group.
     @Test func aSinglePeerNextToAGroupIsNotCounted() async throws {
         let scene = try await PolicyScene(fullPolicyText(ruleText(), ruleText(to: #""destinations":null,"destinationResource":{"id":"p1","type":"peer"}"#)))
         let page = try scene.page()
         await page.askToDelete("x1", try scene.session)
         #expect(try words(page).contains("Destinations: lab, nas. This includes: 1 peer."))
+    }
+
+    /// "0 peers" would be wrong: the single one is a peer, too.
+    @Test func aSinglePeerNextToAnEmptyGroupIsCounted() async throws {
+        for (isKnown, more) in [(true, ""), (false, " Carnelian could not read the number of network resources.")] {
+            let scene = try await PolicyScene(fullPolicyText(ruleText(), ruleText(to: #""destinations":null,"destinationResource":{"id":"p1","type":"peer"}"#)))
+            let lab = groupText("lab", [])
+            scene.server.answer("GET /api/groups", 200, "[\(groupText("servers", ["p1"])),\(isKnown ? lab : lab.replacing(#","resources":[],"resources_count":0"#, with: ""))]")
+            let page = try scene.page()
+            await page.askToDelete("x1", try scene.session)
+            #expect(try words(page).contains("Destinations: lab, nas. This includes: 1 peer.\(more)"))
+        }
+    }
+
+    /// They are all named, so their number is known.
+    @Test func severalSinglePeersAndNoGroupAreCounted() async throws {
+        func single(_ id: String, _ type: String) -> String { ruleText(to: #""destinations":null,"destinationResource":{"id":"\#(id)","type":"\#(type)"}"#) }
+        for (rules, sentence) in [
+            ([single("p1", "peer"), single("p2", "peer")], "Destinations: nas, router. This includes: 2 peers."),
+            ([single("p1", "peer"), single("r1", "subnet")], "Destinations: nas, r1. This includes: 1 peer and 1 network resource."),
+            ([single("e1", "exit_node"), single("e2", "exit_node")], "Destinations: e1, e2"),
+        ] {
+            let scene = try await PolicyScene(fullPolicyText(rules[0], rules[1]))
+            let page = try scene.page()
+            await page.askToDelete("x1", try scene.session)
+            #expect(try words(page).contains(sentence))
+        }
     }
 
     /// An unknown number of resources is not the same as none.

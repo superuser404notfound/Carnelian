@@ -146,21 +146,33 @@ enum PolicyQuestions {
         if side.members.count == 1, let kind = PolicyText.kind(side.members[0].kind) {
             return PolicyText.pair(PolicyText.sideTitle(end), LocalizedStringResource("\(names) (\(String(localized: kind)))", comment: "The one peer or resource on a side of a policy, after 'Sources:' or 'Destinations:'. The placeholders are its name and what it is. Example: 'nas (Peer)'."))
         }
+        // The app names all of these, so it knows how many there are.
+        let peers = side.members.count { $0.kind == .peer }
+        let resources = side.members.count { if case .resource(let type) = $0.kind { type != "exit_node" } else { false } }
+        guard side.members.contains(where: { $0.kind == .group }) else {
+            guard peers + resources > 0 else { return PolicyText.pair(PolicyText.sideTitle(end), .finished(names)) }
+            return including(names, String(localized: Self.content(peers, resources)), end)
+        }
         guard let count = side.peerCount else {
             return end == .source
                 ? LocalizedStringResource("Sources: \(names). Carnelian could not read how many peers these are.", comment: "In the question before a policy is switched or deleted. The placeholder is one or more names of groups.")
                 : LocalizedStringResource("Destinations: \(names). Carnelian could not read how many peers these are.", comment: "In the question before a policy is switched or deleted. The placeholder is one or more names of groups.")
         }
-        let content = String(localized: content(count, side.resourceCount ?? 0))
+        // A single peer can be in one of the groups as well, so the two are not added. In a group without peers it cannot be.
+        let content = String(localized: Self.content(count == 0 ? peers : count, side.resourceCount ?? 0))
         // Without this sentence, it would read as if there were none.
         guard side.resourceCount != nil else {
             return end == .source
-                ? LocalizedStringResource("Sources: \(names). This includes: \(content). Carnelian could not read the number of network resources.", comment: "In the question before a policy is switched, deleted or saved. The first placeholder is one or more names, mostly of groups. The second is the number of peers in them, there can be more. The groups may also have network resources, the app does not know how many. 'Network resource' is a NetBird term. Example: 'Sources: Office, Servers. This includes: 3 peers. Carnelian could not read …'")
-                : LocalizedStringResource("Destinations: \(names). This includes: \(content). Carnelian could not read the number of network resources.", comment: "In the question before a policy is switched, deleted or saved. The first placeholder is one or more names, mostly of groups. The second is the number of peers in them, there can be more. The groups may also have network resources, the app does not know how many. 'Network resource' is a NetBird term. Example: 'Destinations: Office, Servers. This includes: 3 peers. Carnelian could not read …'")
+                ? LocalizedStringResource("Sources: \(names). This includes: \(content). Carnelian could not read the number of network resources.", comment: "In the question before a policy is switched, deleted or saved. The first placeholder is one or more names, mostly of groups. The second is the number of peers on this side, there can be more. The groups may also have network resources, the app does not know how many. 'Network resource' is a NetBird term. Example: 'Sources: Office, Servers. This includes: 3 peers. Carnelian could not read …'")
+                : LocalizedStringResource("Destinations: \(names). This includes: \(content). Carnelian could not read the number of network resources.", comment: "In the question before a policy is switched, deleted or saved. The first placeholder is one or more names, mostly of groups. The second is the number of peers on this side, there can be more. The groups may also have network resources, the app does not know how many. 'Network resource' is a NetBird term. Example: 'Destinations: Office, Servers. This includes: 3 peers. Carnelian could not read …'")
         }
-        return end == .source
-            ? LocalizedStringResource("Sources: \(names). This includes: \(content).", comment: "In the question before a policy is switched, deleted or saved. The first placeholder is one or more names, mostly of groups. The second is what the app knows to be in the groups, there can be more. Example: 'Sources: Office, Servers. This includes: 3 peers and 1 network resource.'")
-            : LocalizedStringResource("Destinations: \(names). This includes: \(content).", comment: "In the question before a policy is switched, deleted or saved. The first placeholder is one or more names, mostly of groups. The second is what the app knows to be in the groups, there can be more. Example: 'Destinations: Office, Servers. This includes: 3 peers and 1 network resource.'")
+        return including(names, content, end)
+    }
+
+    private static func including(_ names: String, _ content: String, _ end: PolicyNames.End) -> LocalizedStringResource {
+        end == .source
+            ? LocalizedStringResource("Sources: \(names). This includes: \(content).", comment: "In the question before a policy is switched, deleted or saved. The first placeholder is one or more names, mostly of groups. The second is what the app knows to be on this side, there can be more. Example: 'Sources: Office, Servers. This includes: 3 peers and 1 network resource.'")
+            : LocalizedStringResource("Destinations: \(names). This includes: \(content).", comment: "In the question before a policy is switched, deleted or saved. The first placeholder is one or more names, mostly of groups. The second is what the app knows to be on this side, there can be more. Example: 'Destinations: Office, Servers. This includes: 3 peers and 1 network resource.'")
     }
 
     private static func content(_ peers: Int, _ resources: Int) -> LocalizedStringResource {

@@ -3779,7 +3779,7 @@
       }
     },
     "Destinations: %@. This includes: %@." : {
-      "comment" : "In the question before a policy is switched, deleted or saved. The first placeholder is one or more names, mostly of groups. The second is what the app knows to be in the groups, there can be more. Example: 'Destinations: Office, Servers. This includes: 3 peers and 1 network resource.'",
+      "comment" : "In the question before a policy is switched, deleted or saved. The first placeholder is one or more names, mostly of groups. The second is what the app knows to be on this side, there can be more. Example: 'Destinations: Office, Servers. This includes: 3 peers and 1 network resource.'",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -3796,7 +3796,7 @@
       }
     },
     "Destinations: %@. This includes: %@. Carnelian could not read the number of network resources." : {
-      "comment" : "In the question before a policy is switched, deleted or saved. The first placeholder is one or more names, mostly of groups. The second is the number of peers in them, there can be more. The groups may also have network resources, the app does not know how many. 'Network resource' is a NetBird term. Example: 'Destinations: Office, Servers. This includes: 3 peers. Carnelian could not read …'",
+      "comment" : "In the question before a policy is switched, deleted or saved. The first placeholder is one or more names, mostly of groups. The second is the number of peers on this side, there can be more. The groups may also have network resources, the app does not know how many. 'Network resource' is a NetBird term. Example: 'Destinations: Office, Servers. This includes: 3 peers. Carnelian could not read …'",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -7984,7 +7984,7 @@
       }
     },
     "Sources: %@. This includes: %@." : {
-      "comment" : "In the question before a policy is switched, deleted or saved. The first placeholder is one or more names, mostly of groups. The second is what the app knows to be in the groups, there can be more. Example: 'Sources: Office, Servers. This includes: 3 peers and 1 network resource.'",
+      "comment" : "In the question before a policy is switched, deleted or saved. The first placeholder is one or more names, mostly of groups. The second is what the app knows to be on this side, there can be more. Example: 'Sources: Office, Servers. This includes: 3 peers and 1 network resource.'",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -8001,7 +8001,7 @@
       }
     },
     "Sources: %@. This includes: %@. Carnelian could not read the number of network resources." : {
-      "comment" : "In the question before a policy is switched, deleted or saved. The first placeholder is one or more names, mostly of groups. The second is the number of peers in them, there can be more. The groups may also have network resources, the app does not know how many. 'Network resource' is a NetBird term. Example: 'Sources: Office, Servers. This includes: 3 peers. Carnelian could not read …'",
+      "comment" : "In the question before a policy is switched, deleted or saved. The first placeholder is one or more names, mostly of groups. The second is the number of peers on this side, there can be more. The groups may also have network resources, the app does not know how many. 'Network resource' is a NetBird term. Example: 'Sources: Office, Servers. This includes: 3 peers. Carnelian could not read …'",
       "localizations" : {
         "de" : {
           "stringUnit" : {
