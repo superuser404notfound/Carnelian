@@ -94,6 +94,19 @@ TERMS_THAT_STAY_ENGLISH = [
     Label("Users"),
 ]
 
+# A text with several words that is the same as in English was most likely forgotten. These may
+# be the same. Labels and terms are in the list above. Single words are never reported, there
+# are too many such as "Name", "System" and "Port".
+MAY_BE_THE_SAME_AS_IN_ENGLISH = {
+    # French has the same two words.
+    "Sources: %@. Destinations: %@.",
+}
+# Names and technical terms that are no words of a language.
+TECHNICAL = re.compile(
+    r"\b(?:SSH|DNS|TCP|UDP|ICMP|IPv[46]|IP|SHA-256|HTTPS?|ID|URL|VPN|iCloud|iPhone|iPad|iOS"
+    r"|Face ID|Touch ID)\b"
+)
+
 # The forms a language needs for whole numbers, after CLDR. "other" is always in the list,
 # because the system falls back to it, even where CLDR has it for fractions only. Czech and
 # Slovak have "many" for fractions only, so it is not in theirs.
@@ -242,12 +255,15 @@ class Arguments:
     kinds: Dict[int, str]
     problems: List[str]
     used: List[str]
+    # A kind of placeholder that is there several times without numbers.
+    ambiguous: str = ""
 
 
 def arguments(text: str, localization: Localization) -> Arguments:
     found = Arguments({}, [], [])
     following = 0
     numbered = plain = False
+    plain_kinds: List[str] = []
     for match in PLACEHOLDER.finditer(text):
         if match.group() == "%%":
             continue
@@ -274,6 +290,7 @@ def arguments(text: str, localization: Localization) -> Arguments:
             numbered = True
         else:
             plain = True
+            plain_kinds.append(kind)
         if number:
             position = int(number)
         else:
@@ -284,6 +301,7 @@ def arguments(text: str, localization: Localization) -> Arguments:
             found.problems.append(f"argument {position} is both {found.kinds[position]} and {kind}")
     if numbered and plain:
         found.problems.append("mixes placeholders with and without a number")
+    found.ambiguous = next((f"%{kind}" for kind in plain_kinds if plain_kinds.count(kind) > 1), "")
     return found
 
 
@@ -298,7 +316,7 @@ def counted_argument(expected: Dict[int, str]) -> Optional[int]:
 
 
 def placeholder_problems(
-    language: str, leaf: Leaf, own: Localization, expected: Dict[int, str]
+    language: str, source: str, leaf: Leaf, own: Localization, expected: Dict[int, str]
 ) -> List[str]:
     if leaf.substitution:
         if stands_for_one_number(language, leaf.plural) or ARGUMENT.search(leaf.value):
@@ -325,6 +343,9 @@ def placeholder_problems(
     # Without arguments the text is not a format, and a single percent sign is fine.
     if expected and not problems and "%" in PLACEHOLDER.sub("", leaf.value):
         problems.append("a single %, write %%")
+    # Nobody can see here whether the order changed. With numbers it is right in any order.
+    if language != source and found.ambiguous and not problems:
+        problems.append(f"several {found.ambiguous}, number them: %1$… and %2$…")
     return problems
 
 
@@ -341,9 +362,40 @@ def term_problems(key: str, english: str, translation: str) -> List[str]:
             if term.key == key:
                 # A label is the whole text, the words in it need no second look.
                 return [] if translation == english else [f'"{english}" stays as it is']
-        elif re.search(term.english, english) and not re.search(term.kept, translation):
+            continue
+        wanted = len(re.findall(term.english, english))
+        given = len(re.findall(term.kept, translation))
+        if wanted and not given:
             problems.append(f'"{term.name}" stays English')
+        elif given < wanted:
+            times = "1 time" if given == 1 else f"{given} times"
+            problems.append(f'has "{term.name}" {times}, in English {wanted} times')
     return problems
+
+
+def plain_text(text: str) -> str:
+    """Without what can differ between two texts that say the same in the same language."""
+    return " ".join(PLACEHOLDER.sub(" % ", text).casefold().split())
+
+
+def has_words_to_translate(text: str) -> bool:
+    """Several words, and at least one of them is neither a term nor a name."""
+    words = re.compile(r"[^\W\d_]{2,}")
+    text = PLACEHOLDER.sub(" ", text)
+    rest = TECHNICAL.sub(" ", text)
+    for term in TERMS_THAT_STAY_ENGLISH:
+        if isinstance(term, Word):
+            # With the ending, or the "s" of "peers" would count as a word.
+            rest = re.sub(rf"{term.english}\w*", " ", rest)
+    return len(words.findall(text)) > 1 and bool(words.findall(rest))
+
+
+def is_left_in_english(key: str, english: Localization, leaf: Leaf) -> bool:
+    if key in MAY_BE_THE_SAME_AS_IN_ENGLISH or Label(key) in TERMS_THAT_STAY_ENGLISH:
+        return False
+    return has_words_to_translate(leaf.value) and plain_text(leaf.value) in {
+        plain_text(own.value) for own in english.leaves
+    }
 
 
 def check_string(
@@ -415,7 +467,7 @@ def check_string(
             continue
         if not leaf.substitution:
             used.update(arguments(leaf.value, own).used)
-        problems = placeholder_problems(language, leaf, own, expected_for(leaf))
+        problems = placeholder_problems(language, source, leaf, own, expected_for(leaf))
         if problems:
             report("placeholder", "; ".join(problems), leaf.form)
         if EM_DASH in leaf.value:
@@ -424,6 +476,8 @@ def check_string(
             reference = english_text_for(english, leaf)
             for problem in term_problems(key, reference, leaf.value):
                 report("term", problem, leaf.form)
+            if is_left_in_english(key, english, leaf):
+                report("english", "is the same as in English", leaf.form)
     for unused in sorted(set(own.substitutions) - used):
         report("placeholder", f"substitution {unused} is not used")
     return findings

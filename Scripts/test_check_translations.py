@@ -445,6 +445,110 @@ class Terms(CheckCase):
         )
 
 
+class TermsNamedMoreThanOnce(CheckCase):
+    ENGLISH = "Peers use a policy. Other peers do not."
+
+    def test_one_of_them_translated(self):
+        self.assertOne(
+            "term",
+            "de",
+            self.ENGLISH,
+            {"de": unit("Ger\u00e4te nutzen eine Policy. Andere Peers nicht.")},
+            '"Peer" 1 time, in English 2 times',
+        )
+
+    def test_all_of_them_there(self):
+        self.assertClean(
+            "de", self.ENGLISH, {"de": unit("Peers nutzen eine Policy. Andere Peers nicht.")}
+        )
+
+    def test_more_often_than_in_english(self):
+        self.assertClean(
+            "de", "A peer uses it. Others do not.", {"de": unit("Ein Peer nutzt es. Andere Peers nicht.")}
+        )
+
+
+class LeftInEnglish(CheckCase):
+    def test_sentence(self):
+        self.assertOne("english", "de", "Try again later.", {"de": unit("Try again later.")})
+
+    def test_two_words(self):
+        self.assertOne("english", "de", "Save changes", {"de": unit("Save changes")})
+
+    def test_one_word_next_to_a_term(self):
+        self.assertOne("english", "de", "Delete peer", {"de": unit("Delete peer")})
+
+    def test_other_case_spaces_and_numbers(self):
+        self.assertOne(
+            "english", "de", "Peer %@ of %@", {"de": unit("peer %1$@\u00a0 of %2$@")}
+        )
+
+    def test_english_value_of_a_key(self):
+        self.assertOne(
+            "english", "de", "NSUsage", {"en": unit("Unlock the app"), "de": unit("Unlock the app")}
+        )
+
+    def test_form_that_only_the_translation_has(self):
+        self.assertOne(
+            "english",
+            "pl",
+            "%lld days left",
+            {
+                "en": plural(one="%lld day left", other="%lld days left"),
+                "pl": plural(
+                    one="%lld dzie\u0144", few="%lld days left", many="%lld dni", other="%lld dnia"
+                ),
+            },
+            "few",
+        )
+
+    def test_single_words_are_often_the_same(self):
+        for text in ["Name", "System", "Port %lld", "%lld peers", "NetBird SSH"]:
+            with self.subTest(text=text):
+                self.assertClean("sv", text, {"en": unit(text), "sv": unit(text)})
+
+    def test_texts_without_words(self):
+        for text in ["%@ (%@)", "%@: %@"]:
+            with self.subTest(text=text):
+                value = text.replace("%@", "%1$@", 1).replace("%@", "%2$@", 1)
+                self.assertClean("de", text, {"de": unit(value)})
+
+    def test_labels(self):
+        for text in ["Network Admin", "Exit node", "Posture checks"]:
+            with self.subTest(text=text):
+                self.assertClean("de", text, {"de": unit(text)})
+
+    def test_exceptions(self):
+        self.assertClean(
+            "fr",
+            "Sources: %@. Destinations: %@.",
+            {"fr": unit("Sources: %1$@. Destinations: %2$@.")},
+        )
+
+
+class Numbers(CheckCase):
+    def test_two_of_a_kind_need_numbers(self):
+        self.assertOne(
+            "placeholder", "de", "From %@ to %@", {"de": unit("Nach %@ von %@")}, "number"
+        )
+        self.assertClean("de", "From %@ to %@", {"de": unit("Nach %2$@ von %1$@")})
+
+    def test_different_kinds_do_not(self):
+        self.assertClean("de", "%lld for %@", {"de": unit("%lld f\u00fcr %@")})
+
+    def test_plural_forms(self):
+        self.assertOne(
+            "placeholder",
+            "de",
+            "%lld of %lld",
+            {"de": plural(one="%1$lld von %2$lld", other="%lld von %lld")},
+            "other",
+        )
+
+    def test_english_follows_the_code(self):
+        self.assertClean("en", "From %@ to %@", {"en": unit("From %@ to %@")})
+
+
 class NotToTranslate(CheckCase):
     def test_left_alone(self):
         self.assertClean("de", "%@", {}, shouldTranslate=False)
