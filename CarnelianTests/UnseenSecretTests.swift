@@ -16,7 +16,7 @@ struct UnseenSecretTests {
         scene.server.answer("GET /api/users/invites", 200, "[]")
         scene.server.answer(createInvite, 200, inviteText(token: "nbi_made-up"))
         scene.server.answer("GET /api/users/invites", 200, "[\(inviteText())]", onceSent: createInvite)
-        let sheets = UserSheets(users: scene.users, groups: scene.groups, session: scene.session)
+        let sheets = UserSheets(users: scene.users, groups: scene.groups)
         await sheets.startNew(isServiceUser: false, scene.session)
         guard case .new(let form)? = sheets.sheet else { throw APIError.unexpectedResponse }
         (form.name, form.email) = ("Kim", "kim@new.example")
@@ -126,7 +126,7 @@ struct UnseenSecretTests {
         }
         let session = scene.session
         await wait { !session.reads.unseen.isEmpty }
-        let sheets = UserSheets(users: scene.users, groups: scene.groups, session: session)
+        let sheets = UserSheets(users: scene.users, groups: scene.groups)
         let entry = try #require(sheets.unseen(session).first)
         #expect(entry == UnseenSecret(id: "i-kim", name: "kim@new.example", kind: entry.kind))
         #expect(!String(describing: entry).contains("nbi_"))

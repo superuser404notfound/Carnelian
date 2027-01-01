@@ -25,8 +25,8 @@ struct NewUserModelTests {
         return scene
     }
 
-    private func form(_ scene: UserScene, isServiceUser: Bool = false, filled: Bool = true) async throws -> (NewUserModel, UserSheets) {
-        let sheets = UserSheets(users: scene.users, groups: scene.groups, session: scene.session)
+    private func form(_ scene: UserScene, isServiceUser: Bool = false, filled: Bool = true, sheets: UserSheets? = nil) async throws -> (NewUserModel, UserSheets) {
+        let sheets = sheets ?? UserSheets(users: scene.users, groups: scene.groups)
         await sheets.startNew(isServiceUser: isServiceUser, scene.session)
         guard case .new(let form)? = sheets.sheet else { throw APIError.unexpectedResponse }
         if filled {
@@ -397,9 +397,137 @@ struct NewUserModelTests {
         } else {
             #expect(report[0] == made.mayExist && report[1] == made.about && report[2].contains("has no new one so far"))
         }
-        // The next whole list ends it, as always.
+        #expect(sheets.noticeCount == (arrives ? 2 : 1))
+    }
+
+    private func load(_ made: Made, _ sheets: UserSheets, _ scene: UserScene) async {
         if made.isInvite { await sheets.invites.load() } else { await scene.users.load() }
+    }
+
+    private func isKimThere(_ report: [String]) -> Bool { report[0] != "The invite may have been created" && report[1].contains("is in the list now and may be the one") }
+
+    /// The page of the new user opens right after the form and loads the list. Nobody has read the notice by then.
+    @Test(arguments: [Made.serviceUser, .password], [true, false]) func theNewUsersPageLeavesTheNotice(_ made: Made, _ arrives: Bool) async throws {
+        let scene = try await scene()
+        let (form, sheets) = try await lostForm(scene, made)
+        enterLee(form)
+        scene.server.answer(made.line, 200, made.lee)
+        scene.show(meText, made.lee)
+        await form.save()
+        secret(form)?.close()
+        sheets.sheet = nil
+        #expect(titles(sheets, scene) == [made.mayExist])
+        if arrives { scene.show(meText, made.lee, made.kim) }
+        await scene.page("u-lee").refresh()
+        var report = try #require(reports(sheets, scene).first)
+        #expect(arrives ? isKimThere(report) : report[1] == made.about)
+        #expect(sheets.noticeCount == (arrives ? 2 : 1))
+        // It stays for whoever reads it later, and is not news twice.
+        scene.show(meText, made.lee, made.kim)
+        for _ in 1...2 { await scene.users.load() }
+        report = try #require(reports(sheets, scene).first)
+        #expect(isKimThere(report) && reports(sheets, scene).count == 1 && sheets.noticeCount == 2)
+        // Gone once they are, and not open again.
+        scene.show(meText, made.lee)
+        await scene.users.load()
         #expect(reports(sheets, scene).isEmpty)
+    }
+
+    /// Two are lost and one turns up. The button on its page opens what loads the list.
+    @Test(arguments: Made.allCases, [true, false]) func thePageOfOneLeavesTheNoticeAboutTheOther(_ made: Made, _ arrives: Bool) async throws {
+        let scene = try await scene()
+        let (form, sheets) = try await lostForm(scene, made)
+        enterLee(form)
+        scene.server.fail(made.line, URLError(.networkConnectionLost))
+        await form.save()
+        kimArrives(scene, made)
+        await form.save()
+        expectKim(form, made)
+        if arrives { scene.server.answer(made.list, 200, made.isInvite ? "[\(inviteText()),\(made.lee)]" : "[\(meText),\(made.kim),\(made.lee)]") }
+        if made.isInvite {
+            sheets.openInvites(scene.session)
+            guard case .invites(let invites)? = sheets.sheet else { Issue.record("no invites"); return }
+            await invites.refresh()
+        }
+        sheets.sheet = nil
+        if !made.isInvite { await scene.page("u-new").refresh() }
+        let report = try #require(reports(sheets, scene).first)
+        #expect(reports(sheets, scene).count == 1)
+        let lee = made == .serviceUser ? "Lee" : "lee@new.example"
+        #expect(arrives ? isKimThere(report) && report[1].contains(made.isInvite ? lee : "Lee") : report[1] == "This is about \(lee).")
+    }
+
+    /// The list of users goes with its area, like on the way to the peers and back.
+    @Test(arguments: Made.allCases) func anotherAreaLeavesTheNotice(_ made: Made) async throws {
+        let scene = try await scene()
+        let (_, old) = try await lostForm(scene, made)
+        old.sheet = nil
+        let sheets = UserSheets(users: scene.users, groups: scene.groups)
+        #expect(titles(sheets, scene) == [made.mayExist])
+        kimArrives(scene, made)
+        await load(made, sheets, scene)
+        #expect(reports(sheets, scene).first.map(isKimThere) == true)
+    }
+
+    /// What a later form has made itself is not the lost one.
+    @Test(arguments: Made.allCases) func theOneOfALaterFormIsNotTheLostOne(_ made: Made) async throws {
+        let scene = try await scene()
+        let (_, sheets) = try await lostForm(scene, made)
+        sheets.sheet = nil
+        let (form, _) = try await form(scene, isServiceUser: made == .serviceUser, sheets: sheets)
+        if made == .password { form.way = .password }
+        scene.server.answer(made.line, 200, made == .invite ? inviteText(token: "nbi_made-up") : made == .password ? newUserText(password: "made-up-pass") : made.kim)
+        kimArrives(scene, made, onceSent: made.line)
+        await form.save()
+        secret(form)?.close()
+        sheets.sheet = nil
+        // An address is there only once. A name is not, so the first one can still come.
+        #expect(reports(sheets, scene).map { $0[1] } == (made == .serviceUser ? ["This is about Kim."] : []))
+    }
+
+    /// The form that is open says it, and the notice of the one before goes.
+    @Test(arguments: [Made.invite, .password]) func theOpenFormComesFirst(_ made: Made) async throws {
+        let scene = try await scene()
+        let (_, sheets) = try await lostForm(scene, made)
+        sheets.sheet = nil
+        let (form, _) = try await form(scene, sheets: sheets)
+        if made == .password { form.way = .password }
+        scene.server.fail(made.line, URLError(.networkConnectionLost))
+        kimArrives(scene, made, onceSent: made.line)
+        await form.save()
+        expectKim(form, made)
+        sheets.sheet = nil
+        #expect(reports(sheets, scene).isEmpty)
+    }
+
+    /// The first one turned up before the second try of a later form, so that one was most likely refused.
+    @Test func whatWasThereBeforeTheLaterFormIsTaken() async throws {
+        let scene = try await scene()
+        let (_, sheets) = try await lostForm(scene, .password)
+        sheets.sheet = nil
+        kimArrives(scene, .password)
+        let (form, _) = try await form(scene, sheets: sheets)
+        form.way = .password
+        scene.server.fail(createUser, URLError(.networkConnectionLost))
+        await form.save()
+        #expect(form.saved == .taken && form.ending == nil)
+    }
+
+    /// The advice was to renew it, and now somebody has a link.
+    @Test func aRenewedInviteIsNotLostAnyMore() async throws {
+        let scene = try await scene()
+        let (_, sheets) = try await lostForm(scene, .invite)
+        sheets.sheet = nil
+        kimArrives(scene, .invite)
+        sheets.openInvites(scene.session)
+        guard case .invites(let invites)? = sheets.sheet else { Issue.record("no invites"); return }
+        await invites.refresh()
+        #expect(reports(sheets, scene).first.map(isKimThere) == true)
+        scene.server.answer("POST /api/users/invites/i-kim/regenerate", 200, #"{"invite_token":"nbi_new","invite_expires_at":"2099-01-02T03:04:05Z"}"#)
+        let invite = try #require(invites.visible?.first)
+        await (try #require(invites.warning(for: .renew, invite))).perform()
+        #expect(invites.secret != nil && reports(sheets, scene).isEmpty)
+        invites.secret?.close()
     }
 
     /// Names can come twice, so each attempt can have made one.
@@ -465,7 +593,7 @@ struct NewUserModelTests {
         ]])
     }
 
-    /// One is in the list of invites, the other in the list of users. Each list ends its own notice.
+    /// One is in the list of invites, the other in the list of users. Each list settles its own.
     @Test func anInviteAndAUserLeaveTwoNotices() async throws {
         let scene = try await scene()
         let (form, sheets) = try await lostForm(scene, .invite)
@@ -477,10 +605,12 @@ struct NewUserModelTests {
         #expect(reports(sheets, scene).map { $0.prefix(2) } == [
             ["The invite may have been created", "This is about kim@new.example."], ["The user may have been created", "This is about lee@new.example."],
         ])
+        scene.show(meText, Made.password.lee)
         await scene.users.load()
-        #expect(titles(sheets, scene) == ["The invite may have been created"])
+        #expect(reports(sheets, scene).map { $0[1].prefix(20) } == ["This is about kim@ne", "The server did not c"])
+        kimArrives(scene, .invite)
         await sheets.invites.load()
-        #expect(titles(sheets, scene).isEmpty)
+        #expect(titles(sheets, scene) == ["The link did not arrive", "The user may have been created"])
     }
 
     @Test func closingWithoutAListSaysThatNobodyKnows() async throws {
@@ -563,10 +693,10 @@ struct NewUserModelTests {
         scene.server.fail("GET /api/users/invites", URLError(.notConnectedToInternet), after: "never")
         await sheets.invites.load()
         #expect(sheets.invites.list?.skipped == 1)
-        #expect(!reports(sheets, scene).isEmpty)
+        #expect(reports(sheets, scene).first?.last?.contains("could not find out") == true)
         scene.server.answer("GET /api/users/invites", 200, "[]")
         await sheets.invites.load()
-        #expect(reports(sheets, scene).isEmpty)
+        #expect(reports(sheets, scene).first?.last?.contains("has no new one so far") == true)
     }
 
     @Test func anUnknownUserIsSettledByTheUsers() async throws {
@@ -584,7 +714,7 @@ struct NewUserModelTests {
         #expect(!reports(sheets, scene).isEmpty)
         scene.show(meText)
         await scene.users.load()
-        #expect(reports(sheets, scene).isEmpty)
+        #expect(reports(sheets, scene).first?.last?.contains("has no new one so far") == true)
     }
 
     /// The answer that got lost was most likely "taken".
@@ -786,7 +916,7 @@ struct NewUserModelTests {
         let scene = try await scene()
         #expect(scene.users.list != nil)
         scene.server.answer("GET /api/users", 500)
-        let sheets = UserSheets(users: scene.users, groups: scene.groups, session: scene.session)
+        let sheets = UserSheets(users: scene.users, groups: scene.groups)
         await sheets.startNew(isServiceUser: isServiceUser, scene.session)
         #expect(sheets.sheet == nil)
         #expect(!sheets.isPreparing)
@@ -819,7 +949,7 @@ struct NewUserModelTests {
 
     @Test func theInvitesDoNotOpenWhileAFormGetsReady() async throws {
         let scene = try await scene()
-        let sheets = UserSheets(users: scene.users, groups: scene.groups, session: scene.session)
+        let sheets = UserSheets(users: scene.users, groups: scene.groups)
         let gate = Gate()
         gate.close()
         scene.server.hold("GET /api/users", at: gate)
@@ -858,7 +988,7 @@ struct NewUserModelTests {
         let scene = try await scene(), session = scene.session
         let kind = isInvite ? ShownSecret.Kind.inviteLink(email: "kim@new.example", expiresAt: nil) : .password(email: "kim@new.example")
         do { session.reads.watch(ShownSecret(Secret("made-up"), kind: kind), as: UnseenSecret(id: "lost", name: "kim@new.example", kind: kind)) }
-        let sheets = UserSheets(users: scene.users, groups: scene.groups, session: session)
+        let sheets = UserSheets(users: scene.users, groups: scene.groups)
         for (extra, isNamed) in [(#",{"name":"broken"}"#, true), ("", false)] {
             scene.server.answer("GET /api/users", 200, "[\(meText)\(extra)]")
             scene.server.answer("GET /api/users/invites", 200, "[\(inviteText("i-other"))\(extra)]")
@@ -923,7 +1053,7 @@ struct NewUserModelTests {
         let scene = try await scene()
         try scene.peers.model.setReadOnly(true, for: scene.peers.home)
         let session = try scene.peers.session
-        let sheets = UserSheets(users: scene.users, groups: scene.groups, session: scene.session)
+        let sheets = UserSheets(users: scene.users, groups: scene.groups)
         await sheets.startNew(isServiceUser: false, session)
         #expect(sheets.sheet == nil)
     }

@@ -2,26 +2,34 @@ import Foundation
 import NetBirdKit
 import Observation
 
-/// The users of one session, and the way to change them.
+/// The users of one session, and the way to change them. It also keeps the invites and the new ones that did not arrive, because
+/// the list on screen goes with its area.
 final class UserStore {
     let repository: UserRepository
+    let lost: LostUserForms
+    let invites: InviteStore
     private let records: RecordStore<User>
 
     init(session: ServerSession) {
         let repository = UserRepository(client: session.client)
         self.repository = repository
+        lost = LostUserForms()
+        invites = InviteStore(session: session, lost: lost)
         records = RecordStore(session: session, area: .users) { () async throws(APIError) in try await repository.users() }
     }
 
     var list: ModelList<User>? { records.list }
     var problem: APIError? { records.problem }
     var version: Int { records.version }
-    var completeVersion: Int { records.completeVersion }
     var isLoading: Bool { records.isLoading }
     /// The user of the app, as the latest list has them. Their role can change while the session lasts.
     var me: User? { list?.items.first { $0.isCurrent == true } }
 
-    @discardableResult func load() async -> Bool { await records.load() }
+    @discardableResult func load() async -> Bool {
+        let hasLoaded = await records.load()
+        if hasLoaded, let list { lost.settle(list) }
+        return hasLoaded
+    }
     /// Also in place of an older entry.
     func add(_ user: User) { records.add(user) }
     func forget(_ id: User.ID) { records.forget(id) }

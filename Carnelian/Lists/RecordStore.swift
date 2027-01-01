@@ -11,8 +11,6 @@ import Observation
     private(set) var isLoading = false
     /// Counts the lists that arrived, to tell what is older than the latest one.
     private(set) var version = 0
-    /// The same without the lists with entries that could not be read. Those do not prove that something is missing.
-    private(set) var completeVersion = 0
 
     @ObservationIgnored private let read: @Sendable () async throws(APIError) -> ModelList<Model>
     @ObservationIgnored private let reads: SessionReads
@@ -60,7 +58,6 @@ import Observation
         case .success(let new):
             (list, problem) = (new.without(Set(forgotten.filter { $0.value >= mine }.keys)), nil)
             version += 1
-            if new.skipped == 0 { completeVersion += 1 }
             hasLoaded = true
         case .failure(let error): problem = error
         case nil: break

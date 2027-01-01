@@ -5,9 +5,11 @@ import Observation
 /// The invites of one session. Like the users, but nothing in here can bring a link back.
 final class InviteStore {
     let repository: UserRepository
+    let lost: LostUserForms
     private let records: RecordStore<UserInvite>
 
-    init(session: ServerSession) {
+    init(session: ServerSession, lost: LostUserForms = LostUserForms()) {
+        self.lost = lost
         let repository = UserRepository(client: session.client)
         self.repository = repository
         records = RecordStore(session: session, area: .users) { () async throws(APIError) in try await repository.invites() }
@@ -15,10 +17,13 @@ final class InviteStore {
 
     var list: ModelList<UserInvite>? { records.list }
     var problem: APIError? { records.problem }
-    var completeVersion: Int { records.completeVersion }
     var isLoading: Bool { records.isLoading }
 
-    @discardableResult func load() async -> Bool { await records.load() }
+    @discardableResult func load() async -> Bool {
+        let hasLoaded = await records.load()
+        if hasLoaded, let list { lost.settle(list) }
+        return hasLoaded
+    }
     func add(_ invite: UserInvite) { records.add(invite) }
     func forget(_ id: UserInvite.ID) { records.forget(id) }
 }
@@ -147,7 +152,7 @@ final class InviteStore {
     private var isHeldBack = false
     /// The one that `ending` is about, if it is not the latest.
     private var arrived: LostUsers.Attempt?
-    @ObservationIgnored let lost: LostUsers
+    @ObservationIgnored let lost = LostUsers()
     @ObservationIgnored private let users: UserStore
     @ObservationIgnored private let invites: InviteStore
     @ObservationIgnored private let groupStore: GroupStore
@@ -158,7 +163,7 @@ final class InviteStore {
         self.isServiceUser = isServiceUser
         self.users = users
         self.invites = invites
-        lost = LostUsers(users: users, invites: invites)
+        users.lost.add(lost)
         groupStore = groups
         self.groups = hasGroups ? Self.choice(groups.list) : nil
         reads = session.reads
@@ -232,7 +237,7 @@ final class InviteStore {
         // Not before: whoever locks the app while the list loads has seen the secret, and needs no note about it.
         case .secret?, .created?:
             if !lost.has(invites: sent?.way == .link) { await loadList() }
-            await lost.look()
+            await loadListsOfLost()
         case .inviteWithoutLink?, .userWithoutPassword?, .found?: break
         case nil: attemptCount += 1
         }
@@ -253,11 +258,11 @@ final class InviteStore {
             if way == .link {
                 let list = try await repository.invites()
                 sent?.idsBefore = Set(list.items.map(\.id))
-                lost.settle(list)
+                users.lost.settle(list)
             } else {
                 let list = try await repository.users()
                 sent?.idsBefore = Set(list.items.map(\.id))
-                lost.settle(list)
+                users.lost.settle(list)
             }
         } catch {
             // Nothing was sent.
@@ -271,19 +276,19 @@ final class InviteStore {
             if isServiceUser {
                 guard case .created(let user) = try await repository.createServiceUser(name: name, role: role) else { return await lookAfterLoss() }
                 users.add(user)
-                lost.know(user.id)
+                users.lost.know(user.id)
                 ending = .created(user)
             } else if way == .link, let dashboard {
                 guard case .created(let (invite, token)) = try await repository.createInvite(name: name, email: email, role: role, autoGroupIDs: autoGroupIDs.sorted(), days: days)
                 else { return await lookAfterLoss() }
                 invites.add(invite)
-                lost.know(invite.id)
+                users.lost.know(invite.id)
                 show(Secret(InviteLink.url(token: token, dashboard: dashboard).absoluteString), .inviteLink(email: email, expiresAt: invite.expiresAt), of: invite.id)
             } else {
                 guard case .created(let (user, password)) = try await repository.createUser(name: name, email: email, role: role, autoGroupIDs: autoGroupIDs.sorted())
                 else { return await lookAfterLoss() }
                 users.add(user)
-                lost.know(user.id)
+                users.lost.know(user.id)
                 if let password { show(password, .password(email: email), of: user.id, isUser: true) } else {
                     // Another login service shows none, and there is nothing wrong with that.
                     ending = hasBuiltInLogin == true ? .userWithoutPassword(user) : .created(user)
@@ -322,8 +327,14 @@ final class InviteStore {
 
     /// Whether one of those that were lost is on the server. Settles `saved`, or ends the form.
     private func look() async {
-        await lost.look()
+        await loadListsOfLost()
         takeFound()
+    }
+
+    /// The stores settle the lost ones with what comes.
+    private func loadListsOfLost() async {
+        if lost.has(invites: true), await !invites.load() { lost.listFailed(invites: true) }
+        if lost.has(invites: false), await !users.load() { lost.listFailed(invites: false) }
     }
 
     private func takeFound() {
@@ -475,16 +486,12 @@ final class InviteStore {
                 secret.forgetUnlessBack()
             }
             // Closed before anybody knew, or a slow server can still make it.
-            guard case .new(let form)? = oldValue, !form.lost.isEmpty else { return }
-            form.lost.noteVersions()
-            closed.removeAll { $0 === form.lost }
-            closed.append(form.lost)
-            noticeCount += 1
+            guard case .new(let form)? = oldValue else { return }
+            users.lost.formClosed(form.lost)
+            if !form.lost.isEmpty { ownNoticeCount += 1 }
         }
     }
-    /// What forms that are gone have left open.
-    private var closed: [LostUsers] = []
-    func reports(in session: ServerSession) -> [LostUsers.Report] { closed.flatMap { $0.reports(in: session) } }
+    func reports(in session: ServerSession) -> [LostUserForms.Report] { users.lost.reports(in: session, users: users.list, invites: invites.list) }
 
     /// It went with a secret that nobody has yet.
     @ObservationIgnored private var returning: Sheet?
@@ -507,20 +514,21 @@ final class InviteStore {
         }
     }
 
-    private(set) var noticeCount = 0
+    private var ownNoticeCount = 0
+    /// Counts what is new to say above the list.
+    var noticeCount: Int { ownNoticeCount + users.lost.noticeCount }
     private(set) var isPreparing = false
     /// Nil if it could not be read. `hasAskedForAccount` tells whether anybody tried.
     private(set) var account: Account?
     private(set) var hasAskedForAccount = false
-    let invites: InviteStore
+    var invites: InviteStore { users.invites }
 
     @ObservationIgnored private let users: UserStore
     @ObservationIgnored private let groups: GroupStore
 
-    init(users: UserStore, groups: GroupStore, session: ServerSession) {
+    init(users: UserStore, groups: GroupStore) {
         self.users = users
         self.groups = groups
-        invites = InviteStore(session: session)
     }
 
     /// Another login service has none. If the account cannot be read, the server decides.
@@ -545,7 +553,7 @@ final class InviteStore {
         defer { isPreparing = false }
         // To tell afterwards who is new. With an old list, somebody else's user could pass for it.
         guard await users.load() else {
-            if !session.reads.isOver { noticeCount += 1 }
+            if !session.reads.isOver { ownNoticeCount += 1 }
             return
         }
         if !isServiceUser { await loadAccount(session) }

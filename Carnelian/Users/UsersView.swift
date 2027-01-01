@@ -25,7 +25,7 @@ struct UsersView: View {
         self.selected = selected
         self.isCovered = isCovered
         self.open = open
-        _sheets = State(initialValue: UserSheets(users: users, groups: groups, session: session))
+        _sheets = State(initialValue: UserSheets(users: users, groups: groups))
     }
 
     var body: some View {

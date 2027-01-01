@@ -2,8 +2,8 @@ import Foundation
 import NetBirdKit
 import Observation
 
-/// New users and invites that one form asked for and the server did not confirm. On its own, because it outlives the form: the
-/// list goes on with it.
+/// New users and invites that one form asked for and the server did not confirm. On its own, because it outlives the form:
+/// `LostUserForms` goes on with it.
 @Observable final class LostUsers {
     struct Attempt {
         let way: NewUserModel.Way?
@@ -23,6 +23,7 @@ import Observation
     }
 
     struct Found {
+        let id: String
         let attempt: Attempt
         let ending: NewUserModel.Ending
     }
@@ -30,57 +31,27 @@ import Observation
     /// The latest last. They stay: a slow server can still make one after a list without it.
     private(set) var open: [Attempt] = []
     /// Those that turned up and that nobody has said yet, the latest first.
-    private var found: [Found] = []
-    /// What is on the server now and belongs to an attempt.
-    @ObservationIgnored private var knownIDs: Set<String> = []
-    /// Until the next whole list after these, there is something to say about them.
-    private var versions: (invites: Int, users: Int) = (0, 0)
-    @ObservationIgnored private let users: UserStore
-    @ObservationIgnored private let invites: InviteStore
-
-    init(users: UserStore, invites: InviteStore) {
-        self.users = users
-        self.invites = invites
-    }
+    private(set) var found: [Found] = []
+    /// The form is gone, and the list has to say it from now on.
+    fileprivate(set) var isClosed = false
 
     /// The one that matters most for what to say.
     var worst: Attempt? { open.last { $0.saved == .unknown } ?? open.last }
     var isEmpty: Bool { open.isEmpty && found.isEmpty }
 
     func add(_ attempt: Attempt) { open.append(attempt) }
-    /// The server confirmed this one, so it is none of the lost ones.
-    func know(_ id: String) { knownIDs.insert(id) }
     func takeFound() -> Found? { found.isEmpty ? nil : found.removeFirst() }
-
-    /// Loads the lists that can have them.
-    func look() async {
-        if has(invites: true) {
-            let hasLoaded = await invites.load()
-            settle(hasLoaded ? invites.list : nil)
-            noteVersions()
-        }
-        if has(invites: false) {
-            let hasLoaded = await users.load()
-            settle(hasLoaded ? users.list : nil)
-            noteVersions()
-        }
-    }
 
     func has(invites isInvite: Bool) -> Bool { open.contains { $0.isInvite == isInvite } }
 
-    /// Nil if no list came.
-    func settle(_ list: ModelList<UserInvite>?) {
-        settle(list, isInvite: true, isIt: { $0.email?.lowercased() == $1.email.lowercased() }) { .inviteWithoutLink(email: $1.email) }
-    }
+    /// No list came, so nobody knows.
+    func listFailed(invites isInvite: Bool) { for index in open.indices where open[index].isInvite == isInvite { open[index].saved = .unknown } }
 
-    func settle(_ list: ModelList<User>?) {
-        settle(list, isInvite: false, isIt: { user, attempt in
-            attempt.way == nil ? user.isServiceUser == true && user.name == attempt.name : user.email?.lowercased() == attempt.email.lowercased()
-        }) { .found($0, mayHavePassword: $1.way == .password) }
-    }
+    fileprivate func forgetFound(_ id: String) { found.removeAll { $0.id == id } }
 
-    private func settle<Model: RawModel>(
-        _ list: ModelList<Model>?, isInvite: Bool, isIt: (Model, Attempt) -> Bool, ending: (Model, Attempt) -> NewUserModel.Ending
+    /// `knownIDs` are on the server and belong to an attempt already.
+    fileprivate func settle<Model: RawModel>(
+        _ list: ModelList<Model>, isInvite: Bool, knownIDs: inout Set<String>, isIt: (Model, Attempt) -> Bool, ending: (Model, Attempt) -> NewUserModel.Ending
     ) where Model.ID == String {
         var left: [Attempt] = []
         for var attempt in open.reversed() {
@@ -88,20 +59,65 @@ import Observation
                 left.append(attempt)
                 continue
             }
-            let same = list?.items.filter { isIt($0, attempt) } ?? []
+            let same = list.items.filter { isIt($0, attempt) }
             // Names can come twice, so one from before does not count.
             if let new = same.first(where: { !attempt.idsBefore.contains($0.id) && !knownIDs.contains($0.id) }) {
                 knownIDs.insert(new.id)
-                found.append(Found(attempt: attempt, ending: ending(new, attempt)))
+                found.append(Found(id: new.id, attempt: attempt, ending: ending(new, attempt)))
                 continue
             }
             // An address is there only once, so this one was for the same.
-            if attempt.way != nil, same.contains(where: { knownIDs.contains($0.id) }) { continue }
+            if attempt.way != nil, same.contains(where: { knownIDs.contains($0.id) && !attempt.idsBefore.contains($0.id) }) { continue }
             let isTaken = attempt.way != nil && !same.isEmpty
-            attempt.saved = list.map { isInvite && isTaken ? .taken : $0.skipped > 0 ? .unknown : isTaken ? .taken : .notThere } ?? .unknown
+            attempt.saved = isInvite && isTaken ? .taken : list.skipped > 0 ? .unknown : isTaken ? .taken : .notThere
             left.append(attempt)
         }
         open = left.reversed()
+    }
+}
+
+/// What the forms of one session have left open. Every list settles it, whoever loads it, and it stays until it turns up.
+@Observable final class LostUserForms {
+    private var forms: [LostUsers] = []
+    /// Counts what turned up after its form was gone.
+    private(set) var noticeCount = 0
+    @ObservationIgnored private var knownIDs: Set<String> = []
+
+    func add(_ form: LostUsers) { forms.append(form) }
+
+    /// The server confirmed this one, so it is none of the lost ones.
+    func know(_ id: String) {
+        knownIDs.insert(id)
+        forgetFound(id)
+    }
+
+    /// Nothing is left to say about it.
+    func forgetFound(_ id: String) { forms.forEach { $0.forgetFound(id) } }
+
+    func formClosed(_ form: LostUsers) {
+        form.isClosed = true
+        forms.removeAll { $0.isClosed && $0.isEmpty }
+    }
+
+    func settle(_ list: ModelList<UserInvite>) {
+        settle(list, isInvite: true, isIt: { $0.email?.lowercased() == $1.email.lowercased() }) { .inviteWithoutLink(email: $1.email) }
+    }
+
+    func settle(_ list: ModelList<User>) {
+        settle(list, isInvite: false, isIt: { user, attempt in
+            attempt.way == nil ? user.isServiceUser == true && user.name == attempt.name : user.email?.lowercased() == attempt.email.lowercased()
+        }) { .found($0, mayHavePassword: $1.way == .password) }
+    }
+
+    private func settle<Model: RawModel>(
+        _ list: ModelList<Model>, isInvite: Bool, isIt: (Model, LostUsers.Attempt) -> Bool, ending: (Model, LostUsers.Attempt) -> NewUserModel.Ending
+    ) where Model.ID == String {
+        // The latest first: the form that is open has to say what came of it.
+        for form in forms.reversed() {
+            let before = form.found.count
+            form.settle(list, isInvite: isInvite, knownIDs: &knownIDs, isIt: isIt, ending: ending)
+            if form.isClosed, form.found.count > before { noticeCount += 1 }
+        }
     }
 
     // MARK: Above the list
@@ -111,17 +127,14 @@ import Observation
         let sentences: [LocalizedStringResource]
     }
 
-    /// The form is gone, and the list has to say it from now on.
-    func noteVersions() { versions = (invites.completeVersion, users.completeVersion) }
-
-    /// One for each list that can settle it, besides those that turned up. The next whole list ends them.
-    func reports(in session: ServerSession) -> [Report] {
-        [true, false].flatMap { isInvite -> [Report] in
-            guard isInvite ? versions.invites == invites.completeVersion : versions.users == users.completeVersion else { return [] }
-            let here = found.filter { $0.attempt.isInvite == isInvite }.compactMap { found in
+    /// Those that turned up, as long as they are there, and one for all that are open in the same list.
+    func reports(in session: ServerSession, users: ModelList<User>?, invites: ModelList<UserInvite>?) -> [Report] {
+        let closed = forms.filter(\.isClosed)
+        return [true, false].flatMap { isInvite -> [Report] in
+            let here = closed.flatMap(\.found).filter { $0.attempt.isInvite == isInvite && (isInvite ? invites?.has($0.id) : users?.has($0.id)) != false }.compactMap { found in
                 NewUserModel.words(for: found.ending, in: session).map { Report(title: $0.title, sentences: [$0.text]) }
             }
-            let open = open.filter { $0.isInvite == isInvite }
+            let open = closed.flatMap(\.open).filter { $0.isInvite == isInvite }
             guard !open.isEmpty else { return here }
             return here + [Report(title: isInvite ? NewUserModel.maybeInvited : NewUserModel.maybeCreated, sentences: [
                 LocalizedStringResource("This is about \(PeerQuestions.names(Array(Set(open.map(\.label))))).", comment: "Notice above the list of users, after the form for a new user was closed. The placeholder is one or more email addresses or names of new users that the server did not confirm."),

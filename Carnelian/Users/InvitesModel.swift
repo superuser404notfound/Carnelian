@@ -118,6 +118,8 @@ import Observation
                     // Empties it right away if the app is locked by now.
                     reads.watch(shown, as: UnseenSecret(id: invite.id, name: email, kind: shown.kind))
                     secret = shown
+                    // It has a link again, so the notice about a lost one is over.
+                    invites.lost.forgetFound(invite.id)
                     return true
                 case .outcomeUnknown: failure = Failure(action: .renew, error: .outcomeUnknown)
                 }
