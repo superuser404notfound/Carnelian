@@ -257,16 +257,18 @@ final class InviteStore {
     @discardableResult private func loadList() async -> Bool { sent?.way == .link ? await invites.load() : await users.load() }
 
     private func send(with repository: UserRepository, dashboard: ServerAddress?) async {
+        // The form can change while this waits, and the wrong way would make something nobody asked for.
+        let attempt = entered
+        guard attempt.way != .link || dashboard != nil else { return }
         // Another one is only made if those before came to nothing so far.
         if !lost.isEmpty {
             await look()
             guard mayGoOn() else { return }
         }
-        let attempt = entered
         sent = attempt
         do throws(APIError) {
             // Somebody else can have made one while the form was open, and one of those before can have arrived since the look.
-            sent?.idsBefore = if way == .link {
+            sent?.idsBefore = if attempt.way == .link {
                 Set(try await invites.fetch(with: repository).items.map(\.id))
             } else {
                 Set(try await users.fetch(with: repository).items.map(\.id))
@@ -286,7 +288,7 @@ final class InviteStore {
                 users.add(user)
                 users.lost.know(user.id)
                 ending = .created(user)
-            } else if way == .link, let dashboard {
+            } else if attempt.way == .link, let dashboard {
                 guard case .created(let (invite, token)) = try await repository.createInvite(name: name, email: email, role: role, autoGroupIDs: autoGroupIDs.sorted(), days: days)
                 else { return await lookAfterLoss() }
                 invites.add(invite)

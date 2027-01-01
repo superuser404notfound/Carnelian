@@ -700,6 +700,26 @@ struct NewUserModelTests {
         #expect(left.count == 1 && left.first.map(isKimThere) == true)
     }
 
+    /// The way that counts is the one from when the user saved.
+    @Test(arguments: [true, false]) func aWayChosenWhileItSavesDoesNotCount(_ hasLost: Bool) async throws {
+        let scene = try await scene()
+        let form = hasLost ? try await lostForm(scene, .invite).0 : try await form(scene).0
+        let before = scene.writes.count
+        scene.server.answer(createInvite, 200, inviteText(token: "nbi_made-up"))
+        scene.server.answer(createUser, 200, newUserText(password: "made-up-pass"))
+        let gate = Gate()
+        gate.close()
+        scene.server.hold("GET /api/users/invites", at: gate)
+        let saving = Task { await form.save() }
+        await gate.waitForArrival()
+        form.way = .password
+        gate.open()
+        await saving.value
+        #expect(scene.writes.dropFirst(before) == [createInvite])
+        #expect(secret(form)?.text?.contains("nbi_made-up") == true)
+        secret(form)?.close()
+    }
+
     /// The advice was to renew it, and now somebody has a link.
     @Test func aRenewedInviteIsNotLostAnyMore() async throws {
         let scene = try await scene()
