@@ -6,6 +6,7 @@
 Without a catalog it checks both catalogs of Carnelian. Prints one line per
 finding, then the number of findings per language. A language that has no entry
 at all in a catalog gets one line with the number of missing strings.
+A hint is printed, but it is no finding: somebody should look, and it may be right.
 Exit code 0: clean. 1: findings. 2: a catalog could not be read.
 """
 
@@ -95,17 +96,20 @@ TERMS_THAT_STAY_ENGLISH = [
 ]
 
 # A text with several words that is the same as in English was most likely forgotten. These may
-# be the same. Labels and terms are in the list above. Single words are never reported, there
-# are too many such as "Name", "System" and "Port".
+# be the same in the language that stands next to them. Labels and terms are in the list above.
+# Single words are never reported, there are too many such as "Name", "System" and "Port".
 MAY_BE_THE_SAME_AS_IN_ENGLISH = {
-    # French has the same two words.
-    "Sources: %@. Destinations: %@.",
+    ("fr", "Sources: %@. Destinations: %@."),
 }
 # Names and technical terms that are no words of a language.
 TECHNICAL = re.compile(
     r"\b(?:SSH|DNS|TCP|UDP|ICMP|IPv[46]|IP|SHA-256|HTTPS?|ID|URL|VPN|iCloud|iPhone|iPad|iOS"
     r"|Face ID|Touch ID)\b"
 )
+
+# Many languages leave out the subject of a second sentence. So these names may be there once
+# where the English text has them twice.
+NOT_COUNTED = {"NetBird", "Carnelian"}
 
 # The forms a language needs for whole numbers, after CLDR. "other" is always in the list,
 # because the system falls back to it, even where CLDR has it for fractions only. Czech and
@@ -363,25 +367,46 @@ def term_problems(key: str, english: str, translation: str) -> List[str]:
                 # A label is the whole text, the words in it need no second look.
                 return [] if translation == english else [f'"{english}" stays as it is']
             continue
-        wanted = len(re.findall(term.english, english))
-        given = len(re.findall(term.kept, translation))
-        if wanted and not given:
+        if re.search(term.english, english) and not re.search(term.kept, translation):
             problems.append(f'"{term.name}" stays English')
-        elif given < wanted:
-            times = "1 time" if given == 1 else f"{given} times"
-            problems.append(f'has "{term.name}" {times}, in English {wanted} times')
     return problems
 
 
+def term_hints(key: str, english: str, translation: str) -> List[str]:
+    """Terms that are there, but less often than in English. One may have been translated."""
+    if Label(key) in TERMS_THAT_STAY_ENGLISH:
+        return []
+    hints = []
+    for term in TERMS_THAT_STAY_ENGLISH:
+        if isinstance(term, Label) or term.name in NOT_COUNTED:
+            continue
+        wanted = len(re.findall(term.english, english))
+        given = len(re.findall(term.kept, translation))
+        if 0 < given < wanted:
+            times = "1 time" if given == 1 else f"{given} times"
+            hints.append(f'hint: has "{term.name}" {times}, in English {wanted} times')
+    return hints
+
+
+def without_placeholders(text: str, instead: str) -> str:
+    # %arg first, or the other pattern takes "%a" and leaves "rg".
+    return PLACEHOLDER.sub(instead, ARGUMENT.sub(instead, text))
+
+
 def plain_text(text: str) -> str:
-    """Without what can differ between two texts that say the same in the same language."""
-    return " ".join(PLACEHOLDER.sub(" % ", text).casefold().split())
+    """Letters and placeholders only. Quotes and full stops are what a translator changes first.
+
+    A hyphen inside a word stays: "DNS-Name" is German, not the English "DNS name".
+    """
+    letter = r"[^\W\d_]"
+    found = re.findall(rf"%|{letter}|(?<={letter})-(?={letter})", without_placeholders(text, "%"))
+    return "".join(found).casefold()
 
 
 def has_words_to_translate(text: str) -> bool:
     """Several words, and at least one of them is neither a term nor a name."""
     words = re.compile(r"[^\W\d_]{2,}")
-    text = PLACEHOLDER.sub(" ", text)
+    text = without_placeholders(text, " ")
     rest = TECHNICAL.sub(" ", text)
     for term in TERMS_THAT_STAY_ENGLISH:
         if isinstance(term, Word):
@@ -390,8 +415,8 @@ def has_words_to_translate(text: str) -> bool:
     return len(words.findall(text)) > 1 and bool(words.findall(rest))
 
 
-def is_left_in_english(key: str, english: Localization, leaf: Leaf) -> bool:
-    if key in MAY_BE_THE_SAME_AS_IN_ENGLISH or Label(key) in TERMS_THAT_STAY_ENGLISH:
+def is_left_in_english(language: str, key: str, english: Localization, leaf: Leaf) -> bool:
+    if (language, key) in MAY_BE_THE_SAME_AS_IN_ENGLISH or Label(key) in TERMS_THAT_STAY_ENGLISH:
         return False
     return has_words_to_translate(leaf.value) and plain_text(leaf.value) in {
         plain_text(own.value) for own in english.leaves
@@ -476,7 +501,9 @@ def check_string(
             reference = english_text_for(english, leaf)
             for problem in term_problems(key, reference, leaf.value):
                 report("term", problem, leaf.form)
-            if is_left_in_english(key, english, leaf):
+            for hint in term_hints(key, reference, leaf.value):
+                report("hint", hint, leaf.form)
+            if is_left_in_english(language, key, english, leaf):
                 report("english", "is the same as in English", leaf.form)
     for unused in sorted(set(own.substitutions) - used):
         report("placeholder", f"substitution {unused} is not used")
@@ -534,7 +561,7 @@ def main(arguments_: Optional[List[str]] = None) -> int:
             return 2
         catalogs.append((path.name, data, total))
 
-    counts = {}
+    counts, hints = {}, {}
     for language in [options.language] if options.language else LANGUAGES:
         findings = []
         for catalog, data, total in catalogs:
@@ -542,9 +569,10 @@ def main(arguments_: Optional[List[str]] = None) -> int:
             findings += fold_untouched(found, catalog, total)
         for finding in findings:
             print(finding.line())
-        counts[language] = sum(finding.count for finding in findings)
+        hints[language] = sum(1 for finding in findings if finding.kind == "hint")
+        counts[language] = sum(finding.count for finding in findings) - hints[language]
     for language, count in counts.items():
-        print(f"{language} {count}")
+        print(f"{language} {count}" + (f", hints: {hints[language]}" if hints[language] else ""))
     return 1 if any(counts.values()) else 0
 
 

@@ -450,12 +450,25 @@ class TermsNamedMoreThanOnce(CheckCase):
 
     def test_one_of_them_translated(self):
         self.assertOne(
-            "term",
+            "hint",
             "de",
             self.ENGLISH,
             {"de": unit("Ger\u00e4te nutzen eine Policy. Andere Peers nicht.")},
             '"Peer" 1 time, in English 2 times',
         )
+
+    def test_none_of_them_is_more_than_a_hint(self):
+        self.assertOne(
+            "term", "de", self.ENGLISH, {"de": unit("Ger\u00e4te nutzen eine Policy. Andere nicht.")}
+        )
+
+    def test_names_are_not_counted(self):
+        self.assertClean(
+            "pl",
+            "Carnelian could not find out. If you save again, Carnelian asks NetBird.",
+            {"pl": unit("Carnelian nie m\u00f3g\u0142 tego ustali\u0107. Zapisz ponownie, a zapyta NetBird.")},
+        )
+        self.assertOne("term", "pl", "Carnelian is locked", {"pl": unit("Aplikacja zablokowana")})
 
     def test_all_of_them_there(self):
         self.assertClean(
@@ -482,6 +495,35 @@ class LeftInEnglish(CheckCase):
         self.assertOne(
             "english", "de", "Peer %@ of %@", {"de": unit("peer %1$@\u00a0 of %2$@")}
         )
+
+    def test_other_punctuation(self):
+        for language, english, translation in [
+            ("fr", "Delete the group \u201c%@\u201d?", "Delete the group \u00ab\u00a0%@\u00a0\u00bb\u00a0?"),
+            ("pl", "Delete the group \u201c%@\u201d?", "Delete the group \u201e%@\u201d?"),
+            ("ja", "This cannot be undone.", "This cannot be undone\u3002"),
+            ("fr", "Try again", "Try again."),
+        ]:
+            with self.subTest(language=language, english=english):
+                self.assertOne("english", language, english, {language: unit(translation)})
+
+    def test_hyphen_makes_it_a_word_of_another_language(self):
+        self.assertClean("de", "DNS name", {"de": unit("DNS-Name")})
+        self.assertOne("english", "de", "Auto-assigned groups", {"de": unit("Auto-assigned groups")})
+
+    def test_argument_of_a_substitution_is_no_word(self):
+        english = {
+            **unit("%#@minutes@"),
+            "substitutions": {"minutes": substitution(1, {"one": "%arg minute", "other": "%arg minutes"})},
+        }
+        french = {
+            **unit("%#@minutes@"),
+            "substitutions": {
+                "minutes": substitution(
+                    1, {"one": "%arg minute", "many": "%arg minutes", "other": "%arg minutes"}
+                )
+            },
+        }
+        self.assertClean("fr", "%lld minutes", {"en": english, "fr": french})
 
     def test_english_value_of_a_key(self):
         self.assertOne(
@@ -523,6 +565,14 @@ class LeftInEnglish(CheckCase):
             "fr",
             "Sources: %@. Destinations: %@.",
             {"fr": unit("Sources: %1$@. Destinations: %2$@.")},
+        )
+
+    def test_exceptions_are_for_one_language(self):
+        self.assertOne(
+            "english",
+            "pl",
+            "Sources: %@. Destinations: %@.",
+            {"pl": unit("Sources: %1$@. Destinations: %2$@.")},
         )
 
 
@@ -576,6 +626,15 @@ class CommandLine(unittest.TestCase):
         self.assertEqual(len(lines), 2)
         self.assertIn("Save", lines[0])
         self.assertEqual(lines[1], "de 1")
+
+    def test_hint_keeps_the_exit_code(self):
+        data = catalog(
+            "Peers use it. Other peers do not.",
+            {"de": unit("Peers nutzen es. Andere nicht.")},
+        )
+        code, lines, _ = self.run_script(data, "--language", "de")
+        self.assertEqual((code, len(lines), lines[-1]), (0, 2, "de 0, hints: 1"))
+        self.assertIn("hint: ", lines[0])
 
     def test_all_languages(self):
         code, lines, _ = self.run_script(catalog("Save", {"de": unit("Sichern")}))
