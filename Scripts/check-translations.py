@@ -67,7 +67,7 @@ TERMS_THAT_STAY_ENGLISH = [
     # Both forms, because languages build their own plural from either.
     word("Policy", r"polic(?:y|ies)"),
     word("Posture Check", r"posture[\s-]?check"),
-    # Also finds the French "ressource", which has an s more.
+    # The French "ressource" has an s more and does not count. It is a translation, and the term stays English.
     word("Resource", r"resource"),
     word("Service User", r"service[\s-]?user"),
     name("All"),
