@@ -4357,13 +4357,13 @@
         }
       }
     },
-    "How this person signs in" : {
+    "How this person gets access" : {
       "comment" : "Heading in the form for a new user, above the choice between an invite link and a password.",
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "So meldet sich diese Person an"
+            "value" : "So bekommt diese Person Zugang"
           }
         }
       }
@@ -6764,7 +6764,7 @@
       }
     },
     "Remove %@ and keep the token?" : {
-      "comment" : "Title of a question, after the app's access token could not be deleted. The placeholder is the name of a server. 'Remove' takes the server off the list in the app, it deletes nothing on the server itself.",
+      "comment" : "Title of a question, after the app's access token could not be deleted. The placeholder is the name of a server. 'Remove' takes the server off the list in the app. The NetBird server itself is not deleted.",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -6775,7 +6775,7 @@
       }
     },
     "Remove %@?" : {
-      "comment" : "Title of a question. The placeholder is the name of a server. 'Remove' takes the server off the list in the app, it deletes nothing on the server itself.",
+      "comment" : "Title of a question. The placeholder is the name of a server. 'Remove' takes the server off the list in the app. The NetBird server itself is not deleted.",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -6827,7 +6827,7 @@
       }
     },
     "Remove and keep the token" : {
-      "comment" : "Button that removes a server but leaves the app's access token on it. 'Remove' takes the server off the list in the app, it deletes nothing on the server itself.",
+      "comment" : "Button that removes a server but leaves the app's access token on it. 'Remove' takes the server off the list in the app. The NetBird server itself is not deleted.",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -6838,7 +6838,7 @@
       }
     },
     "Remove from all devices" : {
-      "comment" : "Button that removes a server from the list on every device of the user. 'Remove' takes the server off the list in the app, it deletes nothing on the server itself.",
+      "comment" : "Button that removes a server from the list on every device of the user. 'Remove' takes the server off the list in the app. The NetBird server itself is not deleted.",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -6849,7 +6849,7 @@
       }
     },
     "Remove from this device" : {
-      "comment" : "Button that removes a server from the list on this device only. 'Remove' takes the server off the list in the app, it deletes nothing on the server itself.",
+      "comment" : "Button that removes a server from the list on this device only. 'Remove' takes the server off the list in the app. The NetBird server itself is not deleted.",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -6860,7 +6860,7 @@
       }
     },
     "Remove this server" : {
-      "comment" : "Button that asks before it removes a server from the list. 'Remove' takes the server off the list in the app, it deletes nothing on the server itself.",
+      "comment" : "Button that asks before it removes a server from the list. 'Remove' takes the server off the list in the app. The NetBird server itself is not deleted.",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -10884,7 +10884,7 @@
       }
     },
     "This device did not store it. Try again." : {
-      "comment" : "Error advice when the device did not store a login.",
+      "comment" : "Error advice. 'It' can be a login, the new name of a server or the switch for read-only mode, the title above says which. If these have different genders, use a neutral form such as 'This was not stored on this device.'",
       "localizations" : {
         "de" : {
           "stringUnit" : {

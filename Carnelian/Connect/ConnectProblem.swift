@@ -97,7 +97,7 @@ struct ConnectProblemText {
                     place.text,
                 ])
             } else {
-                LocalizedStringResource("This device did not store it. Try again.", comment: "Error advice when the device did not store a login.")
+                LocalizedStringResource("This device did not store it. Try again.", comment: "Error advice. 'It' can be a login, the new name of a server or the switch for read-only mode, the title above says which. If these have different genders, use a neutral form such as 'This was not stored on this device.'")
             }
         case .serverGone(let leftover):
             title = LocalizedStringResource("This server is no longer in your list", comment: "Error title. The user signs in to a saved server, but it was removed or got another address in the meantime.")

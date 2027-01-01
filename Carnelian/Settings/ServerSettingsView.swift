@@ -28,7 +28,7 @@ struct ServerSettingsView: View {
                 readOnly
                 login(server)
                 if model.hasConfirmedCertificate { certificate }
-                ActionRow(LocalizedStringResource("Remove this server", comment: "Button that asks before it removes a server from the list. 'Remove' takes the server off the list in the app, it deletes nothing on the server itself.")) { Task { await model.askToRemove() } }
+                ActionRow(LocalizedStringResource("Remove this server", comment: "Button that asks before it removes a server from the list. 'Remove' takes the server off the list in the app. The NetBird server itself is not deleted.")) { Task { await model.askToRemove() } }
                     .background(Theme.card, in: .rect(cornerRadius: Theme.cardRadius))
             }
         }
@@ -254,5 +254,5 @@ struct ServerProblemView: View {
         }
     }
 
-    private static let tryAgain = LocalizedStringResource("This device did not store it. Try again.", comment: "Error advice when the device did not store a login.")
+    private static let tryAgain = LocalizedStringResource("This device did not store it. Try again.", comment: "Error advice. 'It' can be a login, the new name of a server or the switch for read-only mode, the title above says which. If these have different genders, use a neutral form such as 'This was not stored on this device.'")
 }
