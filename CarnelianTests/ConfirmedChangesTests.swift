@@ -7,10 +7,19 @@ import UIKit
 
 @Suite(.timeLimit(.minutes(1)))
 struct ConfirmedChangesTests {
-    /// Four texts say "45 seconds" and have to change with it: in `ErrorView`, in `ConnectProblem` (a token that came too late)
-    /// and two in `ServerSettingsView` (signing out, removing a server).
+    /// The number is written out in these texts, so they have to change with the limit.
     @Test func theTextsNameTheRightLimit() {
-        #expect(ConfirmedChanges.limit == .seconds(45))
+        let signOut = SignOutProblem.tokenNotDeleted(.deadlinePassed)
+        for advice in [
+            ErrorText(.deadlinePassed).advice,
+            ConnectProblemText(.token(.tooLate(name: "Carnelian")), place: .browser(.you, isElsewhere: false)).advice,
+            ServerProblemView.text(.signOut(signOut)).advice,
+            ServerProblemView.reason(signOut),
+        ] {
+            let words = advice.map(text) ?? ""
+            let numbers = words.matches(of: /(\d+) seconds/).compactMap { Int64($0.1) }
+            #expect(!numbers.isEmpty && numbers.allSatisfy { .seconds($0) == ConfirmedChanges.limit }, "\(words)")
+        }
     }
 
     @Test func aChangeAsksForTimeAndGivesItBack() async throws {
