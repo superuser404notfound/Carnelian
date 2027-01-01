@@ -29,7 +29,8 @@ struct FormShell<Content: View>: View {
                 .navigationBarTitleDisplayMode(.inline)
                 .solidTopBar()
                 .toolbar {
-                    // Between the two buttons of a narrow iPhone the bar cuts "Change password" off. The title itself stays for VoiceOver.
+                    // Stands in for the title above, which the bar cuts off between the two buttons of a narrow iPhone ("Change password").
+                    // This is the only one on screen and the one VoiceOver reads.
                     ToolbarItem(placement: .principal) {
                         Text(plain: title)
                             .font(.headline)
