@@ -1024,3 +1024,12 @@ struct PolicyEditModelTests {
         }
     }
 }
+
+struct SearchFieldTests {
+    /// The form for a policy can have three of them.
+    @Test func theSpokenLabelNamesTheSection() {
+        #expect(text(SearchField.spoken(in: nil)) == "Search")
+        #expect(PolicyNames.End.allCases.map { text(SearchField.spoken(in: PolicyText.sideTitle($0))) } == ["Search, Sources", "Search, Destinations"])
+        #expect(text(SearchField.spoken(in: PolicyText.checksTitle)) == "Search, Posture checks")
+    }
+}

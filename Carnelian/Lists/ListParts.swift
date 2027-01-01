@@ -107,15 +107,24 @@ struct StatusFilterBar<Status: Hashable & Sendable, More: View>: View {
 /// The search above a list.
 struct SearchField: View {
     @Binding var text: String
+    /// The heading above it, on a page with more than one.
+    var section: LocalizedStringResource?
 
     private static let prompt = LocalizedStringResource("Search", comment: "In the search field above a list.")
+
+    static func spoken(in section: LocalizedStringResource?) -> LocalizedStringResource {
+        guard let section else { return prompt }
+        return LocalizedStringResource("Search, \(String(localized: section))", comment: "VoiceOver label of a search field. The placeholder is the heading of its part of the page, for example 'Sources'.")
+    }
 
     var body: some View {
         HStack(spacing: 10) {
             Image(systemName: "magnifyingglass")
                 .foregroundStyle(Theme.secondaryInk)
                 .accessibilityHidden(true)
-            TextField(text: $text, prompt: Text(plain: Self.prompt).foregroundStyle(Theme.secondaryInk)) { Text(plain: Self.prompt) }
+            // `Text(plain:)` brings a spoken label of its own, and the one of the prompt would win. Nothing here is from the server.
+            TextField(text: $text, prompt: Text(Self.prompt).foregroundStyle(Theme.secondaryInk)) { Text(Self.spoken(in: section)) }
+                .accessibilityLabel(Text(Self.spoken(in: section)))
                 .autocorrectionDisabled()
                 .textInputAutocapitalization(.never)
                 .submitLabel(.search)

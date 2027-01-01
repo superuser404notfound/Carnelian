@@ -2305,6 +2305,9 @@
     "Search" : {
       "comment" : "In the search field above a list."
     },
+    "Search, %@" : {
+      "comment" : "VoiceOver label of a search field. The placeholder is the heading of its part of the page, for example 'Sources'."
+    },
     "Send an invitation" : {
       "comment" : "Choice in the form for a new user, if the network has another login service than the one of NetBird."
     },
