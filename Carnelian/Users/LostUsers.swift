@@ -55,7 +55,13 @@ import Observation
     ) where Model.ID == String {
         var left: [Attempt] = []
         for var attempt in open.reversed() {
-            guard attempt.isInvite == isInvite, out?.isFor(attempt) != true else {
+            guard attempt.isInvite == isInvite else {
+                left.append(attempt)
+                continue
+            }
+            if out?.isFor(attempt) == true {
+                // What it said before does not fit this list. If none comes after the answer, nobody knows.
+                attempt.saved = .unknown
                 left.append(attempt)
                 continue
             }

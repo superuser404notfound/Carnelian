@@ -240,10 +240,10 @@ final class InviteStore {
         isSaving = false
         switch ending {
         // Not before: whoever locks the app while the list loads has seen the secret, and needs no note about it.
-        case .secret?, .created?:
+        case .secret?, .created?, .userWithoutPassword?:
             if !lost.has(invites: sent?.way == .link) { await loadList() }
             await loadListsOfLost()
-        case .inviteWithoutLink?, .userWithoutPassword?, .found?: break
+        case .inviteWithoutLink?, .found?: break
         case nil: attemptCount += 1
         }
     }

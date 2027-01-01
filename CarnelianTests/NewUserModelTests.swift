@@ -569,6 +569,50 @@ struct NewUserModelTests {
         }
     }
 
+    /// A list came while the request was out and could not settle the one before. If none comes after the answer, nobody knows.
+    @Test(arguments: Made.allCases, Answer.allCases) func withoutAListAfterTheAnswerTheOneBeforeIsOpen(_ made: Made, _ answer: Answer) async throws {
+        let scene = try await scene()
+        let (_, sheets) = try await lostForm(scene, made)
+        sheets.sheet = nil
+        #expect(reports(sheets, scene).first?.last?.contains("has no new one so far") == true)
+        let (form, _) = try await form(scene, isServiceUser: made == .serviceUser, sheets: sheets)
+        if made == .password { form.way = .password }
+        switch answer {
+        case .confirmed: scene.server.answer(made.line, 200, made == .invite ? inviteText(token: "nbi_made-up") : made == .password ? newUserText(password: "made-up-pass") : made.kim)
+        case .none: scene.server.answer(made.line, 500)
+        case .refused: scene.server.answer(made.line, 409, #"{"message":"no"}"#)
+        }
+        let gate = Gate()
+        gate.close()
+        scene.server.hold(made.line, at: gate)
+        let saving = Task { await form.save() }
+        await gate.waitForArrival()
+        kimArrives(scene, made)
+        await load(made, sheets, scene)
+        scene.server.fail(made.list, URLError(.networkConnectionLost))
+        gate.open()
+        await saving.value
+        secret(form)?.close()
+        sheets.sheet = nil
+        let left = reports(sheets, scene)
+        #expect(left.count == 1 && left.first?.last?.contains("could not find out whether it worked") == true)
+    }
+
+    /// The server confirmed Kim without the password, and the list has to say that the Kim of the form before is settled.
+    @Test func aUserWithoutAPasswordSettlesTheOneBefore() async throws {
+        let scene = try await scene()
+        let (_, sheets) = try await lostForm(scene, .password)
+        sheets.sheet = nil
+        let (form, _) = try await form(scene, sheets: sheets)
+        form.way = .password
+        scene.server.answer(createUser, 200, newUserText(password: nil))
+        kimArrives(scene, .password, onceSent: createUser)
+        await form.save()
+        guard case .userWithoutPassword? = form.ending else { Issue.record("The form does not say that the password is lost"); return }
+        sheets.sheet = nil
+        #expect(reports(sheets, scene).isEmpty)
+    }
+
     /// A list loads behind the form. What it has is said in the form, and the next try finds it.
     @Test(arguments: Made.allCases) func anArrivalBehindTheFormIsSaidThere(_ made: Made) async throws {
         let scene = try await scene()
