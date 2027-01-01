@@ -30,6 +30,17 @@ struct AreaTests {
         #expect(Area.allCases.starts(with: [.peers, .users, .groups, .policies]))
     }
 
+    /// The menu has the names of the dashboard. Inside a page these two are ordinary words.
+    @Test(arguments: Bundle.main.localizations.filter { $0 != "Base" && $0 != "en" }) func groupsAndUsersAreTranslatedInAPage(language: String) throws {
+        let texts = try #require(Bundle.main.path(forResource: language, ofType: "lproj").flatMap(Bundle.init(path:)))
+        for area in [Area.users, .groups] {
+            #expect(texts.localizedString(forKey: area.title.key, value: nil, table: nil) == text(area.title))
+            #expect(![area.titleInPage.key, text(area.title)].contains(texts.localizedString(forKey: area.titleInPage.key, value: nil, table: nil)))
+            #expect(text(area.titleInPage) == text(area.title))
+        }
+        #expect([Area.peers, .policies, .setupKeys].allSatisfy { $0.titleInPage.key == $0.title.key })
+    }
+
     @Test func deniedAreaIsHidden() throws {
         #expect(try areas(#"{"modules":{"peers":{"create":true,"read":false,"update":true,"delete":true}}}"#).isEmpty)
     }

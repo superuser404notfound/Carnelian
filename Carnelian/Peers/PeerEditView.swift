@@ -132,7 +132,7 @@ struct PeerEditView: View {
             }
         } else {
             SettingsSection(
-                title: Area.groups.title,
+                title: Area.groups.titleInPage,
                 note: LocalizedStringResource("Every peer is in the group All.", comment: "Note below the groups in the form for a peer, and below the peers on the page of the group All. 'All' is the name of a NetBird group, do not translate it.")
             ) {
                 GroupPicker(groups: model.groups, chosen: Binding { model.groupIDs } set: { chosen in

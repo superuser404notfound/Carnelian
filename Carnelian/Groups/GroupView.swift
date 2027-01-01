@@ -187,7 +187,7 @@ struct GroupView: View {
                                 NavigationRow(title: Text(name: policy.displayName), subtitle: Text("Policy", comment: "Below the name of a policy that uses a group. NetBird term, do not translate."))
                             }
                             .buttonStyle(.plain)
-                        case .names(let area, let names): Detail(area.title) { Text(name: names.joined(separator: ", ")) }
+                        case .names(let area, let names): Detail(area.titleInPage) { Text(name: names.joined(separator: ", ")) }
                         case .text(let text): RowLabel { Text(plain: text) }
                         }
                     }
@@ -217,7 +217,7 @@ struct GroupView: View {
             rows.append(.text(LocalizedStringResource("Nothing that Carnelian could read uses this group.", comment: "On the page of a group, below 'Used by'. A note about what could not be read follows.")))
         }
         if !use.unread.isEmpty {
-            let areas = use.unread.map { String(localized: $0.title) }.joined(separator: ", ")
+            let areas = use.unread.map { String(localized: $0.titleInPage) }.joined(separator: ", ")
             rows.append(.text(LocalizedStringResource("Carnelian could not read everything. These may use this group too: \(areas).", comment: "On the page of a group, below 'Used by'. The placeholder is one or more of Policies, Setup Keys and Users.")))
         }
         if use.unreadEntries > 0 {

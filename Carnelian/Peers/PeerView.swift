@@ -187,7 +187,7 @@ struct PeerView: View {
 
     @ViewBuilder private func groups(_ peer: Peer) -> some View {
         if let groups = peer.groups, !groups.isEmpty {
-            SettingsSection(title: Area.groups.title) {
+            SettingsSection(title: Area.groups.titleInPage) {
                 Card {
                     LazyVStack(spacing: 0) {
                         ForEach(groups) { group in

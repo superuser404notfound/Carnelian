@@ -170,7 +170,7 @@ struct PolicyEditView: View {
 
     @ViewBuilder private func kind(_ kind: PolicyEditModel.Kind, _ other: Resource?) -> some View {
         switch kind {
-        case .groups: Text(plain: Area.groups.title)
+        case .groups: Text(plain: Area.groups.titleInPage)
         case .peer: Text("One peer", comment: "Choice in the form for a policy: a side is a single device instead of groups. 'Peer' is a NetBird term.")
         case .other:
             Text(plain: PolicyText.kind(.resource(other?.type)) ?? SetupKey.unknown)
