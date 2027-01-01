@@ -143,6 +143,8 @@ extension View {
 struct ConfirmChangeSheet: View {
     @State private var sheet: ChangeSheet
     @Environment(\.dynamicTypeSize) private var typeSize
+    /// How tall the question is, once it turned out not to fit into half the screen.
+    @State private var tallHeight: CGFloat?
 
     init(sheet: ChangeSheet) {
         _sheet = State(initialValue: sheet)
@@ -173,7 +175,11 @@ struct ConfirmChangeSheet: View {
             .padding(24)
         }
         .scrollBounceBehavior(.basedOnSize)
-        .presentationDetents(typeSize.isAccessibilitySize ? [.large] : [.medium, .large])
+        // "Cancel" comes last and has to be in sight without scrolling.
+        .onScrollGeometryChange(for: CGFloat?.self) { $0.contentSize.height > $0.containerSize.height ? $0.contentSize.height : nil } action: { _, height in
+            if let height { tallHeight = max(height, tallHeight ?? 0) }
+        }
+        .presentationDetents(detents)
         .presentationBackground(Theme.background)
         .interactiveDismissDisabled(sheet.isRunning)
         .background {
@@ -183,6 +189,11 @@ struct ConfirmChangeSheet: View {
         .onChange(of: sheet.warning.run.isFinished, initial: true) { _, finished in
             if finished { sheet.close() }
         }
+    }
+
+    private var detents: Set<PresentationDetent> {
+        if typeSize.isAccessibilitySize { return [.large] }
+        return tallHeight.map { [.height($0), .large] } ?? [.medium, .large]
     }
 
     private func lockoutNotice(_ text: LocalizedStringResource) -> some View {
