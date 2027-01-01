@@ -109,6 +109,8 @@ final class InviteStore {
         case notThere
         /// The same, but a user or an invite from before has the email address.
         case taken
+        /// It turned up in a list that loaded behind the form.
+        case found
     }
 
     /// What there is to show instead of the form.
@@ -136,7 +138,7 @@ final class InviteStore {
 
     private(set) var isSaving = false
     /// About the attempt that matters most, of those that the server did not confirm.
-    var saved: Saved { lost.worst?.saved ?? .nothing }
+    var saved: Saved { lost.found.isEmpty ? lost.worst?.saved ?? .nothing : .found }
     private(set) var problem: APIError?
     private(set) var ending: Ending?
     /// Nothing was sent, because one of the chosen groups is gone or could not be checked.
@@ -250,7 +252,7 @@ final class InviteStore {
 
     private func send(with repository: UserRepository, dashboard: ServerAddress?) async {
         // Another one is only made if those before came to nothing so far.
-        if !lost.open.isEmpty {
+        if !lost.isEmpty {
             await look()
             guard mayGoOn() else { return }
         }
@@ -305,7 +307,7 @@ final class InviteStore {
             if groupsWereRefused { await loadGroups() }
             if hasLeftAlone { await loadList() }
             // The clear no is only about this one. One before can be there by now, and may be the reason.
-            if !lost.open.isEmpty { await look() }
+            if !lost.isEmpty { await look() }
         }
     }
 
@@ -384,7 +386,7 @@ final class InviteStore {
         case .inviteWithoutLink(let email): (
             LocalizedStringResource("The link did not arrive", comment: "Title of a page. An invite was made, but its link is lost."),
             LocalizedStringResource(paragraphs: [
-                LocalizedStringResource("The server did not confirm the invite. One for \(email.withBreakPoints) is in the list now and may be the one, if nobody else made it meanwhile. Carnelian did not get its link and cannot fetch it later.", comment: "On the page after a new invite whose link is lost. The placeholder is an email address. The text goes on with who can get a new link."),
+                mayBeTheOne(email),
                 newLink(in: session),
             ])
         )
@@ -410,8 +412,20 @@ final class InviteStore {
         }
     }
 
+    private static func mayBeTheOne(_ ending: Ending) -> LocalizedStringResource? {
+        switch ending {
+        case .inviteWithoutLink(let email): mayBeTheOne(email)
+        case .found(let user, _): mayBeTheOne(user)
+        case .secret, .created, .userWithoutPassword: nil
+        }
+    }
+
+    private static func mayBeTheOne(_ email: String) -> LocalizedStringResource {
+        LocalizedStringResource("The server did not confirm the invite. One for \(email.withBreakPoints) is in the list now and may be the one, if nobody else made it meanwhile. Carnelian did not get its link and cannot fetch it later.", comment: "On the page after a new invite whose link is lost, and in its form. The placeholder is an email address. On the page the text goes on with who can get a new link.")
+    }
+
     private static func mayBeTheOne(_ user: User) -> LocalizedStringResource {
-        LocalizedStringResource("The server did not confirm the new user. \(user.displayName.withBreakPoints) is in the list now and may be the one, if nobody else created them meanwhile.", comment: "On the page after a new user that the server did not confirm. The placeholder is the name of the user.")
+        LocalizedStringResource("The server did not confirm the new user. \(user.displayName.withBreakPoints) is in the list now and may be the one, if nobody else created them meanwhile.", comment: "On the page after a new user that the server did not confirm, and in its form. The placeholder is the name of the user.")
     }
 
     private static func newLink(in session: ServerSession) -> LocalizedStringResource {
@@ -426,12 +440,12 @@ final class InviteStore {
     private var isDashboardNotStored: Bool { way == .link && dashboard.isNotStored }
 
     /// Whether the notice is about an invite. The choice on screen can be another one by now.
-    var concernsInvite: Bool { (saved != .nothing ? lost.worst?.way : problem == nil ? way : sent?.way) == .link }
+    var concernsInvite: Bool { (saved != .nothing ? (lost.found.first?.attempt ?? lost.worst)?.way : problem == nil ? way : sent?.way) == .link }
 
     var noticeTitle: LocalizedStringResource {
         switch (saved, concernsInvite ? Way.link : nil) {
-        case (.unknown, .link?): Self.maybeInvited
-        case (.unknown, _): Self.maybeCreated
+        case (.unknown, .link?), (.found, .link?): Self.maybeInvited
+        case (.unknown, _), (.found, _): Self.maybeCreated
         case (.notThere, .link?): LocalizedStringResource("The invite is not in the list so far", comment: "Title of a notice in the form for a new user. The server did not confirm the invite, and the list does not have it.")
         case (.taken, .link?): LocalizedStringResource("There is an invite for this address already", comment: "Title of a notice in the form for a new user. The server did not confirm the invite, and an older one in the list has the address.")
         case (.taken, _): LocalizedStringResource("Somebody has this email address already", comment: "Title of a notice in the form for a new user. The server did not confirm the user, and somebody else in the list has the address.")
@@ -444,6 +458,7 @@ final class InviteStore {
     var noticeSentences: [LocalizedStringResource] {
         let sentences: [LocalizedStringResource] = switch saved {
         case .nothing: []
+        case .found: lost.found.first.flatMap { Self.mayBeTheOne($0.ending) }.map { [$0] } ?? []
         case .unknown: [LocalizedStringResource("The server did not confirm it, and Carnelian could not find out whether it worked. If you save again, Carnelian checks the list first.", comment: "Notice in the form for a new user, a new setup key or a new policy.")]
         case .taken where concernsInvite: [LocalizedStringResource("The server did not confirm a new invite. One for this address was in the list before you tried. A slow server can still create it, so Carnelian checks the list first if you save again.", comment: "Notice in the form for a new user, below 'There is an invite for this address already'.")]
         case .taken: [LocalizedStringResource("The server did not confirm a new user. Somebody with this address was in the list before you tried. A slow server can still create it, so Carnelian checks the list first if you save again.", comment: "Notice in the form for a new user, below 'Somebody has this email address already'.")]

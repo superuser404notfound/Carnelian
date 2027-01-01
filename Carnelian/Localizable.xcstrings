@@ -2959,7 +2959,7 @@
       "comment" : "Notice on the page of a user, a group or a setup key after a change or a deletion."
     },
     "The server did not confirm the invite. One for %@ is in the list now and may be the one, if nobody else made it meanwhile. Carnelian did not get its link and cannot fetch it later." : {
-      "comment" : "On the page after a new invite whose link is lost. The placeholder is an email address. The text goes on with who can get a new link."
+      "comment" : "On the page after a new invite whose link is lost, and in its form. The placeholder is an email address. On the page the text goes on with who can get a new link."
     },
     "The server did not confirm the new group, and Carnelian could not find out whether it is there. If you save again, Carnelian checks the list first." : {
       "comment" : "Notice in the form for a new group."
@@ -2983,7 +2983,7 @@
       "comment" : "Below 'The policy may have been created'. The policies follow below."
     },
     "The server did not confirm the new user. %@ is in the list now and may be the one, if nobody else created them meanwhile." : {
-      "comment" : "On the page after a new user that the server did not confirm. The placeholder is the name of the user."
+      "comment" : "On the page after a new user that the server did not confirm, and in its form. The placeholder is the name of the user."
     },
     "The server did not confirm your change, so it may have worked or not. Pull down to load the policy again." : {
       "comment" : "Notice on the page of a policy, after the form for it was closed."

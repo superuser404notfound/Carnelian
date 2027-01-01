@@ -569,6 +569,40 @@ struct NewUserModelTests {
         }
     }
 
+    /// A list loads behind the form. What it has is said in the form, and the next try finds it.
+    @Test(arguments: Made.allCases) func anArrivalBehindTheFormIsSaidThere(_ made: Made) async throws {
+        let scene = try await scene()
+        let (form, sheets) = try await lostForm(scene, made)
+        kimArrives(scene, made)
+        await load(made, sheets, scene)
+        #expect(form.hasNotice && form.ending == nil && text(form.noticeTitle) == made.mayExist)
+        #expect(form.noticeSentences.count == 1 && form.noticeSentences.first.map(text)?.contains("is in the list now and may be the one") == true)
+        enterLee(form)
+        await form.save()
+        #expect(scene.writes.count == 1)
+        expectKim(form, made)
+        #expect(text(try #require(form.outcome(in: scene.session)).text).contains("sent nothing for \(made == .serviceUser ? "Lee" : "lee@new.example")"))
+    }
+
+    @Test(arguments: Made.allCases, [true, false]) func anArrivalBehindARefusedTryIsSaid(_ made: Made, _ isSomebodyElse: Bool) async throws {
+        let scene = try await scene()
+        let (form, sheets) = try await lostForm(scene, made)
+        if isSomebodyElse { enterLee(form) }
+        scene.server.answer(made.line, 409, #"{"message":"no"}"#)
+        let gate = Gate()
+        gate.close()
+        scene.server.hold(made.line, at: gate)
+        let saving = Task { await form.save() }
+        await gate.waitForArrival()
+        kimArrives(scene, made)
+        await load(made, sheets, scene)
+        gate.open()
+        await saving.value
+        #expect(scene.writes.count == 2)
+        expectKim(form, made)
+        #expect(text(try #require(form.outcome(in: scene.session)).text).contains(isSomebodyElse ? "The latest attempt, for " : Self.latestFailed))
+    }
+
     /// The advice was to renew it, and now somebody has a link.
     @Test func aRenewedInviteIsNotLostAnyMore() async throws {
         let scene = try await scene()
