@@ -563,6 +563,29 @@ struct TokensModelTests {
         #expect(model.lostTokens.map(\.id) == ["t-late"])
     }
 
+    /// The list on screen got the lost one while the second request was out, and no list comes after the answer. What that list
+    /// has counts. What it does not have says nothing.
+    @Test(arguments: [422, 500], [true, false]) func whatCameDuringARequestCountsWithoutALaterList(_ status: Int, _ hasArrived: Bool) async throws {
+        let scene = try await TokenScene()
+        let (model, session) = try await lost(scene)
+        scene.server.answer(create, status, #"{"message":"no"}"#)
+        let gate = Gate()
+        gate.close()
+        scene.server.hold(create, at: gate)
+        let creation = Task { await model.create(session) }
+        await gate.waitForArrival()
+        if hasArrived { scene.show(tokenText("t-late", name: "deploy")) }
+        await model.refresh()
+        scene.server.answer("GET /api/users/runner/tokens", 500)
+        gate.open()
+        await creation.value
+        #expect(scene.posts == 2)
+        #expect(model.lostTokens.map(\.id) == (hasArrived ? ["t-late"] : []))
+        #expect(model.isFormOpen != hasArrived)
+        // After a 500 there are two lost ones, and only one of them has turned up.
+        #expect(model.finding == (hasArrived && status == 422 ? nil : .unknown))
+    }
+
     /// Two answers lost: what comes first is one of them, and the other can still come.
     @Test func twoLostTokensAreBothNamed() async throws {
         let scene = try await TokenScene()

@@ -217,17 +217,25 @@ import Observation
                 case .outcomeUnknown:
                     lost.append(Lost(name: name, idsBefore: Set(list.items.map(\.id)), skippedBefore: list.skipped))
                     finding = .unknown
-                    await load()
+                    await loadAfterAnswer()
                 }
             } catch {
                 nameOut = nil
                 problem = error
                 // The clear no is only about this one. One before can be there by now.
-                if !lost.isEmpty, await !load() { finding = .unknown }
+                if !lost.isEmpty { await loadAfterAnswer() }
             }
             return false
         }
         if secret == nil { sayWhatIsLost(since: lostBefore) }
+    }
+
+    /// A list that came while the request was out was not settled then. If no later one comes, what it has still counts. What it
+    /// does not have can be there by now.
+    private func loadAfterAnswer() async {
+        guard await !load() else { return }
+        settle()
+        if !lost.isEmpty { finding = .unknown }
     }
 
     /// The list has the lost token: the form has nothing left to do. Otherwise it stays open and says what is known.
