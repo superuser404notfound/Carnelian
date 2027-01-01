@@ -152,8 +152,8 @@ import Observation
             return here + [Report(title: isInvite ? NewUserModel.maybeInvited : NewUserModel.maybeCreated, sentences: [
                 LocalizedStringResource("This is about \(PeerQuestions.names(Array(Set(open.map(\.label))))).", comment: "Notice above the list of users, after the form for a new user was closed. The placeholder is one or more email addresses or names of new users that the server did not confirm."),
                 open.contains { $0.saved == .unknown }
-                    ? LocalizedStringResource("The server did not confirm it, and Carnelian could not find out whether it worked. Load the lists of users and invites again before you try once more.", comment: "Notice above the list of users, after the form for a new user was closed.")
-                    : LocalizedStringResource("The server did not confirm it, and the list has no new one so far. A slow server can still create it, so load the lists of users and invites again before you try once more.", comment: "Notice above the list of users, after the form for a new user was closed. 'It' is a user or an invite."),
+                    ? LocalizedStringResource("The server did not confirm it, and Carnelian could not find out whether it worked. Load the lists of users and invites again before you try once more.", comment: "Notice above the list of users, after the form for a new user was closed. Creating a user or an invite was tried. 'It' is what was tried, not the thing itself.")
+                    : LocalizedStringResource("The server did not confirm it, and the list has no new one so far. A slow server can still create it, so load the lists of users and invites again before you try once more.", comment: "Notice above the list of users, after the form for a new user was closed. The first 'it' is that the entry was created. 'New one' and the second 'it' are a user or an invite, 'a new entry' is fine."),
             ])]
         }
     }

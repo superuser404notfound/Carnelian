@@ -80,8 +80,8 @@ struct UserEditView: View {
         case .string(let role)?: return Text(plain: UserRole.title(role))
         case .array(let ids)?:
             let names = model.groupNames(Set(ids.compactMap { if case .string(let id) = $0 { id } else { nil } }))
-            return names.isEmpty ? Text("Empty", comment: "In place of a value that is not there.") : Text(name: names.joined(separator: ", "))
-        default: return Text("Empty", comment: "In place of a value that is not there.")
+            return names.isEmpty ? Text("Empty", comment: "In place of a value that is not there. It stands alone.") : Text(name: names.joined(separator: ", "))
+        default: return Text("Empty", comment: "In place of a value that is not there. It stands alone.")
         }
     }
 

@@ -433,7 +433,7 @@ private struct ExpiryStep: View {
             if let used = token.lastUsed {
                 Text(plain: LocalizedStringResource("Last used on \(used.formatted(date: .abbreviated, time: .shortened))", comment: "Below the name of an access token. The placeholder is a date with the time."))
             } else {
-                Text("Never used", comment: "On an access token or a setup key.")
+                Text("Never used", comment: "State of an access token or a setup key. The word stands alone, so a form without a gender is fine.")
             }
         }
         .font(.subheadline)

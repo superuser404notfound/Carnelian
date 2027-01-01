@@ -125,12 +125,12 @@ struct PeerStatusLabel: View {
 
     var body: some View {
         if peer.needsLogin {
-            StatusLabel(LocalizedStringResource("Login expired", comment: "State of a peer that has to sign in to the network again."), symbol: "exclamationmark.triangle.fill", tone: .attention)
+            StatusLabel(LocalizedStringResource("Login expired", comment: "State of a peer whose sign-in is too long ago. It has to sign in to the network again."), symbol: "exclamationmark.triangle.fill", tone: .attention)
         } else {
             switch peer.isConnected {
             case true?: StatusLabel(PeerFilter.Status.online.title, symbol: "circle.fill", tone: .positive)
             case false?: offline
-            case nil: StatusLabel(LocalizedStringResource("Unknown", comment: "In place of something that the server does not tell, for example the state of a peer, a user, a policy or a setup key."), symbol: "questionmark.circle", tone: .neutral)
+            case nil: StatusLabel(LocalizedStringResource("Unknown", comment: "State or value, in place of something that the server does not tell, for example the state of a peer, a user, a policy or a setup key, or the ports of a policy. It is used for nouns of every gender, so use a form without a gender, like 'Not known'."), symbol: "questionmark.circle", tone: .neutral)
             }
         }
     }
@@ -156,7 +156,7 @@ extension PeerFilter.Status {
         switch self {
         case .online: LocalizedStringResource("Online", comment: "State of a peer, and the filter for it.")
         case .offline: LocalizedStringResource("Offline", comment: "State of a peer, and the filter for it.")
-        case .loginExpired: LocalizedStringResource("Login expired", comment: "State of a peer that has to sign in to the network again.")
+        case .loginExpired: LocalizedStringResource("Login expired", comment: "State of a peer whose sign-in is too long ago. It has to sign in to the network again.")
         }
     }
 }

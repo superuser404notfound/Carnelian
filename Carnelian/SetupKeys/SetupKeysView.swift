@@ -135,7 +135,7 @@ struct SetupKeyRow: View {
                         .fontWeight(.medium)
                         .foregroundStyle(isSelected ? Theme.accent : Theme.ink)
                     detail(key.typeText)
-                    detail(LocalizedStringResource("Uses: \(String(localized: key.usesText))", comment: "On a setup key in the list. The placeholder is for example '3 of 10' or '3, no limit'."))
+                    detail(LocalizedStringResource("Uses: \(String(localized: key.usesText))", comment: "On a setup key in the list. 'Uses' is a noun in the plural: the number of times the key was used. The placeholder is for example '3 of 10' or '3, no limit'."))
                     detail(key.expiryText())
                     SetupKeyStatusLabel(key: key)
                 }

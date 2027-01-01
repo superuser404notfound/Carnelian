@@ -158,7 +158,7 @@ struct PeerView: View {
             Row(LocalizedStringResource("Address", comment: "Label of a peer's address in the NetBird network."), peer.ip),
             Row(LocalizedStringResource("IPv6 address", comment: "Label of a peer's address in the NetBird network."), peer.ipv6),
             Row(LocalizedStringResource("DNS name", comment: "Label of a peer's name in the NetBird DNS."), peer.dnsLabel),
-            Row(LocalizedStringResource("Extra DNS labels", comment: "Additional DNS names of a peer, and the setting of a setup key that allows them, as in the NetBird dashboard."), peer.extraDNSLabels?.joined(separator: ", ")),
+            Row(LocalizedStringResource("Extra DNS labels", comment: "Additional DNS names of a peer, and the setting of a setup key that allows them, as in the NetBird dashboard. Example: a peer named 'nas' can also be found as 'files'."), peer.extraDNSLabels?.joined(separator: ", ")),
             Row(LocalizedStringResource("Connects from", comment: "Label of the public address a peer connects from."), peer.connectionIP),
             Row(LocalizedStringResource("Location", comment: "Label of the city and country a peer connects from."), place),
             Row(LocalizedStringResource("Last seen", comment: "Label of the time a peer was last online."), peer.lastSeen),
@@ -173,12 +173,12 @@ struct PeerView: View {
             Row(LocalizedStringResource("NetBird app version", comment: "Label of the version of the NetBird app with a user interface on a peer."), peer.uiVersion),
             Row(LocalizedStringResource("Serial number", comment: "Label of the serial number of a device."), peer.serialNumber),
             Row(LocalizedStringResource("User", comment: "Label of the NetBird user a peer belongs to."), model.userName ?? peer.userID),
-            Row(LocalizedStringResource("Last login", comment: "Label of the time a peer or a user last signed in."), peer.lastLogin),
+            Row(LocalizedStringResource("Last login", comment: "Label of the time a peer or a user last signed in. The act of signing in is meant."), peer.lastLogin),
         ])
     }
 
     private func settings(_ peer: Peer) -> some View {
-        section(LocalizedStringResource("Settings", comment: "Heading above the settings of a peer."), [
+        section(LocalizedStringResource("Settings", comment: "Heading above the settings of a peer, such as 'SSH access'."), [
             Row(PeerEditModel.Field.ssh.title, peer.isSSHEnabled),
             Row(PeerEditModel.Field.loginExpiration.title, peer.isLoginExpirationEnabled),
             Row(PeerEditModel.Field.inactivityExpiration.title, peer.isInactivityExpirationEnabled),
@@ -273,8 +273,8 @@ struct PeerView: View {
 extension Bool {
     var title: LocalizedStringResource {
         self
-            ? LocalizedStringResource("On", comment: "Value of a setting.")
-            : LocalizedStringResource("Off", comment: "Value of a setting.")
+            ? LocalizedStringResource("On", comment: "Value of a setting of a peer or a setup key such as 'SSH access', or the state of a policy or of one of its rules. Also the filter for such policies.")
+            : LocalizedStringResource("Off", comment: "Value of a setting of a peer or a setup key such as 'SSH access', or the state of a policy or of one of its rules. Also the filter for such policies.")
     }
 }
 

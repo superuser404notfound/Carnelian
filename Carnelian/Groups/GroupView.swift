@@ -173,7 +173,7 @@ struct GroupView: View {
 
     private var usage: some View {
         SettingsSection(
-            title: LocalizedStringResource("Used by", comment: "Heading above the policies, setup keys and users that use a group."),
+            title: LocalizedStringResource("Used by", comment: "Heading above the policies, setup keys and users that use a group. What follows uses the group."),
             note: LocalizedStringResource("Carnelian does not look at routes, DNS, networks and invites here.", comment: "Note below the list of what uses a group. Those can use it too.")
         ) {
             Card {

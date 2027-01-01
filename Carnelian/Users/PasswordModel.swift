@@ -112,7 +112,7 @@ import Observation
         "new password is required",
     ]
 
-    static let unknownText = LocalizedStringResource("The server did not confirm it, so Carnelian does not know which password counts now. The next time you sign in, try the new one first and then the old one.", comment: "Below 'The password may have been changed'.")
+    static let unknownText = LocalizedStringResource("The server did not confirm it, so Carnelian does not know which password counts now. The next time you sign in, try the new one first and then the old one.", comment: "Sentences below 'The password may have been changed'. 'It' is that the password was changed. 'Counts' means: is valid.")
     static let failureTitle = LocalizedStringResource("The password was not changed", comment: "Error title above the form for the own password. The reason follows.")
 
     var reason: (text: LocalizedStringResource, quote: String?)? {

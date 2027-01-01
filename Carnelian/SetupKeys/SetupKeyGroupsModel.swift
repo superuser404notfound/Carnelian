@@ -192,8 +192,8 @@ import Observation
 
     var reason: (text: LocalizedStringResource, quote: String?)? {
         switch problem {
-        case .gone?: (LocalizedStringResource("Someone deleted it meanwhile, so nothing was changed.", comment: "Below 'This setup key is gone', in the form for its groups."), nil)
-        case .revoked?: (LocalizedStringResource("Someone revoked it meanwhile. Carnelian does not change a revoked key, so its groups are as they were.", comment: "Below 'This setup key was revoked', in the form for its groups."), nil)
+        case .gone?: (LocalizedStringResource("Someone deleted it meanwhile, so nothing was changed.", comment: "Sentence below 'This setup key is gone', in the form for its groups. 'It' is the setup key."), nil)
+        case .revoked?: (LocalizedStringResource("Someone revoked it meanwhile. Carnelian does not change a revoked key, so its groups are as they were.", comment: "Sentences below 'This setup key was revoked', in the form for its groups. 'It' is the setup key."), nil)
         case .dropped(let names)?: (Self.dropped(names), nil)
         case .unchecked?: (LocalizedStringResource("Carnelian could not check the setup key and the groups, so it changed nothing. Try again.", comment: "Reason why the groups of a setup key were not saved."), nil)
         case .server(let error)?:

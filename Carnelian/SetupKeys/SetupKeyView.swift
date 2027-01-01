@@ -111,7 +111,7 @@ struct SetupKeyView: View {
     private func values(_ key: SetupKey) -> some View {
         let rows: [(title: LocalizedStringResource, value: LocalizedStringResource)] = [
             (LocalizedStringResource("Type", comment: "Label on the page of a setup key. The value is One-off or Reusable."), key.typeText),
-            (LocalizedStringResource("Uses", comment: "Label on the page of a setup key. The value is for example '3 of 10'."), key.usesText),
+            (LocalizedStringResource("Uses", comment: "Label on the page of a setup key. A noun in the plural: the number of times the key was used. The value is for example '3 of 10'."), key.usesText),
             (LocalizedStringResource("Last used", comment: "Label of the time a setup key was last used."), key.lastUseText),
             (LocalizedStringResource("Expiry", comment: "Label on the page of a setup key. The value is a date or 'Never'."), key.expiryDateText),
             (Self.ephemeralTitle, onOff(key.isEphemeral)),
@@ -127,12 +127,12 @@ struct SetupKeyView: View {
     }
 
     static let ephemeralTitle = LocalizedStringResource("Ephemeral peers", comment: "Setting of a setup key, as in the NetBird dashboard: peers that join with it are removed when they are offline for a while.")
-    static let labelsTitle = LocalizedStringResource("Extra DNS labels", comment: "Additional DNS names of a peer, and the setting of a setup key that allows them, as in the NetBird dashboard.")
+    static let labelsTitle = LocalizedStringResource("Extra DNS labels", comment: "Additional DNS names of a peer, and the setting of a setup key that allows them, as in the NetBird dashboard. Example: a peer named 'nas' can also be found as 'files'.")
 
     private func onOff(_ value: Bool?) -> LocalizedStringResource {
         switch value {
-        case true?: LocalizedStringResource("On", comment: "Value of a setting.")
-        case false?: LocalizedStringResource("Off", comment: "Value of a setting.")
+        case true?: LocalizedStringResource("On", comment: "Value of a setting of a peer or a setup key such as 'SSH access', or the state of a policy or of one of its rules. Also the filter for such policies.")
+        case false?: LocalizedStringResource("Off", comment: "Value of a setting of a peer or a setup key such as 'SSH access', or the state of a policy or of one of its rules. Also the filter for such policies.")
         case nil: SetupKey.unknown
         }
     }
@@ -147,7 +147,7 @@ struct SetupKeyView: View {
             Card {
                 if let groups = model.groups {
                     if groups.isEmpty {
-                        RowLabel { Text("None", comment: "In place of the auto-assigned groups of a user or a setup key, or of the posture checks of a policy, if there are none.") }
+                        RowLabel { Text("None", comment: "Stands in place of a list that is empty: the auto-assigned groups of a user or a setup key, or the posture checks, sources or destinations of a policy. Also for a policy without a description. These can have different genders, so a neutral form is fine.") }
                     }
                     ForEach(groups) { group in
                         if group != groups.first { RowSeparator() }
@@ -226,7 +226,7 @@ private struct SetupKeyGroupsView: View {
 
     private func text(_ value: JSONValue?) -> Text {
         let names = model.groupNames(value)
-        return names.isEmpty ? Text("Empty", comment: "In place of a value that is not there.") : Text(name: names.joined(separator: ", "))
+        return names.isEmpty ? Text("Empty", comment: "In place of a value that is not there. It stands alone.") : Text(name: names.joined(separator: ", "))
     }
 }
 

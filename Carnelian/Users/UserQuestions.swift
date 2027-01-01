@@ -44,7 +44,7 @@ enum UserQuestions {
         }
         if peers.mayHaveThisDevice { sentences.append(unknownDevice) }
         return ChangeWarning(
-            title: LocalizedStringResource("Block \(name)?", comment: "Title of a question. The placeholder is the name of a user."),
+            title: LocalizedStringResource("Block \(name)?", comment: "Title of a question. The placeholder is the name of a user. If your language adds an ending to names, a noun before the name is fine, for example 'Block the user %@?'."),
             consequence: LocalizedStringResource(paragraphs: sentences),
             selfLockout: peers.hasThisDevice ? PeerQuestions.lockoutOfOne : nil,
             actionTitle: UserAction.block.title,
@@ -55,7 +55,7 @@ enum UserQuestions {
     static func unblock(_ user: User, perform: @escaping () async -> Void) -> ChangeWarning {
         let name = user.displayName.withBreakPoints
         return ChangeWarning(
-            title: LocalizedStringResource("Unblock \(name)?", comment: "Title of a question. The placeholder is the name of a user."),
+            title: LocalizedStringResource("Unblock \(name)?", comment: "Title of a question. The placeholder is the name of a user. If your language adds an ending to names, a noun before the name is fine, for example 'Unblock the user %@?'."),
             consequence: LocalizedStringResource("\(name) can use this network again. Someone has to sign in on the peers of this user again before these can connect.", comment: "Text of the question before a user is unblocked. The placeholder is the name of the user. 'These' are the peers."),
             selfLockout: nil,
             actionTitle: UserAction.unblock.title,
@@ -67,7 +67,7 @@ enum UserQuestions {
 
     static func reject(_ user: User, perform: @escaping () async -> Void) -> ChangeWarning {
         ChangeWarning(
-            title: LocalizedStringResource("Reject \(user.displayName.withBreakPoints)?", comment: "Title of a question. The placeholder is the name of a user who waits for approval."),
+            title: LocalizedStringResource("Reject \(user.displayName.withBreakPoints)?", comment: "Title of a question. The placeholder is the name of a user who waits for approval. If your language adds an ending to names, a noun before the name is fine, for example 'Reject the user %@?'."),
             consequence: LocalizedStringResource("This deletes the user. If the login of this person still works, the person may come back and wait for approval again.", comment: "Text of the question before a user who waits for approval is rejected. The login is the account at the login service, with which somebody signs in to NetBird."),
             selfLockout: nil,
             actionTitle: UserAction.reject.title,

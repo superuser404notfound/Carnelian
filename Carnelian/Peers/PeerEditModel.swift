@@ -27,7 +27,7 @@ import Observation
             case .nothing:
                 LocalizedStringResource("Nothing was saved", comment: "Error title above a form. The reason follows.")
             case .only(let values):
-                LocalizedStringResource("Only this was saved: \(Self.list(values))", comment: "Title of a notice after a change to a peer. The placeholder is one or more new values, like an IP address or 'SSH access: Off'.")
+                LocalizedStringResource("Only this was saved: \(Self.list(values))", comment: "Title of a notice after a change to a peer. The placeholder is one or more new values, some of them with a label and a colon of their own. Example: 'Only this was saved: SSH access: Off'. The colon after 'saved' can be left out if the sentence still works.")
             case .unknown:
                 LocalizedStringResource("The change may not have been saved completely.", comment: "Title of a notice after a change to a peer, a user, a group, a setup key or a policy.")
             }
@@ -439,7 +439,7 @@ struct PeerSaveReport: Equatable {
         if !stillIn.isEmpty {
             sentences.append(
                 isHeldBack
-                    ? LocalizedStringResource("It stays in: \(PeerQuestions.names(stillIn)). It leaves groups only after it has joined all the new ones.", comment: "Notice after changing the groups of a peer. The placeholder is one or more names of groups.")
+                    ? LocalizedStringResource("It stays in: \(PeerQuestions.names(stillIn)). It leaves groups only after it has joined all the new ones.", comment: "Notice after changing the groups of a peer. 'It' is the peer. The placeholder is one or more names of groups.")
                     : LocalizedStringResource("This peer is still in: \(PeerQuestions.names(stillIn)).", comment: "Notice after changing the groups of a peer. The placeholder is one or more names of groups.")
             )
         }

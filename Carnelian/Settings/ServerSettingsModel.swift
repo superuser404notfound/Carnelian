@@ -233,7 +233,7 @@ import Observation
         case .signedOut:
             sentences = [LocalizedStringResource("This device forgets \(name) and its settings. You are not signed in here, so nothing changes on the server.", comment: "Text of the question before removing a server without a login on this device. The placeholder is its name.")]
         case .unreadable, nil:
-            sentences = [LocalizedStringResource("This device forgets \(name) with its login and its settings. It does not hand out the login at the moment, so Carnelian cannot delete the access token. The token may stay valid on the server until it expires or somebody deletes it.", comment: "Text of the question before removing a server, when the device's keychain does not hand out the login. The placeholder is its name."), tokenPlace().text]
+            sentences = [LocalizedStringResource("This device forgets \(name) with its login and its settings. It does not hand out the login at the moment, so Carnelian cannot delete the access token. The token may stay valid on the server until it expires or somebody deletes it.", comment: "Text of the question before removing a server, when the device's keychain does not hand out the login. The placeholder is the name of the server. 'It' in the second sentence is this device. 'Hand out' means: the protected storage of this device, the keychain, did not give it to the app. Nothing goes to other people."), tokenPlace().text]
         }
         for address in earlierLogins {
             // The app does not go there any more, so it cannot delete the token.
@@ -244,14 +244,14 @@ import Observation
         if app.servers.isSyncOn {
             sentences.append(LocalizedStringResource("If you remove it from all devices, your other devices forget it too. The access tokens of your other devices stay valid on the server.", comment: "In the question before removing a server, while the list syncs through iCloud."))
             everywhere = .init(
-                title: LocalizedStringResource("Remove from all devices", comment: "Button that removes a server from the list on every device of the user.")
+                title: LocalizedStringResource("Remove from all devices", comment: "Button that removes a server from the list on every device of the user. 'Remove' takes the server off the list in the app, it deletes nothing on the server itself.")
             ) { [self] in await remove(everywhere: true, deletingToken: deletesToken) }
         }
         return ChangeWarning(
-            title: LocalizedStringResource("Remove \(name)?", comment: "Title of a question. The placeholder is the name of a server."),
+            title: LocalizedStringResource("Remove \(name)?", comment: "Title of a question. The placeholder is the name of a server. 'Remove' takes the server off the list in the app, it deletes nothing on the server itself."),
             consequence: LocalizedStringResource(paragraphs: Self.once(sentences)),
             selfLockout: nil,
-            actionTitle: LocalizedStringResource("Remove from this device", comment: "Button that removes a server from the list on this device only."),
+            actionTitle: LocalizedStringResource("Remove from this device", comment: "Button that removes a server from the list on this device only. 'Remove' takes the server off the list in the app, it deletes nothing on the server itself."),
             perform: { [self] in await remove(everywhere: false, deletingToken: deletesToken) },
             alternative: everywhere
         )
@@ -267,7 +267,7 @@ import Observation
     private func keepTokenWarning(_ reason: SignOutProblem, everywhere: Bool) -> ChangeWarning {
         let name = nameInText
         return ChangeWarning(
-            title: LocalizedStringResource("Remove \(name) and keep the token?", comment: "Title of a question, after the app's access token could not be deleted. The placeholder is the name of a server."),
+            title: LocalizedStringResource("Remove \(name) and keep the token?", comment: "Title of a question, after the app's access token could not be deleted. The placeholder is the name of a server. 'Remove' takes the server off the list in the app, it deletes nothing on the server itself."),
             consequence: LocalizedStringResource(paragraphs: [
                 ServerProblemView.reason(reason),
                 everywhere
@@ -276,7 +276,7 @@ import Observation
                 tokenPlace().text,
             ]),
             selfLockout: nil,
-            actionTitle: LocalizedStringResource("Remove and keep the token", comment: "Button that removes a server but leaves the app's access token on it."),
+            actionTitle: LocalizedStringResource("Remove and keep the token", comment: "Button that removes a server but leaves the app's access token on it. 'Remove' takes the server off the list in the app, it deletes nothing on the server itself."),
             perform: { [self] in await remove(everywhere: everywhere, deletingToken: false) }
         )
     }

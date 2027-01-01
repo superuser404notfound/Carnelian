@@ -139,7 +139,7 @@ struct GroupCounts: View {
 
     var body: some View {
         let counts = [
-            group.peerCount.map { LocalizedStringResource("\($0) peers", comment: "The number of peers in a group. 'Peer' is a NetBird term.") },
+            group.peerCount.map { LocalizedStringResource("\($0) peers", comment: "The number of peers in a group. 'Peer' is a NetBird term. It stands alone, or in '3 peers and 1 network resource'.") },
             group.resourceCount.map { LocalizedStringResource("\($0) resources", comment: "The number of network resources in a group. 'Resource' is a NetBird term.") },
         ].compactMap(\.self)
         if !counts.isEmpty {
@@ -156,8 +156,8 @@ struct GroupOriginLabel: View {
 
     var body: some View {
         switch group.origin {
-        case .login?: StatusLabel(LocalizedStringResource("From the login", comment: "Mark of a group that the login service gives to its users."), symbol: "person.badge.key", tone: .neutral)
-        case .integration?: StatusLabel(LocalizedStringResource("From an integration", comment: "Mark of a group that a connected directory service manages."), symbol: "arrow.triangle.2.circlepath", tone: .neutral)
+        case .login?: StatusLabel(LocalizedStringResource("From the login", comment: "Mark of a group that the login service gives to its users, for example through a token from Google or Keycloak. The service is meant, not the act of signing in."), symbol: "person.badge.key", tone: .neutral)
+        case .integration?: StatusLabel(LocalizedStringResource("From an integration", comment: "Mark of a group that a connected directory service manages, for example a group that is synced from Microsoft Entra ID or Okta."), symbol: "arrow.triangle.2.circlepath", tone: .neutral)
         case nil: EmptyView()
         }
     }

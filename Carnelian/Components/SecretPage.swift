@@ -223,7 +223,7 @@ extension ShownSecret.Kind {
         LocalizedStringResource(paragraphs: [
             wasCopied
                 ? LocalizedStringResource("The copy is no longer in the clipboard, and you have not shared it. Carnelian cannot show it again.", comment: "Question before the page with an invite link, a password, an access token or a setup key closes. A copy leaves the clipboard after a minute.")
-                : LocalizedStringResource("You have neither copied nor shared it, and Carnelian cannot show it again.", comment: "Question before the page with an invite link, a password, an access token or a setup key closes."),
+                : LocalizedStringResource("You have neither copied nor shared it, and Carnelian cannot show it again.", comment: "In the question before a page closes that shows something only once. 'It' is an invite link, a password, an access token or a setup key. Write it so that it fits all four, for example without a pronoun."),
             wayBack,
         ].compactMap(\.self))
     }

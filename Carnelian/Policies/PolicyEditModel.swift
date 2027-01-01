@@ -574,7 +574,7 @@ import Observation
         }
         let changes = draft.map { PolicyText.changes(from: shown($0.sentAsNew), to: policy, names, checks: policies.checks) } ?? []
         return [LocalizedStringResource("The server did not confirm the new policy. “\(PolicyText.name(policy))” is in the list now and may be the one.", comment: "Below 'The policy may have been created'. The placeholder is the name of a policy.")]
-            + (changes.isEmpty ? [] : [LocalizedStringResource("It is not as you entered it.", comment: "Below 'The policy may have been created'. 'It' is a policy that may be the new one. What is different follows."), PolicyText.different] + changes)
+            + (changes.isEmpty ? [] : [LocalizedStringResource("It is not as you entered it.", comment: "Sentence below 'The policy may have been created'. 'It' is a policy that may be the new one. What is different follows."), PolicyText.different] + changes)
             + [Self.look]
     }
 
@@ -596,7 +596,7 @@ import Observation
 
     var noticeSentences: [LocalizedStringResource] {
         guard conflicts.isEmpty else {
-            return [LocalizedStringResource("It changed after you opened the form, so Carnelian sent nothing this time.", comment: "Below 'This policy is different on the server now'."), ConflictSection.advice]
+            return [LocalizedStringResource("It changed after you opened the form, so Carnelian sent nothing this time.", comment: "Sentence below 'This policy is different on the server now'. 'It' is the policy."), ConflictSection.advice]
         }
         let reason = problem.map(reason) ?? []
         // The words of the server follow after the last sentence.
@@ -608,12 +608,12 @@ import Observation
     private var savedSentences: [LocalizedStringResource] {
         switch (saved, isNew) {
         case (.nothing, _): []
-        case (.unknown, true): [LocalizedStringResource("The server did not confirm it, and Carnelian could not find out whether it worked. If you save again, Carnelian checks the list first.", comment: "Notice in the form for a new user, a new setup key or a new policy.")]
+        case (.unknown, true): [LocalizedStringResource("The server did not confirm it, and Carnelian could not find out whether it worked. If you save again, Carnelian checks the list first.", comment: "Notice in the form for a new user, a new setup key or a new policy. Creating it was tried. 'It' is what was tried, not the thing itself.")]
         case (.unknown, false): [LocalizedStringResource("Carnelian could not find out what the server has now. If you save again, Carnelian looks at the policy first.", comment: "Notice in the form for a policy, after a change that the server did not confirm.")]
-        case (.notThere, true): [LocalizedStringResource("The server did not confirm it. A slow server can still create it, so Carnelian checks the list first if you save again.", comment: "Notice in the form for a new user, a new setup key or a new policy that is not in the list so far.")]
-        case (.notThere, false): [LocalizedStringResource("The server did not confirm it and does not have it so far. A slow server can still make the change, so Carnelian looks at the policy first if you save again.", comment: "Below 'The change is not on the server so far', in the form for a policy.")]
+        case (.notThere, true): [LocalizedStringResource("The server did not confirm it. A slow server can still create it, so Carnelian checks the list first if you save again.", comment: "Notice in the form for a new user, a new setup key or a new policy that is not in the list so far. The first 'it' is that the entry was created, the second is the entry. 'The new entry' is fine.")]
+        case (.notThere, false): [LocalizedStringResource("The server did not confirm it and does not have it so far. A slow server can still make the change, so Carnelian looks at the policy first if you save again.", comment: "Sentences below 'The change is not on the server so far', in the form for a policy. 'It' is the change to the policy.")]
         case (.earlier, _): [Self.hasEarlier]
-        case (.taken, _): [LocalizedStringResource("The server did not confirm it. The policy with this name was in the list before you tried. A slow server can still create the new one, so Carnelian checks the list first if you save again.", comment: "Below 'There is no new policy with this name yet'.")]
+        case (.taken, _): [LocalizedStringResource("The server did not confirm it. The policy with this name was in the list before you tried. A slow server can still create the new one, so Carnelian checks the list first if you save again.", comment: "Sentences below 'There is no new policy with this name yet'. 'It' is that a new policy was created.")]
         }
     }
 

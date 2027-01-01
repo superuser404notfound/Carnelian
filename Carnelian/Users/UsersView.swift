@@ -264,7 +264,7 @@ struct UserStatusLabel: View {
         // A status the app does not know is shown as it is.
         case nil: StatusLabel(
             user.status.flatMap { $0.isEmpty ? nil : .finished($0.withBreakPoints) }
-                ?? LocalizedStringResource("Unknown", comment: "In place of something that the server does not tell, for example the state of a peer, a user, a policy or a setup key."),
+                ?? LocalizedStringResource("Unknown", comment: "State or value, in place of something that the server does not tell, for example the state of a peer, a user, a policy or a setup key, or the ports of a policy. It is used for nouns of every gender, so use a form without a gender, like 'Not known'."),
             symbol: "questionmark.circle", tone: .neutral
         )
         }
@@ -274,9 +274,9 @@ struct UserStatusLabel: View {
 extension UserFilter.Status {
     var title: LocalizedStringResource {
         switch self {
-        case .active: LocalizedStringResource("Active", comment: "State of a user, and the filter for it.")
-        case .invited: LocalizedStringResource("Invited", comment: "State of a user who has not signed in yet, and the filter for it.")
-        case .blocked: LocalizedStringResource("Blocked", comment: "State of a user without access, and the filter for it.")
+        case .active: LocalizedStringResource("Active", comment: "State of a user, and the filter that shows all users in this state. The word stands alone, so a form without a gender is fine.")
+        case .invited: LocalizedStringResource("Invited", comment: "State of a user who has not signed in yet, and the filter that shows all users in this state. The word stands alone, so a form without a gender is fine.")
+        case .blocked: LocalizedStringResource("Blocked", comment: "State of a user without access, and the filter that shows all users in this state. An admin took the access away. It has nothing to do with the lock of the app. The word stands alone, so a form without a gender is fine.")
         case .pending: LocalizedStringResource("Waiting for approval", comment: "State of a user who needs somebody to let them in, and the filter for it.")
         }
     }

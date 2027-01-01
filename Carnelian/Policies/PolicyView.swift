@@ -45,8 +45,8 @@ struct PolicyView: View {
 
     static func goneText(_ id: Policy.ID, _ policies: PolicyStore) -> LocalizedStringResource {
         policies.confirmedDeletions.contains(id)
-            ? LocalizedStringResource("You have deleted it.", comment: "In place of the page of a policy, below 'This policy is gone'.")
-            : LocalizedStringResource("It is no longer on the server.", comment: "In place of the page of a policy, below 'This policy is gone'. The app does not know who deleted it.")
+            ? LocalizedStringResource("You have deleted it.", comment: "Sentence in place of the page of a policy, below 'This policy is gone'. 'It' is the policy.")
+            : LocalizedStringResource("It is no longer on the server.", comment: "Sentence in place of the page of a policy, below 'This policy is gone'. 'It' is the policy. The app does not know who deleted it.")
     }
 
     private var isDeleted: Bool { model.deletedIDs.contains(id) }
@@ -155,7 +155,7 @@ struct PolicyView: View {
                 .font(.headline)
             Text(plain: PolicyText.reason(limit))
             if PolicyRights(session).deletes {
-                Text("You can only delete it here.", comment: "On the page of a policy, after the reason why the app cannot change it.")
+                Text("You can only delete it here.", comment: "Sentence on the page of a policy, after the reason why the app cannot change it. 'It' is the policy.")
             }
         }
     }
@@ -233,7 +233,7 @@ struct PolicyView: View {
         let checks = PolicyText.checks(policy, policies.checks)
         SettingsSection(
             title: PolicyText.checksTitle,
-            note: checks?.isEmpty == false ? LocalizedStringResource("The policy counts only for sources that pass all of these.", comment: "Note below the posture checks on the page of a policy.") : nil
+            note: checks?.isEmpty == false ? LocalizedStringResource("The policy counts only for sources that pass all of these.", comment: "Note below the posture checks on the page of a policy. 'These' are the posture checks. 'Counts' means: applies.") : nil
         ) {
             Card {
                 if let checks {

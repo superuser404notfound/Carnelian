@@ -98,8 +98,8 @@ enum PolicyQuestions {
                 let sentence = switch (ends, blocksBothWays) {
                 case (true, false): LocalizedStringResource("This policy blocks traffic. Without it, traffic that it blocked may be allowed.", comment: "In the question before a policy is switched off or deleted.")
                 case (true, true): LocalizedStringResource("This policy blocks traffic. Without it, traffic that it blocked may be allowed in both directions.", comment: "In the question before a policy is switched off or deleted.")
-                case (false, false): LocalizedStringResource("This policy blocks traffic. As soon as it is on, its two sides may no longer reach each other, even if another policy allows it.", comment: "In the question before a policy is switched on.")
-                case (false, true): LocalizedStringResource("This policy blocks traffic in both directions. As soon as it is on, its two sides may no longer reach each other, even if another policy allows it.", comment: "In the question before a policy is switched on.")
+                case (false, false): LocalizedStringResource("This policy blocks traffic. As soon as it is on, its two sides may no longer reach each other, even if another policy allows it.", comment: "In the question before a policy is switched on. 'May no longer' is a possibility, not a ban.")
+                case (false, true): LocalizedStringResource("This policy blocks traffic in both directions. As soon as it is on, its two sides may no longer reach each other, even if another policy allows it.", comment: "In the question before a policy is switched on. 'May no longer' is a possibility, not a ban.")
                 }
                 sentences.append(sentence)
             }
@@ -144,7 +144,7 @@ enum PolicyQuestions {
         }
         let names = PeerQuestions.names(side.members.map(\.name))
         if side.members.count == 1, let kind = PolicyText.kind(side.members[0].kind) {
-            return PolicyText.pair(PolicyText.sideTitle(end), LocalizedStringResource("\(names) (\(String(localized: kind)))", comment: "A side of a policy. The placeholders are a name and what it is, for example 'Peer'."))
+            return PolicyText.pair(PolicyText.sideTitle(end), LocalizedStringResource("\(names) (\(String(localized: kind)))", comment: "The one peer or resource on a side of a policy, after 'Sources:' or 'Destinations:'. The placeholders are its name and what it is. Example: 'nas (Peer)'."))
         }
         guard let count = side.peerCount else {
             return end == .source
@@ -158,10 +158,10 @@ enum PolicyQuestions {
     }
 
     private static func content(_ peers: Int, _ resources: Int) -> LocalizedStringResource {
-        let peerText = LocalizedStringResource("\(peers) peers", comment: "The number of peers in a group. 'Peer' is a NetBird term.")
+        let peerText = LocalizedStringResource("\(peers) peers", comment: "The number of peers in a group. 'Peer' is a NetBird term. It stands alone, or in '3 peers and 1 network resource'.")
         guard resources > 0 else { return peerText }
-        let resourceText = LocalizedStringResource("\(resources) network resources", comment: "The number of network resources in a group. 'Network resource' is a NetBird term.")
-        return peers == 0 ? resourceText : LocalizedStringResource("\(String(localized: peerText)) and \(String(localized: resourceText))", comment: "What is in a group, for example '3 peers and 1 network resource'.")
+        let resourceText = LocalizedStringResource("\(resources) network resources", comment: "The number of network resources in a group. 'Network resource' is a NetBird term. It stands alone, or in '3 peers and 1 network resource'.")
+        return peers == 0 ? resourceText : LocalizedStringResource("\(String(localized: peerText)) and \(String(localized: resourceText))", comment: "What is in one or more groups: peers first, network resources second. Example: '3 peers and 1 network resource'. It stands alone or after 'In total:'.")
     }
 
     // MARK: Saving
@@ -264,7 +264,7 @@ enum PolicyQuestions {
             sentences.append(LocalizedStringResource("The limit to certain SSH users goes with it: \(String(localized: PolicyText.ssh(access)))", comment: "In the question before a policy for SSH becomes one for another protocol. The placeholder is one or more groups, each with the users it could sign in as."))
         }
         if let changes = facts.changes {
-            sentences += [LocalizedStringResource("This is what changes:", comment: "In the question before a policy is saved. The parts that change follow, each with its new value or what is added and removed.")] + changes
+            sentences += [LocalizedStringResource("This is what changes:", comment: "Sentence in the question before a policy is saved. 'This' is what follows: one line for each part that changes, with its new value or what is added and removed. Example of a line: 'Ports: 443'.")] + changes
         } else if let rule = shown.rules?.first {
             sentences.append(PolicyText.summary(rule))
         }
@@ -289,7 +289,7 @@ enum PolicyQuestions {
     private static func widening(_ risks: Risks, _ shown: Policy, _ names: PolicyNames) -> [LocalizedStringResource] {
         var sentences: [LocalizedStringResource] = []
         if risks.connectsAll {
-            sentences.append(LocalizedStringResource("This policy goes from All to All, so what it allows counts between all peers in the network.", comment: "In the question before a policy is saved. All is the NetBird group with every peer, do not translate it."))
+            sentences.append(LocalizedStringResource("This policy goes from All to All, so what it allows counts between all peers in the network.", comment: "In the question before a policy is saved. All is the NetBird group with every peer, do not translate it. 'Counts' means: applies."))
         }
         if risks.allowsEveryProtocol {
             sentences.append(LocalizedStringResource("This policy allows every protocol on every port then.", comment: "In the question before a policy is saved that was for one protocol."))

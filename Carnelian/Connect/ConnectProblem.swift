@@ -29,7 +29,7 @@ struct ConnectProblemText {
             title = LocalizedStringResource("This server is already in your list", comment: "Notice when the user adds a server a second time. A button to open it follows.")
         case .storage:
             title = LocalizedStringResource("Saved data not readable", comment: "Error title. The device's keychain did not hand out the saved servers, or one login.")
-            advice = LocalizedStringResource("This device did not hand out your saved servers or the confirmed certificate. Nothing was deleted. Try again.", comment: "Error advice when the device's keychain refuses to read the list of servers or a confirmed certificate.")
+            advice = LocalizedStringResource("This device did not hand out your saved servers or the confirmed certificate. Nothing was deleted. Try again.", comment: "Error advice when the device's keychain refuses to read the list of servers or a confirmed certificate. 'Hand out' means: the protected storage of this device, the keychain, did not give it to the app. Nothing goes to other people.")
         case .certificateDamaged:
             title = DamagedCertificate.title
             advice = DamagedCertificate.advice
@@ -78,7 +78,7 @@ struct ConnectProblemText {
                 place.text,
             ])
         case .token(.tooLate(let name)):
-            title = LocalizedStringResource("That took too long", comment: "Error title. A confirmed change took too long, so the app sent nothing more of it.")
+            title = LocalizedStringResource("That took too long", comment: "Error title. A confirmed change took too long, so the app sent nothing more of it. 'That' is the change, or the access token that should be made after a login. A short form like 'Took too long' is fine.")
             advice = LocalizedStringResource(paragraphs: [
                 LocalizedStringResource("The server created a token named “\(name)”, but 45 seconds were over before Carnelian could use it. Delete it before you try again.", comment: "Error advice below 'That took too long', after a browser login. The placeholder is the name of an access token. 'It' is this access token. Carnelian stops 45 seconds after the login."),
                 place.text,
@@ -107,7 +107,7 @@ struct ConnectProblemText {
                     place.text,
                 ])
             } else {
-                LocalizedStringResource("It was removed or has another address now, so nothing was saved.", comment: "Error advice below 'This server is no longer in your list'.")
+                LocalizedStringResource("It was removed or has another address now, so nothing was saved.", comment: "Error advice below 'This server is no longer in your list'. 'It' is the server.")
             }
         case .notListed:
             title = LocalizedStringResource("The server is not in your list yet", comment: "Error title. The login was stored, but not the entry in the list of servers.")

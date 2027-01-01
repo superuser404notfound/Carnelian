@@ -27,7 +27,7 @@ struct ErrorText {
             symbol = "exclamationmark.triangle.fill"
             fingerprints = (old, new)
         case .unauthorized:
-            title = LocalizedStringResource("Login not accepted", comment: "Error title. The server refused the access token.")
+            title = LocalizedStringResource("Login not accepted", comment: "Error title. The server refused the access token that the app has saved. The saved login is an access token, so words like 'access data' fit better than the act of signing in.")
             advice = LocalizedStringResource("The server did not accept this login. It may have expired or been revoked. Check it in the NetBird dashboard.", comment: "Error advice for a refused access token. The app keeps the login, so do not say it was removed.")
             symbol = "person.badge.key"
         case .clientCertificateRequired:
@@ -68,7 +68,7 @@ struct ErrorText {
             symbol = "questionmark.circle"
             retryTitle = LocalizedStringResource("Reload", comment: "Button under an error. Loads the current data again, never repeats a change.")
         case .deadlinePassed:
-            title = LocalizedStringResource("That took too long", comment: "Error title. A confirmed change took too long, so the app sent nothing more of it.")
+            title = LocalizedStringResource("That took too long", comment: "Error title. A confirmed change took too long, so the app sent nothing more of it. 'That' is the change, or the access token that should be made after a login. A short form like 'Took too long' is fine.")
             advice = LocalizedStringResource("Carnelian sends a change only within 45 seconds after you confirm it. The 45 seconds were over, so Carnelian sent nothing more.", comment: "Error advice below 'That took too long', for example because the app was in the background.")
             symbol = "clock"
         }

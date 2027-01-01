@@ -184,13 +184,13 @@ extension InvitesModel.Failure {
     var sentences: [LocalizedStringResource] {
         if action == .renew, isUnknown {
             return isListed == false
-                ? [LocalizedStringResource("The server did not confirm it, and the invite is not in the list any more.", comment: "Below 'The invite may have been renewed'.")]
-                : [LocalizedStringResource("The server did not confirm it, and a new link did not arrive. The old link may not work any more. Renew the invite again to get a link that works.", comment: "Below 'The invite may have been renewed'.")]
+                ? [LocalizedStringResource("The server did not confirm it, and the invite is not in the list any more.", comment: "Sentence below 'The invite may have been renewed'. Renewing was tried. 'It' is what was tried, not the thing itself.")]
+                : [LocalizedStringResource("The server did not confirm it, and a new link did not arrive. The old link may not work any more. Renew the invite again to get a link that works.", comment: "Sentences below 'The invite may have been renewed'. Renewing was tried. The first 'it' is that, not the invite. 'May not' is a possibility, not a ban.")]
         }
         if isUnknown || error == .notFound {
             return switch isListed {
-            case false?: [LocalizedStringResource("It is not in the list any more. Someone may have used it, or it was deleted.", comment: "Notice about an invite.")]
-            case true?: [LocalizedStringResource("The server did not confirm it, and the invite is still in the list. Try again.", comment: "Notice about an invite.")]
+            case false?: [LocalizedStringResource("It is not in the list any more. Someone may have used it, or it was deleted.", comment: "Notice about an invite. 'It' is the invite.")]
+            case true?: [LocalizedStringResource("The server did not confirm it, and the invite is still in the list. Try again.", comment: "Notice about an invite that should be deleted. 'It' is what was tried, not the thing itself.")]
             case nil: [LocalizedStringResource("Carnelian could not check the whole list, so the invite may still be there.", comment: "Notice about an invite.")]
             }
         }

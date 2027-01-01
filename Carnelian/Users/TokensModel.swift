@@ -236,7 +236,7 @@ import Observation
     /// Above the list, below `mayExist`. Nil if everything turned up.
     var findingText: LocalizedStringResource? {
         finding == .unknown
-            ? LocalizedStringResource("It did not arrive here, and Carnelian could not find out whether the server made one. Load this list again. If there is a new token in it that was not made elsewhere, nobody has seen it, and it should be deleted.", comment: "Notice above the list of access tokens, below 'The token may have been created'.")
+            ? LocalizedStringResource("It did not arrive here, and Carnelian could not find out whether the server made one. Load this list again. If there is a new token in it that was not made elsewhere, nobody has seen it, and it should be deleted.", comment: "Notice above the list of access tokens, below 'The token may have been created'. The first 'it' is the access token.")
             : NewSetupKeySheet.text(finding)
     }
 
@@ -246,9 +246,9 @@ import Observation
         let latest = Self.latest(reason)
         return switch finding {
         case .unknown?:
-            (Self.mayExist, [LocalizedStringResource("It did not arrive here, and Carnelian could not find out whether the server made one. If you save again, Carnelian looks at the list first.", comment: "Notice in the form for a new access token, below 'The token may have been created'.")] + latest, reason?.quote)
+            (Self.mayExist, [LocalizedStringResource("It did not arrive here, and Carnelian could not find out whether the server made one. If you save again, Carnelian looks at the list first.", comment: "Notice in the form for a new access token, below 'The token may have been created'. 'It' is the access token.")] + latest, reason?.quote)
         case .notThere?:
-            (LocalizedStringResource("The token is not in the list so far", comment: "Title of a notice in the form for a new access token."), [LocalizedStringResource("It did not arrive here. A slow server can still create it, so Carnelian looks at the list first if you save again.", comment: "Below 'The token is not in the list so far'.")] + latest, reason?.quote)
+            (LocalizedStringResource("The token is not in the list so far", comment: "Title of a notice in the form for a new access token."), [LocalizedStringResource("It did not arrive here. A slow server can still create it, so Carnelian looks at the list first if you save again.", comment: "Sentences below 'The token is not in the list so far'. 'It' is the access token.")] + latest, reason?.quote)
         case nil:
             reason.map { (LocalizedStringResource("The token was not created", comment: "Error title above the form for a new access token. The reason follows."), [$0.text], $0.quote) }
         }
@@ -358,8 +358,8 @@ extension TokensModel.Failure {
     var text: LocalizedStringResource {
         guard isUnclear || error == .notFound else { return error.reasonForInvites.text }
         return switch isListed {
-        case false?: LocalizedStringResource("It is not in the list any more.", comment: "Below 'The token is gone'.")
-        case true?: LocalizedStringResource("The server did not confirm it, and the token is still in the list. Try again.", comment: "Below 'The token may not have been deleted'.")
+        case false?: LocalizedStringResource("It is not in the list any more.", comment: "Sentence below 'The token is gone'. 'It' is the access token.")
+        case true?: LocalizedStringResource("The server did not confirm it, and the token is still in the list. Try again.", comment: "Sentences below 'The token may not have been deleted'. Deleting was tried. 'It' is what was tried, not the thing itself.")
         case nil: LocalizedStringResource("Carnelian could not check the whole list, so the token may still be there.", comment: "Below 'The token may not have been deleted'.")
         }
     }

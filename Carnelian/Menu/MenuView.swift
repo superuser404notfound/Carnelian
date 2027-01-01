@@ -378,7 +378,7 @@ private struct MenuList: View {
         }
         if items.count > Self.attentionLimit {
             RowSeparator()
-            ActionRow(LocalizedStringResource("\(items.count - Self.attentionLimit) more", comment: "Last row of a shortened list. The placeholder is the number of entries that are left out."), action: openAll)
+            ActionRow(LocalizedStringResource("\(items.count - Self.attentionLimit) more", comment: "Last row of a shortened list. The placeholder is the number of entries that are left out, for example '12 more'. English needs no plural forms here. Add them if your language does."), action: openAll)
         }
     }
 

@@ -48,7 +48,7 @@ struct CertificateCheckView: View {
                 Notice {
                     Text("Saved data not readable", comment: "Error title. The device's keychain did not hand out the saved servers, or one login.")
                         .font(.headline)
-                    Text("This device did not hand out or store the confirmed certificate. Nothing was changed. Try again.", comment: "Error advice on the page for a replaced certificate.")
+                    Text("This device did not hand out or store the confirmed certificate. Nothing was changed. Try again.", comment: "Error advice on the page for a replaced certificate. 'Hand out' means: the protected storage of this device, the keychain, did not give it to the app. Nothing goes to other people.")
                 }
                 lookButton(LocalizedStringResource("Try again", comment: "Button under an error. Repeats the request that failed."))
             }

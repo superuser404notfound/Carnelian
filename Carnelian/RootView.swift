@@ -94,7 +94,7 @@ struct RootView: View {
             MessageView(
                 symbol: "exclamationmark.circle",
                 title: LocalizedStringResource("Saved data not readable", comment: "Error title. The device's keychain did not hand out the saved servers, or one login."),
-                text: LocalizedStringResource("This device did not hand out your saved servers. Nothing was deleted. If trying again does not help, restart the device.", comment: "Error advice when the device's keychain does not hand out the list of servers.")
+                text: LocalizedStringResource("This device did not hand out your saved servers. Nothing was deleted. If trying again does not help, restart the device.", comment: "Error advice when the device's keychain does not hand out the list of servers. 'Hand out' means: the protected storage of this device, the keychain, did not give it to the app. Nothing goes to other people.")
             ) {
                 Button(action: model.reload) {
                     Text("Try again", comment: "Button under an error. Repeats the request that failed.")
@@ -110,7 +110,7 @@ struct RootView: View {
                 MessageView(
                     symbol: "exclamationmark.circle",
                     title: LocalizedStringResource("Saved data not readable", comment: "Error title. The device's keychain did not hand out the saved servers, or one login."),
-                    text: LocalizedStringResource("This device did not hand out the login or the confirmed certificate for \(server.name.withBreakPoints). Nothing was deleted. Try again.", comment: "Error advice when the device's keychain refuses one login. The placeholder is the name of a server.")
+                    text: LocalizedStringResource("This device did not hand out the login or the confirmed certificate for \(server.name.withBreakPoints). Nothing was deleted. Try again.", comment: "Error advice when the device's keychain refuses one login. The placeholder is the name of a server. 'Hand out' means: the protected storage of this device, the keychain, did not give it to the app. Nothing goes to other people.")
                 ) {
                     Button {
                         Task { await model.retryLogin() }

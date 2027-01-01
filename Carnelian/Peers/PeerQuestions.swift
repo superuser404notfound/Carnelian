@@ -133,7 +133,7 @@ enum PeerQuestions {
             sentences.append(LocalizedStringResource("No active policy is affected.", comment: "In a question before peers are deleted or leave groups."))
         }
         if unread > 0 {
-            sentences.append(LocalizedStringResource("Carnelian could not fully read \(unread) policies, so they may be affected too.", comment: "In a question before a change to a peer or a group. The placeholder is a number."))
+            sentences.append(LocalizedStringResource("Carnelian could not fully read \(unread) policies, so they may be affected too.", comment: "In a question before a change to a peer or a group. The placeholder is a number. 'They' are these policies, so the second half depends on the number too."))
         }
         return sentences
     }

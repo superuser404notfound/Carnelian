@@ -142,7 +142,7 @@ struct UserView: View {
         let rows: [(title: LocalizedStringResource, value: Text)] = [
             user.email.flatMap { $0.isEmpty ? nil : (LocalizedStringResource("Email", comment: "Label of the email address of a user."), Text(name: $0)) },
             user.role.map { (Self.roleTitle, Text(plain: UserRole.title($0))) },
-            user.lastLogin.map { (LocalizedStringResource("Last login", comment: "Label of the time a peer or a user last signed in."), Text(verbatim: $0.formatted(date: .abbreviated, time: .shortened))) },
+            user.lastLogin.map { (LocalizedStringResource("Last login", comment: "Label of the time a peer or a user last signed in. The act of signing in is meant."), Text(verbatim: $0.formatted(date: .abbreviated, time: .shortened))) },
         ].compactMap(\.self)
         if !rows.isEmpty {
             Card {
@@ -162,7 +162,7 @@ struct UserView: View {
             Card {
                 if let names = model.groupNames {
                     if names.isEmpty {
-                        RowLabel { Text("None", comment: "In place of the auto-assigned groups of a user or a setup key, or of the posture checks of a policy, if there are none.") }
+                        RowLabel { Text("None", comment: "Stands in place of a list that is empty: the auto-assigned groups of a user or a setup key, or the posture checks, sources or destinations of a policy. Also for a policy without a description. These can have different genders, so a neutral form is fine.") }
                     }
                     ForEach(names.indices, id: \.self) { index in
                         if index > 0 { RowSeparator() }

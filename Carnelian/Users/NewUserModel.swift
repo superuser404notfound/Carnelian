@@ -459,10 +459,10 @@ final class InviteStore {
         let sentences: [LocalizedStringResource] = switch saved {
         case .nothing: []
         case .found: lost.found.first.flatMap { Self.mayBeTheOne($0.ending) }.map { [$0] } ?? []
-        case .unknown: [LocalizedStringResource("The server did not confirm it, and Carnelian could not find out whether it worked. If you save again, Carnelian checks the list first.", comment: "Notice in the form for a new user, a new setup key or a new policy.")]
+        case .unknown: [LocalizedStringResource("The server did not confirm it, and Carnelian could not find out whether it worked. If you save again, Carnelian checks the list first.", comment: "Notice in the form for a new user, a new setup key or a new policy. Creating it was tried. 'It' is what was tried, not the thing itself.")]
         case .taken where concernsInvite: [LocalizedStringResource("The server did not confirm a new invite. One for this address was in the list before you tried. A slow server can still create it, so Carnelian checks the list first if you save again.", comment: "Notice in the form for a new user, below 'There is an invite for this address already'.")]
         case .taken: [LocalizedStringResource("The server did not confirm a new user. Somebody with this address was in the list before you tried. A slow server can still create it, so Carnelian checks the list first if you save again.", comment: "Notice in the form for a new user, below 'Somebody has this email address already'.")]
-        case .notThere: [LocalizedStringResource("The server did not confirm it. A slow server can still create it, so Carnelian checks the list first if you save again.", comment: "Notice in the form for a new user, a new setup key or a new policy that is not in the list so far.")]
+        case .notThere: [LocalizedStringResource("The server did not confirm it. A slow server can still create it, so Carnelian checks the list first if you save again.", comment: "Notice in the form for a new user, a new setup key or a new policy that is not in the list so far. The first 'it' is that the entry was created, the second is the entry. 'The new entry' is fine.")]
         }
         guard let reason else { return sentences }
         return sentences + (saved == .nothing ? [] : [LostFinding.latestFailed]) + [reason]

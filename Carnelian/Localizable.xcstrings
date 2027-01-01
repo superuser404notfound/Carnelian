@@ -36,7 +36,7 @@
       "shouldTranslate" : false
     },
     "%@ (%@)" : {
-      "comment" : "A side of a policy. The placeholders are a name and what it is, for example 'Peer'.",
+      "comment" : "The one peer or resource on a side of a policy, after 'Sources:' or 'Destinations:'. The placeholders are its name and what it is. Example: 'nas (Peer)'.",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -47,7 +47,7 @@
       }
     },
     "%@ and %@" : {
-      "comment" : "What is in a group, for example '3 peers and 1 network resource'.",
+      "comment" : "What is in one or more groups: peers first, network resources second. Example: '3 peers and 1 network resource'. It stands alone or after 'In total:'.",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -79,16 +79,16 @@
       "comment" : "On the page after a new user whose password is lost, if the user of the app is not allowed to delete users. The placeholder is the name of the new user."
     },
     "%@, added" : {
-      "comment" : "Label of what came to a part of a policy. The placeholder is the part, for example 'Sources'. Names follow after a colon."
+      "comment" : "Label of what was added to a part of a policy. The placeholder is the part, always one of 'Sources', 'Destinations' and 'Posture checks'. Names follow after a colon, for example 'Sources, added: Office, Servers'. Another order such as 'Added: Sources' is fine, then two colons follow each other."
     },
     "%@, all ports" : {
-      "comment" : "What a policy is for. The placeholder is a protocol such as TCP."
+      "comment" : "What a policy is for. It stands alone or after 'Allows:' or 'Blocks:'. The placeholder is a protocol. Example: 'TCP, all ports'."
     },
     "%@, full access" : {
-      "comment" : "What a policy is for. The placeholder is the protocol NetBird SSH. Everybody may sign in as any user."
+      "comment" : "What a policy is for. The placeholder is the protocol NetBird SSH. Everybody may sign in as any user. Example: 'NetBird SSH, full access'."
     },
     "%@, port %@" : {
-      "comment" : "What a policy is for. The placeholders are a protocol such as TCP and one port or range.",
+      "comment" : "What a policy is for. It stands alone or after 'Allows:' or 'Blocks:'. The placeholders are a protocol and one port or range. Example: 'TCP, port 22'.",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -99,7 +99,7 @@
       }
     },
     "%@, ports %@" : {
-      "comment" : "What a policy is for. The placeholders are a protocol such as TCP and several ports or ranges.",
+      "comment" : "What a policy is for. It stands alone or after 'Allows:' or 'Blocks:'. The placeholders are a protocol and several ports or ranges. Example: 'TCP, ports 80, 443'.",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -110,13 +110,13 @@
       }
     },
     "%@, ports unknown" : {
-      "comment" : "What a policy is for. The placeholder is a protocol such as TCP."
+      "comment" : "What a policy is for. It stands alone or after 'Allows:' or 'Blocks:'. The placeholder is a protocol. The app could not read the ports. Example: 'TCP, ports unknown'."
     },
     "%@, removed" : {
-      "comment" : "Label of what went from a part of a policy. The placeholder is the part, for example 'Sources'. Names follow after a colon."
+      "comment" : "Label of what was taken from a part of a policy. The placeholder is the part, always one of 'Sources', 'Destinations' and 'Posture checks'. Names follow after a colon, for example 'Sources, removed: Office, Servers'. Another order such as 'Removed: Sources' is fine, then two colons follow each other."
     },
     "%@: %@" : {
-      "comment" : "A label and its value, for example 'Ports: 80, 443'.",
+      "comment" : "A label and its value, for example 'Ports: 80, 443'. Write the colon as usual in your language, with a space before it in French and as a wide colon in Chinese and Japanese.",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -219,10 +219,10 @@
       }
     },
     "%lld more" : {
-      "comment" : "Last row of a shortened list. The placeholder is the number of entries that are left out."
+      "comment" : "Last row of a shortened list. The placeholder is the number of entries that are left out, for example '12 more'. English needs no plural forms here. Add them if your language does."
     },
     "%lld network resources" : {
-      "comment" : "The number of network resources in a group. 'Network resource' is a NetBird term.",
+      "comment" : "The number of network resources in a group. 'Network resource' is a NetBird term. It stands alone, or in '3 peers and 1 network resource'.",
       "localizations" : {
         "en" : {
           "variations" : {
@@ -245,7 +245,7 @@
       }
     },
     "%lld of %lld" : {
-      "comment" : "How often a setup key was used and how often it can be used, for example 3 of 10.",
+      "comment" : "How often a setup key was used and how often it can be used, for example '3 of 10'. English needs no plural forms here. Add them if your language does.",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -267,7 +267,7 @@
       }
     },
     "%lld peers" : {
-      "comment" : "The number of peers in a group. 'Peer' is a NetBird term.",
+      "comment" : "The number of peers in a group. 'Peer' is a NetBird term. It stands alone, or in '3 peers and 1 network resource'.",
       "localizations" : {
         "en" : {
           "variations" : {
@@ -313,7 +313,7 @@
       }
     },
     "%lld peers are in this group. They stay in the network." : {
-      "comment" : "In the question before a group is deleted. The placeholder is a number.",
+      "comment" : "In the question before a group is deleted. The placeholder is a number. 'They' are these peers, so the second sentence depends on the number too.",
       "localizations" : {
         "en" : {
           "variations" : {
@@ -474,10 +474,10 @@
       }
     },
     "%lld, limit unknown" : {
-      "comment" : "How often a setup key was used, if the server does not tell how often it can be used. The placeholder is a number."
+      "comment" : "How often a setup key was used, if the server does not tell how often it can be used. The placeholder is a number, for example '3, limit unknown'. English needs no plural forms here. Add them if your language does."
     },
     "%lld, no limit" : {
-      "comment" : "How often a setup key was used, if it can be used without end. The placeholder is a number."
+      "comment" : "How often a setup key was used, if it can be used without end. The placeholder is a number, for example '3, no limit'. English needs no plural forms here. Add them if your language does."
     },
     "1 to 365 days. After that you sign in again." : {
       "comment" : "Hint below the number of days an access token lasts."
@@ -537,7 +537,7 @@
       "comment" : "VoiceOver label of the menu on a policy in the list. The placeholder is its name."
     },
     "Active" : {
-      "comment" : "State of a user, and the filter for it."
+      "comment" : "State of a user, and the filter that shows all users in this state. The word stands alone, so a form without a gender is fine."
     },
     "Add a server" : {
       "comment" : "Title of the first step, and the button that leads to it."
@@ -582,7 +582,7 @@
       "comment" : "In place of the protocol of a policy that is for every one."
     },
     "Allows" : {
-      "comment" : "What a policy does with traffic. A protocol can follow after a colon."
+      "comment" : "What a policy does with traffic: it lets it through. Stands alone as the value next to 'Effect', or before a colon as in 'Allows: TCP, port 22'. A noun such as 'Permission' is fine."
     },
     "An older Carnelian token may still exist on the server." : {
       "comment" : "Notice after signing in again, also in the settings of the server. The app could not delete the access token it used before."
@@ -594,7 +594,7 @@
       "comment" : "Below the name field of a group."
     },
     "any user" : {
-      "comment" : "Next to the name of a group: everybody in it may sign in by SSH as any user of the target."
+      "comment" : "Stands after the name of a group and a colon, for example 'Servers: any user'. Everybody in the group may sign in by SSH as any user of the target device. Also alone, next to the name of the group."
     },
     "Any user on the target" : {
       "comment" : "Choice in the form for a policy: a group may sign in by SSH as every user of the target device."
@@ -641,16 +641,16 @@
       }
     },
     "Block %@?" : {
-      "comment" : "Title of a question. The placeholder is the name of a user."
+      "comment" : "Title of a question. The placeholder is the name of a user. If your language adds an ending to names, a noun before the name is fine, for example 'Block the user %@?'."
     },
     "Block user" : {
       "comment" : "Button that takes away a user's access. 'User' is a NetBird term."
     },
     "Blocked" : {
-      "comment" : "State of a user without access, and the filter for it."
+      "comment" : "State of a user without access, and the filter that shows all users in this state. An admin took the access away. It has nothing to do with the lock of the app. The word stands alone, so a form without a gender is fine."
     },
     "Blocks" : {
-      "comment" : "What a policy does with traffic. A protocol can follow after a colon."
+      "comment" : "What a policy does with traffic: it stops it. Stands alone as the value next to 'Effect', or before a colon as in 'Blocks: TCP, port 22'. A noun is fine."
     },
     "Both ways" : {
       "comment" : "Direction of a policy: both sides can start a connection."
@@ -873,7 +873,7 @@
       }
     },
     "Carnelian could not fully read %lld policies, so they may be affected too." : {
-      "comment" : "In a question before a change to a peer or a group. The placeholder is a number.",
+      "comment" : "In a question before a change to a peer or a group. The placeholder is a number. 'They' are these policies, so the second half depends on the number too.",
       "localizations" : {
         "en" : {
           "variations" : {
@@ -1109,7 +1109,7 @@
       "comment" : "Note below the list of what uses a group. Those can use it too."
     },
     "Carnelian is locked" : {
-      "comment" : "Title of the lock screen. Carnelian is the app's name."
+      "comment" : "Title of the lock screen. Carnelian is the app's name. 'Locked' is meant like the passcode lock of an iPhone. It has nothing to do with blocking a user."
     },
     "Carnelian keeps an unfinished login for five minutes at most while it is locked. This one was thrown away, so sign in again." : {
       "comment" : "Error advice after the app dropped an unfinished browser login."
@@ -1160,7 +1160,7 @@
       "comment" : "Title of the form for the own password, and the row that opens it."
     },
     "Changes" : {
-      "comment" : "Heading above the read-only switch of a server."
+      "comment" : "Heading above the read-only switch of a server. A noun in the plural: whether the app may change something on the server."
     },
     "Changing the password was interrupted" : {
       "comment" : "Title of a note after unlocking the app. It is not known whether the own password was changed."
@@ -1307,7 +1307,7 @@
       "comment" : "Button that deletes an access token."
     },
     "Delete user" : {
-      "comment" : "Button that deletes a user. 'User' is a NetBird term."
+      "comment" : "Button that deletes a user on the server. 'User' is a NetBird term."
     },
     "Deleting was interrupted" : {
       "comment" : "Title of a note after unlocking the app. It is not known whether something, for example a peer or an access token, was deleted."
@@ -1375,7 +1375,7 @@
       "comment" : "Label of the field for the email address of a new user."
     },
     "Empty" : {
-      "comment" : "In place of a value that is not there."
+      "comment" : "In place of a value that is not there. It stands alone."
     },
     "Enter 1 to 365 days" : {
       "comment" : "Error title. Access tokens and setup keys can last 1 to 365 days."
@@ -1417,7 +1417,7 @@
       "comment" : "Kind of a side of a policy. NetBird term. Do not translate."
     },
     "Expired" : {
-      "comment" : "State of an invite, an access token or a setup key that does not work any more."
+      "comment" : "State of an invite, an access token or a setup key that does not work any more, because its time is over. Also the filter that shows all setup keys in this state. The word stands alone, so a form without a gender is fine."
     },
     "Expired on %@" : {
       "comment" : "On an invite, an access token or a setup key. The placeholder is a date with the time."
@@ -1435,7 +1435,7 @@
       "comment" : "On a setup key, if the server does not tell until when it works."
     },
     "Extra DNS labels" : {
-      "comment" : "Additional DNS names of a peer, and the setting of a setup key that allows them, as in the NetBird dashboard."
+      "comment" : "Additional DNS names of a peer, and the setting of a setup key that allows them, as in the NetBird dashboard. Example: a peer named 'nas' can also be found as 'files'."
     },
     "Fingerprint shown now" : {
       "comment" : "Heading above the SHA-256 fingerprint of the certificate the server presents now."
@@ -1458,10 +1458,10 @@
       }
     },
     "From an integration" : {
-      "comment" : "Mark of a group that a connected directory service manages."
+      "comment" : "Mark of a group that a connected directory service manages, for example a group that is synced from Microsoft Entra ID or Okta."
     },
     "From the login" : {
-      "comment" : "Mark of a group that the login service gives to its users."
+      "comment" : "Mark of a group that the login service gives to its users, for example through a token from Google or Keycloak. The service is meant, not the act of signing in."
     },
     "Full access" : {
       "comment" : "SSH access of a policy without a limit to certain users."
@@ -1587,7 +1587,7 @@
       "comment" : "Below the field for the address of the NetBird dashboard."
     },
     "Invited" : {
-      "comment" : "State of a user who has not signed in yet, and the filter for it."
+      "comment" : "State of a user who has not signed in yet, and the filter that shows all users in this state. The word stands alone, so a form without a gender is fine."
     },
     "Invites" : {
       "comment" : "Title of the list of open invites for new users, and the row that opens it."
@@ -1614,31 +1614,31 @@
       "comment" : "Where to delete an access token that is left on the server. 'It' is the token."
     },
     "It changed after you opened the form, so Carnelian sent nothing this time." : {
-      "comment" : "Below 'This policy is different on the server now'."
+      "comment" : "Sentence below 'This policy is different on the server now'. 'It' is the policy."
     },
     "It did not arrive here, and Carnelian could not find out whether the server made one. If you save again, Carnelian looks at the list first." : {
-      "comment" : "Notice in the form for a new access token, below 'The token may have been created'."
+      "comment" : "Notice in the form for a new access token, below 'The token may have been created'. 'It' is the access token."
     },
     "It did not arrive here, and Carnelian could not find out whether the server made one. Load this list again. If there is a new token in it that was not made elsewhere, nobody has seen it, and it should be deleted." : {
-      "comment" : "Notice above the list of access tokens, below 'The token may have been created'."
+      "comment" : "Notice above the list of access tokens, below 'The token may have been created'. The first 'it' is the access token."
     },
     "It did not arrive here. A slow server can still create it, so Carnelian looks at the list first if you save again." : {
-      "comment" : "Below 'The token is not in the list so far'."
+      "comment" : "Sentences below 'The token is not in the list so far'. 'It' is the access token."
     },
     "It gives SSH access and has a single peer as its source. Such access can be temporary and for one user only. The server does not show that limit, and saving would remove it." : {
-      "comment" : "Why the app cannot change a policy."
+      "comment" : "Why the app cannot change a policy. The first 'it' is the policy, the last one is the limit."
     },
     "It has no sources or no destinations. Carnelian can only save a policy that has both." : {
       "comment" : "Sentences on the page of a policy: why the app cannot change it. 'It' is the policy."
     },
     "It has several rules. The server can leave source groups out of the later ones in its answer, and saving would take these groups out of the policy." : {
-      "comment" : "Why the app cannot change a policy."
+      "comment" : "Why the app cannot change a policy. 'It' is the policy, 'the later ones' are the rules."
     },
     "It has SSH users for a group that is not one of its sources. Saving would remove them." : {
-      "comment" : "Why the app cannot change a policy that is off or blocks."
+      "comment" : "Why the app cannot change a policy that is off or blocks. 'It' is the policy, 'them' are the SSH users."
     },
     "It has SSH users for a group that is not one of its sources. They may be able to sign in all the same. Saving would remove them." : {
-      "comment" : "Why the app cannot change a policy."
+      "comment" : "Why the app cannot change a policy. 'It' is the policy, 'they' are the SSH users."
     },
     "It is in %lld groups: %@." : {
       "comment" : "In the question before a peer is deleted. The first placeholder is a number, the second the names of the groups.",
@@ -1664,16 +1664,16 @@
       }
     },
     "It is no longer on the server." : {
-      "comment" : "In place of the page of a policy, below 'This policy is gone'. The app does not know who deleted it."
+      "comment" : "Sentence in place of the page of a policy, below 'This policy is gone'. 'It' is the policy. The app does not know who deleted it."
     },
     "It is not as you entered it." : {
-      "comment" : "Below 'The policy may have been created'. 'It' is a policy that may be the new one. What is different follows."
+      "comment" : "Sentence below 'The policy may have been created'. 'It' is a policy that may be the new one. What is different follows."
     },
     "It is not in the list any more." : {
-      "comment" : "Below 'The token is gone'."
+      "comment" : "Sentence below 'The token is gone'. 'It' is the access token."
     },
     "It is not in the list any more. Someone may have used it, or it was deleted." : {
-      "comment" : "Notice about an invite."
+      "comment" : "Notice about an invite. 'It' is the invite."
     },
     "It is the same as the old one." : {
       "comment" : "Below the field for a new password."
@@ -1723,7 +1723,7 @@
       "comment" : "Below 'A page closed by itself'. The placeholder is the name of the setup key."
     },
     "It stays in: %@. It leaves groups only after it has joined all the new ones." : {
-      "comment" : "Notice after changing the groups of a peer. The placeholder is one or more names of groups."
+      "comment" : "Notice after changing the groups of a peer. 'It' is the peer. The placeholder is one or more names of groups."
     },
     "It was changed on another of your devices, from %@ to %@. Sign in only if you know about this." : {
       "comment" : "Warning before signing in to a server whose address changed. The placeholders are the old and the new address.",
@@ -1737,7 +1737,7 @@
       }
     },
     "It was removed or has another address now, so nothing was saved." : {
-      "comment" : "Error advice below 'This server is no longer in your list'."
+      "comment" : "Error advice below 'This server is no longer in your list'. 'It' is the server."
     },
     "It was removed or has another address now, so nothing was saved. The token named “%@” is still on the server. It should be deleted." : {
       "comment" : "Error advice below 'This server is no longer in your list'. The placeholder is the name of an access token."
@@ -1764,7 +1764,7 @@
       "comment" : "Label of the time a setup key was last changed."
     },
     "Last login" : {
-      "comment" : "Label of the time a peer or a user last signed in."
+      "comment" : "Label of the time a peer or a user last signed in. The act of signing in is meant."
     },
     "Last seen" : {
       "comment" : "Label of the time a peer was last online."
@@ -1791,13 +1791,13 @@
       "comment" : "Label of the city and country a peer connects from."
     },
     "Lock the app" : {
-      "comment" : "Heading above the choices for how long the app may be in the background before it locks."
+      "comment" : "Heading above the choices for how long the app may be in the background before it locks. 'Locked' is meant like the passcode lock of an iPhone. It has nothing to do with blocking a user."
     },
     "Login" : {
-      "comment" : "Heading above the state of the login for a server."
+      "comment" : "Heading above the state of the login that is saved for a server. The saved login is an access token, so words like 'access data' fit better than the act of signing in."
     },
     "Login expired" : {
-      "comment" : "State of a peer that has to sign in to the network again."
+      "comment" : "State of a peer whose sign-in is too long ago. It has to sign in to the network again."
     },
     "Login expires" : {
       "comment" : "Setting of a peer: its user has to sign in again after some time."
@@ -1806,7 +1806,7 @@
       "comment" : "Setting of a peer: its user has to sign in again after the peer was offline for some time."
     },
     "Login not accepted" : {
-      "comment" : "Error title. The server refused the access token."
+      "comment" : "Error title. The server refused the access token that the app has saved. The saved login is an access token, so words like 'access data' fit better than the act of signing in."
     },
     "Look at the certificate" : {
       "comment" : "Button that asks the server for its current certificate."
@@ -1842,7 +1842,7 @@
       "comment" : "On a setup key, and the switch in the form for a new one."
     },
     "Never used" : {
-      "comment" : "On an access token or a setup key."
+      "comment" : "State of an access token or a setup key. The word stands alone, so a form without a gender is fine."
     },
     "New access token" : {
       "comment" : "Title of the form for a new access token, the button that opens it, and the page that shows the token once."
@@ -1961,7 +1961,7 @@
       "comment" : "In the question before a setup key is deleted."
     },
     "None" : {
-      "comment" : "In place of the auto-assigned groups of a user or a setup key, or of the posture checks of a policy, if there are none."
+      "comment" : "Stands in place of a list that is empty: the auto-assigned groups of a user or a setup key, or the posture checks, sources or destinations of a policy. Also for a policy without a description. These can have different genders, so a neutral form is fine."
     },
     "Not all groups were changed" : {
       "comment" : "Title of a notice after changing the groups of a peer."
@@ -2012,7 +2012,7 @@
       "comment" : "Above one of two values to choose from."
     },
     "Off" : {
-      "comment" : "Value of a setting."
+      "comment" : "Value of a setting of a peer or a setup key such as 'SSH access', or the state of a policy or of one of its rules. Also the filter for such policies."
     },
     "Offline" : {
       "comment" : "State of a peer, and the filter for it."
@@ -2024,7 +2024,7 @@
       "comment" : "Label of a field."
     },
     "On" : {
-      "comment" : "Value of a setting."
+      "comment" : "Value of a setting of a peer or a setup key such as 'SSH access', or the state of a policy or of one of its rules. Also the filter for such policies."
     },
     "On a device that already trusts the server’s certificate, open the NetBird dashboard and sign in. The browser on this device would only warn you." : {
       "comment" : "Step 1 of creating an access token, when the user confirmed the server's certificate by its fingerprint in this app. The browser does not know that."
@@ -2066,7 +2066,7 @@
       "comment" : "Title of a notice after a change to a user, a group or a policy."
     },
     "Only this was saved: %@" : {
-      "comment" : "Title of a notice after a change to a peer. The placeholder is one or more new values, like an IP address or 'SSH access: Off'."
+      "comment" : "Title of a notice after a change to a peer. The placeholder is one or more new values, some of them with a label and a colon of their own. Example: 'Only this was saved: SSH access: Off'. The colon after 'saved' can be left out if the sentence still works."
     },
     "Open invites do not stop the server. These have this group: %@. Whoever accepts one later gets a deleted group, and Carnelian cannot change or block this user then." : {
       "comment" : "In the question before a group is deleted, after the sentence that the server refuses if something uses the group. The placeholder is one or more names of invited people, 'these' are their invites. 'This user' is whoever accepts one."
@@ -2174,7 +2174,7 @@
       "comment" : "Button that deletes a user who waits for approval."
     },
     "Reject %@?" : {
-      "comment" : "Title of a question. The placeholder is the name of a user who waits for approval."
+      "comment" : "Title of a question. The placeholder is the name of a user who waits for approval. If your language adds an ending to names, a noun before the name is fine, for example 'Reject the user %@?'."
     },
     "Reload" : {
       "comment" : "Button under an error. Loads the current data again, never repeats a change."
@@ -2186,10 +2186,10 @@
       "comment" : "Button that turns on reminders for a login."
     },
     "Remove %@ and keep the token?" : {
-      "comment" : "Title of a question, after the app's access token could not be deleted. The placeholder is the name of a server."
+      "comment" : "Title of a question, after the app's access token could not be deleted. The placeholder is the name of a server. 'Remove' takes the server off the list in the app, it deletes nothing on the server itself."
     },
     "Remove %@?" : {
-      "comment" : "Title of a question. The placeholder is the name of a server."
+      "comment" : "Title of a question. The placeholder is the name of a server. 'Remove' takes the server off the list in the app, it deletes nothing on the server itself."
     },
     "Remove %lld groups that the server does not accept" : {
       "comment" : "Switch in the form for a user, below the notices about these groups. The placeholder is a number of auto-assigned groups.",
@@ -2215,16 +2215,16 @@
       }
     },
     "Remove and keep the token" : {
-      "comment" : "Button that removes a server but leaves the app's access token on it."
+      "comment" : "Button that removes a server but leaves the app's access token on it. 'Remove' takes the server off the list in the app, it deletes nothing on the server itself."
     },
     "Remove from all devices" : {
-      "comment" : "Button that removes a server from the list on every device of the user."
+      "comment" : "Button that removes a server from the list on every device of the user. 'Remove' takes the server off the list in the app, it deletes nothing on the server itself."
     },
     "Remove from this device" : {
-      "comment" : "Button that removes a server from the list on this device only."
+      "comment" : "Button that removes a server from the list on this device only. 'Remove' takes the server off the list in the app, it deletes nothing on the server itself."
     },
     "Remove this server" : {
-      "comment" : "Button that asks before it removes a server from the list."
+      "comment" : "Button that asks before it removes a server from the list. 'Remove' takes the server off the list in the app, it deletes nothing on the server itself."
     },
     "Renew" : {
       "comment" : "Button that makes a new link for an invite. The old link stops working."
@@ -2257,7 +2257,7 @@
       "comment" : "Title of a question. The placeholder is the name of a setup key."
     },
     "Revoked" : {
-      "comment" : "State of a setup key that somebody switched off for good, and the filter for it."
+      "comment" : "State of a setup key that somebody switched off for good, and the filter that shows all setup keys in this state. The word stands alone, so a form without a gender is fine."
     },
     "Revoking was interrupted" : {
       "comment" : "Title of a note after unlocking the app. It is not known whether a setup key was revoked."
@@ -2360,7 +2360,7 @@
       "comment" : "The list of users for programs, as in the NetBird dashboard. Do not translate."
     },
     "Settings" : {
-      "comment" : "Heading above the settings of a peer."
+      "comment" : "Heading above the settings of a peer, such as 'SSH access'."
     },
     "Settings of this server" : {
       "comment" : "Button below an error. Leads to the page where one can sign in again, rename or remove the server."
@@ -2459,7 +2459,7 @@
       "comment" : "Title of a notice in the form for a new user. The server did not confirm the user, and somebody else in the list has the address."
     },
     "Someone deleted it meanwhile, so nothing was changed." : {
-      "comment" : "Below 'This setup key is gone', in the form for its groups."
+      "comment" : "Sentence below 'This setup key is gone', in the form for its groups. 'It' is the setup key."
     },
     "Someone deleted this group, or the server sent it in a way that Carnelian cannot read." : {
       "comment" : "Sentence in place of the page of a group, below 'Carnelian does not find this group'. Both are possible, the app does not know which."
@@ -2522,7 +2522,7 @@
       "comment" : "Title of a notice. Two people changed the name of the same group."
     },
     "Someone revoked it meanwhile. Carnelian does not change a revoked key, so its groups are as they were." : {
-      "comment" : "Below 'This setup key was revoked', in the form for its groups."
+      "comment" : "Sentences below 'This setup key was revoked', in the form for its groups. 'It' is the setup key."
     },
     "Something uses this group now, so you cannot delete it here." : {
       "comment" : "Only spoken by VoiceOver, after a tap on 'Delete group'."
@@ -2615,7 +2615,7 @@
       "comment" : "Label of a peer's operating system."
     },
     "That took too long" : {
-      "comment" : "Error title. A confirmed change took too long, so the app sent nothing more of it."
+      "comment" : "Error title. A confirmed change took too long, so the app sent nothing more of it. 'That' is the change, or the access token that should be made after a login. A short form like 'Took too long' is fine."
     },
     "The access token “%@” is in the list now. It may be the new one that did not arrive. In that case nobody has seen it, and it cannot be shown any more." : {
       "comment" : "Sentences below the title 'The new token did not arrive'. The placeholder is the name of an access token. 'It' is this access token."
@@ -2903,7 +2903,7 @@
       "comment" : "In the question before a user is saved, after the one auto-assigned group that is removed."
     },
     "The policy counts only for sources that pass all of these." : {
-      "comment" : "Note below the posture checks on the page of a policy."
+      "comment" : "Note below the posture checks on the page of a policy. 'These' are the posture checks. 'Counts' means: applies."
     },
     "The policy is not in the list so far" : {
       "comment" : "Title of a notice in the form for a new policy. The server did not confirm it, and the list does not have it."
@@ -2971,49 +2971,49 @@
       "comment" : "Notice in the form for a new user, below 'Somebody has this email address already'."
     },
     "The server did not confirm it and does not have it so far. A slow server can still make the change, so Carnelian looks at the policy first if you save again." : {
-      "comment" : "Below 'The change is not on the server so far', in the form for a policy."
+      "comment" : "Sentences below 'The change is not on the server so far', in the form for a policy. 'It' is the change to the policy."
     },
     "The server did not confirm it, and a new link did not arrive. The old link may not work any more. Renew the invite again to get a link that works." : {
-      "comment" : "Below 'The invite may have been renewed'."
+      "comment" : "Sentences below 'The invite may have been renewed'. Renewing was tried. The first 'it' is that, not the invite. 'May not' is a possibility, not a ban."
     },
     "The server did not confirm it, and Carnelian could not find out whether it worked. If you save again, Carnelian checks the list first." : {
-      "comment" : "Notice in the form for a new user, a new setup key or a new policy."
+      "comment" : "Notice in the form for a new user, a new setup key or a new policy. Creating it was tried. 'It' is what was tried, not the thing itself."
     },
     "The server did not confirm it, and Carnelian could not find out whether it worked. Load the lists of users and invites again before you try once more." : {
-      "comment" : "Notice above the list of users, after the form for a new user was closed."
+      "comment" : "Notice above the list of users, after the form for a new user was closed. Creating a user or an invite was tried. 'It' is what was tried, not the thing itself."
     },
     "The server did not confirm it, and Carnelian could not find out whether it worked. Load this list again before you try once more." : {
-      "comment" : "Notice above the list of setup keys or policies, after the form for a new one was closed."
+      "comment" : "Notice above the list of setup keys or policies, after the form for a new one was closed. Creating it was tried. 'It' is what was tried, not the thing itself."
     },
     "The server did not confirm it, and it is not in the list so far. A slow server can still create it. In that case it shows up here." : {
-      "comment" : "Notice above the list of access tokens, setup keys or policies, after the form for a new one was closed."
+      "comment" : "Notice above the list of access tokens, setup keys or policies, after the form for a new one was closed. The first 'it' is that the entry was created. All the others are the new entry, which has a different gender in many languages. 'The new entry' is fine."
     },
     "The server did not confirm it, and the invite is not in the list any more." : {
-      "comment" : "Below 'The invite may have been renewed'."
+      "comment" : "Sentence below 'The invite may have been renewed'. Renewing was tried. 'It' is what was tried, not the thing itself."
     },
     "The server did not confirm it, and the invite is still in the list. Try again." : {
-      "comment" : "Notice about an invite."
+      "comment" : "Notice about an invite that should be deleted. 'It' is what was tried, not the thing itself."
     },
     "The server did not confirm it, and the list has no new one so far. A slow server can still create it, so load the lists of users and invites again before you try once more." : {
-      "comment" : "Notice above the list of users, after the form for a new user was closed. 'It' is a user or an invite."
+      "comment" : "Notice above the list of users, after the form for a new user was closed. The first 'it' is that the entry was created. 'New one' and the second 'it' are a user or an invite, 'a new entry' is fine."
     },
     "The server did not confirm it, and the token is still in the list. Try again." : {
-      "comment" : "Below 'The token may not have been deleted'."
+      "comment" : "Sentences below 'The token may not have been deleted'. Deleting was tried. 'It' is what was tried, not the thing itself."
     },
     "The server did not confirm it, so Carnelian does not know which password counts now. The next time you sign in, try the new one first and then the old one." : {
-      "comment" : "Below 'The password may have been changed'."
+      "comment" : "Sentences below 'The password may have been changed'. 'It' is that the password was changed. 'Counts' means: is valid."
     },
     "The server did not confirm it, so the invitation may have been sent again or not." : {
-      "comment" : "Notice on the page of an invited user."
+      "comment" : "Notice on the page of an invited user. 'It' is that the invitation was sent."
     },
     "The server did not confirm it. A slow server can still create it, so Carnelian checks the list first if you save again." : {
-      "comment" : "Notice in the form for a new user, a new setup key or a new policy that is not in the list so far."
+      "comment" : "Notice in the form for a new user, a new setup key or a new policy that is not in the list so far. The first 'it' is that the entry was created, the second is the entry. 'The new entry' is fine."
     },
     "The server did not confirm it. The policy with this name was in the list before you tried. A slow server can still create the new one, so Carnelian checks the list first if you save again." : {
-      "comment" : "Below 'There is no new policy with this name yet'."
+      "comment" : "Sentences below 'There is no new policy with this name yet'. 'It' is that a new policy was created."
     },
     "The server did not confirm it. The setup key with this name was in the list before you tried. A slow server can still create the new one, so Carnelian checks the list first if you save again." : {
-      "comment" : "Notice in the form for a new setup key, below 'There is no new setup key with this name yet'."
+      "comment" : "Notice in the form for a new setup key, below 'There is no new setup key with this name yet'. 'It' is that a new setup key was created."
     },
     "The server did not confirm the change, so it may have worked or not. Carnelian could not load the group again, so this page may show old values." : {
       "comment" : "Notice on the page of a group after a change or a deletion."
@@ -3079,7 +3079,7 @@
       "comment" : "Below a title such as 'The user was not blocked'."
     },
     "The server did not send everything about it, or sent something that Carnelian cannot read." : {
-      "comment" : "Why the app cannot change a policy."
+      "comment" : "Why the app cannot change a policy. 'It' is the policy."
     },
     "The server did not send everything about this group, so Carnelian cannot change it safely. Use the NetBird dashboard." : {
       "comment" : "Notice on the page of a group that can only be shown."
@@ -3364,22 +3364,22 @@
       "comment" : "Error advice after removing a server failed."
     },
     "This device did not hand out or delete the login. Try again." : {
-      "comment" : "Error advice after signing out failed because of the device's keychain."
+      "comment" : "Error advice after signing out failed because of the device's keychain. 'Hand out' means: the protected storage of this device, the keychain, did not give it to the app. Nothing goes to other people."
     },
     "This device did not hand out or store the confirmed certificate. Nothing was changed. Try again." : {
-      "comment" : "Error advice on the page for a replaced certificate."
+      "comment" : "Error advice on the page for a replaced certificate. 'Hand out' means: the protected storage of this device, the keychain, did not give it to the app. Nothing goes to other people."
     },
     "This device did not hand out the login or the confirmed certificate for %@. Nothing was deleted. Try again." : {
-      "comment" : "Error advice when the device's keychain refuses one login. The placeholder is the name of a server."
+      "comment" : "Error advice when the device's keychain refuses one login. The placeholder is the name of a server. 'Hand out' means: the protected storage of this device, the keychain, did not give it to the app. Nothing goes to other people."
     },
     "This device did not hand out the login or the confirmed certificate, or it did not delete the login." : {
-      "comment" : "Reason why a server was not removed. The device's keychain refused."
+      "comment" : "Reason why a server was not removed. The device's keychain refused. 'Hand out' means: the protected storage of this device, the keychain, did not give it to the app. Nothing goes to other people."
     },
     "This device did not hand out your saved servers or the confirmed certificate. Nothing was deleted. Try again." : {
-      "comment" : "Error advice when the device's keychain refuses to read the list of servers or a confirmed certificate."
+      "comment" : "Error advice when the device's keychain refuses to read the list of servers or a confirmed certificate. 'Hand out' means: the protected storage of this device, the keychain, did not give it to the app. Nothing goes to other people."
     },
     "This device did not hand out your saved servers. Nothing was deleted. If trying again does not help, restart the device." : {
-      "comment" : "Error advice when the device's keychain does not hand out the list of servers."
+      "comment" : "Error advice when the device's keychain does not hand out the list of servers. 'Hand out' means: the protected storage of this device, the keychain, did not give it to the app. Nothing goes to other people."
     },
     "This device did not save your choice. Try again." : {
       "comment" : "Notice when the keychain did not store a switch."
@@ -3388,7 +3388,7 @@
       "comment" : "Error advice when the device did not store a login."
     },
     "This device does not hand out the login at the moment." : {
-      "comment" : "State of a login that the keychain does not give to the app."
+      "comment" : "State of a login that the keychain does not give to the app. 'Hand out' means: the protected storage of this device, the keychain, did not give it to the app. Nothing goes to other people."
     },
     "This device does not know the server’s certificate. That is normal for one you made yourself. But someone could also be pretending to be your server, so compare the fingerprint." : {
       "comment" : "Text above the details of an unknown certificate."
@@ -3400,7 +3400,7 @@
       "comment" : "Text of the question before removing a server. The placeholder is its name."
     },
     "This device forgets %@ with its login and its settings. It does not hand out the login at the moment, so Carnelian cannot delete the access token. The token may stay valid on the server until it expires or somebody deletes it." : {
-      "comment" : "Text of the question before removing a server, when the device's keychain does not hand out the login. The placeholder is its name."
+      "comment" : "Text of the question before removing a server, when the device's keychain does not hand out the login. The placeholder is the name of the server. 'It' in the second sentence is this device. 'Hand out' means: the protected storage of this device, the keychain, did not give it to the app. Nothing goes to other people."
     },
     "This device forgets %@ with its login and its settings. The access token you pasted may stay valid on the server until it expires or somebody deletes it." : {
       "comment" : "Text of the question before removing a server, when the user pasted the access token and nobody knows whether it still works. The placeholder is its name."
@@ -3448,7 +3448,7 @@
       "comment" : "On the page about a new user or an invite from an earlier attempt. The placeholder is the email address or the name in the latest attempt."
     },
     "This is different now:" : {
-      "comment" : "Somebody else changed a policy. The parts that changed follow, each with its new value or what was added and removed."
+      "comment" : "Sentence after somebody else changed a policy. 'This' is what follows: one line for each part that changed, with its new value or what was added and removed. Example of a line: 'Ports: 443'."
     },
     "This is final. Nobody can add a device with this key any more, and it cannot be switched on again." : {
       "comment" : "In the question before a setup key is revoked."
@@ -3487,7 +3487,7 @@
       "comment" : "Warning below 'The certificate has just changed'. The details of the new certificate follow."
     },
     "This is what changes:" : {
-      "comment" : "In the question before a policy is saved. The parts that change follow, each with its new value or what is added and removed."
+      "comment" : "Sentence in the question before a policy is saved. 'This' is what follows: one line for each part that changes, with its new value or what is added and removed. Example of a line: 'Ports: 443'."
     },
     "This key goes on working until it is used up, so whoever finds it later can still add devices." : {
       "comment" : "Warning in the form for a new setup key with a usage limit that never expires."
@@ -3526,10 +3526,10 @@
       "comment" : "In the question before a policy is saved that was for one protocol."
     },
     "This policy blocks traffic in both directions. As soon as it is on, its two sides may no longer reach each other, even if another policy allows it." : {
-      "comment" : "In the question before a policy is switched on."
+      "comment" : "In the question before a policy is switched on. 'May no longer' is a possibility, not a ban."
     },
     "This policy blocks traffic. As soon as it is on, its two sides may no longer reach each other, even if another policy allows it." : {
-      "comment" : "In the question before a policy is switched on."
+      "comment" : "In the question before a policy is switched on. 'May no longer' is a possibility, not a ban."
     },
     "This policy blocks traffic. With these changes, access can be lost, and traffic that was blocked can be allowed." : {
       "comment" : "In the question before a policy is saved."
@@ -3541,7 +3541,7 @@
       "comment" : "In the question before a policy is switched off or deleted."
     },
     "This policy goes from All to All, so what it allows counts between all peers in the network." : {
-      "comment" : "In the question before a policy is saved. All is the NetBird group with every peer, do not translate it."
+      "comment" : "In the question before a policy is saved. All is the NetBird group with every peer, do not translate it. 'Counts' means: applies."
     },
     "This policy has several rules. The server can leave source groups out of the later ones, so there may be more sources than you see here." : {
       "comment" : "On the page of a policy and in the question before it is deleted."
@@ -3640,10 +3640,10 @@
       "comment" : "Label on the page of a setup key. The value is One-off or Reusable."
     },
     "Unblock %@?" : {
-      "comment" : "Title of a question. The placeholder is the name of a user."
+      "comment" : "Title of a question. The placeholder is the name of a user. If your language adds an ending to names, a noun before the name is fine, for example 'Unblock the user %@?'."
     },
     "Unblock user" : {
-      "comment" : "Button that gives a blocked user their access back. 'User' is a NetBird term."
+      "comment" : "Button that gives a blocked user their access back. 'User' is a NetBird term. It has nothing to do with unlocking the app."
     },
     "Under Access Tokens, create a token just for this app. Give it a number of days until it expires, for example 90." : {
       "comment" : "Step 3 of creating an access token. 'Access Tokens' is the name in the NetBird dashboard, keep it in English."
@@ -3652,10 +3652,10 @@
       "comment" : "Error title. The answer could not be read."
     },
     "Unknown" : {
-      "comment" : "In place of something that the server does not tell, for example the state of a peer, a user, a policy or a setup key."
+      "comment" : "State or value, in place of something that the server does not tell, for example the state of a peer, a user, a policy or a setup key, or the ports of a policy. It is used for nouns of every gender, so use a form without a gender, like 'Not known'."
     },
     "Unlock" : {
-      "comment" : "Button on the lock screen. Asks for Face ID, Touch ID or the passcode."
+      "comment" : "Button on the lock screen. Asks for Face ID, Touch ID or the passcode. 'Locked' is meant like the passcode lock of an iPhone. It has nothing to do with blocking a user."
     },
     "Unlock your saved server logins." : {
       "comment" : "Reason in the system's Touch ID or passcode prompt when the app is unlocked."
@@ -3676,13 +3676,13 @@
       "comment" : "Warning in the help about access tokens. A service user is a NetBird user for programs."
     },
     "Used by" : {
-      "comment" : "Heading above the policies, setup keys and users that use a group."
+      "comment" : "Heading above the policies, setup keys and users that use a group. What follows uses the group."
     },
     "Used by Carnelian" : {
       "comment" : "Mark on the access token the app signs in with."
     },
     "Used up" : {
-      "comment" : "State of a setup key that was used as often as it can be, and the filter for it."
+      "comment" : "State of a setup key that was used as often as it can be, and the filter that shows all setup keys in this state. The word stands alone, so a form without a gender is fine."
     },
     "User" : {
       "comment" : "Label of the NetBird user a peer belongs to."
@@ -3700,13 +3700,13 @@
       "comment" : "Row in the menu, under 'Needs attention', in place of three or more users. Their number comes next to it."
     },
     "Uses" : {
-      "comment" : "Label on the page of a setup key. The value is for example '3 of 10'."
+      "comment" : "Label on the page of a setup key. A noun in the plural: the number of times the key was used. The value is for example '3 of 10'."
     },
     "Uses: %@" : {
-      "comment" : "On a setup key in the list. The placeholder is for example '3 of 10' or '3, no limit'."
+      "comment" : "On a setup key in the list. 'Uses' is a noun in the plural: the number of times the key was used. The placeholder is for example '3 of 10' or '3, no limit'."
     },
     "Valid" : {
-      "comment" : "State of a setup key that works, and the filter for it."
+      "comment" : "State of a setup key that works, and the filter that shows all setup keys in this state. The word stands alone, so a form without a gender is fine."
     },
     "Valid until" : {
       "comment" : "Heading above the date a certificate ends."
@@ -3786,7 +3786,7 @@
       "comment" : "Where to delete an access token."
     },
     "You can only delete it here." : {
-      "comment" : "On the page of a policy, after the reason why the app cannot change it."
+      "comment" : "Sentence on the page of a policy, after the reason why the app cannot change it. 'It' is the policy."
     },
     "You can still remove %@ from all your devices. If the token was not deleted, it stays valid on the server until it expires or somebody deletes it." : {
       "comment" : "Text of the question whether to remove a server although the app's access token could not be deleted. The placeholder is the name of the server."
@@ -3804,10 +3804,10 @@
       "comment" : "In the question before an invite is renewed."
     },
     "You have deleted it." : {
-      "comment" : "In place of the page of a policy, below 'This policy is gone'."
+      "comment" : "Sentence in place of the page of a policy, below 'This policy is gone'. 'It' is the policy."
     },
     "You have neither copied nor shared it, and Carnelian cannot show it again." : {
-      "comment" : "Question before the page with an invite link, a password, an access token or a setup key closes."
+      "comment" : "In the question before a page closes that shows something only once. 'It' is an invite link, a password, an access token or a setup key. Write it so that it fits all four, for example without a pronoun."
     },
     "You send a link to this person, who then chooses a password." : {
       "comment" : "Below the choice 'Invite link' in the form for a new user."

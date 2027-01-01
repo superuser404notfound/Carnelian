@@ -10,7 +10,7 @@ enum GroupQuestions {
         let name = group.displayName.withBreakPoints
         let members = switch group.peerCount {
         case 0?: LocalizedStringResource("No peer is in this group.", comment: "On the page of a group and in the question before it is deleted.")
-        case let count?: LocalizedStringResource("\(count) peers are in this group. They stay in the network.", comment: "In the question before a group is deleted. The placeholder is a number.")
+        case let count?: LocalizedStringResource("\(count) peers are in this group. They stay in the network.", comment: "In the question before a group is deleted. The placeholder is a number. 'They' are these peers, so the second sentence depends on the number too.")
         case nil: LocalizedStringResource("Carnelian could not read how many peers are in this group.", comment: "In the question before a group is deleted.")
         }
         var sentences = [members]

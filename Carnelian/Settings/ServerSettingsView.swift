@@ -28,7 +28,7 @@ struct ServerSettingsView: View {
                 readOnly
                 login(server)
                 if model.hasConfirmedCertificate { certificate }
-                ActionRow(LocalizedStringResource("Remove this server", comment: "Button that asks before it removes a server from the list.")) { Task { await model.askToRemove() } }
+                ActionRow(LocalizedStringResource("Remove this server", comment: "Button that asks before it removes a server from the list. 'Remove' takes the server off the list in the app, it deletes nothing on the server itself.")) { Task { await model.askToRemove() } }
                     .background(Theme.card, in: .rect(cornerRadius: Theme.cardRadius))
             }
         }
@@ -80,7 +80,7 @@ struct ServerSettingsView: View {
 
     private var readOnly: some View {
         SettingsSection(
-            title: LocalizedStringResource("Changes", comment: "Heading above the read-only switch of a server."),
+            title: LocalizedStringResource("Changes", comment: "Heading above the read-only switch of a server. A noun in the plural: whether the app may change something on the server."),
             note: LocalizedStringResource("When this is on, Carnelian changes nothing in this network and only shows it. This applies to this device. Signing in, signing out and removing the server can still create or delete the app’s own access token.", comment: "Note below the switch 'Read-only mode'. The first 'this' is the switch, 'it' is the network. 'This device' is the iPhone or iPad, other devices have a switch of their own.")
         ) {
             Card {
@@ -93,7 +93,7 @@ struct ServerSettingsView: View {
     }
 
     private func login(_ server: ServerRecord) -> some View {
-        SettingsSection(title: LocalizedStringResource("Login", comment: "Heading above the state of the login for a server.")) {
+        SettingsSection(title: LocalizedStringResource("Login", comment: "Heading above the state of the login that is saved for a server. The saved login is an access token, so words like 'access data' fit better than the act of signing in.")) {
             Card {
                 switch model.login {
                 case nil:
@@ -103,7 +103,7 @@ struct ServerSettingsView: View {
                     RowSeparator()
                     ActionRow(LocalizedStringResource("Sign in", comment: "Button that signs in to a server.")) { connect(server) }
                 case .unreadable?:
-                    RowLabel { Text("This device does not hand out the login at the moment.", comment: "State of a login that the keychain does not give to the app.") }
+                    RowLabel { Text("This device does not hand out the login at the moment.", comment: "State of a login that the keychain does not give to the app. 'Hand out' means: the protected storage of this device, the keychain, did not give it to the app. Nothing goes to other people.") }
                     signedInActions(server)
                 case .signedIn(let isOwnToken, let expiresAt)?:
                     RowLabel {
@@ -206,7 +206,7 @@ struct ServerProblemView: View {
         case .signOut(.storage):
             (
                 LocalizedStringResource("You are still signed in", comment: "Error title after signing out failed."),
-                LocalizedStringResource("This device did not hand out or delete the login. Try again.", comment: "Error advice after signing out failed because of the device's keychain.")
+                LocalizedStringResource("This device did not hand out or delete the login. Try again.", comment: "Error advice after signing out failed because of the device's keychain. 'Hand out' means: the protected storage of this device, the keychain, did not give it to the app. Nothing goes to other people.")
             )
         case .signOut(.noAnswer):
             (
@@ -240,7 +240,7 @@ struct ServerProblemView: View {
     static func reason(_ problem: SignOutProblem) -> LocalizedStringResource {
         switch problem {
         case .storage:
-            LocalizedStringResource("This device did not hand out the login or the confirmed certificate, or it did not delete the login.", comment: "Reason why a server was not removed. The device's keychain refused.")
+            LocalizedStringResource("This device did not hand out the login or the confirmed certificate, or it did not delete the login.", comment: "Reason why a server was not removed. The device's keychain refused. 'Hand out' means: the protected storage of this device, the keychain, did not give it to the app. Nothing goes to other people.")
         case .noAnswer:
             LocalizedStringResource("The server did not answer, so the access token may be deleted or not.", comment: "Reason why a server was not removed. The answer to deleting an access token got lost.")
         case .tokenNotDeleted(.unauthorized):

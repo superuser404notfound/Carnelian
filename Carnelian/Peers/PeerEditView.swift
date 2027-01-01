@@ -75,7 +75,7 @@ struct PeerEditView: View {
         }
         let switches = switches
         if !switches.isEmpty {
-            SettingsSection(title: LocalizedStringResource("Settings", comment: "Heading above the settings of a peer.")) {
+            SettingsSection(title: LocalizedStringResource("Settings", comment: "Heading above the settings of a peer, such as 'SSH access'.")) {
                 Card {
                     ForEach(switches, id: \.title.key) { item in
                         if item.title.key != switches.first?.title.key { RowSeparator() }
@@ -170,7 +170,7 @@ private struct PeerConflictView: View {
         switch value {
         case .string(let text)? where !text.isEmpty: Text(name: text)
         case .bool(let isOn)?: Text(plain: isOn.title)
-        default: Text("Empty", comment: "In place of a value that is not there.")
+        default: Text("Empty", comment: "In place of a value that is not there. It stands alone.")
         }
     }
 }

@@ -128,7 +128,7 @@ enum PolicyText {
 
     /// A label and its value in one text.
     static func pair(_ label: LocalizedStringResource, _ value: LocalizedStringResource) -> LocalizedStringResource {
-        LocalizedStringResource("\(String(localized: label)): \(String(localized: value))", comment: "A label and its value, for example 'Ports: 80, 443'.")
+        LocalizedStringResource("\(String(localized: label)): \(String(localized: value))", comment: "A label and its value, for example 'Ports: 80, 443'. Write the colon as usual in your language, with a space before it in French and as a wide colon in Chinese and Japanese.")
     }
 
     // MARK: Traffic
@@ -139,19 +139,19 @@ enum PolicyText {
     private static func traffic(_ rule: Policy.Rule) -> LocalizedStringResource {
         let name = String(localized: protocolTitle(rule.protocolName))
         guard showsPorts(rule) else { return .finished(name) }
-        guard let ports = portTexts(rule) else { return LocalizedStringResource("\(name), ports unknown", comment: "What a policy is for. The placeholder is a protocol such as TCP.") }
+        guard let ports = portTexts(rule) else { return LocalizedStringResource("\(name), ports unknown", comment: "What a policy is for. It stands alone or after 'Allows:' or 'Blocks:'. The placeholder is a protocol. The app could not read the ports. Example: 'TCP, ports unknown'.") }
         let list = ports.map(\.withBreakPoints).joined(separator: ", ")
         switch ports.count {
-        case 0: return LocalizedStringResource("\(name), all ports", comment: "What a policy is for. The placeholder is a protocol such as TCP.")
-        case 1: return LocalizedStringResource("\(name), port \(list)", comment: "What a policy is for. The placeholders are a protocol such as TCP and one port or range.")
-        default: return LocalizedStringResource("\(name), ports \(list)", comment: "What a policy is for. The placeholders are a protocol such as TCP and several ports or ranges.")
+        case 0: return LocalizedStringResource("\(name), all ports", comment: "What a policy is for. It stands alone or after 'Allows:' or 'Blocks:'. The placeholder is a protocol. Example: 'TCP, all ports'.")
+        case 1: return LocalizedStringResource("\(name), port \(list)", comment: "What a policy is for. It stands alone or after 'Allows:' or 'Blocks:'. The placeholders are a protocol and one port or range. Example: 'TCP, port 22'.")
+        default: return LocalizedStringResource("\(name), ports \(list)", comment: "What a policy is for. It stands alone or after 'Allows:' or 'Blocks:'. The placeholders are a protocol and several ports or ranges. Example: 'TCP, ports 80, 443'.")
         }
     }
 
     static func effect(_ action: String?) -> LocalizedStringResource {
         switch action {
-        case "accept": LocalizedStringResource("Allows", comment: "What a policy does with traffic. A protocol can follow after a colon.")
-        case "drop": LocalizedStringResource("Blocks", comment: "What a policy does with traffic. A protocol can follow after a colon.")
+        case "accept": LocalizedStringResource("Allows", comment: "What a policy does with traffic: it lets it through. Stands alone as the value next to 'Effect', or before a colon as in 'Allows: TCP, port 22'. A noun such as 'Permission' is fine.")
+        case "drop": LocalizedStringResource("Blocks", comment: "What a policy does with traffic: it stops it. Stands alone as the value next to 'Effect', or before a colon as in 'Blocks: TCP, port 22'. A noun is fine.")
         default: asItIs(action)
         }
     }
@@ -301,7 +301,7 @@ enum PolicyText {
 
     static func users(_ users: [String]) -> LocalizedStringResource {
         users.isEmpty
-            ? LocalizedStringResource("any user", comment: "Next to the name of a group: everybody in it may sign in by SSH as any user of the target.")
+            ? LocalizedStringResource("any user", comment: "Stands after the name of a group and a colon, for example 'Servers: any user'. Everybody in the group may sign in by SSH as any user of the target device. Also alone, next to the name of the group.")
             : .finished(users.map(\.withBreakPoints).joined(separator: ", "))
     }
 
@@ -368,12 +368,12 @@ enum PolicyText {
     private static func cameAndWent(_ title: LocalizedStringResource, new: [String], gone: [String]) -> [LocalizedStringResource] {
         func names(_ names: [String]) -> LocalizedStringResource { .finished(names.map(\.withBreakPoints).joined(separator: ", ")) }
         let title = String(localized: title)
-        return (new.isEmpty ? [] : [pair(LocalizedStringResource("\(title), added", comment: "Label of what came to a part of a policy. The placeholder is the part, for example 'Sources'. Names follow after a colon."), names(new))])
-            + (gone.isEmpty ? [] : [pair(LocalizedStringResource("\(title), removed", comment: "Label of what went from a part of a policy. The placeholder is the part, for example 'Sources'. Names follow after a colon."), names(gone))])
+        return (new.isEmpty ? [] : [pair(LocalizedStringResource("\(title), added", comment: "Label of what was added to a part of a policy. The placeholder is the part, always one of 'Sources', 'Destinations' and 'Posture checks'. Names follow after a colon, for example 'Sources, added: Office, Servers'. Another order such as 'Added: Sources' is fine, then two colons follow each other."), names(new))])
+            + (gone.isEmpty ? [] : [pair(LocalizedStringResource("\(title), removed", comment: "Label of what was taken from a part of a policy. The placeholder is the part, always one of 'Sources', 'Destinations' and 'Posture checks'. Names follow after a colon, for example 'Sources, removed: Office, Servers'. Another order such as 'Removed: Sources' is fine, then two colons follow each other."), names(gone))])
     }
 
     private static let rulesChanged = LocalizedStringResource("One or more of its rules have changed.", comment: "Below 'This is different now:'. 'Its' is a policy with several rules, and the app cannot say exactly what is different.")
-    static let different = LocalizedStringResource("This is different now:", comment: "Somebody else changed a policy. The parts that changed follow, each with its new value or what was added and removed.")
+    static let different = LocalizedStringResource("This is different now:", comment: "Sentence after somebody else changed a policy. 'This' is what follows: one line for each part that changed, with its new value or what was added and removed. Example of a line: 'Ports: 443'.")
 
     // MARK: One field
 
@@ -428,7 +428,7 @@ enum PolicyText {
         guard let rule = policy.rules?.first else { return SetupKey.unknown }
         return switch sshAccess(rule, names) {
         case nil: traffic(rule)
-        case .full?: LocalizedStringResource("\(String(localized: protocolTitle(rule.protocolName))), full access", comment: "What a policy is for. The placeholder is the protocol NetBird SSH. Everybody may sign in as any user.")
+        case .full?: LocalizedStringResource("\(String(localized: protocolTitle(rule.protocolName))), full access", comment: "What a policy is for. The placeholder is the protocol NetBird SSH. Everybody may sign in as any user. Example: 'NetBird SSH, full access'.")
         case let access?: pair(protocolTitle(rule.protocolName), ssh(access))
         }
     }
@@ -446,19 +446,19 @@ enum PolicyText {
         return ids.map { id in known[id].flatMap(\.self).flatMap { $0.isEmpty ? nil : $0 } ?? id }.sorted { $0.isListed(before: $1) ?? false }
     }
 
-    static let none = LocalizedStringResource("None", comment: "In place of the auto-assigned groups of a user or a setup key, or of the posture checks of a policy, if there are none.")
+    static let none = LocalizedStringResource("None", comment: "Stands in place of a list that is empty: the auto-assigned groups of a user or a setup key, or the posture checks, sources or destinations of a policy. Also for a policy without a description. These can have different genders, so a neutral form is fine.")
 
     // MARK: Limits
 
     static func reason(_ limit: PolicyLimit) -> LocalizedStringResource {
         switch limit {
-        case .severalRules: LocalizedStringResource("It has several rules. The server can leave source groups out of the later ones in its answer, and saving would take these groups out of the policy.", comment: "Why the app cannot change a policy.")
-        case .hiddenUser: LocalizedStringResource("It gives SSH access and has a single peer as its source. Such access can be temporary and for one user only. The server does not show that limit, and saving would remove it.", comment: "Why the app cannot change a policy.")
+        case .severalRules: LocalizedStringResource("It has several rules. The server can leave source groups out of the later ones in its answer, and saving would take these groups out of the policy.", comment: "Why the app cannot change a policy. 'It' is the policy, 'the later ones' are the rules.")
+        case .hiddenUser: LocalizedStringResource("It gives SSH access and has a single peer as its source. Such access can be temporary and for one user only. The server does not show that limit, and saving would remove it.", comment: "Why the app cannot change a policy. The first 'it' is the policy, the last one is the limit.")
         case .unknownProtocol(let name): LocalizedStringResource("Carnelian does not know the protocol “\(name.withBreakPoints)”. The policy can have limits that the server does not show, and saving would remove them.", comment: "Why the app cannot change a policy. The placeholder is the server's word for the protocol.")
-        case .strangeSSHUsers(mayLetIn: false): LocalizedStringResource("It has SSH users for a group that is not one of its sources. Saving would remove them.", comment: "Why the app cannot change a policy that is off or blocks.")
-        case .strangeSSHUsers(mayLetIn: true): LocalizedStringResource("It has SSH users for a group that is not one of its sources. They may be able to sign in all the same. Saving would remove them.", comment: "Why the app cannot change a policy.")
+        case .strangeSSHUsers(mayLetIn: false): LocalizedStringResource("It has SSH users for a group that is not one of its sources. Saving would remove them.", comment: "Why the app cannot change a policy that is off or blocks. 'It' is the policy, 'them' are the SSH users.")
+        case .strangeSSHUsers(mayLetIn: true): LocalizedStringResource("It has SSH users for a group that is not one of its sources. They may be able to sign in all the same. Saving would remove them.", comment: "Why the app cannot change a policy. 'It' is the policy, 'they' are the SSH users.")
         case .emptySide: LocalizedStringResource("It has no sources or no destinations. Carnelian can only save a policy that has both.", comment: "Sentences on the page of a policy: why the app cannot change it. 'It' is the policy.")
-        case .unreadable: LocalizedStringResource("The server did not send everything about it, or sent something that Carnelian cannot read.", comment: "Why the app cannot change a policy.")
+        case .unreadable: LocalizedStringResource("The server did not send everything about it, or sent something that Carnelian cannot read.", comment: "Why the app cannot change a policy. 'It' is the policy.")
         }
     }
 }

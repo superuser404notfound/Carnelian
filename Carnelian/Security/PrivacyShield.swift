@@ -145,7 +145,7 @@ struct LockView: View {
     var body: some View {
         MessageView(
             symbol: "lock.fill",
-            title: LocalizedStringResource("Carnelian is locked", comment: "Title of the lock screen. Carnelian is the app's name."),
+            title: LocalizedStringResource("Carnelian is locked", comment: "Title of the lock screen. Carnelian is the app's name. 'Locked' is meant like the passcode lock of an iPhone. It has nothing to do with blocking a user."),
             text: problemText
         ) {
             Button(action: unlock) {
@@ -154,7 +154,7 @@ struct LockView: View {
                         ProgressView()
                             .tint(Theme.onAccent)
                     }
-                    Text("Unlock", comment: "Button on the lock screen. Asks for Face ID, Touch ID or the passcode.")
+                    Text("Unlock", comment: "Button on the lock screen. Asks for Face ID, Touch ID or the passcode. 'Locked' is meant like the passcode lock of an iPhone. It has nothing to do with blocking a user.")
                 }
             }
             .buttonStyle(FilledButtonStyle())

@@ -126,10 +126,10 @@ private struct TokenCard: View {
                     if let used = token.lastUsed {
                         detail(LocalizedStringResource("Last used on \(used.formatted(date: .abbreviated, time: .shortened))", comment: "Below the name of an access token. The placeholder is a date with the time."))
                     } else if token.isUnused {
-                        detail(LocalizedStringResource("Never used", comment: "On an access token or a setup key."))
+                        detail(LocalizedStringResource("Never used", comment: "State of an access token or a setup key. The word stands alone, so a form without a gender is fine."))
                     }
                     if token.isExpired() {
-                        StatusLabel(LocalizedStringResource("Expired", comment: "State of an invite, an access token or a setup key that does not work any more."), symbol: "clock.badge.xmark", tone: .attention)
+                        StatusLabel(LocalizedStringResource("Expired", comment: "State of an invite, an access token or a setup key that does not work any more, because its time is over. Also the filter that shows all setup keys in this state. The word stands alone, so a form without a gender is fine."), symbol: "clock.badge.xmark", tone: .attention)
                     }
                     if model.isInUse(token) {
                         StatusLabel(LocalizedStringResource("Used by Carnelian", comment: "Mark on the access token the app signs in with."), symbol: "checkmark.circle", tone: .positive)

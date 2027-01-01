@@ -125,7 +125,7 @@ extension SetupKey {
 
 /// In the words of the pages.
 @MainActor extension SetupKey {
-    static let unknown = LocalizedStringResource("Unknown", comment: "In place of something that the server does not tell, for example the state of a peer, a user, a policy or a setup key.")
+    static let unknown = LocalizedStringResource("Unknown", comment: "State or value, in place of something that the server does not tell, for example the state of a peer, a user, a policy or a setup key, or the ports of a policy. It is used for nouns of every gender, so use a form without a gender, like 'Not known'.")
 
     var typeText: LocalizedStringResource {
         switch isReusable {
@@ -138,9 +138,9 @@ extension SetupKey {
     var usesText: LocalizedStringResource {
         guard let used = usedTimes else { return Self.unknown }
         switch (isUnlimited, usageLimit) {
-        case (true?, _): return LocalizedStringResource("\(used), no limit", comment: "How often a setup key was used, if it can be used without end. The placeholder is a number.")
-        case (false?, let limit?) where limit >= 1: return LocalizedStringResource("\(used) of \(limit)", comment: "How often a setup key was used and how often it can be used, for example 3 of 10.")
-        default: return LocalizedStringResource("\(used), limit unknown", comment: "How often a setup key was used, if the server does not tell how often it can be used. The placeholder is a number.")
+        case (true?, _): return LocalizedStringResource("\(used), no limit", comment: "How often a setup key was used, if it can be used without end. The placeholder is a number, for example '3, no limit'. English needs no plural forms here. Add them if your language does.")
+        case (false?, let limit?) where limit >= 1: return LocalizedStringResource("\(used) of \(limit)", comment: "How often a setup key was used and how often it can be used, for example '3 of 10'. English needs no plural forms here. Add them if your language does.")
+        default: return LocalizedStringResource("\(used), limit unknown", comment: "How often a setup key was used, if the server does not tell how often it can be used. The placeholder is a number, for example '3, limit unknown'. English needs no plural forms here. Add them if your language does.")
         }
     }
 
@@ -161,17 +161,17 @@ extension SetupKey {
 
     var lastUseText: LocalizedStringResource {
         if let lastUsed { return .finished(lastUsed.formatted(date: .abbreviated, time: .shortened)) }
-        return usedTimes == 0 ? LocalizedStringResource("Never used", comment: "On an access token or a setup key.") : Self.unknown
+        return usedTimes == 0 ? LocalizedStringResource("Never used", comment: "State of an access token or a setup key. The word stands alone, so a form without a gender is fine.") : Self.unknown
     }
 }
 
 extension SetupKeyFilter.Status {
     var title: LocalizedStringResource {
         switch self {
-        case .valid: LocalizedStringResource("Valid", comment: "State of a setup key that works, and the filter for it.")
-        case .expired: LocalizedStringResource("Expired", comment: "State of an invite, an access token or a setup key that does not work any more.")
-        case .revoked: LocalizedStringResource("Revoked", comment: "State of a setup key that somebody switched off for good, and the filter for it.")
-        case .usedUp: LocalizedStringResource("Used up", comment: "State of a setup key that was used as often as it can be, and the filter for it.")
+        case .valid: LocalizedStringResource("Valid", comment: "State of a setup key that works, and the filter that shows all setup keys in this state. The word stands alone, so a form without a gender is fine.")
+        case .expired: LocalizedStringResource("Expired", comment: "State of an invite, an access token or a setup key that does not work any more, because its time is over. Also the filter that shows all setup keys in this state. The word stands alone, so a form without a gender is fine.")
+        case .revoked: LocalizedStringResource("Revoked", comment: "State of a setup key that somebody switched off for good, and the filter that shows all setup keys in this state. The word stands alone, so a form without a gender is fine.")
+        case .usedUp: LocalizedStringResource("Used up", comment: "State of a setup key that was used as often as it can be, and the filter that shows all setup keys in this state. The word stands alone, so a form without a gender is fine.")
         }
     }
 }
