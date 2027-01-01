@@ -12,7 +12,7 @@ struct UserEditView: View {
 
     var body: some View {
         FormShell(
-            title: LocalizedStringResource("Edit user", comment: "Title of the form for a user. 'User' is a NetBird term."),
+            title: LocalizedStringResource("Edit user", comment: "Title of the form for a user. 'User' is an ordinary word here, translate it."),
             canSave: model.canSave, isSaving: model.isSaving, hasChanges: model.hasChanges, isDone: model.report != nil,
             attemptCount: model.attemptCount, noticeCount: model.noticeCount,
             questionCount: model.questionCount, result: result, question: model.warning, warning: $warning, save: save, finish: finish

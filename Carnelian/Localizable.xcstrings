@@ -1553,7 +1553,7 @@
       }
     },
     "Block user" : {
-      "comment" : "Button that takes away a user's access. 'User' is a NetBird term.",
+      "comment" : "Button that takes away a user's access. 'User' is an ordinary word here, translate it.",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -1795,7 +1795,7 @@
       }
     },
     "Carnelian closed the page before you could see the result. The group is no longer on the server." : {
-      "comment" : "Note after unlocking the app. 'Group' is a NetBird term.",
+      "comment" : "Note after unlocking the app. 'Group' is an ordinary word here, translate it.",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -1861,7 +1861,7 @@
       }
     },
     "Carnelian closed the page before you could see the result. The list shows whether the group is still there." : {
-      "comment" : "Note after unlocking the app. 'Group' is a NetBird term.",
+      "comment" : "Note after unlocking the app. 'Group' is an ordinary word here, translate it.",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -1894,7 +1894,7 @@
       }
     },
     "Carnelian closed the page before you could see the result. The list shows whether the user is still there." : {
-      "comment" : "Note after unlocking the app. 'User' is a NetBird term.",
+      "comment" : "Note after unlocking the app. 'User' is an ordinary word here, translate it.",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -1905,7 +1905,7 @@
       }
     },
     "Carnelian closed the page before you could see the result. The new user is on the server." : {
-      "comment" : "Note after unlocking the app. 'User' is a NetBird term.",
+      "comment" : "Note after unlocking the app. 'User' is an ordinary word here, translate it.",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -1916,7 +1916,7 @@
       }
     },
     "Carnelian closed the page before you could see the result. The new user may be on the server or not. Look for this user in the list before you try again." : {
-      "comment" : "Note after unlocking the app. 'User' is a NetBird term.",
+      "comment" : "Note after unlocking the app. 'User' is an ordinary word here, translate it.",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -1982,7 +1982,7 @@
       }
     },
     "Carnelian closed the page before you could see the result. The user is no longer on the server." : {
-      "comment" : "Note after unlocking the app. 'User' is a NetBird term.",
+      "comment" : "Note after unlocking the app. 'User' is an ordinary word here, translate it.",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -2026,7 +2026,7 @@
       }
     },
     "Carnelian closed the page before you could see the result. Your change to a user may have worked or not. Look for that user in the list and check the role, the groups and the status." : {
-      "comment" : "Sentences in a note after unlocking the app, below 'A change was interrupted'. 'User' is a NetBird term.",
+      "comment" : "Sentences in a note after unlocking the app, below 'A change was interrupted'. 'User' is an ordinary word here, translate it.",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -2037,7 +2037,7 @@
       }
     },
     "Carnelian closed the page before you could see the result. Your change to a user worked." : {
-      "comment" : "Sentences in a note after unlocking the app, below 'The change to the user worked'. 'User' is a NetBird term.",
+      "comment" : "Sentences in a note after unlocking the app, below 'The change to the user worked'. 'User' is an ordinary word here, translate it.",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -2048,7 +2048,7 @@
       }
     },
     "Carnelian closed the page before you could see the result. Your new or changed group is on the server." : {
-      "comment" : "Note after unlocking the app. 'Group' is a NetBird term.",
+      "comment" : "Note after unlocking the app. 'Group' is an ordinary word here, translate it.",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -2059,7 +2059,7 @@
       }
     },
     "Carnelian closed the page before you could see the result. Your new or changed group may be saved or not. Look for it in the list and check its name and its peers." : {
-      "comment" : "Note after unlocking the app. 'Group' is a NetBird term.",
+      "comment" : "Note after unlocking the app. 'Group' is an ordinary word here, translate it.",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -3581,7 +3581,7 @@
       }
     },
     "Delete group" : {
-      "comment" : "Button that deletes a group. 'Group' is a NetBird term.",
+      "comment" : "Button that deletes a group. 'Group' is an ordinary word here, translate it.",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -3724,7 +3724,7 @@
       }
     },
     "Delete user" : {
-      "comment" : "Button that deletes a user on the server. 'User' is a NetBird term.",
+      "comment" : "Button that deletes a user on the server. 'User' is an ordinary word here, translate it.",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -3879,7 +3879,7 @@
       }
     },
     "Edit group" : {
-      "comment" : "Title of the form for a group. 'Group' is a NetBird term.",
+      "comment" : "Title of the form for a group. 'Group' is an ordinary word here, translate it.",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -3923,7 +3923,7 @@
       }
     },
     "Edit user" : {
-      "comment" : "Title of the form for a user. 'User' is a NetBird term.",
+      "comment" : "Title of the form for a user. 'User' is an ordinary word here, translate it.",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -4314,7 +4314,7 @@
       }
     },
     "Groups not loaded" : {
-      "comment" : "Title of a notice. The reason follows. 'Groups' is a NetBird term.",
+      "comment" : "Title of a notice. The reason follows. 'Groups' is an ordinary word here, translate it.",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -5568,7 +5568,7 @@
       }
     },
     "New group" : {
-      "comment" : "Title of the form for a new group, and the button that opens it. 'Group' is a NetBird term.",
+      "comment" : "Title of the form for a new group, and the button that opens it. 'Group' is an ordinary word here, translate it.",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -5686,7 +5686,7 @@
       }
     },
     "New user" : {
-      "comment" : "Title of the form for a new user, and the button that opens it. 'User' is a NetBird term.",
+      "comment" : "Title of the form for a new user, and the button that opens it. 'User' is an ordinary word here, translate it.",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -5741,7 +5741,7 @@
       }
     },
     "No group selected" : {
-      "comment" : "On the iPad, next to the list of groups, before one is chosen. 'Group' is a NetBird term.",
+      "comment" : "On the iPad, next to the list of groups, before one is chosen. 'Group' is an ordinary word here, translate it.",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -5906,7 +5906,7 @@
       }
     },
     "No user selected" : {
-      "comment" : "On the iPad, next to the list of users, before one is chosen. 'User' is a NetBird term.",
+      "comment" : "On the iPad, next to the list of users, before one is chosen. 'User' is an ordinary word here, translate it.",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -6412,7 +6412,7 @@
       }
     },
     "Open the user" : {
-      "comment" : "Button that opens the page of a user. 'User' is a NetBird term.",
+      "comment" : "Button that opens the page of a user. 'User' is an ordinary word here, translate it.",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -6511,7 +6511,7 @@
       }
     },
     "Peers and users not loaded" : {
-      "comment" : "Title of a notice in the menu. The reason follows. 'Peers' and 'users' are NetBird terms.",
+      "comment" : "Title of a notice in the menu. The reason follows. 'Peers' is a NetBird term, do not translate it. 'Users' is an ordinary word here, translate it.",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -8431,7 +8431,7 @@
       }
     },
     "The group was deleted" : {
-      "comment" : "Title of a note after unlocking the app. Deleting a group worked while the app was locked. 'Group' is a NetBird term.",
+      "comment" : "Title of a note after unlocking the app. Deleting a group worked while the app was locked. 'Group' is an ordinary word here, translate it.",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -8453,7 +8453,7 @@
       }
     },
     "The group was saved" : {
-      "comment" : "Title of a note after unlocking the app. A new group or a change to one was saved while the app was locked. 'Group' is a NetBird term.",
+      "comment" : "Title of a note after unlocking the app. A new group or a change to one was saved while the app was locked. 'Group' is an ordinary word here, translate it.",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -10433,7 +10433,7 @@
       }
     },
     "The user was created" : {
-      "comment" : "Title of a notice, also of a note after unlocking the app. 'User' is a NetBird term.",
+      "comment" : "Title of a notice, also of a note after unlocking the app. 'User' is an ordinary word here, translate it.",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -10444,7 +10444,7 @@
       }
     },
     "The user was deleted" : {
-      "comment" : "Title of a note after unlocking the app. Deleting a user worked while the app was locked. 'User' is a NetBird term.",
+      "comment" : "Title of a note after unlocking the app. Deleting a user worked while the app was locked. 'User' is an ordinary word here, translate it.",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -10543,7 +10543,7 @@
       }
     },
     "There are no groups in this network yet." : {
-      "comment" : "In place of the list of groups. 'Group' is a NetBird term.",
+      "comment" : "In place of the list of groups. 'Group' is an ordinary word here, translate it.",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -11808,7 +11808,7 @@
       }
     },
     "Unblock user" : {
-      "comment" : "Button that gives a blocked user their access back. 'User' is a NetBird term. It has nothing to do with unlocking the app.",
+      "comment" : "Button that gives a blocked user their access back. 'User' is an ordinary word here, translate it. It has nothing to do with unlocking the app.",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -11995,7 +11995,7 @@
       }
     },
     "Users not loaded" : {
-      "comment" : "Title of a notice. The reason follows. 'Users' is a NetBird term.",
+      "comment" : "Title of a notice. The reason follows. 'Users' is an ordinary word here, translate it.",
       "localizations" : {
         "de" : {
           "stringUnit" : {

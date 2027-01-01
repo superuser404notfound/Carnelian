@@ -123,9 +123,9 @@ struct MenuView: View {
         case (.peers?, .peer?), (.users?, .user?), (.groups?, .group?), (.policies?, .policy?), (.setupKeys?, .setupKey?):
             if let selection = place.selection { page(selection, isAlone: width == .compact) }
         case (.users?, _):
-            MessageView(symbol: Area.users.symbol, title: LocalizedStringResource("No user selected", comment: "On the iPad, next to the list of users, before one is chosen. 'User' is a NetBird term."))
+            MessageView(symbol: Area.users.symbol, title: LocalizedStringResource("No user selected", comment: "On the iPad, next to the list of users, before one is chosen. 'User' is an ordinary word here, translate it."))
         case (.groups?, _):
-            MessageView(symbol: Area.groups.symbol, title: LocalizedStringResource("No group selected", comment: "On the iPad, next to the list of groups, before one is chosen. 'Group' is a NetBird term."))
+            MessageView(symbol: Area.groups.symbol, title: LocalizedStringResource("No group selected", comment: "On the iPad, next to the list of groups, before one is chosen. 'Group' is an ordinary word here, translate it."))
         case (.policies?, _):
             MessageView(symbol: Area.policies.symbol, title: LocalizedStringResource("No policy selected", comment: "On the iPad, next to the list of policies, before one is chosen. 'Policy' is a NetBird term."))
         case (.setupKeys?, _):
@@ -298,7 +298,7 @@ private struct MenuList: View {
 
     @ViewBuilder private var peersAndUsersNotLoaded: some View {
         if let problem = peers.problem, problem == users.problem {
-            NotLoaded(LocalizedStringResource("Peers and users not loaded", comment: "Title of a notice in the menu. The reason follows. 'Peers' and 'users' are NetBird terms."), problem: problem)
+            NotLoaded(LocalizedStringResource("Peers and users not loaded", comment: "Title of a notice in the menu. The reason follows. 'Peers' is a NetBird term, do not translate it. 'Users' is an ordinary word here, translate it."), problem: problem)
         } else {
             if let problem = peers.problem { NotLoaded(PeersView.notLoaded, problem: problem) }
             if let problem = users.problem { NotLoaded(UsersView.notLoaded, problem: problem) }

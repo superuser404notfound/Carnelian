@@ -13,7 +13,7 @@ struct UsersView: View {
     @State private var sheets: UserSheets
     @State private var position = ScrollPosition()
 
-    static let notLoaded = LocalizedStringResource("Users not loaded", comment: "Title of a notice. The reason follows. 'Users' is a NetBird term.")
+    static let notLoaded = LocalizedStringResource("Users not loaded", comment: "Title of a notice. The reason follows. 'Users' is an ordinary word here, translate it.")
 
     init(
         users: UserStore, groups: GroupStore, session: ServerSession, filter: Binding<UserFilter>, selected: User.ID?, isCovered: Bool = false,

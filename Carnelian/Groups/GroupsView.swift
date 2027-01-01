@@ -11,8 +11,8 @@ struct GroupsView: View {
     @State private var text = ""
     @State private var position = ScrollPosition()
 
-    static let notLoaded = LocalizedStringResource("Groups not loaded", comment: "Title of a notice. The reason follows. 'Groups' is a NetBird term.")
-    static let newTitle = LocalizedStringResource("New group", comment: "Title of the form for a new group, and the button that opens it. 'Group' is a NetBird term.")
+    static let notLoaded = LocalizedStringResource("Groups not loaded", comment: "Title of a notice. The reason follows. 'Groups' is an ordinary word here, translate it.")
+    static let newTitle = LocalizedStringResource("New group", comment: "Title of the form for a new group, and the button that opens it. 'Group' is an ordinary word here, translate it.")
 
     init(groups: GroupStore, peers: PeerStore, session: ServerSession, selected: NetBirdGroup.ID?, open: @escaping (NetBirdGroup.ID) -> Void) {
         self.groups = groups
@@ -99,7 +99,7 @@ struct GroupsView: View {
             .frame(maxWidth: .infinity)
             .padding(.top, 32)
         } else if list.saysThereIsNone {
-            Text("There are no groups in this network yet.", comment: "In place of the list of groups. 'Group' is a NetBird term.")
+            Text("There are no groups in this network yet.", comment: "In place of the list of groups. 'Group' is an ordinary word here, translate it.")
                 .frame(maxWidth: .infinity, alignment: .leading)
         }
     }

@@ -13,7 +13,7 @@ struct NewUserView: View {
     static func title(isServiceUser: Bool) -> LocalizedStringResource {
         isServiceUser
             ? LocalizedStringResource("New service user", comment: "Title of the form for a new service user, and the button that opens it. Service users are for programs. 'Service user' is a NetBird term.")
-            : LocalizedStringResource("New user", comment: "Title of the form for a new user, and the button that opens it. 'User' is a NetBird term.")
+            : LocalizedStringResource("New user", comment: "Title of the form for a new user, and the button that opens it. 'User' is an ordinary word here, translate it.")
     }
 
     private static let nameTitle = LocalizedStringResource("Name", comment: "Label of the field with the name of a server, a peer, a group, a policy or a setup key.")
@@ -36,7 +36,7 @@ struct NewUserView: View {
         model.outcome(in: session).map { Outcome(title: $0.title, text: $0.text, action: action, perform: perform, close: { finish(nil) }) }
     }
 
-    private static let openUser = LocalizedStringResource("Open the user", comment: "Button that opens the page of a user. 'User' is a NetBird term.")
+    private static let openUser = LocalizedStringResource("Open the user", comment: "Button that opens the page of a user. 'User' is an ordinary word here, translate it.")
 
     private var form: some View {
         FormShell(

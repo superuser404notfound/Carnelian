@@ -244,7 +244,7 @@ struct GroupView: View {
             RowLabel {
                 HStack(spacing: 10) {
                     if model.isPreparing { ProgressView() }
-                    Text("Delete group", comment: "Button that deletes a group. 'Group' is a NetBird term.")
+                    Text("Delete group", comment: "Button that deletes a group. 'Group' is an ordinary word here, translate it.")
                         .foregroundStyle(Theme.accent)
                 }
             }

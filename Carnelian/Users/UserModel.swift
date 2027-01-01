@@ -46,10 +46,10 @@ enum UserAction: CaseIterable {
         switch self {
         case .approve: LocalizedStringResource("Approve", comment: "Button that lets a user in who waits for approval.")
         case .reject: LocalizedStringResource("Reject", comment: "Button that deletes a user who waits for approval.")
-        case .block: LocalizedStringResource("Block user", comment: "Button that takes away a user's access. 'User' is a NetBird term.")
-        case .unblock: LocalizedStringResource("Unblock user", comment: "Button that gives a blocked user their access back. 'User' is a NetBird term. It has nothing to do with unlocking the app.")
+        case .block: LocalizedStringResource("Block user", comment: "Button that takes away a user's access. 'User' is an ordinary word here, translate it.")
+        case .unblock: LocalizedStringResource("Unblock user", comment: "Button that gives a blocked user their access back. 'User' is an ordinary word here, translate it. It has nothing to do with unlocking the app.")
         case .resend: LocalizedStringResource("Resend the invitation", comment: "Button on the page of a user who was invited and has not signed in yet.")
-        case .delete: LocalizedStringResource("Delete user", comment: "Button that deletes a user on the server. 'User' is a NetBird term.")
+        case .delete: LocalizedStringResource("Delete user", comment: "Button that deletes a user on the server. 'User' is an ordinary word here, translate it.")
         }
     }
 

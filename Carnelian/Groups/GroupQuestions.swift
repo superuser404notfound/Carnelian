@@ -23,7 +23,7 @@ enum GroupQuestions {
             title: LocalizedStringResource("Delete the group “\(name)”?", comment: "Title of a question. The placeholder is the name of a group."),
             consequence: LocalizedStringResource(paragraphs: sentences),
             selfLockout: nil,
-            actionTitle: LocalizedStringResource("Delete group", comment: "Button that deletes a group. 'Group' is a NetBird term."),
+            actionTitle: LocalizedStringResource("Delete group", comment: "Button that deletes a group. 'Group' is an ordinary word here, translate it."),
             perform: perform
         )
     }
