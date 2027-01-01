@@ -166,7 +166,7 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ kann dieses Netzwerk nicht mehr nutzen."
+            "value" : "%@ kann dieses Netzwerk dann nicht mehr nutzen."
           }
         }
       }
@@ -177,7 +177,7 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ kann dieses Netzwerk nicht mehr nutzen. Die Zugriffstokens dieses Benutzers funktionieren dann nicht mehr."
+            "value" : "%@ kann dieses Netzwerk dann nicht mehr nutzen. Auch die Zugriffstokens dieses Benutzers funktionieren nicht mehr."
           }
         }
       }
@@ -188,7 +188,7 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ kann dieses Netzwerk nicht mehr nutzen. Soll der Peer zurückkommen, muss er neu hinzugefügt werden."
+            "value" : "%@ kann dieses Netzwerk dann nicht mehr nutzen. Soll der Peer zurückkommen, muss er neu hinzugefügt werden."
           }
         }
       }
@@ -726,13 +726,13 @@
               "one" : {
                 "stringUnit" : {
                   "state" : "translated",
-                  "value" : "%1$lld Peer kann sich nicht mehr verbinden: %2$@."
+                  "value" : "%1$lld Peer kann sich dann nicht mehr verbinden: %2$@."
                 }
               },
               "other" : {
                 "stringUnit" : {
                   "state" : "translated",
-                  "value" : "%1$lld Peers können sich nicht mehr verbinden: %2$@."
+                  "value" : "%1$lld Peers können sich dann nicht mehr verbinden: %2$@."
                 }
               }
             }
@@ -1018,17 +1018,6 @@
         }
       }
     },
-    "A copy stays on this device and leaves the clipboard after a minute." : {
-      "comment" : "Below the button 'Copy' on the page with an invite link, a password, an access token or a setup key.",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Eine Kopie bleibt auf diesem Gerät und verschwindet nach einer Minute aus der Zwischenablage."
-          }
-        }
-      }
-    },
     "A digit is missing." : {
       "comment" : "Below the field for a new password.",
       "localizations" : {
@@ -1233,7 +1222,7 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Adresse des Dashboards"
+            "value" : "Dashboard-Adresse"
           }
         }
       }
@@ -1244,7 +1233,7 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Fügt ein Gerät hinzu."
+            "value" : "Fügt nur ein Gerät hinzu."
           }
         }
       }
@@ -2119,7 +2108,7 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Carnelian konnte den Server nicht innerhalb von 45 Sekunden bitten, das Zugriffstoken der App zu löschen. Es wurde also nichts gesendet."
+            "value" : "Carnelian konnte die Anfrage, das eigene Zugriffstoken zu löschen, nicht innerhalb von 45 Sekunden stellen. Es wurde also nichts gesendet."
           }
         }
       }
@@ -2130,7 +2119,7 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Carnelian konnte den Server nicht innerhalb von 45 Sekunden fragen. Es wurde also nichts gesendet, und du bist noch angemeldet. Versuche es noch einmal, oder melde dich ab und behalte das Token."
+            "value" : "Carnelian konnte die Anfrage nicht innerhalb von 45 Sekunden stellen. Es wurde also nichts gesendet, und du bist noch angemeldet. Versuche es noch einmal, oder melde dich ab und behalte das Token."
           }
         }
       }
@@ -2473,7 +2462,7 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Carnelian konnte nicht alle Gruppen vollständig lesen und ändert deshalb die Gruppen dieses Peers nicht. Schließe diese Seite und versuche es noch einmal, oder nimm das NetBird-Dashboard."
+            "value" : "Carnelian konnte nicht alle Gruppen vollständig lesen und ändert deshalb die Gruppen dieses Peers nicht. Schließe diese Seite und versuche es noch einmal, oder nutze das NetBird-Dashboard."
           }
         }
       }
@@ -2701,7 +2690,7 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Carnelian konnte die Posture-Checks nicht lesen. Deshalb kannst du hier keine auswählen. Die schon in der Policy sind, bleiben."
+            "value" : "Carnelian konnte die Posture-Checks nicht lesen. Deshalb kannst du hier keine auswählen. Die, die schon in der Policy sind, bleiben."
           }
         }
       }
@@ -2756,7 +2745,7 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Das konnte Carnelian nicht lesen. Vielleicht wird diese Gruppe auch dort genutzt: %@."
+            "value" : "Carnelian konnte nicht alles lesen. Vielleicht wird diese Gruppe auch hier genutzt: %@."
           }
         }
       }
@@ -3344,7 +3333,7 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Wähle aus, als wer sich diese Gruppe anmelden darf."
+            "value" : "Wähle aus, als welche Benutzer sich diese Gruppe anmelden darf."
           }
         }
       }
@@ -3465,7 +3454,7 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Verbindet sich von"
+            "value" : "Öffentliche Adresse"
           }
         }
       }
@@ -3575,7 +3564,7 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Tage, bis der Setup-Key abläuft"
+            "value" : "Gültigkeit des Setup-Keys in Tagen"
           }
         }
       }
@@ -3586,7 +3575,7 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Tage, bis das Token abläuft"
+            "value" : "Gültigkeit des Tokens in Tagen"
           }
         }
       }
@@ -4115,7 +4104,7 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Alles, was dieses Zugriffstoken benutzt, funktioniert dann sofort nicht mehr."
+            "value" : "Alles, was dieses Zugriffstoken benutzt, hört sofort auf zu funktionieren."
           }
         }
       }
@@ -4627,7 +4616,7 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Wenn du das Token kopiert hast, ist es vielleicht noch in der Zwischenablage. Dort kommen auch andere Apps heran."
+            "value" : "Wenn du das Token kopiert hast, ist es vielleicht noch in der Zwischenablage. Auch andere Apps können es dort lesen."
           }
         }
       }
@@ -4913,7 +4902,7 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Sie hat SSH-Benutzer für eine Gruppe, die keine ihrer Quellen ist. Beim Speichern würden sie entfernt."
+            "value" : "Sie hat SSH-Benutzer für eine Gruppe, die keine ihrer Quellen ist. Beim Speichern würden diese SSH-Benutzer entfernt."
           }
         }
       }
@@ -5221,7 +5210,7 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Der Link funktioniert dann sofort nicht mehr. Wenn diese Person später doch ins Netzwerk soll, erstelle eine neue Einladung."
+            "value" : "Der Link wird sofort ungültig. Wenn diese Person später doch ins Netzwerk soll, erstelle eine neue Einladung."
           }
         }
       }
@@ -5408,7 +5397,7 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Anmeldung läuft ab"
+            "value" : "Ablauf der Anmeldung"
           }
         }
       }
@@ -5419,7 +5408,7 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Anmeldung läuft bei Inaktivität ab"
+            "value" : "Ablauf bei Inaktivität"
           }
         }
       }
@@ -5463,7 +5452,7 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Zu erledigen"
+            "value" : "Zu prüfen"
           }
         }
       }
@@ -5474,7 +5463,7 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Version der NetBird-App"
+            "value" : "NetBird-App-Version"
           }
         }
       }
@@ -5617,7 +5606,7 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Neue Peers dieses Benutzers kommen von selbst in diese Gruppen."
+            "value" : "Neue Peers dieses Benutzers kommen automatisch in diese Gruppen."
           }
         }
       }
@@ -5631,13 +5620,13 @@
               "one" : {
                 "stringUnit" : {
                   "state" : "translated",
-                  "value" : "Neue Peers dieses Benutzers kommen nicht mehr in %1$lld Gruppe: %2$@."
+                  "value" : "Neue Peers dieses Benutzers kommen in %1$lld Gruppe nicht mehr automatisch: %2$@."
                 }
               },
               "other" : {
                 "stringUnit" : {
                   "state" : "translated",
-                  "value" : "Neue Peers dieses Benutzers kommen nicht mehr in %1$lld Gruppen: %2$@."
+                  "value" : "Neue Peers dieses Benutzers kommen in %1$lld Gruppen nicht mehr automatisch: %2$@."
                 }
               }
             }
@@ -6549,7 +6538,7 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Peers, die mit diesem Key hinzugefügt werden, kommen von selbst in diese Gruppen."
+            "value" : "Peers, die mit diesem Key hinzugefügt werden, kommen automatisch in diese Gruppen."
           }
         }
       }
@@ -6626,7 +6615,7 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Policy ist eingeschaltet"
+            "value" : "Policy aktiv"
           }
         }
       }
@@ -6747,7 +6736,7 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Erinnere mich"
+            "value" : "Erinnern"
           }
         }
       }
@@ -7438,7 +7427,7 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Alle Gruppen zeigen"
+            "value" : "Alle Gruppen anzeigen"
           }
         }
       }
@@ -7449,7 +7438,7 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Alle Peers zeigen"
+            "value" : "Alle Peers anzeigen"
           }
         }
       }
@@ -7460,7 +7449,7 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Alle Policies zeigen"
+            "value" : "Alle Policies anzeigen"
           }
         }
       }
@@ -7471,7 +7460,7 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Alle Setup-Keys zeigen"
+            "value" : "Alle Setup-Keys anzeigen"
           }
         }
       }
@@ -7482,7 +7471,7 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Alle Benutzer zeigen"
+            "value" : "Alle Benutzer anzeigen"
           }
         }
       }
@@ -7493,7 +7482,7 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Zugriffstokens zeigen"
+            "value" : "Zugriffstokens anzeigen"
           }
         }
       }
@@ -7504,7 +7493,7 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Einladungen zeigen"
+            "value" : "Einladungen anzeigen"
           }
         }
       }
@@ -7515,7 +7504,7 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Peers zeigen"
+            "value" : "Peers anzeigen"
           }
         }
       }
@@ -7823,7 +7812,7 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Jemand anders hat die Policy geändert. Carnelian hat deshalb nichts gesendet und konnte die neue Fassung nicht laden. Lade die Policies neu und sieh dir diese zuerst an."
+            "value" : "Jemand anders hat die Policy geändert. Carnelian hat deshalb nichts gesendet und konnte die neue Fassung nicht laden. Lade die Policies neu und sieh dir die geänderte zuerst an."
           }
         }
       }
@@ -8243,17 +8232,6 @@
         }
       }
     },
-    "The app waits five minutes for the login page. Try again." : {
-      "comment" : "Error advice after five minutes without a login.",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Die App wartet fünf Minuten auf die Anmeldeseite. Versuche es noch einmal."
-          }
-        }
-      }
-    },
     "The app was locked for too long" : {
       "comment" : "Error title. The app was locked while a browser login was not finished yet.",
       "localizations" : {
@@ -8425,7 +8403,7 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Die Gruppe All wird aus den automatisch zugewiesenen Gruppen dieses Benutzers entfernt. Neue Peers kommen trotzdem von selbst in All."
+            "value" : "Die Gruppe All wird aus den automatisch zugewiesenen Gruppen dieses Benutzers entfernt. Neue Peers kommen trotzdem automatisch in All."
           }
         }
       }
@@ -9778,7 +9756,7 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Der Server hat nicht alles über diese Gruppe gesendet. Carnelian kann sie deshalb nicht sicher ändern. Nimm das NetBird-Dashboard."
+            "value" : "Der Server hat nicht alles über diese Gruppe gesendet. Carnelian kann sie deshalb nicht sicher ändern. Nutze das NetBird-Dashboard."
           }
         }
       }
@@ -9789,7 +9767,7 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Der Server hat nicht alles über diesen Peer gesendet. Carnelian kann ihn deshalb nicht sicher ändern. Nimm das NetBird-Dashboard."
+            "value" : "Der Server hat nicht alles über diesen Peer gesendet. Carnelian kann ihn deshalb nicht sicher ändern. Nutze das NetBird-Dashboard."
           }
         }
       }
@@ -9800,7 +9778,7 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Der Server hat nicht alles über diesen Setup-Key gesendet. Carnelian kann ihn deshalb nicht sicher ändern. Nimm das NetBird-Dashboard."
+            "value" : "Der Server hat nicht alles über diesen Setup-Key gesendet. Carnelian kann ihn deshalb nicht sicher ändern. Nutze das NetBird-Dashboard."
           }
         }
       }
@@ -9811,7 +9789,7 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Der Server hat nicht alles über diesen Benutzer gesendet. Carnelian kann ihn deshalb nicht sicher ändern. Nimm das NetBird-Dashboard."
+            "value" : "Der Server hat nicht alles über diesen Benutzer gesendet. Carnelian kann ihn deshalb nicht sicher ändern. Nutze das NetBird-Dashboard."
           }
         }
       }
@@ -10691,7 +10669,7 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Diese Gruppen gibt es nicht mehr, sie heißen inzwischen All oder waren nicht lesbar. Deshalb sind sie nicht mehr ausgewählt: %@. Sieh dir die Auswahl an, bevor du noch einmal speicherst."
+            "value" : "Diese Gruppen sind nicht mehr ausgewählt: %@. Entweder gibt es sie nicht mehr, sie heißen inzwischen All, oder sie waren nicht lesbar. Sieh dir die Auswahl an, bevor du noch einmal speicherst."
           }
         }
       }
@@ -11340,7 +11318,7 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "In diese Gruppen kam der Peer nicht: %@."
+            "value" : "Dieser Peer wurde nicht aufgenommen in: %@."
           }
         }
       }
@@ -11505,7 +11483,7 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Diese Policy ist ausgeschaltet. Sie zu löschen ändert am Datenverkehr nichts."
+            "value" : "Diese Policy ist ausgeschaltet. Das Löschen ändert am Datenverkehr nichts."
           }
         }
       }
@@ -11549,7 +11527,7 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Diese Policy erlaubt dann keinen Zugriff mehr zwischen ihren Quellen und Zielen, in keine Richtung. Andere Policies können ihn weiterhin erlauben."
+            "value" : "Diese Policy erlaubt dann zwischen ihren Quellen und Zielen in keiner Richtung mehr Zugriff. Andere Policies können ihn weiterhin erlauben."
           }
         }
       }
@@ -11637,7 +11615,7 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Diese Version des Servers kann das nicht. Aktualisiere NetBird auf dem Server, oder nimm das Web-Dashboard."
+            "value" : "Diese Version des Servers kann das nicht. Aktualisiere NetBird auf dem Server, oder nutze das Web-Dashboard."
           }
         }
       }
@@ -11901,7 +11879,7 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Bisher hat es dem Zertifikat von sich aus vertraut. Vielleicht ist es abgelaufen oder wurde ersetzt, oder jemand versucht, die Verbindung mitzulesen. Mach nur weiter, wenn du den Grund kennst."
+            "value" : "Bisher hat es dem Zertifikat von sich aus vertraut. Vielleicht ist das Zertifikat abgelaufen oder wurde ersetzt, oder jemand versucht, die Verbindung mitzulesen. Mach nur weiter, wenn du den Grund kennst."
           }
         }
       }
@@ -11934,7 +11912,7 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Stattdessen Zugriffstoken nehmen"
+            "value" : "Zugriffstoken verwenden"
           }
         }
       }
@@ -12100,6 +12078,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Warnung"
+          }
+        }
+      }
+    },
+    "What you copy does not go to your other devices, and it leaves the clipboard after a minute." : {
+      "comment" : "Below the button 'Copy' on the page with an invite link, a password, an access token or a setup key. iOS can share the clipboard with other devices of the same person, and this copy is left out of that.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Was du kopierst, geht nicht an deine anderen Geräte und verschwindet nach einer Minute aus der Zwischenablage."
           }
         }
       }
@@ -12391,7 +12380,7 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Du bekommst einen neuen Link. Der alte funktioniert dann sofort nicht mehr, auch wenn du ihn schon verschickt hast."
+            "value" : "Du bekommst einen neuen Link. Der alte wird sofort ungültig, auch wenn du ihn schon verschickt hast."
           }
         }
       }
@@ -12403,6 +12392,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Du hast sie gelöscht."
+          }
+        }
+      }
+    },
+    "You have five minutes to finish signing in. Try again." : {
+      "comment" : "Error advice below 'The sign-in took too long'. The login page in the browser was open, but nobody finished signing in there within five minutes.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Für die Anmeldung hast du fünf Minuten Zeit. Versuche es noch einmal."
           }
         }
       }

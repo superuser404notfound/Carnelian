@@ -48,7 +48,7 @@ struct ConnectProblemText {
             switch error {
             case .timedOut:
                 title = LocalizedStringResource("The sign-in took too long", comment: "Error title. The user did not finish on the login page.")
-                advice = LocalizedStringResource("The app waits five minutes for the login page. Try again.", comment: "Error advice after five minutes without a login.")
+                advice = LocalizedStringResource("You have five minutes to finish signing in. Try again.", comment: "Error advice below 'The sign-in took too long'. The login page in the browser was open, but nobody finished signing in there within five minutes.")
             case .lockedTooLong:
                 title = LocalizedStringResource("The app was locked for too long", comment: "Error title. The app was locked while a browser login was not finished yet.")
                 advice = LocalizedStringResource("Carnelian keeps an unfinished login for five minutes at most while it is locked. This one was thrown away, so sign in again.", comment: "Error advice after the app dropped an unfinished browser login.")

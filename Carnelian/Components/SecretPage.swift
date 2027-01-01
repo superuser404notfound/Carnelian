@@ -307,7 +307,7 @@ struct SecretPage: View {
         }
         .background { ShareSheet(secret: secret, isRequested: $wantsToShare, isAsking: warning != nil) }
         if isCopied { StatusLabel(Self.copied, symbol: "checkmark", tone: .positive) }
-        Text("A copy stays on this device and leaves the clipboard after a minute.", comment: "Below the button 'Copy' on the page with an invite link, a password, an access token or a setup key.")
+        Text("What you copy does not go to your other devices, and it leaves the clipboard after a minute.", comment: "Below the button 'Copy' on the page with an invite link, a password, an access token or a setup key. iOS can share the clipboard with other devices of the same person, and this copy is left out of that.")
             .foregroundStyle(Theme.secondaryInk)
         Notice { Text(plain: ShownSecret.Kind.once(wayBack: wayBack)) }
     }
