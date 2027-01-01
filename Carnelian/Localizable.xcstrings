@@ -155953,13 +155953,13 @@
         "hr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Ovi podaci za prijavu istekli su: %@."
+            "value" : "Ovi podaci za prijavu istekli su: %@"
           }
         },
         "hu" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Ezek a bejelentkezési adatok lejártak: %@."
+            "value" : "Ezek a bejelentkezési adatok lejártak: %@"
           }
         },
         "it" : {
@@ -156019,7 +156019,7 @@
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Срок действия этих данных для входа истёк %@."
+            "value" : "Срок действия этих данных для входа истёк %@"
           }
         },
         "sk" : {
@@ -156043,7 +156043,7 @@
         "uk" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Термін дії цих даних для входу минув %@."
+            "value" : "Термін дії цих даних для входу минув %@"
           }
         },
         "zh-Hans" : {
@@ -156108,13 +156108,13 @@
         "hr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Ovi podaci za prijavu istječu: %@."
+            "value" : "Ovi podaci za prijavu istječu: %@"
           }
         },
         "hu" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Ezek a bejelentkezési adatok lejárnak: %@."
+            "value" : "Ezek a bejelentkezési adatok lejárnak: %@"
           }
         },
         "it" : {
@@ -156174,7 +156174,7 @@
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Срок действия этих данных для входа истекает %@."
+            "value" : "Срок действия этих данных для входа истекает %@"
           }
         },
         "sk" : {
@@ -156198,7 +156198,7 @@
         "uk" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Термін дії цих даних для входу минає %@."
+            "value" : "Термін дії цих даних для входу минає %@"
           }
         },
         "zh-Hans" : {

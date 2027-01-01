@@ -93,4 +93,14 @@ struct TokenExpiryTests {
         #expect(model.step == .done)
         #expect(scene.saved != nil)
     }
+
+    /// Dates of Russian, Ukrainian, Croatian and Hungarian end with a period already.
+    @Test(arguments: Bundle.main.localizations.filter { $0 != "Base" }, ["This login expires on %@.", "This login expired on %@."])
+    func theDateIsFollowedByOnePeriod(language: String, key: String) throws {
+        let texts = try #require(Bundle.main.path(forResource: language, ofType: "lproj").flatMap(Bundle.init(path:)))
+        let date = Date(timeIntervalSince1970: 1_801_126_800).formatted(.dateTime.day().month(.wide).year().locale(Locale(identifier: language)))
+        let text = String(format: texts.localizedString(forKey: key, value: nil, table: nil), date)
+        #expect(text.contains(date))
+        #expect(!text.hasSuffix(".."))
+    }
 }
