@@ -404,7 +404,8 @@ struct ShareSheet: UIViewControllerRepresentable {
             // A mail can still be on its way when the share sheet has gone. The page of this secret presents nothing else any
             // more, and what opens after unlocking has another one below it.
             Task { [weak presenter, pause] in
-                var looks = 0, wasOpen = false
+                var looks = 0
+                let before = NSHashTable<UIView>.weakObjects()
                 while true {
                     try? await Task.sleep(for: pause)
                     guard let presenter else { return }
@@ -413,8 +414,14 @@ struct ShareSheet: UIViewControllerRepresentable {
                     // UIKit closes nothing while a page is on its way in or out, it waits for the end of that. One that never
                     // got there was seen once on an iPad, 11 s after a lock. Taking away what moves ends it. Once more after
                     // that, an iPhone counts a page as closed while its picture still waits for the end.
-                    if looks > Self.patience, isOpen || wasOpen { Self.stop(presenter.viewIfLoaded?.window?.layer) }
-                    wasOpen = isOpen
+                    // Only what moves with it: the rest of the window has nothing to do with it, and this can go on for long.
+                    let onTop = Self.containers(on: presenter), all = before.allObjects + onTop
+                    if looks > Self.patience, !all.isEmpty {
+                        all.forEach { Self.stop($0.layer) }
+                        Self.stopFrame(of: presenter)
+                    }
+                    before.removeAllObjects()
+                    onTop.forEach(before.add)
                     // Nothing came, or everything went.
                     guard isOpen || looks < Self.looks else { return }
                     if looks == Self.looks { SafeLog.event("page over a secret still open after a lock") }
@@ -435,9 +442,30 @@ struct ShareSheet: UIViewControllerRepresentable {
             if presenter.presentedViewController != nil { presenter.dismiss(animated: false) }
         }
 
-        private static func stop(_ layer: CALayer?) {
-            layer?.removeAllAnimations()
-            layer?.sublayers?.forEach(stop)
+        /// What UIKit puts around each page on top of the presenter, with its shadow and the dimmed rest. From the view up: on an
+        /// iPad the share sheet says that it has no `containerView`.
+        private static func containers(on presenter: UIViewController) -> [UIView] {
+            guard let below = presenter.viewIfLoaded else { return [] }
+            return sequence(first: presenter, next: \.presentedViewController).dropFirst().compactMap { page in
+                guard var view = page.viewIfLoaded, view.window != nil else { return nil }
+                while let outer = view.superview, !below.isDescendant(of: outer) { view = outer }
+                return view
+            }
+        }
+
+        /// UIKit dims and moves the page below as well, and waits for that too. Not the page itself, only what is around it.
+        private static func stopFrame(of presenter: UIViewController) {
+            guard var inner = presenter.viewIfLoaded else { return }
+            while let outer = inner.superview, !(outer is UIWindow) {
+                outer.layer.removeAllAnimations()
+                for view in outer.subviews where view !== inner { stop(view.layer) }
+                inner = outer
+            }
+        }
+
+        private static func stop(_ layer: CALayer) {
+            layer.removeAllAnimations()
+            layer.sublayers?.forEach(stop)
         }
     }
 

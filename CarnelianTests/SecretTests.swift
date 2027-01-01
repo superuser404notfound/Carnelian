@@ -339,6 +339,34 @@ struct SecretTests {
         #expect(composer.viewIfLoaded?.window == nil)
     }
 
+    /// What lies on top of the page is stopped. The page itself goes on, also if the one on top never goes.
+    @Test func aLockStopsOnlyWhatIsOnThePage() async throws {
+        let window = try show(Color.white)
+        defer { window.isHidden = true }
+        let page = try #require(window.rootViewController), sheet = UIViewController(), composer = UIViewController(), other = UIView()
+        let secret = shown(), coordinator = ShareSheet.Coordinator(secret, pause: .milliseconds(20)), transition = EndlessTransition()
+        page.view.addSubview(other)
+        coordinator.present(sheet, from: page)
+        await wait(atMost: .seconds(20)) { sheet.viewIfLoaded?.window != nil && !sheet.isBeingPresented }
+        composer.modalPresentationStyle = .custom
+        composer.transitioningDelegate = transition
+        sheet.present(composer, animated: true)
+        await wait { transition.context != nil }
+        let all: [UIView] = [page.view, other, sheet.view, composer.view]
+        for view in all {
+            let blinking = CABasicAnimation(keyPath: "opacity")
+            (blinking.fromValue, blinking.duration, blinking.repeatCount) = (0.5, 1, .infinity)
+            view.layer.add(blinking, forKey: "test")
+        }
+        secret.appDidLock()
+        await wait { composer.view.layer.animation(forKey: "test") == nil }
+        #expect(composer.isBeingPresented)
+        #expect(all.map { $0.layer.animation(forKey: "test") != nil } == [true, true, false, false])
+        transition.finish()
+        await wait { page.presentedViewController == nil }
+        #expect(page.presentedViewController == nil)
+    }
+
     /// The sheet hears of the lock itself. It does not depend on SwiftUI taking its view away.
     @Test func aLockClosesTheSheetWithoutItsView() async throws {
         let window = try show(Color.white)
