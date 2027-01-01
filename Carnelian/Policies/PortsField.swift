@@ -1,6 +1,11 @@
 import NetBirdKit
 import SwiftUI
 
+extension Character {
+    /// Also the commas of Chinese and Japanese keyboards.
+    var isListComma: Bool { self == "," || self == "，" || self == "、" }
+}
+
 /// The ports of a policy as somebody types them, for example "80, 443, 1000-2000".
 enum PortsText {
     enum Problem: Error, Equatable {
@@ -12,7 +17,7 @@ enum PortsText {
     static func read(_ text: String) -> Result<[PortRange], Problem> {
         let text = text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !text.isEmpty else { return .success([]) }
-        let parts = text.split(separator: ",").map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }.filter { !$0.isEmpty }
+        let parts = text.split(whereSeparator: \.isListComma).map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }.filter { !$0.isEmpty }
         guard !parts.isEmpty else { return .failure(.unreadable(text)) }
         var ports: [PortRange] = []
         for part in parts {
@@ -25,8 +30,8 @@ enum PortsText {
     }
 
     private static func range(_ part: String) -> Result<PortRange, Problem> {
-        // Some keyboards make a longer dash of two short ones.
-        let ends = part.split(omittingEmptySubsequences: false) { $0 == "-" || $0 == "–" }.map { digits($0.trimmingCharacters(in: .whitespaces)) }
+        // Some keyboards make a longer dash of two short ones, others have a wide one.
+        let ends = part.split(omittingEmptySubsequences: false) { $0 == "-" || $0 == "–" || $0 == "－" }.map { digits($0.trimmingCharacters(in: .whitespaces)) }
         guard ends.count <= 2, let first = ends.first, let last = ends.last, let first, let last else { return .failure(.unreadable(part)) }
         guard let start = Int(first), let end = Int(last), (1...65_535).contains(start), (1...65_535).contains(end) else { return .failure(.outOfRange(part)) }
         return start <= end ? .success(PortRange(start: start, end: end)) : .failure(.backwards(part))

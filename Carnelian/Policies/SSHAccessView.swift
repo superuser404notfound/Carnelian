@@ -11,7 +11,7 @@ enum SSHUsers: Equatable {
     var names: [String]? {
         guard case .only(let text) = self else { return [] }
         var names: [String] = []
-        for name in text.split(whereSeparator: { $0 == "," || $0.isNewline }).map({ $0.trimmingCharacters(in: .whitespaces) }) where !name.isEmpty && !names.contains(name) {
+        for name in text.split(whereSeparator: { $0.isListComma || $0.isNewline }).map({ $0.trimmingCharacters(in: .whitespaces) }) where !name.isEmpty && !names.contains(name) {
             names.append(name)
         }
         return names.isEmpty ? nil : names
