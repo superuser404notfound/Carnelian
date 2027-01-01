@@ -74,6 +74,8 @@ schemes:
       targets:
         Carnelian: all
     test:
+      # The tests compare English texts, on a simulator in any language.
+      language: en
       targets:
         - CarnelianTests
   CarnelianTests:
@@ -82,5 +84,7 @@ schemes:
         Carnelian: all
         CarnelianTests: [test]
     test:
+      # The tests compare English texts, on a simulator in any language.
+      language: en
       targets:
         - CarnelianTests

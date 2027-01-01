@@ -23,6 +23,8 @@ struct PlainTextTests {
     @Test func aNameIsNeverHyphenated() throws {
         func pixels(_ text: Text) throws -> Data {
             let view = text.font(.body).dynamicTypeSize(.accessibility5).foregroundStyle(.black).frame(width: 314, alignment: .leading)
+                // iOS hyphenates this name in German, but not in English.
+                .typesettingLanguage(Locale.Language(identifier: "de"))
             return try #require(ImageRenderer(content: view).uiImage?.pngData())
         }
         let name = "peer-one.netbird.selfhosted"
