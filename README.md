@@ -2,7 +2,7 @@
 
 A native iPhone and iPad app to manage a self-hosted [NetBird](https://github.com/netbirdio/netbird) network.
 
-**Status:** in development, nothing to install yet. Connecting to a server and managing peers, users, groups, setup keys and policies works in the simulator against NetBird 0.86.0. Next come translations, an icon and a TestFlight beta.
+**Status:** in development, first TestFlight build for myself. Connecting to a server and managing peers, users, groups, setup keys and policies works in the simulator against NetBird 0.86.0. A public beta comes once it has held up on my own devices.
 
 ## Why
 
@@ -27,6 +27,12 @@ I'm on my phone more often than on my laptop, and I didn't enjoy using the NetBi
 The app shows a new token, setup key, invite link or password only once. It is gone when you close the page or when the app locks. If you copied it, it stays in the clipboard for up to a minute.
 
 You only see what your role in NetBird allows.
+
+### Languages
+
+The app speaks 26 languages. NetBird's own words (Peer, Setup Key, Policy, Posture Check) stay English everywhere, because the dashboard is English only and you look for them there.
+
+English and German are the two I can check myself. The other 24 were translated with AI and read a second time by another AI, no native speaker has seen them yet. If a sentence sounds odd or wrong in your language, please open an issue.
 
 ## The plan
 
@@ -90,6 +96,8 @@ swift test --package-path Packages/NetBirdKit
 ```
 
 The app tests run in Xcode with the `CarnelianTests` scheme on any iOS simulator.
+
+`Scripts/check-translations.py` checks the translations: missing texts, plural forms, placeholders and NetBird terms that got translated by mistake.
 
 To try the app against a real NetBird, `Scripts/testserver/up.sh` starts a throwaway server with two peers in Docker on `https://localhost:8443` and prints a token. `Scripts/testserver/down.sh` removes it again.
 
