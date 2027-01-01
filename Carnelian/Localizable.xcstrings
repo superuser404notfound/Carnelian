@@ -8744,13 +8744,13 @@
               "one" : {
                 "stringUnit" : {
                   "state" : "translated",
-                  "value" : "Der neue Link funktioniert %1$lld Tag lang und führt zu %2$@."
+                  "value" : "Der neue Link gilt %1$lld Tag und führt zu %2$@."
                 }
               },
               "other" : {
                 "stringUnit" : {
                   "state" : "translated",
-                  "value" : "Der neue Link funktioniert %1$lld Tage lang und führt zu %2$@."
+                  "value" : "Der neue Link gilt %1$lld Tage und führt zu %2$@."
                 }
               }
             }
