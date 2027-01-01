@@ -17,6 +17,8 @@ struct StatusLabel: View {
     private let text: LocalizedStringResource
     private let symbol: String
     private let tone: StatusTone
+    // Grows with the text. The symbol does too, and its badge reaches beyond its own width.
+    @ScaledMetric(relativeTo: .subheadline) private var gap = 8
 
     init(_ text: LocalizedStringResource, symbol: String, tone: StatusTone) {
         self.text = text
@@ -26,7 +28,7 @@ struct StatusLabel: View {
 
     // Toolbars and some lists show only the icon of a `Label`, so this is a plain stack.
     var body: some View {
-        HStack(alignment: .firstTextBaseline, spacing: 6) {
+        HStack(alignment: .firstTextBaseline, spacing: gap) {
             Image(systemName: symbol)
                 .imageScale(.small)
                 .accessibilityHidden(true)
