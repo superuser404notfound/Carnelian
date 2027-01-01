@@ -152,16 +152,22 @@ enum PolicyQuestions {
                 : LocalizedStringResource("Destinations: \(names). Carnelian could not read how many peers these are.", comment: "In the question before a policy is switched or deleted. The placeholder is one or more names of groups.")
         }
         let content = String(localized: content(count, side.resourceCount ?? 0))
+        // Without this sentence, it would read as if there were none.
+        guard side.resourceCount != nil else {
+            return end == .source
+                ? LocalizedStringResource("Sources: \(names). This includes: \(content). Carnelian could not read the number of network resources.", comment: "In the question before a policy is switched, deleted or saved. The first placeholder is one or more names, mostly of groups. The second is the number of peers in them, there can be more. The groups may also have network resources, the app does not know how many. 'Network resource' is a NetBird term. Example: 'Sources: Office, Servers. This includes: 3 peers. Carnelian could not read …'")
+                : LocalizedStringResource("Destinations: \(names). This includes: \(content). Carnelian could not read the number of network resources.", comment: "In the question before a policy is switched, deleted or saved. The first placeholder is one or more names, mostly of groups. The second is the number of peers in them, there can be more. The groups may also have network resources, the app does not know how many. 'Network resource' is a NetBird term. Example: 'Destinations: Office, Servers. This includes: 3 peers. Carnelian could not read …'")
+        }
         return end == .source
-            ? LocalizedStringResource("Sources: \(names). In total: \(content).", comment: "In the question before a policy is switched, deleted or saved. The first placeholder is one or more names of groups, the second what is in all of them together. Example: 'Sources: Office, Servers. In total: 3 peers and 1 network resource.'")
-            : LocalizedStringResource("Destinations: \(names). In total: \(content).", comment: "In the question before a policy is switched, deleted or saved. The first placeholder is one or more names of groups, the second what is in all of them together. Example: 'Destinations: Office, Servers. In total: 3 peers and 1 network resource.'")
+            ? LocalizedStringResource("Sources: \(names). This includes: \(content).", comment: "In the question before a policy is switched, deleted or saved. The first placeholder is one or more names, mostly of groups. The second is what the app knows to be in the groups, there can be more. Example: 'Sources: Office, Servers. This includes: 3 peers and 1 network resource.'")
+            : LocalizedStringResource("Destinations: \(names). This includes: \(content).", comment: "In the question before a policy is switched, deleted or saved. The first placeholder is one or more names, mostly of groups. The second is what the app knows to be in the groups, there can be more. Example: 'Destinations: Office, Servers. This includes: 3 peers and 1 network resource.'")
     }
 
     private static func content(_ peers: Int, _ resources: Int) -> LocalizedStringResource {
         let peerText = LocalizedStringResource("\(peers) peers", comment: "The number of peers in a group. 'Peer' is a NetBird term. It stands alone, or in '3 peers and 1 network resource'.")
         guard resources > 0 else { return peerText }
         let resourceText = LocalizedStringResource("\(resources) network resources", comment: "The number of network resources in a group. 'Network resource' is a NetBird term. It stands alone, or in '3 peers and 1 network resource'.")
-        return peers == 0 ? resourceText : LocalizedStringResource("\(String(localized: peerText)) and \(String(localized: resourceText))", comment: "What is in one or more groups: peers first, network resources second. Example: '3 peers and 1 network resource'. It stands alone or after 'In total:'.")
+        return peers == 0 ? resourceText : LocalizedStringResource("\(String(localized: peerText)) and \(String(localized: resourceText))", comment: "What is in one or more groups: peers first, network resources second. Example: '3 peers and 1 network resource'. It stands alone or after 'This includes:'.")
     }
 
     // MARK: Saving

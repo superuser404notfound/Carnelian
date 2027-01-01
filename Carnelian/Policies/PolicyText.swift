@@ -204,7 +204,7 @@ enum PolicyText {
 
     static func members(_ side: PolicySide) -> LocalizedStringResource {
         side.namesNobody
-            ? LocalizedStringResource("Nobody", comment: "Stands for a side of a policy that has no group, no peer and no resource, in 'Sources: %@. Destinations: %@.' A word like 'none' is fine.")
+            ? none
             : side.members.isEmpty ? SetupKey.unknown : .finished(PeerQuestions.names(side.members.map(\.name)))
     }
 
@@ -230,11 +230,11 @@ enum PolicyText {
         let (from, to) = (names.side(policy.rules ?? [], .source), names.side(policy.rules ?? [], .destination))
         let (source, destination) = (String(localized: members(from)), String(localized: members(to)))
         let isBothWays = policy.rules?.contains { $0.isBidirectional != true } == false
-        // "Nobody" and "Unknown" are words, not names. Many languages would need another form of them after "from" than after "to".
+        // "None" and "Unknown" are words, not names. Many languages would need another form of them after "from" than after "to".
         guard !from.members.isEmpty, !to.members.isEmpty else {
             return isBothWays
-                ? LocalizedStringResource("Sources: \(source). Destinations: \(destination). Both ways.", comment: "On a policy in the list, if both sides can start a connection and at least one side has no names. Each placeholder is one or more names, 'Nobody' or 'Unknown'. Example: 'Sources: Nobody. Destinations: Office. Both ways.'")
-                : LocalizedStringResource("Sources: \(source). Destinations: \(destination).", comment: "On a policy in the list, if at least one side has no names. Each placeholder is one or more names, 'Nobody' or 'Unknown'. Example: 'Sources: Nobody. Destinations: Office.'")
+                ? LocalizedStringResource("Sources: \(source). Destinations: \(destination). Both ways.", comment: "On a policy in the list, if both sides can start a connection and at least one side has no names. Each placeholder is one or more names, 'None' or 'Unknown'. Example: 'Sources: None. Destinations: Office. Both ways.'")
+                : LocalizedStringResource("Sources: \(source). Destinations: \(destination).", comment: "On a policy in the list, if at least one side has no names. Each placeholder is one or more names, 'None' or 'Unknown'. Example: 'Sources: None. Destinations: Office.'")
         }
         return isBothWays
             ? LocalizedStringResource("Between \(source) and \(destination), both ways", comment: "On a policy in the list, if both sides can start a connection. The placeholders are one or more names of groups, peers or resources. Example: 'Between Office and Servers, both ways'.")

@@ -244,9 +244,9 @@ struct PolicyTextTests {
         #expect(found(PolicyFilter(status: .off, text: "servers")) == ["x2"])
         #expect(text(PolicyText.fromTo(list.items[0], names)) == "From servers to lab")
         #expect(text(PolicyText.fromTo(try policy(fullPolicyText(ruleText(bothWays: true))), names)) == "Between servers and lab, both ways")
-        #expect(text(PolicyText.fromTo(try policy(fullPolicyText(ruleText(from: #""sources":null"#))), names)) == "Sources: Nobody. Destinations: lab.")
+        #expect(text(PolicyText.fromTo(try policy(fullPolicyText(ruleText(from: #""sources":null"#))), names)) == "Sources: None. Destinations: lab.")
         #expect(text(PolicyText.fromTo(try policy(fullPolicyText(ruleText(from: #""sources":[5]"#))), names)) == "Sources: Unknown. Destinations: lab.")
-        #expect(text(PolicyText.fromTo(try policy(fullPolicyText(ruleText(to: #""destinations":[]"#, bothWays: true))), names)) == "Sources: servers. Destinations: Nobody. Both ways.")
+        #expect(text(PolicyText.fromTo(try policy(fullPolicyText(ruleText(to: #""destinations":[]"#, bothWays: true))), names)) == "Sources: servers. Destinations: None. Both ways.")
     }
 
     @Test func aSideWithoutAnybodyIsNamed() {

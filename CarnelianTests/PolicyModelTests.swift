@@ -132,7 +132,7 @@ struct PolicyModelTests {
         #expect(text(question.title) == "Switch off the policy “web”?")
         #expect(text(question.actionTitle) == "Switch off policy")
         #expect(try words(page) == [
-            "This policy no longer allows access between its two sides. Other policies may still allow it.", "Sources: servers. In total: 1 peer.", "Destinations: lab. In total: 1 peer.",
+            "This policy no longer allows access between its two sides. Other policies may still allow it.", "Sources: servers. This includes: 1 peer.", "Destinations: lab. This includes: 1 peer.",
         ])
         #expect(question.selfLockout == nil)
         scene.server.answer(put, 200, off)
@@ -220,7 +220,7 @@ struct PolicyModelTests {
         #expect(scene.writes.isEmpty)
         #expect(try words(page) == [
             notSwitched, different, "Ports: All ports", "Posture checks, added: current client",
-            "This policy allows access from its sources to its destinations as soon as it is on.", "Sources: servers. In total: 1 peer.", "Destinations: lab. In total: 1 peer.",
+            "This policy allows access from its sources to its destinations as soon as it is on.", "Sources: servers. This includes: 1 peer.", "Destinations: lab. This includes: 1 peer.",
         ])
         let isOn = fullPolicyText(checks: #"["c1"]"#, ruleText(more: ""))
         scene.server.answer(put, 200, isOn)
@@ -381,8 +381,8 @@ struct PolicyModelTests {
     /// Nobody is not the same as something that could not be read.
     @Test func aSideWithNobodyIsNamed() async throws {
         for (rule, words) in [
-            (ruleText(from: #""sources":null"#), ["This policy names no sources.", "Destinations: lab. In total: 1 peer."]),
-            (ruleText(to: #""destinations":[]"#), ["Sources: servers. In total: 1 peer.", "This policy names no destinations."]),
+            (ruleText(from: #""sources":null"#), ["This policy names no sources.", "Destinations: lab. This includes: 1 peer."]),
+            (ruleText(to: #""destinations":[]"#), ["Sources: servers. This includes: 1 peer.", "This policy names no destinations."]),
         ] {
             let scene = try await PolicyScene(fullPolicyText(rule))
             let page = try scene.page(own: nas)
@@ -423,7 +423,7 @@ struct PolicyModelTests {
 
     @Test func aGroupOfResourcesIsNotEmpty() async throws {
         for (peers, resources, words) in [
-            ([], 2, "Sources: servers. In total: 2 network resources."), (["p1"], 1, "Sources: servers. In total: 1 peer and 1 network resource."), ([], 0, "Sources: servers. In total: 0 peers."),
+            ([], 2, "Sources: servers. This includes: 2 network resources."), (["p1"], 1, "Sources: servers. This includes: 1 peer and 1 network resource."), ([], 0, "Sources: servers. This includes: 0 peers."),
         ] as [([String], Int, String)] {
             let scene = try await PolicyScene()
             let list = (0..<resources).map { #"{"id":"s\#($0)","type":"subnet"}"# }.joined(separator: ",")
@@ -432,6 +432,27 @@ struct PolicyModelTests {
             let page = try scene.page()
             await page.switchPolicy("x1", .switchOff, try scene.session)
             #expect(try self.words(page).contains(words))
+        }
+    }
+
+    /// The number is only about the groups, the peer next to them is not in it.
+    @Test func aSinglePeerNextToAGroupIsNotCounted() async throws {
+        let scene = try await PolicyScene(fullPolicyText(ruleText(), ruleText(to: #""destinations":null,"destinationResource":{"id":"p1","type":"peer"}"#)))
+        let page = try scene.page()
+        await page.askToDelete("x1", try scene.session)
+        #expect(try words(page).contains("Destinations: lab, nas. This includes: 1 peer."))
+    }
+
+    /// An unknown number of resources is not the same as none.
+    @Test func anUnknownNumberOfResourcesIsSaid() async throws {
+        for (peers, content) in [(["p1"], "1 peer"), ([], "0 peers")] as [([String], String)] {
+            let scene = try await PolicyScene()
+            let groups = [groupText("servers", peers), groupText("lab", peers)].map { $0.replacing(#","resources":[],"resources_count":0"#, with: "") }
+            scene.server.answer("GET /api/groups", 200, "[\(groups.joined(separator: ","))]")
+            let page = try scene.page()
+            await page.askToDelete("x1", try scene.session)
+            let unknown = "This includes: \(content). Carnelian could not read the number of network resources."
+            #expect(try Array(words(page)[1...2]) == ["Sources: servers. \(unknown)", "Destinations: lab. \(unknown)"])
         }
     }
 
@@ -588,7 +609,7 @@ struct PolicyModelTests {
         let question = try #require(page.question)
         #expect(text(question.title) == "Delete the policy “web”?")
         #expect(try words(page) == [
-            "This policy no longer allows access between its two sides. Other policies may still allow it.", "Sources: servers. In total: 1 peer.", "Destinations: lab. In total: 1 peer.", "This cannot be undone.",
+            "This policy no longer allows access between its two sides. Other policies may still allow it.", "Sources: servers. This includes: 1 peer.", "Destinations: lab. This includes: 1 peer.", "This cannot be undone.",
         ])
         scene.server.answer(delete)
         scene.server.answer(PolicyScene.list, 200, "[]", onceSent: delete)
@@ -612,7 +633,7 @@ struct PolicyModelTests {
         scene.server.answer(PolicyScene.list, 500)
         await page.askToDelete("x1", try scene.session)
         #expect(try words(page) == [
-            "This policy no longer allows access between its two sides. Other policies may still allow it.", "Sources: servers. In total: 1 peer.", "Destinations: lab. In total: 1 peer.", outdated, "This cannot be undone.",
+            "This policy no longer allows access between its two sides. Other policies may still allow it.", "Sources: servers. This includes: 1 peer.", "Destinations: lab. This includes: 1 peer.", outdated, "This cannot be undone.",
         ])
         #expect(page.question?.selfLockout.map(text) == lockout)
     }

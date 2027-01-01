@@ -219,7 +219,7 @@ struct PolicyEditModelTests {
         let form = try await form(scene)
         form.isLimited = false
         let words = try await ask(scene, form)
-        #expect(words == [full, changing, "SSH access: Full access", "Sources: servers. In total: 1 peer.", "Destinations: lab. In total: 1 peer."])
+        #expect(words == [full, changing, "SSH access: Full access", "Sources: servers. This includes: 1 peer.", "Destinations: lab. This includes: 1 peer."])
         #expect(form.question.map { text($0.title) } == "Save the changes to the policy “web”?")
         #expect(form.question.map { text($0.actionTitle) } == "Save changes")
         scene.server.answer(put, 200, sshText(nil, bothWays: true, ports: #"["2222"]"#))
@@ -296,7 +296,7 @@ struct PolicyEditModelTests {
         let scene = try await PolicyScene()
         let form = try await form(scene)
         form.portsText = "443"
-        #expect(try await ask(scene, form) == [loses, changing, "Ports: 443", "Sources: servers. In total: 1 peer.", "Destinations: lab. In total: 1 peer."])
+        #expect(try await ask(scene, form) == [loses, changing, "Ports: 443", "Sources: servers. This includes: 1 peer.", "Destinations: lab. This includes: 1 peer."])
         #expect(form.question?.selfLockout == nil)
     }
 

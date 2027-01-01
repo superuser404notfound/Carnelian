@@ -133,7 +133,7 @@
       }
     },
     "%@ and %@" : {
-      "comment" : "What is in one or more groups: peers first, network resources second. Example: '3 peers and 1 network resource'. It stands alone or after 'In total:'.",
+      "comment" : "What is in one or more groups: peers first, network resources second. Example: '3 peers and 1 network resource'. It stands alone or after 'This includes:'.",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -3789,19 +3789,36 @@
         }
       }
     },
-    "Destinations: %@. In total: %@." : {
-      "comment" : "In the question before a policy is switched, deleted or saved. The first placeholder is one or more names of groups, the second what is in all of them together. Example: 'Destinations: Office, Servers. In total: 3 peers and 1 network resource.'",
+    "Destinations: %@. This includes: %@." : {
+      "comment" : "In the question before a policy is switched, deleted or saved. The first placeholder is one or more names, mostly of groups. The second is what the app knows to be in the groups, there can be more. Example: 'Destinations: Office, Servers. This includes: 3 peers and 1 network resource.'",
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Ziele: %1$@. Insgesamt: %2$@."
+            "value" : "Ziele: %1$@. Darunter: %2$@."
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "new",
-            "value" : "Destinations: %1$@. In total: %2$@."
+            "value" : "Destinations: %1$@. This includes: %2$@."
+          }
+        }
+      }
+    },
+    "Destinations: %@. This includes: %@. Carnelian could not read the number of network resources." : {
+      "comment" : "In the question before a policy is switched, deleted or saved. The first placeholder is one or more names, mostly of groups. The second is the number of peers in them, there can be more. The groups may also have network resources, the app does not know how many. 'Network resource' is a NetBird term. Example: 'Destinations: Office, Servers. This includes: 3 peers. Carnelian could not read …'",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ziele: %1$@. Darunter: %2$@. Carnelian konnte die Zahl der Network-Resources nicht lesen."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Destinations: %1$@. This includes: %2$@. Carnelian could not read the number of network resources."
           }
         }
       }
@@ -5910,17 +5927,6 @@
         }
       }
     },
-    "Nobody" : {
-      "comment" : "Stands for a side of a policy that has no group, no peer and no resource, in 'Sources: %@. Destinations: %@.' A word like 'none' is fine.",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Keine"
-          }
-        }
-      }
-    },
     "Nobody can add a device with this key any more. This cannot be undone." : {
       "comment" : "In the question before a setup key is deleted.",
       "localizations" : {
@@ -7955,7 +7961,7 @@
       }
     },
     "Sources: %@. Destinations: %@." : {
-      "comment" : "On a policy in the list, if at least one side has no names. Each placeholder is one or more names, 'Nobody' or 'Unknown'. Example: 'Sources: Nobody. Destinations: Office.'",
+      "comment" : "On a policy in the list, if at least one side has no names. Each placeholder is one or more names, 'None' or 'Unknown'. Example: 'Sources: None. Destinations: Office.'",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -7972,7 +7978,7 @@
       }
     },
     "Sources: %@. Destinations: %@. Both ways." : {
-      "comment" : "On a policy in the list, if both sides can start a connection and at least one side has no names. Each placeholder is one or more names, 'Nobody' or 'Unknown'. Example: 'Sources: Nobody. Destinations: Office. Both ways.'",
+      "comment" : "On a policy in the list, if both sides can start a connection and at least one side has no names. Each placeholder is one or more names, 'None' or 'Unknown'. Example: 'Sources: None. Destinations: Office. Both ways.'",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -7988,19 +7994,36 @@
         }
       }
     },
-    "Sources: %@. In total: %@." : {
-      "comment" : "In the question before a policy is switched, deleted or saved. The first placeholder is one or more names of groups, the second what is in all of them together. Example: 'Sources: Office, Servers. In total: 3 peers and 1 network resource.'",
+    "Sources: %@. This includes: %@." : {
+      "comment" : "In the question before a policy is switched, deleted or saved. The first placeholder is one or more names, mostly of groups. The second is what the app knows to be in the groups, there can be more. Example: 'Sources: Office, Servers. This includes: 3 peers and 1 network resource.'",
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Quellen: %1$@. Insgesamt: %2$@."
+            "value" : "Quellen: %1$@. Darunter: %2$@."
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "new",
-            "value" : "Sources: %1$@. In total: %2$@."
+            "value" : "Sources: %1$@. This includes: %2$@."
+          }
+        }
+      }
+    },
+    "Sources: %@. This includes: %@. Carnelian could not read the number of network resources." : {
+      "comment" : "In the question before a policy is switched, deleted or saved. The first placeholder is one or more names, mostly of groups. The second is the number of peers in them, there can be more. The groups may also have network resources, the app does not know how many. 'Network resource' is a NetBird term. Example: 'Sources: Office, Servers. This includes: 3 peers. Carnelian could not read …'",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Quellen: %1$@. Darunter: %2$@. Carnelian konnte die Zahl der Network-Resources nicht lesen."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Sources: %1$@. This includes: %2$@. Carnelian could not read the number of network resources."
           }
         }
       }
