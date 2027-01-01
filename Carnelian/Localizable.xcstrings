@@ -7399,7 +7399,7 @@
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%2$lld台中%1$lld台がオンライン"
+            "value" : "%1$lld/%2$lld台オンライン"
           }
         },
         "ko" : {
@@ -119367,19 +119367,19 @@
               "many" : {
                 "stringUnit" : {
                   "state" : "translated",
-                  "value" : "A hiperligação funciona durante %lld dias"
+                  "value" : "Hiperligação válida por %lld dias"
                 }
               },
               "one" : {
                 "stringUnit" : {
                   "state" : "translated",
-                  "value" : "A hiperligação funciona durante %lld dia"
+                  "value" : "Hiperligação válida por %lld dia"
                 }
               },
               "other" : {
                 "stringUnit" : {
                   "state" : "translated",
-                  "value" : "A hiperligação funciona durante %lld dias"
+                  "value" : "Hiperligação válida por %lld dias"
                 }
               }
             }
