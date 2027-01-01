@@ -50,7 +50,7 @@ enum PeerQuestions {
             sentences.append(LocalizedStringResource("Carnelian could not read the groups, so it cannot say which groups and policies this peer is in.", comment: "In the question before a peer is deleted."))
         }
         return ChangeWarning(
-            title: LocalizedStringResource("Delete \(name)?", comment: "Title of a question. The placeholder is the name of a peer, a user or a group."),
+            title: LocalizedStringResource("Delete the peer “\(name)”?", comment: "Title of a question. The placeholder is the name of a peer."),
             consequence: LocalizedStringResource(paragraphs: sentences),
             selfLockout: isThisDevice(peer, ownAddresses) ? lockout : nil,
             actionTitle: LocalizedStringResource("Delete peer", comment: "Button that removes a peer from the network. 'Peer' is a NetBird term."),
@@ -109,7 +109,7 @@ enum PeerQuestions {
         }
         let mayLoseConnection = !risks.addresses.isEmpty || risks.switchesOnLoginExpiration || !risks.leaves.isEmpty
         return ChangeWarning(
-            title: LocalizedStringResource("Save the changes to \(peer.displayName.withBreakPoints)?", comment: "Title of a question. The placeholder is the name of a peer, a user or a group."),
+            title: LocalizedStringResource("Save the changes to the peer “\(peer.displayName.withBreakPoints)”?", comment: "Title of a question. The placeholder is the name of a peer."),
             consequence: LocalizedStringResource(paragraphs: sentences),
             selfLockout: mayLoseConnection && isThisDevice ? lockout : nil,
             actionTitle: LocalizedStringResource("Save changes", comment: "Button that sends confirmed changes to the server."),

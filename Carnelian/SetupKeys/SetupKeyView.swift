@@ -27,6 +27,8 @@ struct SetupKeyView: View {
     }
 
     static let isGone = LocalizedStringResource("This setup key is gone", comment: "In place of a setup key's page, and in the form for its groups. It is not on the server any more.")
+    static let isHidden = LocalizedStringResource("Someone deleted this setup key, or your NetBird user is not allowed to see it any more.", comment: "Sentence in place of the page of a setup key, below 'This setup key is gone'. Both are possible, the app does not know which.")
+    static let isUnreadable = LocalizedStringResource("Someone deleted this setup key, or the server sent it in a way that Carnelian cannot read.", comment: "Sentence in place of the page of a setup key, below 'Carnelian does not find this setup key'. Both are possible, the app does not know which.")
 
     var body: some View {
         // The sheets hang on something that stays when the key goes.
@@ -40,13 +42,13 @@ struct SetupKeyView: View {
                 MessageView(
                     symbol: "questionmark.circle",
                     title: LocalizedStringResource("Carnelian does not find this setup key", comment: "In place of a setup key's page, when the server sent entries that the app could not read."),
-                    text: LocalizedStringResource("Someone deleted it, or the server sent it in a way that Carnelian cannot read.", comment: "In place of the page of a group, a policy or a setup key.")
+                    text: Self.isUnreadable
                 )
             } else if !model.isDeleted {
                 MessageView(
                     symbol: "questionmark.circle",
                     title: Self.isGone,
-                    text: LocalizedStringResource("Someone deleted it, or your NetBird user may not see it any more.", comment: "In place of the page of a peer, a group, a policy or a setup key.")
+                    text: Self.isHidden
                 )
             }
         }

@@ -346,7 +346,7 @@ struct NewSetupKeyModelTests {
         #expect(scene.keys.finding == nil)
         #expect(scene.keys.noticeCount == 2)
         #expect(scene.keys.lostSentences(try scene.rights()).map(text) == [
-            "“lab” is in the list now. It may be the one that did not arrive. In that case nobody has seen it, and it cannot be shown any more.",
+            "The setup key “lab” is in the list now. It may be the new one that did not arrive. In that case nobody has seen it, and it cannot be shown any more.",
             "If nobody else made it, delete it and create a new one.",
         ])
         #expect(scene.writes == [post])

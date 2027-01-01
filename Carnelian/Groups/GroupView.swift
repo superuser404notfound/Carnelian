@@ -40,13 +40,13 @@ struct GroupView: View {
                 MessageView(
                     symbol: "questionmark.circle",
                     title: Self.isNotFound,
-                    text: LocalizedStringResource("Someone deleted it, or the server sent it in a way that Carnelian cannot read.", comment: "In place of the page of a group, a policy or a setup key.")
+                    text: Self.isUnreadable
                 )
             } else if !model.isDeleted {
                 MessageView(
                     symbol: "questionmark.circle",
                     title: Self.isGone,
-                    text: LocalizedStringResource("Someone deleted it, or your NetBird user may not see it any more.", comment: "In place of the page of a peer, a group, a policy or a setup key.")
+                    text: Self.isHidden
                 )
             }
         }
@@ -71,6 +71,8 @@ struct GroupView: View {
 
     static let isNotFound = LocalizedStringResource("Carnelian does not find this group", comment: "In place of a group's page, when the server sent entries that the app could not read.")
     static let isGone = LocalizedStringResource("This group is gone", comment: "In place of a group's page. It is not on the server any more.")
+    static let isHidden = LocalizedStringResource("Someone deleted this group, or your NetBird user is not allowed to see it any more.", comment: "Sentence in place of the page of a group, below 'This group is gone'. Both are possible, the app does not know which.")
+    static let isUnreadable = LocalizedStringResource("Someone deleted this group, or the server sent it in a way that Carnelian cannot read.", comment: "Sentence in place of the page of a group, below 'Carnelian does not find this group'. Both are possible, the app does not know which.")
 
     private static let notDeleted = LocalizedStringResource("The group was not deleted", comment: "Error title. The reason follows.")
 

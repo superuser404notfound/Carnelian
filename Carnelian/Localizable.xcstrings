@@ -7,9 +7,6 @@
     "“%@” does not work. Ports go from 1 to 65535." : {
       "comment" : "Below the field for the ports of a policy. The placeholder is the part that is wrong."
     },
-    "“%@” is in the list now. It may be the one that did not arrive. In that case nobody has seen it, and it cannot be shown any more." : {
-      "comment" : "Below 'The new token did not arrive' or 'The new setup key did not arrive'. The placeholder is the name of an access token or a setup key."
-    },
     "“%@” is not a port. Write ports like 80, 443, 1000-2000." : {
       "comment" : "Below the field for the ports of a policy. The placeholder is the part that cannot be read."
     },
@@ -1267,9 +1264,6 @@
     "Days until the token expires" : {
       "comment" : "Label of a number field."
     },
-    "Delete %@?" : {
-      "comment" : "Title of a question. The placeholder is the name of a peer, a user or a group."
-    },
     "Delete group" : {
       "comment" : "Button that deletes a group. 'Group' is a NetBird term."
     },
@@ -1285,8 +1279,14 @@
     "Delete setup key" : {
       "comment" : "Button that deletes a setup key. 'Setup key' is a NetBird term."
     },
+    "Delete the group “%@”?" : {
+      "comment" : "Title of a question. The placeholder is the name of a group."
+    },
     "Delete the invite for %@?" : {
       "comment" : "Title of a question. The placeholder is the name of a person."
+    },
+    "Delete the peer “%@”?" : {
+      "comment" : "Title of a question. The placeholder is the name of a peer."
     },
     "Delete the policy “%@”?" : {
       "comment" : "Title of a question. The placeholder is the name of a policy."
@@ -1296,6 +1296,9 @@
     },
     "Delete the token “%@”?" : {
       "comment" : "Title of a question. The placeholder is the name of an access token."
+    },
+    "Delete the user “%@”?" : {
+      "comment" : "Title of a question. The placeholder is the name of a user."
     },
     "Delete token" : {
       "comment" : "Button that deletes an access token."
@@ -2287,11 +2290,17 @@
     "Save changes" : {
       "comment" : "Button that sends confirmed changes to the server."
     },
-    "Save the changes to %@?" : {
-      "comment" : "Title of a question. The placeholder is the name of a peer, a user or a group."
+    "Save the changes to the group “%@”?" : {
+      "comment" : "Title of a question. The placeholder is the name of a group."
+    },
+    "Save the changes to the peer “%@”?" : {
+      "comment" : "Title of a question. The placeholder is the name of a peer."
     },
     "Save the changes to the policy “%@”?" : {
       "comment" : "Title of a question. The placeholder is the name of a policy."
+    },
+    "Save the changes to the user “%@”?" : {
+      "comment" : "Title of a question. The placeholder is the name of a user."
     },
     "Save the name" : {
       "comment" : "Button below the field with a server's name."
@@ -2443,17 +2452,32 @@
     "Someone deleted it meanwhile, so nothing was changed." : {
       "comment" : "Below 'This setup key is gone', in the form for its groups."
     },
-    "Someone deleted it, or the server sent it in a way that Carnelian cannot read." : {
-      "comment" : "In place of the page of a group, a policy or a setup key."
+    "Someone deleted this group, or the server sent it in a way that Carnelian cannot read." : {
+      "comment" : "Sentence in place of the page of a group, below 'Carnelian does not find this group'. Both are possible, the app does not know which."
     },
-    "Someone deleted it, or your NetBird user may not see it any more." : {
-      "comment" : "In place of the page of a peer, a group, a policy or a setup key."
+    "Someone deleted this group, or your NetBird user is not allowed to see it any more." : {
+      "comment" : "Sentence in place of the page of a group, below 'This group is gone'. Both are possible, the app does not know which."
     },
-    "Someone deleted them, or the server sent them in a way that Carnelian cannot read." : {
-      "comment" : "In place of the page of a user."
+    "Someone deleted this peer, or your NetBird user is not allowed to see it any more." : {
+      "comment" : "Sentence in place of the page of a peer, below 'This peer is gone'. Both are possible, the app does not know which."
     },
-    "Someone deleted them, or your NetBird user may not see them any more." : {
-      "comment" : "In place of the page of a user."
+    "Someone deleted this policy, or the server sent it in a way that Carnelian cannot read." : {
+      "comment" : "Sentence in place of the page of a policy, below 'Carnelian does not find this policy'. Both are possible, the app does not know which."
+    },
+    "Someone deleted this policy, or your NetBird user is not allowed to see it any more." : {
+      "comment" : "Sentence in place of the page of a policy, below 'This policy is gone'. Both are possible, the app does not know which."
+    },
+    "Someone deleted this setup key, or the server sent it in a way that Carnelian cannot read." : {
+      "comment" : "Sentence in place of the page of a setup key, below 'Carnelian does not find this setup key'. Both are possible, the app does not know which."
+    },
+    "Someone deleted this setup key, or your NetBird user is not allowed to see it any more." : {
+      "comment" : "Sentence in place of the page of a setup key, below 'This setup key is gone'. Both are possible, the app does not know which."
+    },
+    "Someone deleted this user, or the server sent the user in a way that Carnelian cannot read." : {
+      "comment" : "Sentence in place of the page of a user, below 'Carnelian does not find this user'. Both are possible, the app does not know which."
+    },
+    "Someone deleted this user, or your own NetBird user is not allowed to see this user any more." : {
+      "comment" : "Sentence in place of the page of a user, below 'This user is gone'. Both are possible, the app does not know which. 'Your own NetBird user' is the one the app signs in as."
     },
     "Someone else changed the policy in this moment, so Carnelian sent nothing. Save again to see what is different." : {
       "comment" : "Reason why a policy was not saved."
@@ -2558,6 +2582,9 @@
     },
     "That took too long" : {
       "comment" : "Error title. A confirmed change took too long, so the app sent nothing more of it."
+    },
+    "The access token “%@” is in the list now. It may be the new one that did not arrive. In that case nobody has seen it, and it cannot be shown any more." : {
+      "comment" : "Sentences below the title 'The new token did not arrive'. The placeholder is the name of an access token. 'It' is this access token."
     },
     "The address changes from %@ to %@. Devices that use the old address no longer reach this peer." : {
       "comment" : "In the question before a peer is saved. The placeholders are IP addresses.",
@@ -3104,6 +3131,9 @@
     },
     "The server, or a proxy in front of it, asked this device for a certificate of its own. Carnelian has none. This says nothing about your login." : {
       "comment" : "Error advice when a server asks the device for a client certificate."
+    },
+    "The setup key “%@” is in the list now. It may be the new one that did not arrive. In that case nobody has seen it, and it cannot be shown any more." : {
+      "comment" : "Sentences below the title 'The new setup key did not arrive'. The placeholder is the name of a setup key. 'It' is this setup key."
     },
     "The setup key is not in the list so far" : {
       "comment" : "Title of a notice in the form for a new setup key. The server did not confirm it, and the list does not have it."

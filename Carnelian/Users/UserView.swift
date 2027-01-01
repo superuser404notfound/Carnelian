@@ -44,6 +44,8 @@ struct UserView: View {
 
     static let isNotFound = LocalizedStringResource("Carnelian does not find this user", comment: "In place of a user's page, when the server sent entries that the app could not read.")
     static let isGone = LocalizedStringResource("This user is gone", comment: "In place of a user's page. They are not on the server any more.")
+    static let isHidden = LocalizedStringResource("Someone deleted this user, or your own NetBird user is not allowed to see this user any more.", comment: "Sentence in place of the page of a user, below 'This user is gone'. Both are possible, the app does not know which. 'Your own NetBird user' is the one the app signs in as.")
+    static let isUnreadable = LocalizedStringResource("Someone deleted this user, or the server sent the user in a way that Carnelian cannot read.", comment: "Sentence in place of the page of a user, below 'Carnelian does not find this user'. Both are possible, the app does not know which.")
 
     var body: some View {
         // The sheets hang on something that stays when the user goes.
@@ -57,13 +59,13 @@ struct UserView: View {
                 MessageView(
                     symbol: "questionmark.circle",
                     title: Self.isNotFound,
-                    text: LocalizedStringResource("Someone deleted them, or the server sent them in a way that Carnelian cannot read.", comment: "In place of the page of a user.")
+                    text: Self.isUnreadable
                 )
             } else if !model.isDeleted {
                 MessageView(
                     symbol: "questionmark.circle",
                     title: Self.isGone,
-                    text: LocalizedStringResource("Someone deleted them, or your NetBird user may not see them any more.", comment: "In place of the page of a user.")
+                    text: Self.isHidden
                 )
             }
         }

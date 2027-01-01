@@ -367,7 +367,7 @@ struct TokensModelTests {
         scene.show(tokenText("t-late", name: "deploy"))
         await model.refresh()
         #expect(model.lostSentences(in: session).map(text) == [
-            "“deploy” is in the list now. It may be the one that did not arrive. In that case nobody has seen it, and it cannot be shown any more.",
+            "The access token “deploy” is in the list now. It may be the new one that did not arrive. In that case nobody has seen it, and it cannot be shown any more.",
             "If it was not made elsewhere, delete it. After that you can create a new one.",
         ])
         try scene.peers.model.setReadOnly(true, for: scene.peers.home)

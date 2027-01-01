@@ -190,7 +190,7 @@ struct GroupPageTests {
             let page = scene.page("g-lab")
             scene.show(group)
             let warning = try #require(await page.deleteWarning())
-            #expect(text(warning.title) == "Delete lab?")
+            #expect(text(warning.title) == "Delete the group “lab”?")
             #expect(text(warning.consequence).contains(says))
             #expect(text(warning.consequence).contains("the server refuses"))
         }

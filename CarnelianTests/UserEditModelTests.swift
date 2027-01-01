@@ -20,7 +20,7 @@ struct UserEditTests {
         for role in ["network_admin", "auditor", "user"] {
             form.role = role
             let warning = try #require(form.warning())
-            #expect(text(warning.title) == "Save the changes to Kim?")
+            #expect(text(warning.title) == "Save the changes to the user “Kim”?")
             #expect(text(warning.consequence) == "Their role changes from Admin to \(text(UserRole.title(role))), so they may see and change less in NetBird than before.")
         }
         form.role = "admin"

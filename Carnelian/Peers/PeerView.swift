@@ -21,6 +21,8 @@ struct PeerView: View {
         _model = State(initialValue: PeerDetailModel(id: id, peers: peers, session: session))
     }
 
+    static let isHidden = LocalizedStringResource("Someone deleted this peer, or your NetBird user is not allowed to see it any more.", comment: "Sentence in place of the page of a peer, below 'This peer is gone'. Both are possible, the app does not know which.")
+
     var body: some View {
         // The sheets hang on something that stays when the peer goes.
         ZStack {
@@ -32,7 +34,7 @@ struct PeerView: View {
                 MessageView(
                     symbol: "questionmark.circle",
                     title: LocalizedStringResource("This peer is gone", comment: "In place of a peer's page. It is not in the network any more."),
-                    text: LocalizedStringResource("Someone deleted it, or your NetBird user may not see it any more.", comment: "In place of the page of a peer, a group, a policy or a setup key.")
+                    text: Self.isHidden
                 )
             }
         }

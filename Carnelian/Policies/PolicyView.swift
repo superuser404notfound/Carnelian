@@ -19,6 +19,8 @@ struct PolicyView: View {
     @State private var isBack = false
 
     static let isGone = LocalizedStringResource("This policy is gone", comment: "In place of a policy's page. It is not on the server any more.")
+    static let isHidden = LocalizedStringResource("Someone deleted this policy, or your NetBird user is not allowed to see it any more.", comment: "Sentence in place of the page of a policy, below 'This policy is gone'. Both are possible, the app does not know which.")
+    static let isUnreadable = LocalizedStringResource("Someone deleted this policy, or the server sent it in a way that Carnelian cannot read.", comment: "Sentence in place of the page of a policy, below 'Carnelian does not find this policy'. Both are possible, the app does not know which.")
     static let noRules = LocalizedStringResource("Carnelian could not read the rules.", comment: "In place of what a policy is for, in the list and on its page.")
 
     init(
@@ -62,7 +64,7 @@ struct PolicyView: View {
                 MessageView(
                     symbol: "questionmark.circle",
                     title: LocalizedStringResource("Carnelian does not find this policy", comment: "In place of a policy's page, when the server sent entries that the app could not read."),
-                    text: LocalizedStringResource("Someone deleted it, or the server sent it in a way that Carnelian cannot read.", comment: "In place of the page of a group, a policy or a setup key.")
+                    text: Self.isUnreadable
                 )
             } else if isDeleted {
                 if isBack {
@@ -75,7 +77,7 @@ struct PolicyView: View {
                 MessageView(
                     symbol: "questionmark.circle",
                     title: Self.isGone,
-                    text: LocalizedStringResource("Someone deleted it, or your NetBird user may not see it any more.", comment: "In place of the page of a peer, a group, a policy or a setup key.")
+                    text: Self.isHidden
                 )
             }
         }

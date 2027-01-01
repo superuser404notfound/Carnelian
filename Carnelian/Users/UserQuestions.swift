@@ -92,7 +92,7 @@ enum UserQuestions {
             sentences.append(LocalizedStringResource("If their login still works, they may come back as a new user.", comment: "In the question before a user is deleted."))
         }
         return ChangeWarning(
-            title: LocalizedStringResource("Delete \(name)?", comment: "Title of a question. The placeholder is the name of a peer, a user or a group."),
+            title: LocalizedStringResource("Delete the user “\(name)”?", comment: "Title of a question. The placeholder is the name of a user."),
             consequence: LocalizedStringResource(paragraphs: sentences),
             selfLockout: peers.hasThisDevice ? PeerQuestions.lockoutOfOne : nil,
             actionTitle: UserAction.delete.title,
@@ -176,7 +176,7 @@ enum UserQuestions {
             sentences.append(LocalizedStringResource("\(removed.goneCount) groups that no longer exist are taken off this user.", comment: "In the question before a user is saved. The placeholder is a number of auto-assigned groups that somebody has deleted."))
         }
         return ChangeWarning(
-            title: LocalizedStringResource("Save the changes to \(name)?", comment: "Title of a question. The placeholder is the name of a peer, a user or a group."),
+            title: LocalizedStringResource("Save the changes to the user “\(name)”?", comment: "Title of a question. The placeholder is the name of a user."),
             consequence: LocalizedStringResource(paragraphs: sentences),
             selfLockout: mayLeave && peers.hasThisDevice ? PeerQuestions.lockoutOfOne : nil,
             actionTitle: LocalizedStringResource("Save changes", comment: "Button that sends confirmed changes to the server."),

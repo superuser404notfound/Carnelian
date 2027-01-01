@@ -17,7 +17,7 @@ struct GroupEditTests {
         let (form, _) = try await scene.form()
         form.memberIDs = ["p2"]
         let warning = try #require(form.warning())
-        #expect(text(warning.title) == "Save the changes to servers?")
+        #expect(text(warning.title) == "Save the changes to the group “servers”?")
         #expect(text(warning.consequence) == "1 peer leaves this group: nas.\n\n1 active policy uses this group: web. Other policies may still allow access.")
         #expect(warning.selfLockout == nil)
         form.memberIDs = []

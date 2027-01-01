@@ -555,7 +555,7 @@ struct PeerEditTests {
     @Test func aNameWithPercentSignsStaysAsItIs() async throws {
         let model = try form(await PeerScene(), peer: peerText(name: "100%@ %d **x**"))
         model.isSSHEnabled = false
-        #expect(text(try #require(model.warning()).title) == "Save the changes to 100%@ %d **x**?")
+        #expect(text(try #require(model.warning()).title) == "Save the changes to the peer “100%@ %d **x**”?")
         #expect(text(.init(paragraphs: ["\("100%@ %lld")", "b"])) == "100%@ %lld\n\nb")
     }
 

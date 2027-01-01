@@ -58,8 +58,12 @@ import NetBirdKit
 
     /// Somebody can have made one with the same name elsewhere, in the dashboard for example. The app cannot tell.
     func lostSentences(_ rights: SetupKeyRights) -> [LocalizedStringResource] {
-        lostKeys.map { LocalizedStringResource("“\($0.displayName.withBreakPoints)” is in the list now. It may be the one that did not arrive. In that case nobody has seen it, and it cannot be shown any more.", comment: "Below 'The new token did not arrive' or 'The new setup key did not arrive'. The placeholder is the name of an access token or a setup key.") }
+        lostKeys.map { Self.mayBeLost($0.displayName) }
             + [NewSetupKeyModel.lostAdvice(rights)]
+    }
+
+    static func mayBeLost(_ name: String) -> LocalizedStringResource {
+        LocalizedStringResource("The setup key “\(name.withBreakPoints)” is in the list now. It may be the new one that did not arrive. In that case nobody has seen it, and it cannot be shown any more.", comment: "Sentences below the title 'The new setup key did not arrive'. The placeholder is the name of a setup key. 'It' is this setup key.")
     }
 }
 

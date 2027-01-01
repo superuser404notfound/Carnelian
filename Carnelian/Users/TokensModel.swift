@@ -111,7 +111,11 @@ import Observation
         } else {
             LocalizedStringResource("If it was not made elsewhere, somebody who may delete access tokens should delete it.", comment: "Below 'The new token did not arrive', if it is a token of a service user and the user of the app may not delete it.")
         }
-        return lost.map { LocalizedStringResource("“\($0.displayName.withBreakPoints)” is in the list now. It may be the one that did not arrive. In that case nobody has seen it, and it cannot be shown any more.", comment: "Below 'The new token did not arrive' or 'The new setup key did not arrive'. The placeholder is the name of an access token or a setup key.") } + [advice] + Self.latest(problemOfLatest?.reasonForInvites, withQuote: true)
+        return lost.map { Self.mayBeLost($0.displayName) } + [advice] + Self.latest(problemOfLatest?.reasonForInvites, withQuote: true)
+    }
+
+    static func mayBeLost(_ name: String) -> LocalizedStringResource {
+        LocalizedStringResource("The access token “\(name.withBreakPoints)” is in the list now. It may be the new one that did not arrive. In that case nobody has seen it, and it cannot be shown any more.", comment: "Sentences below the title 'The new token did not arrive'. The placeholder is the name of an access token. 'It' is this access token.")
     }
 
     private static func latest(_ reason: (text: LocalizedStringResource, quote: String?)?, withQuote: Bool = false) -> [LocalizedStringResource] {

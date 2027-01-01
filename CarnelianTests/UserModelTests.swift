@@ -227,7 +227,7 @@ struct UserPageTests {
     @Test func deletingNamesThePeers() async throws {
         let scene = try await UserScene()
         let warning = try #require(await scene.page().warning(for: .delete, scene.session))
-        #expect(text(warning.title) == "Delete Kim?")
+        #expect(text(warning.title) == "Delete the user “Kim”?")
         #expect(text(warning.consequence) == "Kim can no longer use this network.\n\n1 peer is deleted too: laptop.\n\nIf their login still works, they may come back as a new user.")
         #expect(!text(warning.consequence).contains("never"))
         scene.show(meText, userText(isService: true))
