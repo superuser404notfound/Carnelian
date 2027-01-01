@@ -287,7 +287,7 @@ private struct MenuList: View {
     /// Usually all fail for the same reason, and that is said once.
     @ViewBuilder private var notLoaded: some View {
         if let problem = peers.problem, problem == users.problem, problem == setupKeys.problem {
-            NotLoaded(LocalizedStringResource("Peers, users and setup keys not loaded", comment: "Title of a notice in the menu. The reason follows. All three are NetBird terms."), problem: problem)
+            NotLoaded(LocalizedStringResource("Peers, users and setup keys not loaded", comment: "Title of a notice in the menu. The reason follows. 'Peers' and 'setup keys' are NetBird terms, do not translate them. 'Users' is an ordinary word here, translate it."), problem: problem)
         } else {
             peersAndUsersNotLoaded
             if let problem = setupKeys.problem { NotLoaded(SetupKeysView.notLoaded, problem: problem) }

@@ -91168,7 +91168,7 @@
       }
     },
     "Peers, users and setup keys not loaded" : {
-      "comment" : "Title of a notice in the menu. The reason follows. All three are NetBird terms.",
+      "comment" : "Title of a notice in the menu. The reason follows. 'Peers' and 'setup keys' are NetBird terms, do not translate them. 'Users' is an ordinary word here, translate it.",
       "localizations" : {
         "cs" : {
           "stringUnit" : {
