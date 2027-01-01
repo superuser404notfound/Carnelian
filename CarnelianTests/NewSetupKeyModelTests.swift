@@ -379,6 +379,24 @@ struct NewSetupKeyModelTests {
         #expect(scene.keys.noticeCount == 2)
     }
 
+    /// Only the list right before sending has it, and after the no for the other key no list follows.
+    @Test func aKeyThatTurnsUpBeforeARefusalOfAnotherFormIsNamed() async throws {
+        let scene = try await SetupKeyScene()
+        let (sheet, form) = try await sheet(scene)
+        scene.server.fail(post, URLError(.networkConnectionLost))
+        await form.save()
+        sheet.form = nil
+        await sheet.start(try scene.session)
+        let second = try #require(sheet.form)
+        second.name = "shop"
+        scene.server.stopFailing(post)
+        scene.server.answer(post, 422, #"{"message":"no more keys"}"#)
+        scene.show(keyText(), keyText("k-late", name: "lab"))
+        await second.save()
+        #expect(second.ending == nil && scene.writes == [post, post])
+        #expect(scene.keys.lostKeys.map(\.id) == ["k-late"])
+    }
+
     /// The one that did arrive has the same name and is not lost. The one before can still come.
     @Test func theKeyOfTheSecondTryIsNotTheLostOne() async throws {
         let scene = try await SetupKeyScene(), gate = Gate()

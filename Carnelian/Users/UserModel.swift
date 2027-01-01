@@ -30,6 +30,12 @@ final class UserStore {
         if hasLoaded, let list { lost.settle(list) }
         return hasLoaded
     }
+    /// The list right before something is sent.
+    func fetch(with repository: UserRepository) async throws(APIError) -> ModelList<User> {
+        let list = try await records.fetch { () async throws(APIError) in try await repository.users() }
+        lost.settle(list)
+        return list
+    }
     /// Also in place of an older entry.
     func add(_ user: User) { records.add(user) }
     func forget(_ id: User.ID) {

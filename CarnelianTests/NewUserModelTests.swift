@@ -666,6 +666,40 @@ struct NewUserModelTests {
         #expect(text(try #require(form.outcome(in: scene.session)).text).contains(isSomebodyElse ? "The latest attempt, for " : Self.latestFailed))
     }
 
+    /// The first look does not have Kim yet, the list right before sending does. The page behind the button needs them too.
+    @Test(arguments: Made.allCases) func whoTurnsUpRightBeforeSendingIsInTheList(_ made: Made) async throws {
+        let scene = try await scene()
+        let (form, sheets) = try await lostForm(scene, made)
+        let gate = Gate()
+        gate.close()
+        scene.server.hold(made.list, at: gate)
+        let saving = Task { await form.save() }
+        await gate.waitForArrival()
+        kimArrives(scene, made)
+        gate.open()
+        await saving.value
+        expectKim(form, made)
+        #expect(scene.writes.count == 1)
+        #expect(made.isInvite ? sheets.invites.list?.has("i-kim") == true : form.user("u-new") != nil)
+    }
+
+    /// Only the list right before sending has Kim of the form before, and after the no for Lee no other list follows.
+    @Test(arguments: Made.allCases) func whoTurnsUpBeforeARefusalOfAnotherFormIsSaid(_ made: Made) async throws {
+        let scene = try await scene()
+        let (_, sheets) = try await lostForm(scene, made)
+        sheets.sheet = nil
+        let (form, _) = try await form(scene, isServiceUser: made == .serviceUser, sheets: sheets)
+        if made == .password { form.way = .password }
+        enterLee(form)
+        kimArrives(scene, made)
+        scene.server.answer(made.line, 409, #"{"message":"no"}"#)
+        await form.save()
+        #expect(form.ending == nil && scene.writes.count == 2)
+        sheets.sheet = nil
+        let left = reports(sheets, scene)
+        #expect(left.count == 1 && left.first.map(isKimThere) == true)
+    }
+
     /// The advice was to renew it, and now somebody has a link.
     @Test func aRenewedInviteIsNotLostAnyMore() async throws {
         let scene = try await scene()

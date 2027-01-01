@@ -194,6 +194,74 @@ struct RecordStoreTests {
         #expect(store.list?.items.map(\.id) == ["a", "b"])
     }
 
+    // MARK: The list a form asks for itself
+
+    private func fetch(_ store: RecordStore<Peer>, _ session: ServerSession) async throws(APIError) -> [String] {
+        try await store.fetch { () async throws(APIError) in try await PeerRepository(client: session.client).peers() }.items.map(\.id)
+    }
+
+    @Test func aFetchedListIsTheOneOnScreen() async throws {
+        let (model, server) = try await app()
+        let session = try session(of: model), store = records(session)
+        server.answer("GET /api/peers", 500)
+        await store.load()
+        await #expect(throws: APIError.serverFailure(status: 500)) { try await fetch(store, session) }
+        #expect(store.list == nil && store.problem != nil && store.version == 0)
+        server.answer("GET /api/peers", 200, one)
+        #expect(try await fetch(store, session) == ["a", "b"])
+        #expect(store.list?.items.map(\.id) == ["a", "b"] && store.problem == nil && store.version == 1)
+        // A failure is the form's business.
+        server.answer("GET /api/peers", 500)
+        await #expect(throws: APIError.serverFailure(status: 500)) { try await fetch(store, session) }
+        #expect(store.list?.items.count == 2 && store.problem == nil)
+    }
+
+    /// Whoever asked last is right, a load or a form.
+    @Test(arguments: [true, false]) func aFetchedListKeepsTheOrder(_ isFetchedFirst: Bool) async throws {
+        let (model, server) = try await app()
+        let session = try session(of: model), store = records(session), gate = Gate()
+        gate.close()
+        server.answer("GET /api/peers", 200, one)
+        server.hold("GET /api/peers", at: gate)
+        let first = Task { isFetchedFirst ? try await fetch(store, session) == ["b"] : await store.load() }
+        await gate.waitForArrival()
+        server.hold("GET /api/peers", at: Gate())
+        server.answer("GET /api/peers", 200, #"[{"id":"b","name":"router"}]"#)
+        if isFetchedFirst { await store.load() } else { #expect(try await fetch(store, session) == ["b"]) }
+        gate.open()
+        #expect(try await first.value)
+        #expect(store.list?.items.map(\.id) == ["b"] && store.version == 1 && !store.isLoading)
+    }
+
+    @Test func aFetchedListDoesNotBringADeletedEntryBack() async throws {
+        let (model, server) = try await app()
+        let session = try session(of: model), store = records(session), gate = Gate()
+        gate.close()
+        server.answer("GET /api/peers", 200, one)
+        server.hold("GET /api/peers", at: gate)
+        let late = Task { try await fetch(store, session) }
+        await gate.waitForArrival()
+        store.forget("a")
+        gate.open()
+        #expect(try await late.value == ["b"])
+        #expect(store.list?.items.map(\.id) == ["b"])
+    }
+
+    /// The form may finish after a lock, but the store takes nothing any more.
+    @Test func aFetchedListThatComesAfterALockIsNotKept() async throws {
+        let (model, server) = try await app()
+        let session = try session(of: model), store = records(session), gate = Gate()
+        gate.close()
+        server.answer("GET /api/peers", 200, one)
+        server.hold("GET /api/peers", at: gate)
+        let late = Task { try await fetch(store, session) }
+        await gate.waitForArrival()
+        model.lock()
+        gate.open()
+        #expect(try await late.value == ["a", "b"])
+        #expect(store.list == nil && store.version == 0)
+    }
+
     /// SwiftUI cancels a pull when the view is drawn anew. That is not a lost connection.
     @Test func aCancelledCallerIsNoFailure() async throws {
         let (store, server) = try await store()

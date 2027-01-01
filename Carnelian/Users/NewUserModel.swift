@@ -24,6 +24,12 @@ final class InviteStore {
         if hasLoaded, let list { lost.settle(list) }
         return hasLoaded
     }
+    /// The list right before something is sent.
+    func fetch(with repository: UserRepository) async throws(APIError) -> ModelList<UserInvite> {
+        let list = try await records.fetch { () async throws(APIError) in try await repository.invites() }
+        lost.settle(list)
+        return list
+    }
     func add(_ invite: UserInvite) { records.add(invite) }
     func forget(_ id: UserInvite.ID) {
         records.forget(id)
@@ -260,14 +266,10 @@ final class InviteStore {
         sent = attempt
         do throws(APIError) {
             // Somebody else can have made one while the form was open, and one of those before can have arrived since the look.
-            if way == .link {
-                let list = try await repository.invites()
-                sent?.idsBefore = Set(list.items.map(\.id))
-                users.lost.settle(list)
+            sent?.idsBefore = if way == .link {
+                Set(try await invites.fetch(with: repository).items.map(\.id))
             } else {
-                let list = try await repository.users()
-                sent?.idsBefore = Set(list.items.map(\.id))
-                users.lost.settle(list)
+                Set(try await users.fetch(with: repository).items.map(\.id))
             }
         } catch {
             // Nothing was sent.

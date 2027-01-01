@@ -475,13 +475,12 @@ import Observation
         let before: ModelList<Policy>
         do throws(APIError) {
             // Somebody else can have made one while the form was open.
-            before = try await repository.policies()
+            before = try await policies.fetch(with: repository, quietFor: triedNames)
         } catch {
             if policies.lost.mayHave(triedNames, in: nil) { saved = .unknown } else { problem = .api(error) }
             return
         }
         // A second one is only made if the attempts before came to nothing, also those of an earlier form.
-        policies.lost.settle(before, quietFor: triedNames)
         guard !isSettled(by: before) else { return }
         saved = .nothing
         do throws(PolicyWriteError) {
@@ -504,7 +503,6 @@ import Observation
     private func isSettled(by list: ModelList<Policy>) -> Bool {
         let found = list.items.filter { policies.lost.ids.contains($0.id) && !lostBefore.contains($0.id) && $0.name.map(triedNames.contains) == true }
         if !found.isEmpty {
-            found.forEach(policies.add)
             result = .found(found)
             return true
         }

@@ -16,7 +16,11 @@ import Observation
     @ObservationIgnored private let reads: SessionReads
     /// Without the right nothing is loaded, and nothing fails.
     @ObservationIgnored let isAllowed: Bool
+    /// Counts everything that asks for the list, to tell which answer is the later one.
     @ObservationIgnored private var attempt = 0
+    @ObservationIgnored private var latestLoad = 0
+    /// The attempt that `list` came from.
+    @ObservationIgnored private var listAttempt = 0
     /// Whether the latest load brought a list.
     @ObservationIgnored private var hasLoaded = false
     /// Loads that a later one overtook. They wait for its result.
@@ -42,9 +46,10 @@ import Observation
         guard isAllowed else { return false }
         attempt += 1
         let mine = attempt
+        latestLoad = mine
         isLoading = true
         let answer = await reads.run(read)
-        guard mine == attempt else {
+        guard mine == latestLoad else {
             guard isLoading else { return hasLoaded }
             return await withCheckedContinuation { overtaken.append($0) }
         }
@@ -56,13 +61,33 @@ import Observation
         }
         switch answer {
         case .success(let new):
-            (list, problem) = (new.without(Set(forgotten.filter { $0.value >= mine }.keys)), nil)
-            version += 1
+            take(new, from: mine)
+            problem = nil
             hasLoaded = true
         case .failure(let error): problem = error
         case nil: break
         }
         return hasLoaded
+    }
+
+    /// For a form that needs the list right before it sends, with its own deadline. What the form learns from it has to be in the
+    /// list on screen too. After the session the form gets it, but nobody else does.
+    func fetch(_ read: () async throws(APIError) -> ModelList<Model>) async throws(APIError) -> ModelList<Model> {
+        attempt += 1
+        let mine = attempt
+        let new = try await read()
+        guard isAllowed, !reads.isOver else { return new }
+        take(new, from: mine)
+        if latestLoad < mine { problem = nil }
+        return list ?? new
+    }
+
+    /// An answer that was asked for before the one that is here says nothing new.
+    private func take(_ new: ModelList<Model>, from mine: Int) {
+        guard mine > listAttempt else { return }
+        list = new.without(Set(forgotten.filter { $0.value >= mine }.keys))
+        listAttempt = mine
+        version += 1
     }
 
     /// After the server confirmed a new entry, so it shows even if the next load fails.

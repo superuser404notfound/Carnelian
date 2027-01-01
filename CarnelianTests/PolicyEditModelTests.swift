@@ -928,6 +928,23 @@ struct PolicyEditModelTests {
         #expect(text(form.noticeTitle) == "The policy is not in the list so far")
     }
 
+    /// Only the list right before sending has it, and after the no for the other policy no list follows.
+    @Test func aPolicyThatTurnsUpBeforeARefusalOfAnotherFormIsNamed() async throws {
+        let scene = try await PolicyScene()
+        let (sheet, form) = try await newForm(scene)
+        scene.server.fail(post, URLError(.networkConnectionLost))
+        await form.save()
+        sheet.form = nil
+        let (_, second) = try await newForm(scene)
+        second.name = "office"
+        scene.server.stopFailing(post)
+        scene.server.answer(post, 422, #"{"message":"no more"}"#)
+        scene.show(fullPolicyText(), fullPolicyText(id: "x9", name: "shop"))
+        await second.save()
+        #expect(second.ending == nil && scene.writes == [post, post])
+        #expect(scene.policies.lostPolicies.map(\.id) == ["x9"])
+    }
+
     @Test func aRefusedPolicyHasTheReason() async throws {
         let scene = try await PolicyScene()
         let (_, form) = try await newForm(scene)

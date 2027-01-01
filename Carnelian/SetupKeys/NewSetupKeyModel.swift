@@ -120,13 +120,12 @@ import Observation
         names.insert(name)
         do throws(APIError) {
             // Somebody else can have made one while the form was open.
-            before = try await repository.keys()
+            before = try await keys.fetch(with: repository, quietFor: names)
         } catch {
             if keys.mayHaveLost(names, in: nil) { saved = .unknown } else { problem = error }
             return
         }
         // A second one is only made if the attempts before came to nothing, also those of an earlier form.
-        keys.settle(before, quietFor: names)
         guard !isSettled(by: before) else { return }
         saved = .nothing
         let new = NewSetupKey(
@@ -173,7 +172,6 @@ import Observation
     private func isSettled(by list: ModelList<SetupKey>) -> Bool {
         let found = list.items.filter { keys.lostIDs.contains($0.id) && !lostBefore.contains($0.id) && $0.name.map(names.contains) == true }
         if !found.isEmpty {
-            found.forEach(keys.add)
             ending = .found(found)
             return true
         }

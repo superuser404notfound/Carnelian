@@ -28,8 +28,15 @@ import NetBirdKit
     /// Lost keys with one of `names` are not counted as news, the caller says it itself.
     @discardableResult func load(quietFor names: Set<String> = []) async -> Bool {
         let hasLoaded = await records.load()
-        if hasLoaded, let list { settle(list, quietFor: names) }
+        if hasLoaded, let list { lost.settle(list, quietFor: names) }
         return hasLoaded
+    }
+
+    /// The list right before something is sent.
+    func fetch(with repository: SetupKeyRepository, quietFor names: Set<String>) async throws(APIError) -> ModelList<SetupKey> {
+        let list = try await records.fetch { () async throws(APIError) in try await repository.keys() }
+        lost.settle(list, quietFor: names)
+        return list
     }
 
     /// Also in place of an older entry.
@@ -48,7 +55,6 @@ import NetBirdKit
         return (key, text)
     }
 
-    func settle(_ list: ModelList<SetupKey>, quietFor names: Set<String>) { lost.settle(list, quietFor: names) }
     var isMissingSome: Bool { lost.isMissingSome }
     func mayHaveLost(_ names: Set<String>, in list: ModelList<SetupKey>?) -> Bool { lost.mayHave(names, in: list) }
     func formClosed() { lost.formClosed() }

@@ -35,6 +35,12 @@ import Observation
         if hasLoaded, let list { lost.settle(list, quietFor: names) }
         return hasLoaded
     }
+    /// The list right before something is sent.
+    func fetch(with repository: PolicyRepository, quietFor names: Set<String>) async throws(APIError) -> ModelList<Policy> {
+        let list = try await records.fetch { () async throws(APIError) in try await repository.policies() }
+        lost.settle(list, quietFor: names)
+        return list
+    }
     /// Also in place of an older entry.
     func add(_ policy: Policy) { records.add(policy) }
     /// `isConfirmed` if the server answered this deletion with a yes.
