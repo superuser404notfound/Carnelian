@@ -185,7 +185,7 @@ struct PolicyTextTests {
         }
         // The server said all of this, so nothing was unreadable.
         for (rule, words) in [
-            (ruleText(from: #""sources":null"#), "It has nobody on one of its sides."), (ruleText(to: #""destinations":[]"#), "It has nobody on one of its sides."),
+            (ruleText(from: #""sources":null"#), "It has no sources or no destinations."), (ruleText(to: #""destinations":[]"#), "It has no sources or no destinations."),
             (ruleText(protocolName: "netbird-ssh", more: #","ports":["22"],"authorized_groups":{"g-old":["root"]}"#), "It has SSH users for a group that is not one of its sources. They may be able to sign in all the same."),
             // Something else is wrong as well.
             (ruleText(from: #""sources":null"#, more: #","ports":[5]"#), "The server did not send everything"), (ruleText(from: #""x":0"#), "The server did not send everything"),
@@ -244,8 +244,13 @@ struct PolicyTextTests {
         #expect(found(PolicyFilter(status: .off, text: "servers")) == ["x2"])
         #expect(text(PolicyText.fromTo(list.items[0], names)) == "From servers to lab")
         #expect(text(PolicyText.fromTo(try policy(fullPolicyText(ruleText(bothWays: true))), names)) == "Between servers and lab, both ways")
-        #expect(text(PolicyText.fromTo(try policy(fullPolicyText(ruleText(from: #""sources":null"#))), names)) == "From nobody to lab")
-        #expect(text(PolicyText.fromTo(try policy(fullPolicyText(ruleText(from: #""sources":[5]"#))), names)) == "From Unknown to lab")
+        #expect(text(PolicyText.fromTo(try policy(fullPolicyText(ruleText(from: #""sources":null"#))), names)) == "Sources: Nobody. Destinations: lab.")
+        #expect(text(PolicyText.fromTo(try policy(fullPolicyText(ruleText(from: #""sources":[5]"#))), names)) == "Sources: Unknown. Destinations: lab.")
+        #expect(text(PolicyText.fromTo(try policy(fullPolicyText(ruleText(to: #""destinations":[]"#, bothWays: true))), names)) == "Sources: servers. Destinations: Nobody. Both ways.")
+    }
+
+    @Test func aSideWithoutAnybodyIsNamed() {
+        #expect(PolicyNames.End.allCases.map { text(PolicyText.nobody($0)) } == ["The server names no sources here.", "The server names no destinations here."])
     }
 
     /// Those that could not be read are policies too.

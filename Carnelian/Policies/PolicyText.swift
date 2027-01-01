@@ -204,8 +204,16 @@ enum PolicyText {
 
     static func members(_ side: PolicySide) -> LocalizedStringResource {
         side.namesNobody
-            ? LocalizedStringResource("nobody", comment: "In place of the names in 'From %@ to %@', if a side of a policy has nobody on it.")
+            ? LocalizedStringResource("Nobody", comment: "Stands for a side of a policy that has no group, no peer and no resource, in 'Sources: %@. Destinations: %@.' A word like 'none' is fine.")
             : side.members.isEmpty ? SetupKey.unknown : .finished(PeerQuestions.names(side.members.map(\.name)))
+    }
+
+    /// In place of the members on the page of a policy.
+    static func nobody(_ end: PolicyNames.End) -> LocalizedStringResource {
+        switch end {
+        case .source: LocalizedStringResource("The server names no sources here.", comment: "Sentence on the page of a policy, in place of the list below the heading 'Sources'. The answer of the server has no group, no peer and no resource there.")
+        case .destination: LocalizedStringResource("The server names no destinations here.", comment: "Sentence on the page of a policy, in place of the list below the heading 'Destinations'. The answer of the server has no group, no peer and no resource there.")
+        }
     }
 
     /// Nil for a group, the pages say that elsewhere.
@@ -219,11 +227,18 @@ enum PolicyText {
     }
 
     static func fromTo(_ policy: Policy, _ names: PolicyNames) -> LocalizedStringResource {
-        let (from, to) = (members(names.side(policy.rules ?? [], .source)), members(names.side(policy.rules ?? [], .destination)))
-        if policy.rules?.contains(where: { $0.isBidirectional != true }) == false {
-            return LocalizedStringResource("Between \(String(localized: from)) and \(String(localized: to)), both ways", comment: "On a policy in the list, if both sides can start a connection. The placeholders are names of groups or peers, or 'Unknown'.")
+        let (from, to) = (names.side(policy.rules ?? [], .source), names.side(policy.rules ?? [], .destination))
+        let (source, destination) = (String(localized: members(from)), String(localized: members(to)))
+        let isBothWays = policy.rules?.contains { $0.isBidirectional != true } == false
+        // "Nobody" and "Unknown" are words, not names. Many languages would need another form of them after "from" than after "to".
+        guard !from.members.isEmpty, !to.members.isEmpty else {
+            return isBothWays
+                ? LocalizedStringResource("Sources: \(source). Destinations: \(destination). Both ways.", comment: "On a policy in the list, if both sides can start a connection and at least one side has no names. Each placeholder is one or more names, 'Nobody' or 'Unknown'. Example: 'Sources: Nobody. Destinations: Office. Both ways.'")
+                : LocalizedStringResource("Sources: \(source). Destinations: \(destination).", comment: "On a policy in the list, if at least one side has no names. Each placeholder is one or more names, 'Nobody' or 'Unknown'. Example: 'Sources: Nobody. Destinations: Office.'")
         }
-        return LocalizedStringResource("From \(String(localized: from)) to \(String(localized: to))", comment: "On a policy in the list. The placeholders are names of groups or peers, or 'Unknown'.")
+        return isBothWays
+            ? LocalizedStringResource("Between \(source) and \(destination), both ways", comment: "On a policy in the list, if both sides can start a connection. The placeholders are one or more names of groups, peers or resources. Example: 'Between Office and Servers, both ways'.")
+            : LocalizedStringResource("From \(source) to \(destination)", comment: "On a policy in the list. It goes from the sources to the destinations. The placeholders are one or more names of groups, peers or resources. Example: 'From Office to Servers'.")
     }
 
     // MARK: SSH access
@@ -442,7 +457,7 @@ enum PolicyText {
         case .unknownProtocol(let name): LocalizedStringResource("Carnelian does not know the protocol “\(name.withBreakPoints)”. The policy can have limits that the server does not show, and saving would remove them.", comment: "Why the app cannot change a policy. The placeholder is the server's word for the protocol.")
         case .strangeSSHUsers(mayLetIn: false): LocalizedStringResource("It has SSH users for a group that is not one of its sources. Saving would remove them.", comment: "Why the app cannot change a policy that is off or blocks.")
         case .strangeSSHUsers(mayLetIn: true): LocalizedStringResource("It has SSH users for a group that is not one of its sources. They may be able to sign in all the same. Saving would remove them.", comment: "Why the app cannot change a policy.")
-        case .emptySide: LocalizedStringResource("It has nobody on one of its sides. Carnelian can only save a policy that has somebody on both.", comment: "Why the app cannot change a policy.")
+        case .emptySide: LocalizedStringResource("It has no sources or no destinations. Carnelian can only save a policy that has both.", comment: "Sentences on the page of a policy: why the app cannot change it. 'It' is the policy.")
         case .unreadable: LocalizedStringResource("The server did not send everything about it, or sent something that Carnelian cannot read.", comment: "Why the app cannot change a policy.")
         }
     }

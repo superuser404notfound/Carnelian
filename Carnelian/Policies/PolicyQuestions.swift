@@ -153,8 +153,8 @@ enum PolicyQuestions {
         }
         let content = String(localized: content(count, side.resourceCount ?? 0))
         return end == .source
-            ? LocalizedStringResource("Sources: \(names), with \(content).", comment: "In the question before a policy is switched or deleted. The placeholders are one or more names of groups and what is in them, for example '3 peers'.")
-            : LocalizedStringResource("Destinations: \(names), with \(content).", comment: "In the question before a policy is switched or deleted. The placeholders are one or more names of groups and what is in them, for example '3 peers'.")
+            ? LocalizedStringResource("Sources: \(names). In total: \(content).", comment: "In the question before a policy is switched, deleted or saved. The first placeholder is one or more names of groups, the second what is in all of them together. Example: 'Sources: Office, Servers. In total: 3 peers and 1 network resource.'")
+            : LocalizedStringResource("Destinations: \(names). In total: \(content).", comment: "In the question before a policy is switched, deleted or saved. The first placeholder is one or more names of groups, the second what is in all of them together. Example: 'Destinations: Office, Servers. In total: 3 peers and 1 network resource.'")
     }
 
     private static func content(_ peers: Int, _ resources: Int) -> LocalizedStringResource {
@@ -257,7 +257,7 @@ enum PolicyQuestions {
         let widening = widening(risks, shown, facts.names)
         if !after.isEnabled, !widening.isEmpty {
             // Nobody asks again when it goes on.
-            sentences.append(LocalizedStringResource("This counts as soon as it is on:", comment: "In the question before a policy is saved that is off afterwards. What the changes open then follows, for example that the sources can sign in as any user."))
+            sentences.append(LocalizedStringResource("As soon as the policy is on, this applies:", comment: "In the question before a policy is saved that is off afterwards. Full sentences follow that say what the changes open, for example 'The sources can sign in on the destinations as any user.'"))
         }
         sentences += widening
         if after.protocolName != PolicyDraft.sshProtocol, let rule = now?.rules?.first, let access = PolicyText.sshAccess(rule, facts.names), access != .full {

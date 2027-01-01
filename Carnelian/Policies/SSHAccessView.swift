@@ -52,7 +52,7 @@ struct SSHAccessView: View {
     }
 
     private func users(of group: PolicyEditModel.Choice) -> some View {
-        let users = model.sshUsers[group.id], title = LocalizedStringResource("\(group.name.withBreakPoints) signs in as", comment: "Heading in the form for a policy with SSH access. The placeholder is the name of a source group. The choices follow: any user, or certain ones.")
+        let users = model.sshUsers[group.id], title = LocalizedStringResource("SSH users for \(group.name.withBreakPoints)", comment: "Heading in the form for a policy with SSH access. The placeholder is the name of a source group. Below it one chooses as which users of the target device this group may sign in: 'Any user on the target' or 'Only certain users'.")
         return VStack(alignment: .leading, spacing: 8) {
             SettingsSection(title: title) {
                 Card {

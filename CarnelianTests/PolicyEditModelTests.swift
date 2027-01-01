@@ -12,7 +12,7 @@ struct PolicyEditModelTests {
     private let changing = "This is what changes:"
     private let stopped = "Nothing was saved"
     private let staysOff = "This policy is off, so nothing changes for the traffic until someone switches it on."
-    private let onceOn = "This counts as soon as it is on:"
+    private let onceOn = "As soon as the policy is on, this applies:"
     private let allowsOnceOn = "This policy allows access from its sources to its destinations as soon as it is on."
 
     private func sshText(_ users: String?, from: String = #""sources":[{"id":"g-servers","name":"servers","peers_count":1}]"#, bothWays: Bool = false, ports: String = #"["22"]"#) -> String {
@@ -219,7 +219,7 @@ struct PolicyEditModelTests {
         let form = try await form(scene)
         form.isLimited = false
         let words = try await ask(scene, form)
-        #expect(words == [full, changing, "SSH access: Full access", "Sources: servers, with 1 peer.", "Destinations: lab, with 1 peer."])
+        #expect(words == [full, changing, "SSH access: Full access", "Sources: servers. In total: 1 peer.", "Destinations: lab. In total: 1 peer."])
         #expect(form.question.map { text($0.title) } == "Save the changes to the policy “web”?")
         #expect(form.question.map { text($0.actionTitle) } == "Save changes")
         scene.server.answer(put, 200, sshText(nil, bothWays: true, ports: #"["2222"]"#))
@@ -296,7 +296,7 @@ struct PolicyEditModelTests {
         let scene = try await PolicyScene()
         let form = try await form(scene)
         form.portsText = "443"
-        #expect(try await ask(scene, form) == [loses, changing, "Ports: 443", "Sources: servers, with 1 peer.", "Destinations: lab, with 1 peer."])
+        #expect(try await ask(scene, form) == [loses, changing, "Ports: 443", "Sources: servers. In total: 1 peer.", "Destinations: lab. In total: 1 peer."])
         #expect(form.question?.selfLockout == nil)
     }
 

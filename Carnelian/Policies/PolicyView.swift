@@ -187,7 +187,7 @@ struct PolicyView: View {
                 if !side.isReadable {
                     RowLabel { Text("Carnelian could not read all of this side.", comment: "On the page of a policy, in place of its sources or destinations or above some of them.") }
                 } else if side.members.isEmpty {
-                    RowLabel { Text("The server names nobody here.", comment: "On the page of a policy, in place of its sources or destinations.") }
+                    RowLabel { Text(plain: PolicyText.nobody(end)) }
                 }
                 ForEach(side.members) { member in
                     if member != side.members.first || !side.isReadable { RowSeparator() }

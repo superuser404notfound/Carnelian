@@ -78,9 +78,6 @@
     "%@ is on the server now, but Carnelian did not get the password and cannot fetch it later. Somebody who may delete users has to delete them. After that you can create them again." : {
       "comment" : "On the page after a new user whose password is lost, if the user of the app may not delete users. The placeholder is the name of the new user."
     },
-    "%@ signs in as" : {
-      "comment" : "Heading in the form for a policy with SSH access. The placeholder is the name of a source group. The choices follow: any user, or certain ones."
-    },
     "%@, added" : {
       "comment" : "Label of what came to a part of a policy. The placeholder is the part, for example 'Sources'. Names follow after a colon."
     },
@@ -611,6 +608,9 @@
     "As long as you are signed in here, you find your access tokens in Carnelian under Users, on your own page." : {
       "comment" : "Where to delete an access token. 'Users' is the row in the menu, keep it in English."
     },
+    "As soon as the policy is on, this applies:" : {
+      "comment" : "In the question before a policy is saved that is off afterwards. Full sentences follow that say what the changes open, for example 'The sources can sign in on the destinations as any user.'"
+    },
     "At least one of these groups is not a source of this policy." : {
       "comment" : "Note below the groups and users of a policy for SSH that is off or blocks."
     },
@@ -630,7 +630,7 @@
       "comment" : "Button to the previous step while connecting to a server."
     },
     "Between %@ and %@, both ways" : {
-      "comment" : "On a policy in the list, if both sides can start a connection. The placeholders are names of groups or peers, or 'Unknown'.",
+      "comment" : "On a policy in the list, if both sides can start a connection. The placeholders are one or more names of groups, peers or resources. Example: 'Between Office and Servers, both ways'.",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -1318,19 +1318,19 @@
     "Destinations" : {
       "comment" : "The side of a policy that is reached. Heading and label."
     },
-    "Destinations: %@, with %@." : {
-      "comment" : "In the question before a policy is switched or deleted. The placeholders are one or more names of groups and what is in them, for example '3 peers'.",
+    "Destinations: %@. Carnelian could not read how many peers these are." : {
+      "comment" : "In the question before a policy is switched or deleted. The placeholder is one or more names of groups."
+    },
+    "Destinations: %@. In total: %@." : {
+      "comment" : "In the question before a policy is switched, deleted or saved. The first placeholder is one or more names of groups, the second what is in all of them together. Example: 'Destinations: Office, Servers. In total: 3 peers and 1 network resource.'",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "new",
-            "value" : "Destinations: %1$@, with %2$@."
+            "value" : "Destinations: %1$@. In total: %2$@."
           }
         }
       }
-    },
-    "Destinations: %@. Carnelian could not read how many peers these are." : {
-      "comment" : "In the question before a policy is switched or deleted. The placeholder is one or more names of groups."
     },
     "Device" : {
       "comment" : "Heading on the page of a peer."
@@ -1441,7 +1441,7 @@
       "comment" : "Below the field for the ports of a policy."
     },
     "From %@ to %@" : {
-      "comment" : "On a policy in the list. The placeholders are names of groups or peers, or 'Unknown'.",
+      "comment" : "On a policy in the list. It goes from the sources to the destinations. The placeholders are one or more names of groups, peers or resources. Example: 'From Office to Servers'.",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -1622,8 +1622,8 @@
     "It gives SSH access and has a single peer as its source. Such access can be temporary and for one user only. The server does not show that limit, and saving would remove it." : {
       "comment" : "Why the app cannot change a policy."
     },
-    "It has nobody on one of its sides. Carnelian can only save a policy that has somebody on both." : {
-      "comment" : "Why the app cannot change a policy."
+    "It has no sources or no destinations. Carnelian can only save a policy that has both." : {
+      "comment" : "Sentences on the page of a policy: why the app cannot change it. 'It' is the policy."
     },
     "It has several rules. The server can leave source groups out of the later ones in its answer, and saving would take these groups out of the policy." : {
       "comment" : "Why the app cannot change a policy."
@@ -1948,8 +1948,8 @@
     "No user selected" : {
       "comment" : "On the iPad, next to the list of users, before one is chosen. 'User' is a NetBird term."
     },
-    "nobody" : {
-      "comment" : "In place of the names in 'From %@ to %@', if a side of a policy has nobody on it."
+    "Nobody" : {
+      "comment" : "Stands for a side of a policy that has no group, no peer and no resource, in 'Sources: %@. Destinations: %@.' A word like 'none' is fine."
     },
     "Nobody can add a device with this key any more. This cannot be undone." : {
       "comment" : "In the question before a setup key is deleted."
@@ -2530,19 +2530,41 @@
     "Sources no longer have to pass the posture checks that you take away, so this policy can allow access for more devices." : {
       "comment" : "In the question before a policy is saved. 'Posture checks' is a NetBird term."
     },
-    "Sources: %@, with %@." : {
-      "comment" : "In the question before a policy is switched or deleted. The placeholders are one or more names of groups and what is in them, for example '3 peers'.",
+    "Sources: %@. Carnelian could not read how many peers these are." : {
+      "comment" : "In the question before a policy is switched or deleted. The placeholder is one or more names of groups."
+    },
+    "Sources: %@. Destinations: %@." : {
+      "comment" : "On a policy in the list, if at least one side has no names. Each placeholder is one or more names, 'Nobody' or 'Unknown'. Example: 'Sources: Nobody. Destinations: Office.'",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "new",
-            "value" : "Sources: %1$@, with %2$@."
+            "value" : "Sources: %1$@. Destinations: %2$@."
           }
         }
       }
     },
-    "Sources: %@. Carnelian could not read how many peers these are." : {
-      "comment" : "In the question before a policy is switched or deleted. The placeholder is one or more names of groups."
+    "Sources: %@. Destinations: %@. Both ways." : {
+      "comment" : "On a policy in the list, if both sides can start a connection and at least one side has no names. Each placeholder is one or more names, 'Nobody' or 'Unknown'. Example: 'Sources: Nobody. Destinations: Office. Both ways.'",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Sources: %1$@. Destinations: %2$@. Both ways."
+          }
+        }
+      }
+    },
+    "Sources: %@. In total: %@." : {
+      "comment" : "In the question before a policy is switched, deleted or saved. The first placeholder is one or more names of groups, the second what is in all of them together. Example: 'Sources: Office, Servers. In total: 3 peers and 1 network resource.'",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Sources: %1$@. In total: %2$@."
+          }
+        }
+      }
     },
     "SSH access" : {
       "comment" : "Setting of a peer, and heading and label of who may sign in with a policy: SSH through NetBird."
@@ -2555,6 +2577,9 @@
     },
     "SSH access through NetBird is switched off for this peer." : {
       "comment" : "In the question before a peer is saved."
+    },
+    "SSH users for %@" : {
+      "comment" : "Heading in the form for a policy with SSH access. The placeholder is the name of a source group. Below it one chooses as which users of the target device this group may sign in: 'Any user on the target' or 'Only certain users'."
     },
     "State" : {
       "comment" : "Label of whether a rule of a policy is on or off."
@@ -3105,8 +3130,11 @@
     "The server makes up a password, and you give it to them." : {
       "comment" : "Below the choice 'With a password' in the form for a new user."
     },
-    "The server names nobody here." : {
-      "comment" : "On the page of a policy, in place of its sources or destinations."
+    "The server names no destinations here." : {
+      "comment" : "Sentence on the page of a policy, in place of the list below the heading 'Destinations'. The answer of the server has no group, no peer and no resource there."
+    },
+    "The server names no sources here." : {
+      "comment" : "Sentence on the page of a policy, in place of the list below the heading 'Sources'. The answer of the server has no group, no peer and no resource there."
     },
     "The server pointed to another address, and the app does not follow that. Enter the address the server really uses." : {
       "comment" : "Error advice for a refused redirect."
@@ -3308,9 +3336,6 @@
     },
     "This command shows the fingerprint on your server. Put in the name of your certificate file:" : {
       "comment" : "Text above a command line for the user's own server."
-    },
-    "This counts as soon as it is on:" : {
-      "comment" : "In the question before a policy is saved that is off afterwards. What the changes open then follows, for example that the sources can sign in as any user."
     },
     "This deletes the user. If their login still works, they may come back and wait for approval again." : {
       "comment" : "Text of the question before a user who waits for approval is rejected."
