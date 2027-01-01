@@ -5,16 +5,160 @@
       "comment" : "Reason in the system's question whether the app may use Face ID.",
       "extractionState" : "manual",
       "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Carnelian používá Face ID k odemknutí vašich uložených přihlašovacích údajů k serverům."
+          }
+        },
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Carnelian bruger Face ID til at låse op for dine gemte loginoplysninger til servere."
+          }
+        },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Carnelian entsperrt mit Face ID deine gespeicherten Server-Zugangsdaten."
           }
         },
+        "el" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Το Carnelian χρησιμοποιεί το Face ID για να ξεκλειδώσει τα αποθηκευμένα στοιχεία σύνδεσης των διακομιστών σας."
+          }
+        },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Carnelian uses Face ID to unlock your saved server logins."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Carnelian usa Face ID para desbloquear tus credenciales de servidores guardadas."
+          }
+        },
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Carnelian käyttää Face ID:tä tallennettujen palvelinten kirjautumistietojesi lukituksen avaamiseen."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Carnelian utilise Face ID pour déverrouiller vos identifiants de serveur enregistrés."
+          }
+        },
+        "hr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Carnelian koristi Face ID za otključavanje vaših spremljenih podataka za prijavu na poslužitelje."
+          }
+        },
+        "hu" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A Carnelian a Face ID-val oldja fel a mentett szervereid bejelentkezési adatainak zárolását."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Carnelian usa Face ID per sbloccare le tue credenziali dei server salvate."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "CarnelianはFace IDを使って、保存されているサーバーのサインイン情報のロックを解除します。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Carnelian은 Face ID를 사용하여 저장된 서버 로그인 정보의 잠금을 해제합니다."
+          }
+        },
+        "nb" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Carnelian bruker Face ID til å låse opp de lagrede innloggingsopplysningene til serverne dine."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Carnelian gebruikt Face ID om je bewaarde aanmeldgegevens voor servers te ontgrendelen."
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Carnelian używa Face ID, aby odblokować twoje zapisane dane logowania do serwerów."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "O Carnelian usa o Face ID para desbloquear as credenciais salvas dos seus servidores."
+          }
+        },
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "O Carnelian usa o Face ID para desbloquear as credenciais guardadas dos seus servidores."
+          }
+        },
+        "ro" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Carnelian folosește Face ID pentru a debloca datele tale de autentificare salvate pentru servere."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Carnelian использует Face ID, чтобы открыть доступ к сохранённым данным для входа на серверы."
+          }
+        },
+        "sk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Carnelian používa Face ID na odomknutie vašich uložených prihlasovacích údajov k serverom."
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Carnelian använder Face ID för att låsa upp dina sparade inloggningsuppgifter till servrar."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Carnelian, kayıtlı sunucu giriş bilgilerinizin kilidini açmak için Face ID kullanır."
+          }
+        },
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Carnelian використовує Face ID, щоб відімкнути збережені дані для входу на сервери."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Carnelian 使用面容 ID 解锁你保存的服务器登录信息。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Carnelian 使用 Face ID 解鎖你儲存的伺服器登入資訊。"
           }
         }
       }
@@ -23,16 +167,160 @@
       "comment" : "Reason in the system's question whether the app may find and connect to devices in the local network.",
       "extractionState" : "manual",
       "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Carnelian se připojuje k serverům NetBird ve vaší místní síti."
+          }
+        },
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Carnelian opretter forbindelse til NetBird-servere i dit lokale netværk."
+          }
+        },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Carnelian verbindet sich mit NetBird-Servern in deinem lokalen Netzwerk."
           }
         },
+        "el" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Το Carnelian συνδέεται με διακομιστές NetBird στο τοπικό σας δίκτυο."
+          }
+        },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Carnelian connects to NetBird servers in your local network."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Carnelian se conecta a servidores de NetBird en tu red local."
+          }
+        },
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Carnelian yhdistää NetBird-palvelimiin paikallisverkossasi."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Carnelian se connecte aux serveurs NetBird de votre réseau local."
+          }
+        },
+        "hr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Carnelian se povezuje s poslužiteljima NetBird u vašoj lokalnoj mreži."
+          }
+        },
+        "hu" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A Carnelian a helyi hálózatodon lévő NetBird-szerverekhez csatlakozik."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Carnelian si connette ai server NetBird nella tua rete locale."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Carnelianは、ローカルネットワーク内のNetBirdサーバーに接続します。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Carnelian은 로컬 네트워크의 NetBird 서버에 연결합니다."
+          }
+        },
+        "nb" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Carnelian kobler til NetBird-servere i det lokale nettverket ditt."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Carnelian maakt verbinding met NetBird-servers in je lokale netwerk."
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Carnelian łączy się z serwerami NetBird w twojej sieci lokalnej."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "O Carnelian se conecta a servidores NetBird na sua rede local."
+          }
+        },
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "O Carnelian liga-se a servidores NetBird na sua rede local."
+          }
+        },
+        "ro" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Carnelian se conectează la servere NetBird din rețeaua ta locală."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Carnelian подключается к серверам NetBird в вашей локальной сети."
+          }
+        },
+        "sk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Carnelian sa pripája k serverom NetBird vo vašej miestnej sieti."
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Carnelian ansluter till NetBird-servrar i ditt lokala nätverk."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Carnelian, yerel ağınızdaki NetBird sunucularına bağlanır."
+          }
+        },
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Carnelian підключається до серверів NetBird у вашій локальній мережі."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Carnelian 会连接到你本地网络中的 NetBird 服务器。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Carnelian 會連線到你區域網路中的 NetBird 伺服器。"
           }
         }
       }

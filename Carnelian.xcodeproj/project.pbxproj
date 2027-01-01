@@ -696,8 +696,32 @@
 			hasScannedForEncodings = 0;
 			knownRegions = (
 				Base,
+				cs,
+				da,
 				de,
+				el,
 				en,
+				es,
+				fi,
+				fr,
+				hr,
+				hu,
+				it,
+				ja,
+				ko,
+				nb,
+				nl,
+				pl,
+				"pt-BR",
+				"pt-PT",
+				ro,
+				ru,
+				sk,
+				sv,
+				tr,
+				uk,
+				"zh-Hans",
+				"zh-Hant",
 			);
 			mainGroup = FED1871773E286BFA35ECB47;
 			minimizedProjectReferenceProxies = 1;
