@@ -404,7 +404,7 @@ struct NewUserModelTests {
         if made.isInvite { await sheets.invites.load() } else { await scene.users.load() }
     }
 
-    private func isKimThere(_ report: [String]) -> Bool { report[0] != "The invite may have been created" && report[1].contains("is in the list now and may be") }
+    private func isKimThere(_ report: [String]) -> Bool { report[0] != "The invite may have been created" && ["may be this new user", "may be the one"].contains { report[1].contains("is in the list now and \($0)") } }
 
     /// The page of the new user opens right after the form and loads the list. Nobody has read the notice by then.
     @Test(arguments: [Made.serviceUser, .password], [true, false]) func theNewUsersPageLeavesTheNotice(_ made: Made, _ arrives: Bool) async throws {
@@ -576,7 +576,7 @@ struct NewUserModelTests {
         kimArrives(scene, made)
         await load(made, sheets, scene)
         #expect(form.hasNotice && form.ending == nil && text(form.noticeTitle) == made.mayExist)
-        #expect(form.noticeSentences.count == 1 && form.noticeSentences.first.map(text)?.contains("is in the list now and may be") == true)
+        #expect(form.noticeSentences.count == 1 && form.noticeSentences.first.map(text)?.contains("is in the list now and may be \(made.isInvite ? "the one" : "this new user")") == true)
         enterLee(form)
         await form.save()
         #expect(scene.writes.count == 1)

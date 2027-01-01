@@ -7,6 +7,12 @@ import UIKit
 
 @Suite(.timeLimit(.minutes(1)))
 struct ConfirmedChangesTests {
+    /// Four texts say "45 seconds" and have to change with it: in `ErrorView`, in `ConnectProblem` (a token that came too late)
+    /// and two in `ServerSettingsView` (signing out, removing a server).
+    @Test func theTextsNameTheRightLimit() {
+        #expect(ConfirmedChanges.limit == .seconds(45))
+    }
+
     @Test func aChangeAsksForTimeAndGivesItBack() async throws {
         let (background, clock) = (FakeBackgroundTime(), TestClock())
         let changes = ConfirmedChanges(background: background) { clock.now }
