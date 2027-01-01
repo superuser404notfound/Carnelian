@@ -54,23 +54,31 @@ struct MenuPlace {
     }
 
     /// The list of the users who wait for approval, with one of them open next to it.
-    mutating func openWaiting(_ id: User.ID?) {
+    mutating func openWaiting(_ id: User.ID?, in list: ModelList<User>?) {
         open(.users)
         userFilter.status = .pending
-        if let id { open(.user(id)) }
+        if let id { return open(.user(id)) }
+        if case .user(let old)? = selection { keepSelection(if: list.map { UserListModel(list: $0, filter: userFilter).visible.contains { $0.id == old } }) }
     }
 
     /// The list of the peers that have to sign in again, with one of them open next to it.
-    mutating func openExpired(_ id: Peer.ID?) {
+    mutating func openExpired(_ id: Peer.ID?, in list: ModelList<Peer>?) {
         open(.peers)
         filter.status = .loginExpired
-        if let id { open(.peer(id)) }
+        if let id { return open(.peer(id)) }
+        if case .peer(let old)? = selection { keepSelection(if: list.map { PeerListModel(list: $0, filter: filter).visible.contains { $0.id == old } }) }
     }
 
     /// The list of the setup keys that still work, with one of them open next to it.
-    mutating func openExpiring(_ id: SetupKey.ID?) {
+    mutating func openExpiring(_ id: SetupKey.ID?, in list: ModelList<SetupKey>?) {
         open(.setupKeys)
         setupKeyFilter.status = .valid
-        if let id { open(.setupKey(id)) }
+        if let id { return open(.setupKey(id)) }
+        if case .setupKey(let old)? = selection { keepSelection(if: list.map { SetupKeyListModel(list: $0, filter: setupKeyFilter).visible.contains { $0.id == old } }) }
+    }
+
+    /// On an iPad somebody who is not in the list would stay open next to it.
+    private mutating func keepSelection(if isListed: Bool?) {
+        if isListed != true { selection = nil }
     }
 }

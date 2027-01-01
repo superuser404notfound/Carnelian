@@ -73,13 +73,52 @@ struct NeedsAttentionTests {
     @Test(arguments: [(0, false), (1, false), (2, false), (3, true), (40, true)]) func threeWaitingUsersBecomeOneRow(_ count: Int, _ isFolded: Bool) throws {
         let entries = (0..<count).map { userText("u\($0)", name: "User \($0)", isPending: true) } + [userText("in", name: "Ann")]
         let users = try ModelList<User>(raw: json("[\(entries.joined(separator: ","))]")).items
-        #expect(NeedsAttention.waitingRows(users) == (isFolded ? .folded(count) : .each(NeedsAttention.waiting(users))))
+        #expect(NeedsAttention.waitingRows(users, isOld: false) == (isFolded ? .folded(count) : .each(NeedsAttention.waiting(users))))
     }
 
-    /// The one row leads to all of them, and nobody is open next to the list.
-    @Test func theFoldedRowOpensAllWhoWait() {
+    /// After a failed reload the row stays, but an old number could be wrong.
+    @Test func anOldListFoldsWithoutANumber() throws {
+        let users = try ModelList<User>(raw: json("[\(["a", "b", "c"].map { userText($0, isPending: true) }.joined(separator: ","))]")).items
+        #expect(NeedsAttention.waitingRows(users, isOld: true) == .folded(nil))
+        #expect(NeedsAttention.waitingRows(Array(users.prefix(2)), isOld: true) == .each(NeedsAttention.waiting(Array(users.prefix(2)))))
+    }
+
+    /// The one row leads to all of them. Only somebody who is in that list stays open next to it.
+    @Test(arguments: [("ann", false), ("zoe", true), ("gone", false)]) func theFoldedRowOpensAllWhoWait(_ old: String, _ stays: Bool) throws {
+        let users = try ModelList<User>(raw: json("[\(userText("ann")),\(userText("zoe", isPending: true))]"))
+        var place = MenuPlace(area: .users)
+        place.open(.user(old))
+        place.path = [.peer("p1")]
+        place.openWaiting(nil, in: users)
+        #expect(place.selection == (stays ? .user("zoe") : nil) && place.path.isEmpty)
+        #expect(place.area == .users && place.userFilter.status == .pending && place.userFilter.kind == .people && place.column == .content)
+        // Without a list nobody is in it.
+        place.open(.user("zoe"))
+        place.openWaiting(nil, in: nil)
+        #expect(place.selection == nil)
+    }
+
+    @Test func theLastRowOfAShortenedKindDoesTheSame() throws {
+        let peers = try ModelList<Peer>(raw: json(#"[{"id":"in","login_expiration_enabled":true,"login_expired":true},{"id":"out"}]"#))
+        let keys = try ModelList<SetupKey>(raw: json("[\(keyText("in")),\(keyText("out", state: "expired"))]"))
         var place = MenuPlace(area: .peers)
-        place.openWaiting(nil)
+        for (id, stays) in [("in", true), ("out", false)] {
+            place.open(.peer(id))
+            place.openExpired(nil, in: peers)
+            #expect(place.selection == (stays ? .peer(id) : nil))
+            place.open(.setupKey(id))
+            place.openExpiring(nil, in: keys)
+            #expect(place.selection == (stays ? .setupKey(id) : nil))
+        }
+        // What was open in another area waits there, as always.
+        place.open(.group("g"))
+        place.openExpired(nil, in: peers)
+        #expect(place.selection == .group("g"))
+    }
+
+    @Test func aFoldedRowKeepsNothingOld() {
+        var place = MenuPlace(area: .peers)
+        place.openWaiting(nil, in: nil)
         #expect(place.area == .users && place.selection == nil && place.userFilter.status == .pending && place.userFilter.kind == .people && place.column == .content)
     }
 
@@ -188,12 +227,12 @@ struct BreakPointTests {
     @Test func anExpiringKeyOpensNextToTheValidOnes() {
         var place = MenuPlace(area: .peers)
         place.setupKeyFilter.text = "old"
-        place.openExpiring("k1")
+        place.openExpiring("k1", in: nil)
         #expect(place.area == .setupKeys)
         #expect(place.setupKeyFilter == SetupKeyFilter(status: .valid))
         #expect(place.selection == .setupKey("k1"))
         #expect(place.column == .detail)
-        place.openExpiring(nil)
+        place.openExpiring(nil, in: nil)
         #expect(place.column == .content)
         #expect(place.setupKeyFilter == SetupKeyFilter(status: .valid))
     }
@@ -223,9 +262,9 @@ struct BreakPointTests {
 
     @Test func theOtherAttentionRowsKeepTheirLists() {
         var place = MenuPlace(area: nil)
-        place.openWaiting("u1")
+        place.openWaiting("u1", in: nil)
         #expect(place.area == .users && place.selection == .user("u1") && place.userFilter.status == .pending)
-        place.openExpired("p1")
+        place.openExpired("p1", in: nil)
         #expect(place.area == .peers && place.selection == .peer("p1") && place.filter.status == .loginExpired && place.userFilter == UserFilter())
     }
 }

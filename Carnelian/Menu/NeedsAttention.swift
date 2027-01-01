@@ -11,14 +11,16 @@ struct AttentionItem: Identifiable, Equatable {
 
 /// The users who wait for approval, as the menu shows them.
 enum WaitingUsers: Equatable {
-    case each([AttentionItem]), folded(Int)
+    case each([AttentionItem])
+    /// Nil if the number is old and could be wrong.
+    case folded(Int?)
 }
 
 enum NeedsAttention {
     /// From three on they are one row, or they would push the areas of the menu out of sight.
-    static func waitingRows(_ users: [User]) -> WaitingUsers {
+    static func waitingRows(_ users: [User], isOld: Bool) -> WaitingUsers {
         let waiting = waiting(users)
-        return waiting.count < 3 ? .each(waiting) : .folded(waiting.count)
+        return waiting.count < 3 ? .each(waiting) : .folded(isOld ? nil : waiting.count)
     }
 
     /// Users who wait for approval, in the order of the list.

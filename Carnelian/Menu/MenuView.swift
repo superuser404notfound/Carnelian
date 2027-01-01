@@ -32,8 +32,8 @@ struct MenuView: View {
         NavigationSplitView(preferredCompactColumn: $place.column) {
             MenuList(
                 session: session, peers: peers, users: users, groups: groups, policies: policies, setupKeys: setupKeys, selected: width == .compact ? nil : place.area,
-                openServers: openServers, open: { place.open($0); load($0) }, openExpired: { place.openExpired($0) },
-                openWaiting: { place.openWaiting($0); load(.users) }, openExpiring: { place.openExpiring($0); load(.setupKeys) }
+                openServers: openServers, open: { place.open($0); load($0) }, openExpired: { place.openExpired($0, in: peers.list) },
+                openWaiting: { place.openWaiting($0, in: users.list); load(.users) }, openExpiring: { place.openExpiring($0, in: setupKeys.list); load(.setupKeys) }
             )
             .navigationSplitViewColumnWidth(min: 280, ideal: 320, max: 380)
             .navigationBarTitleDisplayMode(.inline)
@@ -253,7 +253,7 @@ private struct MenuList: View {
 
     private var sections: [AreaSection] { visibleAreas(for: session.user.permissions) }
     private var expired: [AttentionItem] { NeedsAttention.expired(peers.list?.items ?? []) }
-    private var waiting: WaitingUsers { NeedsAttention.waitingRows(users.list?.items ?? []) }
+    private var waiting: WaitingUsers { NeedsAttention.waitingRows(users.list?.items ?? [], isOld: users.problem != nil) }
     private var expiring: [AttentionItem] { NeedsAttention.expiring(setupKeys.list?.items ?? []) }
 
     var body: some View {
@@ -360,7 +360,7 @@ private struct MenuList: View {
             Button { openWaiting(nil) } label: {
                 NavigationRow(
                     symbol: "hourglass", title: Text("Users waiting for approval", comment: "Row in the menu, under 'Needs attention', in place of three or more users. Their number comes next to it."),
-                    detail: Text(verbatim: count.formatted())
+                    detail: count.map { Text(verbatim: $0.formatted()) }
                 )
             }
             .buttonStyle(.plain)
