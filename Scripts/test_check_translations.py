@@ -491,6 +491,28 @@ class LeftInEnglish(CheckCase):
     def test_one_word_next_to_a_term(self):
         self.assertOne("english", "de", "Delete peer", {"de": unit("Delete peer")})
 
+    def test_only_terms_and_a_number(self):
+        resources = plural(one="%lld network resource", other="%lld network resources")
+        for language in ("de", "nl"):
+            with self.subTest(language=language):
+                self.assertClean(
+                    language, "%lld network resources", {"en": resources, language: resources}
+                )
+        self.assertClean("de", "%lld Exit Nodes, %lld peers", {
+            "en": unit("%1$lld Exit Nodes, %2$lld peers"), "de": unit("%1$lld Exit Nodes, %2$lld peers"),
+        })
+
+    def test_ordinary_word_next_to_a_term_of_two_words(self):
+        for text in ("Delete network resource", "%lld network resources left"):
+            with self.subTest(text=text):
+                self.assertOne("english", "de", text, {"de": unit(text)})
+
+    def test_label_of_one_word_is_an_ordinary_word_in_a_text(self):
+        # "Users" and "Groups" are labels, but "user" and "group" get translated in a text.
+        for text in ("%lld users, %@ groups", "%lld service users, %@ groups"):
+            with self.subTest(text=text):
+                self.assertOne("english", "de", text, {"de": unit(text)})
+
     def test_other_case_spaces_and_numbers(self):
         self.assertOne(
             "english", "de", "Peer %@ of %@", {"de": unit("peer %1$@\u00a0 of %2$@")}

@@ -408,6 +408,11 @@ def has_words_to_translate(text: str) -> bool:
     words = re.compile(r"[^\W\d_]{2,}")
     text = without_placeholders(text, " ")
     rest = TECHNICAL.sub(" ", text)
+    # First, because "resource" alone would leave the "network" of a "network resource" behind.
+    # Labels of one word stay out: "users" and "groups" are ordinary words in a text.
+    for term in TERMS_THAT_STAY_ENGLISH:
+        if isinstance(term, Label) and " " in term.key:
+            rest = re.sub(rf"(?i)\b{re.escape(term.key.removesuffix('s'))}s?\b", " ", rest)
     for term in TERMS_THAT_STAY_ENGLISH:
         if isinstance(term, Word):
             # With the ending, or the "s" of "peers" would count as a word.
