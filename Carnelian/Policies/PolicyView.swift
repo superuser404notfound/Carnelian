@@ -185,7 +185,7 @@ struct PolicyView: View {
         SettingsSection(title: PolicyText.sideTitle(end)) {
             Card {
                 if !side.isReadable {
-                    RowLabel { Text("Carnelian could not read all of this side.", comment: "On the page of a policy, in place of its sources or destinations or above some of them.") }
+                    RowLabel { Text("Carnelian could not read everything here.", comment: "On the page of a policy, in place of its sources or destinations or above some of them.") }
                 } else if side.members.isEmpty {
                     RowLabel { Text(plain: PolicyText.nobody(end)) }
                 }

@@ -215,12 +215,12 @@ struct UserPageTests {
         let scene = try await UserScene()
         let warning = try #require(await scene.page().warning(for: .block, scene.session))
         #expect(text(warning.title) == "Block Kim?")
-        #expect(text(warning.consequence) == "Kim can no longer use this network.\n\n1 peer can no longer connect: laptop.\n\nAfter unblocking, someone has to sign in again on each peer of this user.")
+        #expect(text(warning.consequence) == "Kim will no longer be able to use this network.\n\n1 peer can no longer connect: laptop.\n\nAfter unblocking, someone has to sign in again on each peer of this user.")
         // Counted now, not when the page was opened.
         scene.peers.show(peerText("p2", name: "laptop", more: #","user_id":"u-kim""#), peerText("p3", name: "phone", more: #","user_id":"u-kim""#))
         #expect(try await consequence(scene, scene.page(), .block).contains("2 peers can no longer connect: laptop, phone."))
         scene.server.answer("GET /api/peers", 200, "[]")
-        #expect(try await consequence(scene, scene.page(), .block) == "Kim can no longer use this network.\n\nNo peer belongs to this user.")
+        #expect(try await consequence(scene, scene.page(), .block) == "Kim will no longer be able to use this network.\n\nNo peer belongs to this user.")
         #expect(scene.writes.isEmpty)
     }
 
@@ -228,11 +228,11 @@ struct UserPageTests {
         let scene = try await UserScene()
         let warning = try #require(await scene.page().warning(for: .delete, scene.session))
         #expect(text(warning.title) == "Delete the user “Kim”?")
-        #expect(text(warning.consequence) == "Kim can no longer use this network.\n\n1 peer is deleted too: laptop.\n\nIf the login of this person still works, the person may come back as a new user.")
+        #expect(text(warning.consequence) == "Kim will no longer be able to use this network.\n\n1 peer is deleted too: laptop.\n\nIf the login of this person still works, the person may come back as a new user.")
         #expect(!text(warning.consequence).contains("never"))
         scene.show(meText, userText(isService: true))
         scene.server.answer("GET /api/peers", 200, "[]")
-        #expect(try await consequence(scene, scene.page(), .delete) == "Kim can no longer use this network. The access tokens of this user stop working.")
+        #expect(try await consequence(scene, scene.page(), .delete) == "Kim will no longer be able to use this network. The access tokens of this user stop working.")
     }
 
     enum Gap: CaseIterable { case failed, forbidden, old, brokenEntry, noOwner }

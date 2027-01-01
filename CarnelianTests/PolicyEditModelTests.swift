@@ -627,7 +627,7 @@ struct PolicyEditModelTests {
     @Test func aPolicyThatIsGoneOrNotSafeIsSaid() async throws {
         for (status, body, words) in [
             (404, "{}", "Carnelian does not find it on the server any more. Someone may have deleted it."), (200, fullPolicyText(ruleText(), ruleText()), "Someone else changed the policy, and Carnelian cannot change it safely now."),
-            (500, "{}", "The server failed with status 500. Try again later, or check the server’s logs."), (200, "{}", "Carnelian could not check the policy, so it changed nothing. Try again."),
+            (500, "{}", "The server answered with an error, status 500. Try again later, or check the server’s logs."), (200, "{}", "Carnelian could not check the policy, so it changed nothing. Try again."),
         ] {
             let scene = try await PolicyScene()
             let form = try await form(scene)
@@ -715,7 +715,7 @@ struct PolicyEditModelTests {
             let latest = ["The latest attempt did not work.", "The server gave this reason:"]
             if arrives == "never" {
                 #expect(text(form.noticeTitle) == "The change is not on the server so far")
-                #expect(form.noticeSentences.map(text) == ["The server did not confirm it and does not have it so far. A slow server can still make the change, so Carnelian looks at the policy first if you save again."] + latest)
+                #expect(form.noticeSentences.map(text) == ["The server did not confirm the change and does not have it so far. A slow server can still make the change, so Carnelian looks at the policy first if you save again."] + latest)
                 #expect(form.closingReport.map { text($0.title) } == "Result unknown for “web”")
             } else {
                 let words = "The server has an earlier change from this form, but not the latest one."

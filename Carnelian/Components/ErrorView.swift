@@ -51,7 +51,7 @@ struct ErrorText {
             quote = Self.quoted(message)
         case .serverFailure(let status):
             title = LocalizedStringResource("Server error", comment: "Error title. The server failed.")
-            advice = LocalizedStringResource("The server failed with status \(status). Try again later, or check the server’s logs.", comment: "Error advice. The number is an HTTP status code such as 502.")
+            advice = LocalizedStringResource("The server answered with an error, status \(status). Try again later, or check the server’s logs.", comment: "Error advice. The number is an HTTP status code such as 502.")
         case .unexpectedResponse:
             title = LocalizedStringResource("Unexpected answer", comment: "Error title. The answer could not be read.")
             advice = LocalizedStringResource("This is not an answer NetBird would send. A proxy or a sign-in page may be in the way. Check the address.", comment: "Error advice for an unreadable answer.")

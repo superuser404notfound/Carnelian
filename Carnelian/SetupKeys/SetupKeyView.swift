@@ -147,7 +147,7 @@ struct SetupKeyView: View {
             Card {
                 if let groups = model.groups {
                     if groups.isEmpty {
-                        RowLabel { Text("None", comment: "Stands in place of a list that is empty: the auto-assigned groups of a user or a setup key, or the posture checks, sources or destinations of a policy. Also for a policy without a description. These can have different genders, so a neutral form is fine.") }
+                        RowLabel { Text("None", comment: "Stands in place of a list that is empty: the auto-assigned groups of a user or a setup key, or the posture checks, sources or destinations of a policy. These can have different genders, so a neutral form is fine.") }
                     }
                     ForEach(groups) { group in
                         if group != groups.first { RowSeparator() }

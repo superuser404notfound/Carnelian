@@ -162,7 +162,7 @@ struct UserView: View {
             Card {
                 if let names = model.groupNames {
                     if names.isEmpty {
-                        RowLabel { Text("None", comment: "Stands in place of a list that is empty: the auto-assigned groups of a user or a setup key, or the posture checks, sources or destinations of a policy. Also for a policy without a description. These can have different genders, so a neutral form is fine.") }
+                        RowLabel { Text("None", comment: "Stands in place of a list that is empty: the auto-assigned groups of a user or a setup key, or the posture checks, sources or destinations of a policy. These can have different genders, so a neutral form is fine.") }
                     }
                     ForEach(names.indices, id: \.self) { index in
                         if index > 0 { RowSeparator() }

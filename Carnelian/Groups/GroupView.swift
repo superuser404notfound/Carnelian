@@ -218,7 +218,7 @@ struct GroupView: View {
         }
         if !use.unread.isEmpty {
             let areas = use.unread.map { String(localized: $0.title) }.joined(separator: ", ")
-            rows.append(.text(LocalizedStringResource("Carnelian could not read these, so they may use this group: \(areas).", comment: "On the page of a group, below 'Used by'. The placeholder is one or more of Policies, Setup Keys and Users.")))
+            rows.append(.text(LocalizedStringResource("Carnelian could not read everything. These may use this group too: \(areas).", comment: "On the page of a group, below 'Used by'. The placeholder is one or more of Policies, Setup Keys and Users.")))
         }
         if use.unreadEntries > 0 {
             rows.append(.text(LocalizedStringResource("Carnelian could not fully read \(use.unreadEntries) entries, so they may use this group.", comment: "On the page of a group, below 'Used by'. The placeholder is a number of policies, setup keys and users.")))

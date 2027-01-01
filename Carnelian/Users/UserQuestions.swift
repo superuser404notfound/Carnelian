@@ -34,7 +34,7 @@ enum UserQuestions {
 
     static func block(_ user: User, peers: UserPeers, perform: @escaping () async -> Void) -> ChangeWarning {
         let name = user.displayName.withBreakPoints
-        var sentences = [LocalizedStringResource("\(name) can no longer use this network.", comment: "In the question before a user is blocked or deleted. The placeholder is their name.")]
+        var sentences = [LocalizedStringResource("\(name) will no longer be able to use this network.", comment: "In the question before a user is blocked or deleted. The placeholder is their name.")]
         if let names = peers.names, !names.isEmpty {
             sentences.append(LocalizedStringResource("\(names.count) peers can no longer connect: \(PeerQuestions.names(names)).", comment: "In the question before a user is blocked. The first placeholder is a number, the second the names of their peers."))
         }
@@ -80,8 +80,8 @@ enum UserQuestions {
         let isService = user.isServiceUser == true
         var sentences = [
             isService
-                ? LocalizedStringResource("\(name) can no longer use this network. The access tokens of this user stop working.", comment: "In the question before a service user is deleted. The placeholder is the name of this service user, a user for programs.")
-                : LocalizedStringResource("\(name) can no longer use this network.", comment: "In the question before a user is blocked or deleted. The placeholder is their name."),
+                ? LocalizedStringResource("\(name) will no longer be able to use this network. The access tokens of this user stop working.", comment: "In the question before a service user is deleted. The placeholder is the name of this service user, a user for programs.")
+                : LocalizedStringResource("\(name) will no longer be able to use this network.", comment: "In the question before a user is blocked or deleted. The placeholder is their name."),
         ]
         if let names = peers.names, !names.isEmpty {
             sentences.append(LocalizedStringResource("\(names.count) peers are deleted too: \(PeerQuestions.names(names)).", comment: "In the question before a user is deleted. The first placeholder is a number, the second the names of their peers."))
@@ -164,7 +164,7 @@ enum UserQuestions {
             sentences.append(LocalizedStringResource("New peers of this user no longer join \(removed.names.count) groups: \(PeerQuestions.names(removed.names)).", comment: "In the question before a user is saved. The first placeholder is a number, the second the names of the groups."))
         }
         if removed.hasAll {
-            sentences.append(LocalizedStringResource("The group All is taken off this user's auto-assigned groups. New peers still join All by themselves.", comment: "In the question before a user is saved. 'All' is the name of a NetBird group, do not translate it."))
+            sentences.append(LocalizedStringResource("The group All is taken off this user’s auto-assigned groups. New peers still join All by themselves.", comment: "In the question before a user is saved. 'All' is the name of a NetBird group, do not translate it."))
         }
         // Without a peer nobody stays or leaves.
         let movesSome = removed.movesPeers && !peers.isEmpty, mayLeave = movesSome && movesPeers != false
@@ -195,13 +195,13 @@ enum UserQuestions {
         ]
         case (false?, true): [LocalizedStringResource("The peers this user already has stay in the group All.", comment: "In the question before a user is saved, after 'The group All is taken off'. 'All' is the name of a NetBird group, do not translate it.")]
         case (nil, true): [
-            LocalizedStringResource("The peers this user already has may leave the group All. Carnelian could not read how the account is set.", comment: "In the question before a user is saved, after 'The group All is taken off'. 'May' is a possibility: a setting of the NetBird account decides. 'All' is the name of a NetBird group, do not translate it."),
+            LocalizedStringResource("The peers this user already has may leave the group All. Carnelian could not read the network setting that decides this.", comment: "In the question before a user is saved, after 'The group All is taken off'. 'May' is a possibility: a setting of the NetBird account decides. 'All' is the name of a NetBird group, do not translate it."),
             mayLoseAccess,
         ]
         case (true?, false) where isOne: [LocalizedStringResource("The peers this user already has leave this group too.", comment: "In the question before a user is saved, after the one auto-assigned group that is removed."), loseAccess]
         case (false?, false) where isOne: [LocalizedStringResource("The peers this user already has stay in this group.", comment: "In the question before a user is saved, after the one auto-assigned group that is removed.")]
         case (nil, false) where isOne: [
-            LocalizedStringResource("The peers this user already has may leave this group too. Carnelian could not read how the account is set.", comment: "In the question before a user is saved, after the one auto-assigned group that is removed. 'May' is a possibility: a setting of the NetBird account decides."),
+            LocalizedStringResource("The peers this user already has may leave this group too. Carnelian could not read the network setting that decides this.", comment: "In the question before a user is saved, after the one auto-assigned group that is removed. 'May' is a possibility: a setting of the NetBird account decides."),
             mayLoseAccess,
         ]
         case (true?, false): [
@@ -210,7 +210,7 @@ enum UserQuestions {
         ]
         case (false?, false): [LocalizedStringResource("The peers this user already has stay in these groups.", comment: "In the question before a user is saved, after the auto-assigned groups that are removed.")]
         case (nil, false): [
-            LocalizedStringResource("The peers this user already has may leave these groups too. Carnelian could not read how the account is set.", comment: "In the question before a user is saved, after the auto-assigned groups that are removed. 'May' is a possibility: a setting of the NetBird account decides."),
+            LocalizedStringResource("The peers this user already has may leave these groups too. Carnelian could not read the network setting that decides this.", comment: "In the question before a user is saved, after the auto-assigned groups that are removed. 'May' is a possibility: a setting of the NetBird account decides."),
             LocalizedStringResource("If these peers leave, they lose the access that policies give them only through these groups. After that they may be unable to reach any other peer.", comment: "In the question before a user is saved, after the sentence that the peers of this user may leave these groups. 'They' are these peers. The possibility is meant, not a ban."),
         ]
         }

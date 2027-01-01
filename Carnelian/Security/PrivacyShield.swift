@@ -168,7 +168,7 @@ struct LockView: View {
     private var problemText: LocalizedStringResource? {
         switch problem {
         case .noPasscode:
-            LocalizedStringResource("This device has no passcode. Carnelian keeps server logins only on a device that has one. Set a passcode in the Settings app, then try again.", comment: "On the lock screen, when the device has no passcode and therefore cannot unlock the app.")
+            LocalizedStringResource("This device has no passcode. Carnelian keeps server logins only on a device with a passcode. Set one in the Settings app, then try again.", comment: "On the lock screen, when the device has no passcode and therefore cannot unlock the app.")
         case .notRecognized:
             LocalizedStringResource("This device could not confirm that it is you. Try again.", comment: "On the lock screen, after Face ID, Touch ID and the passcode failed.")
         case nil:

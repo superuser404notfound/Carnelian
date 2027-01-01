@@ -76,7 +76,7 @@ struct SSHAccessView: View {
             if users == nil {
                 FieldHint(LocalizedStringResource("Choose who this group may sign in as.", comment: "Below the choices for a source group in the form for a policy with SSH access."))
             } else if users?.names == nil {
-                FieldHint(LocalizedStringResource("Enter at least one name, or choose any user.", comment: "Below the empty field for the SSH users of a source group."))
+                FieldHint(LocalizedStringResource("Enter at least one name, or choose “Any user on the target”.", comment: "Below the empty field for the SSH users of a source group."))
             }
         }
     }

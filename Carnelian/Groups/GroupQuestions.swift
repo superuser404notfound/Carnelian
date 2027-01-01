@@ -33,10 +33,10 @@ enum GroupQuestions {
         let names = (invites?.items ?? []).filter { $0.autoGroupIDs?.contains(id) == true }.map(\.displayName)
         var sentences: [LocalizedStringResource] = []
         if !names.isEmpty {
-            sentences.append(LocalizedStringResource("Open invites do not stop the server. These have this group: \(PeerQuestions.names(names)). Whoever accepts one later gets a deleted group, and Carnelian cannot change or block this user then.", comment: "In the question before a group is deleted, after the sentence that the server refuses if something uses the group. The placeholder is one or more names of invited people, 'these' are their invites. 'This user' is whoever accepts one."))
+            sentences.append(LocalizedStringResource("Open invites do not keep the server from deleting the group. These have this group: \(PeerQuestions.names(names)). Whoever accepts one later gets a deleted group, and Carnelian cannot change or block this user then.", comment: "In the question before a group is deleted, after the sentence that the server refuses if something uses the group. The placeholder is one or more names of invited people, 'these' are their invites. 'This user' is whoever accepts one."))
         }
         if invites.map({ $0.skipped > 0 || $0.items.contains { $0.autoGroupIDs == nil } }) ?? true {
-            sentences.append(LocalizedStringResource("Carnelian could not check all open invites, and they do not stop the server. If one has this group, whoever accepts it later gets a deleted group, and Carnelian cannot change or block this user then.", comment: "In the question before a group is deleted, after the sentence that the server refuses if something uses the group. 'They' are the invites, 'this user' is whoever accepts one."))
+            sentences.append(LocalizedStringResource("Carnelian could not check all open invites, and they do not keep the server from deleting the group. If one has this group, whoever accepts it later gets a deleted group, and Carnelian cannot change or block this user then.", comment: "In the question before a group is deleted, after the sentence that the server refuses if something uses the group. 'They' are the invites, 'this user' is whoever accepts one."))
         }
         return sentences
     }

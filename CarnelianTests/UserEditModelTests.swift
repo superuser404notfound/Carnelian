@@ -61,7 +61,7 @@ struct UserEditTests {
         let end = switch setting {
         case .moves: "The peers this user already has leave this group too.\n\nThese peers \(lostOne)"
         case .stays: "The peers this user already has stay in this group."
-        case .unreadable, .forbidden: "The peers this user already has may leave this group too. Carnelian could not read how the account is set.\n\nIf these peers leave, they \(lostOne)"
+        case .unreadable, .forbidden: "The peers this user already has may leave this group too. Carnelian could not read the network setting that decides this.\n\nIf these peers leave, they \(lostOne)"
         }
         #expect(text(try #require(form.warning()).consequence) == "New peers of this user no longer join 1 group: lab.\n\n\(end)")
         // More than one.
@@ -235,10 +235,10 @@ struct UserEditTests {
         let end = switch setting {
         case .moves: "The peers this user already has leave the group All.\n\nThese peers \(lost.replacing("these groups", with: "this group"))"
         case .stays: "The peers this user already has stay in the group All."
-        case .unreadable, .forbidden: "The peers this user already has may leave the group All. Carnelian could not read how the account is set.\n\nIf these peers leave, they \(lost.replacing("these groups", with: "this group"))"
+        case .unreadable, .forbidden: "The peers this user already has may leave the group All. Carnelian could not read the network setting that decides this.\n\nIf these peers leave, they \(lost.replacing("these groups", with: "this group"))"
         }
         // The server puts every new peer into All, whatever the user has.
-        let all = "The group All is taken off this user's auto-assigned groups. New peers still join All by themselves."
+        let all = "The group All is taken off this user’s auto-assigned groups. New peers still join All by themselves."
         #expect(text(try #require(form.warning()).consequence) == "\(all)\n\n\(end)")
         form.autoGroupIDs = []
         let both = text(try #require(form.warning()).consequence)

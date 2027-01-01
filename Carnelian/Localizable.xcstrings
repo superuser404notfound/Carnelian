@@ -2032,471 +2032,6 @@
         }
       }
     },
-    "%@ can no longer use this network." : {
-      "comment" : "In the question before a user is blocked or deleted. The placeholder is their name.",
-      "localizations" : {
-        "cs" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ už nebude moct používat tuto síť."
-          }
-        },
-        "da" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ kan ikke længere bruge dette netværk."
-          }
-        },
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ kann dieses Netzwerk dann nicht mehr nutzen."
-          }
-        },
-        "el" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ο χρήστης %@ δεν θα μπορεί πια να χρησιμοποιεί αυτό το δίκτυο."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ ya no podrá usar esta red."
-          }
-        },
-        "fi" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ ei voi enää käyttää tätä verkkoa."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ ne pourra plus utiliser ce réseau."
-          }
-        },
-        "hr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ više ne može koristiti ovu mrežu."
-          }
-        },
-        "hu" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ többé nem használhatja ezt a hálózatot."
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ non potrà più usare questa rete."
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@はこのネットワークを使用できなくなります。"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ 사용자는 이 네트워크를 더 이상 사용할 수 없습니다."
-          }
-        },
-        "nb" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ kan ikke lenger bruke dette nettverket."
-          }
-        },
-        "nl" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ kan dit netwerk niet meer gebruiken."
-          }
-        },
-        "pl" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ nie będzie już mieć dostępu do tej sieci."
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ não poderá mais usar esta rede."
-          }
-        },
-        "pt-PT" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ deixa de poder usar esta rede."
-          }
-        },
-        "ro" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ nu va mai putea folosi această rețea."
-          }
-        },
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ больше не сможет пользоваться этой сетью."
-          }
-        },
-        "sk" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ už nebude môcť používať túto sieť."
-          }
-        },
-        "sv" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ kan inte längre använda det här nätverket."
-          }
-        },
-        "tr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ artık bu ağı kullanamaz."
-          }
-        },
-        "uk" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ більше не зможе користуватися цією мережею."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "“%@”将无法再使用此网络。"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "「%@」將無法再使用這個網路。"
-          }
-        }
-      }
-    },
-    "%@ can no longer use this network. The access tokens of this user stop working." : {
-      "comment" : "In the question before a service user is deleted. The placeholder is the name of this service user, a user for programs.",
-      "localizations" : {
-        "cs" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ už nebude moct používat tuto síť. Přístupové tokeny tohoto uživatele přestanou fungovat."
-          }
-        },
-        "da" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ kan ikke længere bruge dette netværk. Denne brugers adgangstokens holder op med at virke."
-          }
-        },
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ kann dieses Netzwerk dann nicht mehr nutzen. Auch die Zugriffstokens dieses Benutzers funktionieren nicht mehr."
-          }
-        },
-        "el" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ο service user %@ δεν θα μπορεί πια να χρησιμοποιεί αυτό το δίκτυο. Τα tokens πρόσβασης αυτού του χρήστη θα πάψουν να λειτουργούν."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ ya no podrá usar esta red. Los tokens de acceso de este usuario dejarán de funcionar."
-          }
-        },
-        "fi" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ ei voi enää käyttää tätä verkkoa. Tämän käyttäjän pääsytunnisteet lakkaavat toimimasta."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ ne pourra plus utiliser ce réseau. Les jetons d’accès de cet utilisateur cesseront de fonctionner."
-          }
-        },
-        "hr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ više ne može koristiti ovu mrežu. Pristupni tokeni ovog korisnika prestaju raditi."
-          }
-        },
-        "hu" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ többé nem használhatja ezt a hálózatot. A felhasználó hozzáférési tokenjei nem működnek tovább."
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ non potrà più usare questa rete. I token di accesso di questo utente smetteranno di funzionare."
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@はこのネットワークを使用できなくなります。このユーザーのアクセストークンは機能しなくなります。"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ 사용자는 이 네트워크를 더 이상 사용할 수 없습니다. 이 사용자의 액세스 토큰은 작동을 멈춥니다."
-          }
-        },
-        "nb" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ kan ikke lenger bruke dette nettverket. Tilgangstokenene til denne brukeren slutter å virke."
-          }
-        },
-        "nl" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ kan dit netwerk niet meer gebruiken. De toegangstokens van deze gebruiker werken niet meer."
-          }
-        },
-        "pl" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ nie będzie już mieć dostępu do tej sieci. Tokeny dostępu tego użytkownika przestaną działać."
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ não poderá mais usar esta rede. Os tokens de acesso deste usuário deixam de funcionar."
-          }
-        },
-        "pt-PT" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ deixa de poder usar esta rede. Os tokens de acesso deste utilizador deixam de funcionar."
-          }
-        },
-        "ro" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ nu va mai putea folosi această rețea. Tokenurile de acces ale acestui utilizator nu vor mai funcționa."
-          }
-        },
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ больше не сможет пользоваться этой сетью. Токены доступа этого пользователя перестанут работать."
-          }
-        },
-        "sk" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ už nebude môcť používať túto sieť. Prístupové tokeny tohto používateľa prestanú fungovať."
-          }
-        },
-        "sv" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ kan inte längre använda det här nätverket. Användarens åtkomsttokens slutar fungera."
-          }
-        },
-        "tr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ artık bu ağı kullanamaz. Bu kullanıcının erişim jetonları çalışmaz olur."
-          }
-        },
-        "uk" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ більше не зможе користуватися цією мережею. Токени доступу цього користувача перестануть працювати."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "“%@”将无法再使用此网络。此用户的访问令牌将失效。"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "「%@」將無法再使用這個網路。這位使用者的存取權杖會失效。"
-          }
-        }
-      }
-    },
-    "%@ can no longer use this network. To come back, it has to be added again." : {
-      "comment" : "Text of the question before a peer is deleted. The placeholder is its name.",
-      "localizations" : {
-        "cs" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ už nebude moct používat tuto síť. Pokud se má vrátit, je nutné ho znovu přidat."
-          }
-        },
-        "da" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ kan ikke længere bruge dette netværk. For at komme tilbage skal denne peer tilføjes igen."
-          }
-        },
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ kann dieses Netzwerk dann nicht mehr nutzen. Soll der Peer zurückkommen, muss er neu hinzugefügt werden."
-          }
-        },
-        "el" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Το peer %@ δεν θα μπορεί πια να χρησιμοποιεί αυτό το δίκτυο. Για να επιστρέψει, πρέπει να προστεθεί ξανά."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ ya no podrá usar esta red. Para que vuelva, habrá que añadirlo de nuevo."
-          }
-        },
-        "fi" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ ei voi enää käyttää tätä verkkoa. Jotta se voi palata, se on lisättävä uudelleen."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ ne pourra plus utiliser ce réseau. Pour revenir, ce peer devra être ajouté de nouveau."
-          }
-        },
-        "hr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ više ne može koristiti ovu mrežu. Da bi se ovaj peer vratio, treba ga ponovno dodati."
-          }
-        },
-        "hu" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ többé nem használhatja ezt a hálózatot. Ahhoz, hogy visszatérjen, újra hozzá kell adni."
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ non potrà più usare questa rete. Per tornare, il peer dovrà essere aggiunto di nuovo."
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@はこのネットワークを使用できなくなります。元に戻すには、もう一度追加する必要があります。"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ Peer는 이 네트워크를 더 이상 사용할 수 없습니다. 다시 사용하려면 새로 추가해야 합니다."
-          }
-        },
-        "nb" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ kan ikke lenger bruke dette nettverket. For å komme tilbake må denne peeren legges til på nytt."
-          }
-        },
-        "nl" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ kan dit netwerk niet meer gebruiken. Om terug te komen moet de peer opnieuw worden toegevoegd."
-          }
-        },
-        "pl" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ nie będzie już mieć dostępu do tej sieci. Aby ten peer wrócił, trzeba go dodać ponownie."
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ não poderá mais usar esta rede. Para voltar, o peer precisa ser adicionado de novo."
-          }
-        },
-        "pt-PT" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ deixa de poder usar esta rede. Para regressar, o peer tem de ser novamente adicionado."
-          }
-        },
-        "ro" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ nu va mai putea folosi această rețea. Ca să revină, acest peer trebuie adăugat din nou."
-          }
-        },
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ больше не сможет пользоваться этой сетью. Чтобы вернуть этот peer, его придётся добавить заново."
-          }
-        },
-        "sk" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ už nebude môcť používať túto sieť. Ak sa má vrátiť, treba ho znova pridať."
-          }
-        },
-        "sv" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ kan inte längre använda det här nätverket. För att komma tillbaka måste peeren läggas till på nytt."
-          }
-        },
-        "tr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ artık bu ağı kullanamaz. Geri dönmesi için yeniden eklenmesi gerekir."
-          }
-        },
-        "uk" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ більше не зможе користуватися цією мережею. Щоб повернути цей peer, його доведеться додати знову."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "“%@”将无法再使用此网络。要重新使用，必须再次添加。"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "「%@」將無法再使用這個網路。若要恢復使用，必須重新加入。"
-          }
-        }
-      }
-    },
     "%@ can use this network again. Someone has to sign in on the peers of this user again before these can connect." : {
       "comment" : "Text of the question before a user is unblocked. The placeholder is the name of the user. 'These' are the peers.",
       "localizations" : {
@@ -2958,6 +2493,471 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "「%@」已在伺服器上，但 Carnelian 沒有收到密碼，之後也無法取得。必須由有權刪除使用者的人刪除這位使用者。之後你就可以重新建立。"
+          }
+        }
+      }
+    },
+    "%@ will no longer be able to use this network." : {
+      "comment" : "In the question before a user is blocked or deleted. The placeholder is their name.",
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ už nebude moct používat tuto síť."
+          }
+        },
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ vil ikke længere kunne bruge dette netværk."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ kann dieses Netzwerk dann nicht mehr nutzen."
+          }
+        },
+        "el" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ο χρήστης %@ δεν θα μπορεί πια να χρησιμοποιεί αυτό το δίκτυο."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ ya no podrá usar esta red."
+          }
+        },
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ ei voi sen jälkeen enää käyttää tätä verkkoa."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ ne pourra plus utiliser ce réseau."
+          }
+        },
+        "hr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ više neće moći koristiti ovu mrežu."
+          }
+        },
+        "hu" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ ezután nem használhatja többé ezt a hálózatot."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ non potrà più usare questa rete."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@はこのネットワークを使用できなくなります。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ 사용자는 이 네트워크를 더 이상 사용할 수 없게 됩니다."
+          }
+        },
+        "nb" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ vil ikke lenger kunne bruke dette nettverket."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ kan dit netwerk dan niet meer gebruiken."
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ nie będzie już mieć dostępu do tej sieci."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ não poderá mais usar esta rede."
+          }
+        },
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ deixará de poder usar esta rede."
+          }
+        },
+        "ro" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ nu va mai putea folosi această rețea."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ больше не сможет пользоваться этой сетью."
+          }
+        },
+        "sk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ už nebude môcť používať túto sieť."
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ kommer inte längre att kunna använda det här nätverket."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ artık bu ağı kullanamayacak."
+          }
+        },
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ більше не зможе користуватися цією мережею."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "“%@”将无法再使用此网络。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "「%@」將無法再使用這個網路。"
+          }
+        }
+      }
+    },
+    "%@ will no longer be able to use this network. The access tokens of this user stop working." : {
+      "comment" : "In the question before a service user is deleted. The placeholder is the name of this service user, a user for programs.",
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ už nebude moct používat tuto síť. Přístupové tokeny tohoto uživatele přestanou fungovat."
+          }
+        },
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ vil ikke længere kunne bruge dette netværk. Denne brugers adgangstokens holder op med at virke."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ kann dieses Netzwerk dann nicht mehr nutzen. Auch die Zugriffstokens dieses Benutzers funktionieren nicht mehr."
+          }
+        },
+        "el" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ο service user %@ δεν θα μπορεί πια να χρησιμοποιεί αυτό το δίκτυο. Τα tokens πρόσβασης αυτού του χρήστη θα πάψουν να λειτουργούν."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ ya no podrá usar esta red. Los tokens de acceso de este usuario dejarán de funcionar."
+          }
+        },
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ ei voi sen jälkeen enää käyttää tätä verkkoa. Tämän käyttäjän pääsytunnisteet lakkaavat toimimasta."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ ne pourra plus utiliser ce réseau. Les jetons d’accès de cet utilisateur cesseront de fonctionner."
+          }
+        },
+        "hr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ više neće moći koristiti ovu mrežu. Pristupni tokeni ovog korisnika prestaju raditi."
+          }
+        },
+        "hu" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ ezután nem használhatja többé ezt a hálózatot. A felhasználó hozzáférési tokenjei nem működnek tovább."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ non potrà più usare questa rete. I token di accesso di questo utente smetteranno di funzionare."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@はこのネットワークを使用できなくなります。このユーザーのアクセストークンは機能しなくなります。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ 사용자는 이 네트워크를 더 이상 사용할 수 없게 됩니다. 이 사용자의 액세스 토큰은 작동을 멈춥니다."
+          }
+        },
+        "nb" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ vil ikke lenger kunne bruke dette nettverket. Tilgangstokenene til denne brukeren slutter å virke."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ kan dit netwerk dan niet meer gebruiken. De toegangstokens van deze gebruiker werken dan niet meer."
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ nie będzie już mieć dostępu do tej sieci. Tokeny dostępu tego użytkownika przestaną działać."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ não poderá mais usar esta rede. Os tokens de acesso deste usuário deixam de funcionar."
+          }
+        },
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ deixará de poder usar esta rede. Os tokens de acesso deste utilizador deixam de funcionar."
+          }
+        },
+        "ro" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ nu va mai putea folosi această rețea. Tokenurile de acces ale acestui utilizator nu vor mai funcționa."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ больше не сможет пользоваться этой сетью. Токены доступа этого пользователя перестанут работать."
+          }
+        },
+        "sk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ už nebude môcť používať túto sieť. Prístupové tokeny tohto používateľa prestanú fungovať."
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ kommer inte längre att kunna använda det här nätverket. Användarens åtkomsttokens slutar fungera."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ artık bu ağı kullanamayacak. Bu kullanıcının erişim jetonları çalışmaz olur."
+          }
+        },
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ більше не зможе користуватися цією мережею. Токени доступу цього користувача перестануть працювати."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "“%@”将无法再使用此网络。此用户的访问令牌将失效。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "「%@」將無法再使用這個網路。這位使用者的存取權杖會失效。"
+          }
+        }
+      }
+    },
+    "%@ will no longer be able to use this network. To come back, it has to be added again." : {
+      "comment" : "Text of the question before a peer is deleted. The placeholder is its name.",
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ už nebude moct používat tuto síť. Pokud se má vrátit, je nutné ho znovu přidat."
+          }
+        },
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ vil ikke længere kunne bruge dette netværk. For at komme tilbage skal denne peer tilføjes igen."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ kann dieses Netzwerk dann nicht mehr nutzen. Soll der Peer zurückkommen, muss er neu hinzugefügt werden."
+          }
+        },
+        "el" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Το peer %@ δεν θα μπορεί πια να χρησιμοποιεί αυτό το δίκτυο. Για να επιστρέψει, πρέπει να προστεθεί ξανά."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ ya no podrá usar esta red. Para que vuelva, habrá que añadirlo de nuevo."
+          }
+        },
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ ei voi sen jälkeen enää käyttää tätä verkkoa. Jotta se voi palata, se on lisättävä uudelleen."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ ne pourra plus utiliser ce réseau. Pour revenir, ce peer devra être ajouté de nouveau."
+          }
+        },
+        "hr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ više neće moći koristiti ovu mrežu. Da bi se ovaj peer vratio, treba ga ponovno dodati."
+          }
+        },
+        "hu" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ ezután nem használhatja többé ezt a hálózatot. Ahhoz, hogy visszatérjen, újra hozzá kell adni."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ non potrà più usare questa rete. Per tornare, il peer dovrà essere aggiunto di nuovo."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@はこのネットワークを使用できなくなります。元に戻すには、もう一度追加する必要があります。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ Peer는 이 네트워크를 더 이상 사용할 수 없게 됩니다. 다시 사용하려면 새로 추가해야 합니다."
+          }
+        },
+        "nb" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ vil ikke lenger kunne bruke dette nettverket. For å komme tilbake må denne peeren legges til på nytt."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ kan dit netwerk dan niet meer gebruiken. Om terug te komen moet de peer opnieuw worden toegevoegd."
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ nie będzie już mieć dostępu do tej sieci. Aby ten peer wrócił, trzeba go dodać ponownie."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ não poderá mais usar esta rede. Para voltar, o peer precisa ser adicionado de novo."
+          }
+        },
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ deixará de poder usar esta rede. Para regressar, o peer tem de ser novamente adicionado."
+          }
+        },
+        "ro" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ nu va mai putea folosi această rețea. Ca să revină, acest peer trebuie adăugat din nou."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ больше не сможет пользоваться этой сетью. Чтобы вернуть этот peer, его придётся добавить заново."
+          }
+        },
+        "sk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ už nebude môcť používať túto sieť. Ak sa má vrátiť, treba ho znova pridať."
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ kommer inte längre att kunna använda det här nätverket. För att komma tillbaka måste peeren läggas till på nytt."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ artık bu ağı kullanamayacak. Geri dönmesi için yeniden eklenmesi gerekir."
+          }
+        },
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ більше не зможе користуватися цією мережею. Щоб повернути цей peer, його доведеться додати знову."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "“%@”将无法再使用此网络。要重新使用，必须再次添加。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "「%@」將無法再使用這個網路。若要恢復使用，必須重新加入。"
           }
         }
       }
@@ -19487,7 +19487,7 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Mindestens eine dieser Gruppen ist keine Quelle dieser Policy. Ihre Benutzer können sich vielleicht trotzdem anmelden."
+            "value" : "Mindestens eine dieser Gruppen ist keine Quelle dieser Policy. Die Benutzer einer solchen Gruppe können sich vielleicht trotzdem anmelden."
           }
         },
         "el" : {
@@ -28620,7 +28620,7 @@
         }
       }
     },
-    "Carnelian could not check all open invites, and they do not stop the server. If one has this group, whoever accepts it later gets a deleted group, and Carnelian cannot change or block this user then." : {
+    "Carnelian could not check all open invites, and they do not keep the server from deleting the group. If one has this group, whoever accepts it later gets a deleted group, and Carnelian cannot change or block this user then." : {
       "comment" : "In the question before a group is deleted, after the sentence that the server refuses if something uses the group. 'They' are the invites, 'this user' is whoever accepts one.",
       "localizations" : {
         "cs" : {
@@ -34031,161 +34031,6 @@
         }
       }
     },
-    "Carnelian could not read all of this side." : {
-      "comment" : "On the page of a policy, in place of its sources or destinations or above some of them.",
-      "localizations" : {
-        "cs" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Carnelian tuto stranu policy nedokázal přečíst celou."
-          }
-        },
-        "da" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Carnelian kunne ikke læse alt her."
-          }
-        },
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Carnelian konnte hier nicht alles lesen."
-          }
-        },
-        "el" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Το Carnelian δεν μπόρεσε να τα διαβάσει όλα εδώ."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Carnelian no ha podido leer todo lo que hay aquí."
-          }
-        },
-        "fi" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Carnelian ei voinut lukea tätä policyn osaa kokonaan."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Carnelian n’a pas pu tout lire de ce côté."
-          }
-        },
-        "hr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Carnelian nije mogao pročitati sve na ovoj strani policy."
-          }
-        },
-        "hu" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "A Carnelian a policynak ezt a részét nem tudta teljesen beolvasni."
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Carnelian non è riuscita a leggere tutto ciò che c’è qui."
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Carnelianはここの内容の一部を読み取れませんでした。"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Carnelian이 여기의 내용 중 일부를 읽지 못했습니다."
-          }
-        },
-        "nb" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Carnelian kunne ikke lese alt her."
-          }
-        },
-        "nl" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Carnelian kon deze kant van de policy niet helemaal lezen."
-          }
-        },
-        "pl" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Carnelian nie mógł odczytać wszystkiego po tej stronie policy."
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "O Carnelian não conseguiu ler tudo deste lado da policy."
-          }
-        },
-        "pt-PT" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "O Carnelian não conseguiu ler tudo neste lado da policy."
-          }
-        },
-        "ro" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Carnelian nu a putut citi totul din această parte."
-          }
-        },
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Carnelian не смог прочитать эту сторону полностью."
-          }
-        },
-        "sk" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Carnelian túto stranu policy nedokázal prečítať celú."
-          }
-        },
-        "sv" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Carnelian kunde inte läsa hela den här sidan av policyn."
-          }
-        },
-        "tr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Carnelian buradakilerin tümünü okuyamadı."
-          }
-        },
-        "uk" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Carnelian не зміг прочитати цю сторону повністю."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Carnelian 未能读取这里的全部内容。"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Carnelian 未能讀取這裡的所有內容。"
-          }
-        }
-      }
-    },
     "Carnelian could not read all peers of this group." : {
       "comment" : "Above the peers on the page of a group.",
       "localizations" : {
@@ -34337,6 +34182,316 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Carnelian 未能讀取這個群組的所有 Peer。"
+          }
+        }
+      }
+    },
+    "Carnelian could not read everything here." : {
+      "comment" : "On the page of a policy, in place of its sources or destinations or above some of them.",
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Carnelian zde nedokázal přečíst všechno."
+          }
+        },
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Carnelian kunne ikke læse alt her."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Carnelian konnte hier nicht alles lesen."
+          }
+        },
+        "el" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Το Carnelian δεν μπόρεσε να τα διαβάσει όλα εδώ."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Carnelian no ha podido leer todo lo que hay aquí."
+          }
+        },
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Carnelian ei voinut lukea kaikkia tämän kohdan tietoja."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Carnelian n’a pas pu tout lire ici."
+          }
+        },
+        "hr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Carnelian ovdje nije mogao pročitati sve."
+          }
+        },
+        "hu" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A Carnelian itt nem tudott mindent beolvasni."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Carnelian non è riuscita a leggere tutto ciò che c’è qui."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Carnelianはここの内容の一部を読み取れませんでした。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Carnelian이 여기의 내용 중 일부를 읽지 못했습니다."
+          }
+        },
+        "nb" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Carnelian kunne ikke lese alt her."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Carnelian kon hier niet alles lezen."
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Carnelian nie mógł odczytać tu wszystkiego."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "O Carnelian não conseguiu ler tudo aqui."
+          }
+        },
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "O Carnelian não conseguiu ler tudo aqui."
+          }
+        },
+        "ro" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Carnelian nu a putut citi totul aici."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Carnelian не смог прочитать здесь всё."
+          }
+        },
+        "sk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Carnelian tu nedokázal prečítať všetko."
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Carnelian kunde inte läsa allt här."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Carnelian buradakilerin tümünü okuyamadı."
+          }
+        },
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Carnelian не зміг прочитати тут усе."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Carnelian 未能读取这里的全部内容。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Carnelian 未能讀取這裡的所有內容。"
+          }
+        }
+      }
+    },
+    "Carnelian could not read everything. These may use this group too: %@." : {
+      "comment" : "On the page of a group, below 'Used by'. The placeholder is one or more of Policies, Setup Keys and Users.",
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Carnelian nedokázal přečíst všechno. Tato skupina se možná používá i zde: %@."
+          }
+        },
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Carnelian kunne ikke læse alt. Måske bruges denne gruppe også her: %@."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Carnelian konnte nicht alles lesen. Vielleicht wird diese Gruppe auch hier genutzt: %@."
+          }
+        },
+        "el" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Το Carnelian δεν μπόρεσε να τα διαβάσει όλα. Ίσως αυτή η ομάδα χρησιμοποιείται και εδώ: %@."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Carnelian no ha podido leer todo. Es posible que este grupo también se use aquí: %@."
+          }
+        },
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Carnelian ei voinut lukea kaikkea. Myös nämä saattavat käyttää tätä ryhmää: %@."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Carnelian n’a pas pu tout lire. Ce groupe est donc peut-être aussi utilisé ici : %@."
+          }
+        },
+        "hr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Carnelian nije mogao pročitati sve. Ova se grupa možda koristi i ovdje: %@."
+          }
+        },
+        "hu" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A Carnelian nem tudott mindent beolvasni. Lehet, hogy ezek is használják ezt a csoportot: %@."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Carnelian non è riuscita a leggere tutto, quindi questo gruppo potrebbe essere usato anche qui: %@."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Carnelianは一部を読み取れませんでした。次の項目もこのグループを使用している可能性があります：%@。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Carnelian이 일부 내용을 읽지 못했습니다. 다음 항목도 이 그룹을 사용하고 있을 수 있습니다: %@."
+          }
+        },
+        "nb" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Carnelian kunne ikke lese alt. Denne gruppen brukes kanskje også her: %@."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Carnelian kon niet alles lezen. Mogelijk wordt deze groep ook hier gebruikt: %@."
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Carnelian nie mógł odczytać wszystkiego. Możliwe, że ta grupa jest używana także tutaj: %@."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "O Carnelian não conseguiu ler tudo, por isso este grupo também pode ser usado em: %@."
+          }
+        },
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "O Carnelian não conseguiu ler tudo, por isso este grupo pode também ser usado em: %@."
+          }
+        },
+        "ro" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Carnelian nu a putut citi totul, așa că este posibil ca acest grup să fie folosit și aici: %@."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Carnelian не смог прочитать всё. Возможно, эта группа используется и здесь: %@."
+          }
+        },
+        "sk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Carnelian nedokázal prečítať všetko. Táto skupina sa možno používa aj tu: %@."
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Carnelian kunde inte läsa allt. Den här gruppen används kanske också här: %@."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Carnelian her şeyi okuyamadı. Bu grubu şunlar da kullanıyor olabilir: %@."
+          }
+        },
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Carnelian не зміг прочитати все. Можливо, ця група використовується й тут: %@."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Carnelian 未能读取全部内容。以下各项也可能使用此群组：%@。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Carnelian 未能讀取所有內容。以下各項也可能使用這個群組：%@。"
           }
         }
       }
@@ -37127,161 +37282,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Carnelian 未能讀取這些群組。"
-          }
-        }
-      }
-    },
-    "Carnelian could not read these, so they may use this group: %@." : {
-      "comment" : "On the page of a group, below 'Used by'. The placeholder is one or more of Policies, Setup Keys and Users.",
-      "localizations" : {
-        "cs" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Carnelian nedokázal přečíst následující položky, takže možná tuto skupinu používají: %@."
-          }
-        },
-        "da" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Carnelian kunne ikke læse alt. Måske bruges denne gruppe også her: %@."
-          }
-        },
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Carnelian konnte nicht alles lesen. Vielleicht wird diese Gruppe auch hier genutzt: %@."
-          }
-        },
-        "el" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Το Carnelian δεν μπόρεσε να διαβάσει τα παρακάτω, οπότε ίσως χρησιμοποιούν αυτή την ομάδα: %@."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Carnelian no ha podido leer todo esto, así que es posible que también se use este grupo aquí: %@."
-          }
-        },
-        "fi" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Carnelian ei voinut lukea näitä, joten ne saattavat käyttää tätä ryhmää: %@."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Carnelian n’a pas pu tout lire. Ce groupe est donc peut-être aussi utilisé ici : %@."
-          }
-        },
-        "hr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Carnelian nije mogao pročitati sljedeće, pa to možda koristi ovu grupu: %@."
-          }
-        },
-        "hu" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "A Carnelian nem tudta beolvasni a következőket, ezért lehet, hogy ezt a csoportot használják: %@."
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Carnelian non è riuscita a leggere tutto, quindi questo gruppo potrebbe essere usato anche qui: %@."
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Carnelianが読み取れなかったものがあり、それらがこのグループを使用している可能性があります：%@。"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Carnelian이 읽지 못한 다음 항목이 이 그룹을 사용하고 있을 수 있습니다: %@."
-          }
-        },
-        "nb" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Carnelian kunne ikke lese alt. Denne gruppen brukes kanskje også her: %@."
-          }
-        },
-        "nl" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Carnelian kon het volgende niet lezen, dus dat gebruikt deze groep mogelijk: %@."
-          }
-        },
-        "pl" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Carnelian nie mógł odczytać poniższych pozycji, więc mogą one używać tej grupy: %@."
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "O Carnelian não conseguiu ler tudo, por isso este grupo também pode ser usado em: %@."
-          }
-        },
-        "pt-PT" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "O Carnelian não conseguiu ler tudo, por isso este grupo pode também ser usado em: %@."
-          }
-        },
-        "ro" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Carnelian nu a putut citi totul, așa că este posibil ca acest grup să fie folosit și aici: %@."
-          }
-        },
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Carnelian не смог прочитать перечисленное далее, поэтому оно может использовать эту группу: %@."
-          }
-        },
-        "sk" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Carnelian nedokázal prečítať nasledujúce položky, takže možno túto skupinu používajú: %@."
-          }
-        },
-        "sv" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Carnelian kunde inte läsa följande, så de använder kanske den här gruppen: %@."
-          }
-        },
-        "tr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Carnelian şunları okuyamadı, bu yüzden bu grubu kullanıyor olabilirler: %@."
-          }
-        },
-        "uk" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Carnelian не зміг прочитати перелічене далі, тому воно може використовувати цю групу: %@."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Carnelian 未能读取以下各项，因此其中可能有内容使用此群组：%@。"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Carnelian 未能讀取以下各項，因此其中可能有項目使用這個群組：%@。"
           }
         }
       }
@@ -40999,7 +40999,7 @@
         }
       }
     },
-    "Carnelian keeps server logins only on a device that has one. Set a passcode in the Settings app, then come back." : {
+    "Carnelian keeps server logins only on a device with a passcode. Set one in the Settings app, then come back." : {
       "comment" : "Error advice below 'This device has no passcode'.",
       "localizations" : {
         "cs" : {
@@ -42567,7 +42567,7 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Carnelian war gesperrt. Deshalb ist hier nichts mehr zu sehen."
+            "value" : "Carnelian war gesperrt. Deshalb ist das hier endgültig weg."
           }
         },
         "el" : {
@@ -54651,13 +54651,13 @@
         }
       }
     },
-    "Enter at least one name, or choose any user." : {
+    "Enter at least one name, or choose “Any user on the target”." : {
       "comment" : "Below the empty field for the SSH users of a source group.",
       "localizations" : {
         "cs" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Zadejte alespoň jedno jméno, nebo zvolte libovolného uživatele."
+            "value" : "Zadejte alespoň jedno jméno, nebo zvolte „Libovolný uživatel v cíli“."
           }
         },
         "da" : {
@@ -54681,7 +54681,7 @@
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Introduce al menos un nombre, o elige cualquier usuario."
+            "value" : "Introduce al menos un nombre, o elige «Cualquier usuario del destino»."
           }
         },
         "fi" : {
@@ -54699,7 +54699,7 @@
         "hr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Upišite barem jedno ime ili odaberite bilo kojeg korisnika."
+            "value" : "Upišite barem jedno ime ili odaberite „Bilo koji korisnik odredišnog uređaja”."
           }
         },
         "hu" : {
@@ -54711,7 +54711,7 @@
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Inserisci almeno un nome, oppure scegli qualsiasi utente."
+            "value" : "Inserisci almeno un nome, oppure scegli «Qualsiasi utente della destinazione»."
           }
         },
         "ja" : {
@@ -54741,7 +54741,7 @@
         "pl" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Wpisz co najmniej jedną nazwę albo wybierz dowolnego użytkownika."
+            "value" : "Wpisz co najmniej jedną nazwę albo wybierz „Dowolny użytkownik urządzenia docelowego”."
           }
         },
         "pt-BR" : {
@@ -54765,13 +54765,13 @@
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Введите хотя бы одно имя или выберите любого пользователя."
+            "value" : "Введите хотя бы одно имя или выберите «Любой пользователь целевого устройства»."
           }
         },
         "sk" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Zadajte aspoň jedno meno alebo vyberte ľubovoľného používateľa."
+            "value" : "Zadajte aspoň jedno meno alebo vyberte „Ľubovoľný používateľ v cieli“."
           }
         },
         "sv" : {
@@ -54789,19 +54789,19 @@
         "uk" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Введіть принаймні одне ім’я або виберіть будь-якого користувача."
+            "value" : "Введіть принаймні одне ім’я або виберіть «Будь-який користувач цільового пристрою»."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "请至少输入一个名称，或选择任意用户。"
+            "value" : "请至少输入一个名称，或选择“目标设备上的任意用户”。"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "請至少輸入一個名稱，或選擇任何使用者。"
+            "value" : "請至少輸入一個名稱，或選擇「目標裝置上的任何使用者」。"
           }
         }
       }
@@ -68836,157 +68836,157 @@
         }
       }
     },
-    "It is too long. The limit is 72 bytes. A plain letter is one byte, an emoji is four or more." : {
+    "It is too long. The limit is 72 bytes. A letter from a to z is one byte, other letters are two or more, an emoji is four or more." : {
       "comment" : "Below the field for a new password.",
       "localizations" : {
         "cs" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Je příliš dlouhé. Limit je 72 bajtů. Obyčejné písmeno bez diakritiky je jeden bajt, emoji čtyři nebo víc."
+            "value" : "Je příliš dlouhé. Limit je 72 bajtů. Písmeno od a do z je jeden bajt, jiná písmena jsou dva nebo víc, emoji čtyři nebo víc."
           }
         },
         "da" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Den er for lang. Grænsen er 72 byte. Et bogstav fra a til z er én byte, en emoji er fire eller flere."
+            "value" : "Den er for lang. Grænsen er 72 byte. Et bogstav fra a til z er én byte, andre bogstaver er to eller flere, en emoji er fire eller flere."
           }
         },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Es ist zu lang. Mehr als 72 Byte gehen nicht. Ein einfacher Buchstabe ist ein Byte, ein Emoji sind vier oder mehr."
+            "value" : "Es ist zu lang. Mehr als 72 Byte gehen nicht. Ein Buchstabe von a bis z ist ein Byte, andere Buchstaben sind zwei oder mehr, ein Emoji vier oder mehr."
           }
         },
         "el" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Είναι πολύ μεγάλος. Το όριο είναι 72 byte. Ένα απλό λατινικό γράμμα είναι ένα byte, ένα emoji είναι τέσσερα ή περισσότερα."
+            "value" : "Είναι πολύ μεγάλος. Το όριο είναι 72 byte. Ένα λατινικό γράμμα από το a έως το z είναι ένα byte, τα άλλα γράμματα είναι δύο ή περισσότερα, ένα emoji είναι τέσσερα ή περισσότερα."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Es demasiado larga. El límite es de 72 bytes. Una letra simple es un byte, un emoji son cuatro o más."
+            "value" : "Es demasiado larga. El límite es de 72 bytes. Una letra de la a a la z es un byte, otras letras son dos o más, un emoji son cuatro o más."
           }
         },
         "fi" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Se on liian pitkä. Raja on 72 tavua. Tavallinen kirjain a–z on yksi tavu, ä ja ö ovat kaksi, emoji neljä tai enemmän."
+            "value" : "Se on liian pitkä. Raja on 72 tavua. Kirjain väliltä a–z on yksi tavu, muut kirjaimet ovat kaksi tai enemmän, emoji neljä tai enemmän."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Il est trop long. La limite est de 72 octets. Une lettre simple fait un octet, un emoji en fait quatre ou plus."
+            "value" : "Il est trop long. La limite est de 72 octets. Une lettre de a à z fait un octet, les autres lettres en font deux ou plus, un emoji en fait quatre ou plus."
           }
         },
         "hr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Preduga je. Ograničenje je 72 bajta. Obično slovo bez dijakritičkog znaka je jedan bajt, a emoji četiri ili više."
+            "value" : "Preduga je. Ograničenje je 72 bajta. Slovo od a do z je jedan bajt, druga slova su dva ili više, a emoji četiri ili više."
           }
         },
         "hu" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Túl hosszú. A korlát 72 bájt. Egy a–z betű egy bájt, egy ékezetes betű kettő, egy emoji négy vagy több."
+            "value" : "Túl hosszú. A korlát 72 bájt. Egy betű a-tól z-ig egy bájt, más betűk kettő vagy több, egy emoji négy vagy több."
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "È troppo lunga. Il limite è di 72 byte. Una lettera semplice è un byte, un’emoji sono quattro o più."
+            "value" : "È troppo lunga. Il limite è di 72 byte. Una lettera dalla a alla z è un byte, le altre lettere sono due o più, un’emoji sono quattro o più."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "長すぎます。上限は72バイトです。通常の英字は1バイト、絵文字は4バイト以上です。"
+            "value" : "長すぎます。上限は72バイトです。aからzまでの英字は1バイト、かなや漢字などの文字は2バイト以上、絵文字は4バイト以上です。"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "너무 깁니다. 한도는 72바이트입니다. 일반 영문자는 1바이트, 이모지는 4바이트 이상입니다."
+            "value" : "너무 깁니다. 한도는 72바이트입니다. a부터 z까지의 글자는 1바이트, 그 밖의 글자는 2바이트 이상, 이모지는 4바이트 이상입니다."
           }
         },
         "nb" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Det er for langt. Grensen er 72 byte. En bokstav fra a til z er én byte, en emoji er fire eller flere."
+            "value" : "Det er for langt. Grensen er 72 byte. En bokstav fra a til z er én byte, andre bokstaver er to eller flere, en emoji er fire eller flere."
           }
         },
         "nl" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Het is te lang. De limiet is 72 bytes. Een gewone letter zonder accent is één byte, een emoji is vier bytes of meer."
+            "value" : "Het is te lang. De limiet is 72 bytes. Een letter van a tot en met z is één byte, andere letters zijn twee bytes of meer, een emoji is vier bytes of meer."
           }
         },
         "pl" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Jest za długie. Limit to 72 bajty. Zwykła litera bez znaków diakrytycznych to jeden bajt, emoji to cztery lub więcej."
+            "value" : "Jest za długie. Limit to 72 bajty. Litera od a do z to jeden bajt, inne litery to dwa lub więcej, emoji to cztery lub więcej."
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "É longa demais. O limite é de 72 bytes. Uma letra simples, sem acento, ocupa um byte, e um emoji ocupa quatro ou mais."
+            "value" : "É longa demais. O limite é de 72 bytes. Uma letra de a a z ocupa um byte, outras letras ocupam dois ou mais, e um emoji ocupa quatro ou mais."
           }
         },
         "pt-PT" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "É demasiado longa. O limite é de 72 bytes. Uma letra simples, sem acento, ocupa um byte e um emoji ocupa quatro ou mais."
+            "value" : "É demasiado longa. O limite é de 72 bytes. Uma letra de a a z ocupa um byte, outras letras ocupam dois ou mais e um emoji ocupa quatro ou mais."
           }
         },
         "ro" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Este prea lungă. Limita este de 72 de octeți. O literă simplă are un octet, un emoji are patru sau mai mulți."
+            "value" : "Este prea lungă. Limita este de 72 de octeți. O literă de la a la z are un octet, alte litere au doi sau mai mulți, un emoji are patru sau mai mulți."
           }
         },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Он слишком длинный. Предел составляет 72 байта. Простая латинская буква занимает один байт, эмодзи четыре или больше."
+            "value" : "Он слишком длинный. Предел составляет 72 байта. Латинская буква от a до z занимает один байт, другие буквы два или больше, эмодзи четыре или больше."
           }
         },
         "sk" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Je príliš dlhé. Limit je 72 bajtov. Obyčajné písmeno bez diakritiky je jeden bajt, emoji štyri alebo viac."
+            "value" : "Je príliš dlhé. Limit je 72 bajtov. Písmeno od a do z je jeden bajt, iné písmená sú dva alebo viac, emoji štyri alebo viac."
           }
         },
         "sv" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Det är för långt. Gränsen är 72 byte. En vanlig bokstav utan accent är en byte, en emoji är fyra eller fler."
+            "value" : "Det är för långt. Gränsen är 72 byte. En bokstav från a till z är en byte, andra bokstäver är två eller fler, en emoji är fyra eller fler."
           }
         },
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Çok uzun. Sınır 72 bayttır. Sade bir harf (a-z) bir bayt, bir emoji dört veya daha fazla bayttır."
+            "value" : "Çok uzun. Sınır 72 bayttır. Bir harf (a-z) bir bayt, diğer harfler iki veya daha fazla, bir emoji dört veya daha fazla bayttır."
           }
         },
         "uk" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Він задовгий. Ліміт становить 72 байти. Проста латинська літера займає один байт, емодзі чотири або більше."
+            "value" : "Він задовгий. Ліміт становить 72 байти. Латинська літера від a до z займає один байт, інші літери два або більше, емодзі чотири або більше."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "密码太长。上限为 72 个字节。一个普通英文字母占 1 个字节，一个表情符号占 4 个或更多。"
+            "value" : "密码太长。上限为 72 个字节。a 到 z 的字母每个占 1 个字节，其他字母和汉字占 2 个或更多，一个表情符号占 4 个或更多。"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "密碼太長。上限是 72 個位元組。一個一般英文字母佔 1 個位元組，一個表情符號佔 4 個以上。"
+            "value" : "密碼太長。上限是 72 個位元組。a 到 z 的字母每個佔 1 個位元組，其他字母和漢字佔 2 個以上，一個表情符號佔 4 個以上。"
           }
         }
       }
@@ -71551,19 +71551,19 @@
         }
       }
     },
-    "Its login can expire now. If the last sign-in is too long ago, the peer may go offline soon and stay offline until someone signs in on it." : {
+    "Its login can then expire. If the last sign-in is too long ago, the peer may go offline soon and stay offline until someone signs in on it." : {
       "comment" : "In the question before a peer is saved. 'Login expires' was switched on.",
       "localizations" : {
         "cs" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Jeho přihlášení od teď může vypršet. Pokud je poslední přihlášení příliš staré, může peer brzy přejít offline a zůstat tak, dokud se na něm někdo nepřihlásí."
+            "value" : "Jeho přihlášení pak může vypršet. Pokud je poslední přihlášení příliš staré, může peer brzy přejít offline a zůstat tak, dokud se na něm někdo nepřihlásí."
           }
         },
         "da" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Denne peers login kan fra nu af udløbe. Hvis det er for længe siden, der sidst blev logget ind, går den måske snart offline og forbliver offline, indtil nogen logger ind på den."
+            "value" : "Denne peers login kan derefter udløbe. Hvis det er for længe siden, der sidst blev logget ind, går den måske snart offline og forbliver offline, indtil nogen logger ind på den."
           }
         },
         "de" : {
@@ -71575,43 +71575,43 @@
         "el" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Η σύνδεση χρήστη σε αυτό το peer θα μπορεί πλέον να λήγει. Αν η τελευταία έγινε πριν από πολύ καιρό, το peer ίσως βγει σύντομα offline και μείνει offline μέχρι να συνδεθεί κάποιος σε αυτό."
+            "value" : "Τότε η σύνδεση χρήστη σε αυτό το peer θα μπορεί να λήγει. Αν η τελευταία έγινε πριν από πολύ καιρό, το peer ίσως βγει σύντομα offline και μείνει offline μέχρι να συνδεθεί κάποιος σε αυτό."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "A partir de ahora, su sesión puede caducar. Si el último inicio de sesión fue hace demasiado tiempo, es posible que el peer se quede pronto sin conexión y siga así hasta que alguien inicie sesión en él."
+            "value" : "Su sesión podrá caducar entonces. Si el último inicio de sesión fue hace demasiado tiempo, es posible que el peer se quede pronto sin conexión y siga así hasta que alguien inicie sesión en él."
           }
         },
         "fi" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Sen kirjautuminen voi tästä lähtien vanhentua. Jos viimeisestä sisäänkirjautumisesta on liian kauan, peerin yhteys voi pian katketa ja pysyä poikki, kunnes joku kirjautuu sillä sisään."
+            "value" : "Sen kirjautuminen voi silloin vanhentua. Jos viimeisestä sisäänkirjautumisesta on liian kauan, peerin yhteys voi pian katketa ja pysyä poikki, kunnes joku kirjautuu sillä sisään."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Sa session peut désormais expirer. Si la dernière authentification est trop ancienne, le peer sera peut-être bientôt hors ligne et le restera jusqu’à ce que quelqu’un s’y authentifie."
+            "value" : "Sa session pourra alors expirer. Si la dernière authentification est trop ancienne, le peer sera peut-être bientôt hors ligne et le restera jusqu’à ce que quelqu’un s’y authentifie."
           }
         },
         "hr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Od sada prijava ovog peera može isteći. Ako je od zadnje prijave prošlo previše vremena, peer bi uskoro mogao prijeći u offline i ostati offline dok se netko na njemu ne prijavi."
+            "value" : "Prijava ovog peera tada može isteći. Ako je od zadnje prijave prošlo previše vremena, peer bi uskoro mogao prijeći u offline i ostati offline dok se netko na njemu ne prijavi."
           }
         },
         "hu" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "A bejelentkezése mostantól lejárhat. Ha az utolsó bejelentkezés túl régen volt, lehet, hogy a peer hamarosan offline lesz, és az is marad, amíg valaki be nem jelentkezik rajta."
+            "value" : "A bejelentkezése ezután lejárhat. Ha az utolsó bejelentkezés túl régen volt, lehet, hogy a peer hamarosan offline lesz, és az is marad, amíg valaki be nem jelentkezik rajta."
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Da ora in poi il suo login può scadere. Se l’ultimo login risale a troppo tempo fa, il peer potrebbe andare presto offline e restarci finché qualcuno non effettua il login su di esso."
+            "value" : "A quel punto il suo login potrà scadere. Se l’ultimo login risale a troppo tempo fa, il peer potrebbe andare presto offline e restarci finché qualcuno non effettua il login su di esso."
           }
         },
         "ja" : {
@@ -71623,85 +71623,85 @@
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "이제 이 Peer의 로그인이 만료될 수 있습니다. 마지막 로그인이 너무 오래되었다면 Peer가 곧 오프라인이 되고, 누군가 그 Peer에서 로그인할 때까지 오프라인으로 남을 수 있습니다."
+            "value" : "그러면 이 Peer의 로그인이 만료될 수 있습니다. 마지막 로그인이 너무 오래되었다면 Peer가 곧 오프라인이 되고, 누군가 그 Peer에서 로그인할 때까지 오프라인으로 남을 수 있습니다."
           }
         },
         "nb" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Innloggingen til denne peeren kan utløpe fra nå av. Hvis siste innlogging var for lenge siden, går den kanskje snart offline og forblir offline til noen logger inn på den."
+            "value" : "Innloggingen til denne peeren kan deretter utløpe. Hvis siste innlogging var for lenge siden, går den kanskje snart offline og forblir offline til noen logger inn på den."
           }
         },
         "nl" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "De aanmelding van de peer kan vanaf nu verlopen. Als de laatste aanmelding te lang geleden is, kan de peer binnenkort offline gaan en offline blijven totdat iemand zich erop aanmeldt."
+            "value" : "De aanmelding van de peer kan dan verlopen. Als de laatste aanmelding te lang geleden is, kan de peer binnenkort offline gaan en offline blijven totdat iemand zich erop aanmeldt."
           }
         },
         "pl" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Od teraz logowanie tego peera może wygasnąć. Jeśli ostatnie logowanie było zbyt dawno, peer może wkrótce przejść w tryb offline i pozostać w nim, dopóki ktoś się na nim nie zaloguje."
+            "value" : "Logowanie tego peera będzie mogło wtedy wygasnąć. Jeśli ostatnie logowanie było zbyt dawno, peer może wkrótce przejść w tryb offline i pozostać w nim, dopóki ktoś się na nim nie zaloguje."
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "A partir de agora, o login deste peer pode expirar. Se o último login foi há muito tempo, o peer pode ficar offline em breve e continuar offline até alguém fazer login nele."
+            "value" : "O login deste peer poderá então expirar. Se o último login foi há muito tempo, o peer pode ficar offline em breve e continuar offline até alguém fazer login nele."
           }
         },
         "pt-PT" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "A partir de agora, a sessão deste peer pode expirar. Se o último início de sessão foi há demasiado tempo, o peer pode ficar offline em breve e assim permanecer até que alguém inicie sessão nele."
+            "value" : "A sessão deste peer poderá então expirar. Se o último início de sessão foi há demasiado tempo, o peer pode ficar offline em breve e assim permanecer até que alguém inicie sessão nele."
           }
         },
         "ro" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Autentificarea lui poate expira de acum. Dacă ultima autentificare a fost cu prea mult timp în urmă, este posibil ca peer-ul să treacă în curând offline și să rămână așa până când cineva se autentifică pe el."
+            "value" : "Atunci autentificarea lui va putea expira. Dacă ultima autentificare a fost cu prea mult timp în urmă, este posibil ca peer-ul să treacă în curând offline și să rămână așa până când cineva se autentifică pe el."
           }
         },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Теперь срок входа этого peer может истечь. Если последний вход был слишком давно, peer может вскоре перейти в офлайн и оставаться там, пока кто-то не выполнит на нём вход."
+            "value" : "После этого срок входа этого peer может истечь. Если последний вход был слишком давно, peer может вскоре перейти в офлайн и оставаться там, пока кто-то не выполнит на нём вход."
           }
         },
         "sk" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Jeho prihlásenie odteraz môže vypršať. Ak je posledné prihlásenie príliš staré, môže peer čoskoro prejsť do stavu offline a zostať tak, kým sa na ňom niekto neprihlási."
+            "value" : "Jeho prihlásenie potom môže vypršať. Ak je posledné prihlásenie príliš staré, môže peer čoskoro prejsť do stavu offline a zostať tak, kým sa na ňom niekto neprihlási."
           }
         },
         "sv" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Peerens inloggning kan gå ut från och med nu. Om den senaste inloggningen är för länge sedan kan peeren snart gå offline och vara offline tills någon loggar in på den."
+            "value" : "Peerens inloggning kan då gå ut. Om den senaste inloggningen är för länge sedan kan peeren snart gå offline och vara offline tills någon loggar in på den."
           }
         },
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Bu peer'deki girişin süresi artık dolabilir. Son giriş çok eskiyse peer yakında çevrimdışı olabilir ve biri onda giriş yapana kadar çevrimdışı kalabilir."
+            "value" : "Bu peer'deki girişin süresi o zaman dolabilir. Son giriş çok eskiyse peer yakında çevrimdışı olabilir ve biri onda giriş yapana kadar çevrimdışı kalabilir."
           }
         },
         "uk" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Тепер термін дії входу цього peer може минути. Якщо останній вхід був надто давно, peer може невдовзі перейти в офлайн і залишатися там, доки хтось не виконає на ньому вхід."
+            "value" : "Після цього термін дії входу цього peer може минути. Якщо останній вхід був надто давно, peer може невдовзі перейти в офлайн і залишатися там, доки хтось не виконає на ньому вхід."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "从现在起，此 Peer 的登录会过期。如果上次登录已是很久以前，它可能很快就会离线，并一直保持离线，直到有人在它上面登录。"
+            "value" : "之后，此 Peer 的登录会过期。如果上次登录已是很久以前，它可能很快就会离线，并一直保持离线，直到有人在它上面登录。"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "從現在起，這個 Peer 的登入會過期。如果上次登入已是很久以前，它可能很快就會離線，並一直維持離線，直到有人在上面登入為止。"
+            "value" : "之後，這個 Peer 的登入會過期。如果上次登入已是很久以前，它可能很快就會離線，並一直維持離線，直到有人在上面登入為止。"
           }
         }
       }
@@ -78910,6 +78910,161 @@
         }
       }
     },
+    "No description" : {
+      "comment" : "In place of the description of a policy that has none. It stands alone, or after 'Description:'.",
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bez popisu"
+          }
+        },
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ingen beskrivelse"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Keine Beschreibung"
+          }
+        },
+        "el" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Χωρίς περιγραφή"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sin descripción"
+          }
+        },
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ei kuvausta"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aucune description"
+          }
+        },
+        "hr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nema opisa"
+          }
+        },
+        "hu" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nincs leírás"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nessuna descrizione"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "説明なし"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "설명 없음"
+          }
+        },
+        "nb" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ingen beskrivelse"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Geen beschrijving"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Brak opisu"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sem descrição"
+          }
+        },
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sem descrição"
+          }
+        },
+        "ro" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fără descriere"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Нет описания"
+          }
+        },
+        "sk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bez popisu"
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ingen beskrivning"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Açıklama yok"
+          }
+        },
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Немає опису"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "没有描述"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "沒有描述"
+          }
+        }
+      }
+    },
     "No group matches" : {
       "comment" : "In place of the list of groups, when the search finds none.",
       "localizations" : {
@@ -81701,7 +81856,7 @@
       }
     },
     "None" : {
-      "comment" : "Stands in place of a list that is empty: the auto-assigned groups of a user or a setup key, or the posture checks, sources or destinations of a policy. Also for a policy without a description. These can have different genders, so a neutral form is fine.",
+      "comment" : "Stands in place of a list that is empty: the auto-assigned groups of a user or a setup key, or the posture checks, sources or destinations of a policy. These can have different genders, so a neutral form is fine.",
       "localizations" : {
         "cs" : {
           "stringUnit" : {
@@ -87280,7 +87435,7 @@
         }
       }
     },
-    "Open invites do not stop the server. These have this group: %@. Whoever accepts one later gets a deleted group, and Carnelian cannot change or block this user then." : {
+    "Open invites do not keep the server from deleting the group. These have this group: %@. Whoever accepts one later gets a deleted group, and Carnelian cannot change or block this user then." : {
       "comment" : "In the question before a group is deleted, after the sentence that the server refuses if something uses the group. The placeholder is one or more names of invited people, 'these' are their invites. 'This user' is whoever accepts one.",
       "localizations" : {
         "cs" : {
@@ -115624,7 +115779,7 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Mit dem Namen ändert sich auch der DNS-Name. Was %@ benutzt, findet diesen Peer nicht mehr."
+            "value" : "Mit dem Namen ändert sich auch der DNS-Name. Programme und Geräte, die %@ benutzen, finden diesen Peer nicht mehr."
           }
         },
         "el" : {
@@ -115779,7 +115934,7 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Mit dem Namen ändert sich auch der DNS-Name. Was den alten benutzt, findet diesen Peer nicht mehr."
+            "value" : "Mit dem Namen ändert sich auch der DNS-Name. Programme und Geräte, die den alten benutzen, finden diesen Peer nicht mehr."
           }
         },
         "el" : {
@@ -115916,7 +116071,7 @@
         }
       }
     },
-    "The group All is taken off this user's auto-assigned groups. New peers still join All by themselves." : {
+    "The group All is taken off this user’s auto-assigned groups. New peers still join All by themselves." : {
       "comment" : "In the question before a user is saved. 'All' is the name of a NetBird group, do not translate it.",
       "localizations" : {
         "cs" : {
@@ -125054,467 +125209,467 @@
         }
       }
     },
-    "The peers this user already has may leave the group All. Carnelian could not read how the account is set." : {
+    "The peers this user already has may leave the group All. Carnelian could not read the network setting that decides this." : {
       "comment" : "In the question before a user is saved, after 'The group All is taken off'. 'May' is a possibility: a setting of the NetBird account decides. 'All' is the name of a NetBird group, do not translate it.",
       "localizations" : {
         "cs" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Peery, které tento uživatel už má, možná opustí skupinu All. Carnelian nedokázal přečíst, jak je nastavený účet této sítě."
+            "value" : "Peery, které tento uživatel už má, možná opustí skupinu All. Carnelian nedokázal přečíst nastavení sítě, které o tom rozhoduje."
           }
         },
         "da" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "De peers, denne bruger allerede har, forlader måske gruppen All. Carnelian kunne ikke læse, hvordan NetBird-kontoen for dette netværk er indstillet."
+            "value" : "De peers, denne bruger allerede har, forlader måske gruppen All. Carnelian kunne ikke læse den indstilling for netværket, der afgør det."
           }
         },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Die Peers, die dieser Benutzer schon hat, verlassen vielleicht die Gruppe All. Carnelian konnte nicht lesen, wie der Account eingestellt ist."
+            "value" : "Die Peers, die dieser Benutzer schon hat, verlassen vielleicht die Gruppe All. Carnelian konnte die Einstellung des Netzwerks dafür nicht lesen."
           }
         },
         "el" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Τα peers που έχει ήδη αυτός ο χρήστης ίσως φύγουν από την ομάδα All. Το Carnelian δεν μπόρεσε να διαβάσει πώς είναι ρυθμισμένος ο λογαριασμός NetBird αυτού του δικτύου."
+            "value" : "Τα peers που έχει ήδη αυτός ο χρήστης ίσως φύγουν από την ομάδα All. Το Carnelian δεν μπόρεσε να διαβάσει τη ρύθμιση του δικτύου που το καθορίζει."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Es posible que los peers que este usuario ya tiene salgan del grupo All. Carnelian no ha podido leer cómo está configurada la cuenta de NetBird de esta red."
+            "value" : "Es posible que los peers que este usuario ya tiene salgan del grupo All. Carnelian no ha podido leer el ajuste de la red que decide esto."
           }
         },
         "fi" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Tämän käyttäjän nykyiset peerit saattavat lähteä ryhmästä All. Carnelian ei voinut lukea NetBird-tilin asetusta."
+            "value" : "Tämän käyttäjän nykyiset peerit saattavat lähteä ryhmästä All. Carnelian ei voinut lukea verkon asetusta, joka ratkaisee tämän."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Les peers existants de cet utilisateur quittent peut-être le groupe All. Carnelian n’a pas pu lire les réglages du compte NetBird de ce réseau."
+            "value" : "Les peers existants de cet utilisateur quittent peut-être le groupe All. Carnelian n’a pas pu lire le réglage du réseau qui en décide."
           }
         },
         "hr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Peerovi koje ovaj korisnik već ima možda će napustiti grupu All. Carnelian nije mogao pročitati postavke računa NetBird."
+            "value" : "Peerovi koje ovaj korisnik već ima možda će napustiti grupu All. Carnelian nije mogao pročitati postavku mreže koja to određuje."
           }
         },
         "hu" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Lehet, hogy a felhasználó meglévő peerjei kikerülnek az All csoportból. A Carnelian nem tudta beolvasni, hogyan van beállítva a NetBird-fiók."
+            "value" : "Lehet, hogy a felhasználó meglévő peerjei kikerülnek az All csoportból. A Carnelian nem tudta beolvasni a hálózatnak azt a beállítását, amely erről dönt."
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "I peer che questo utente ha già potrebbero uscire dal gruppo All. Carnelian non è riuscita a leggere com’è impostato l’account NetBird di questa rete."
+            "value" : "I peer che questo utente ha già potrebbero uscire dal gruppo All. Carnelian non è riuscita a leggere l’impostazione della rete che lo stabilisce."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "このユーザーの既存のPeerは、グループAllから外れる可能性があります。CarnelianはこのネットワークのNetBirdアカウントの設定を読み取れませんでした。"
+            "value" : "このユーザーの既存のPeerは、グループAllから外れる可能性があります。Carnelianは、これを決めるネットワークの設定を読み取れませんでした。"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "이 사용자의 기존 Peer가 All 그룹에서 빠질 수 있습니다. Carnelian이 이 네트워크의 NetBird 계정 설정을 읽지 못했습니다."
+            "value" : "이 사용자의 기존 Peer가 All 그룹에서 빠질 수 있습니다. Carnelian이 이를 결정하는 네트워크의 설정을 읽지 못했습니다."
           }
         },
         "nb" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "De peers denne brukeren allerede har, forlater kanskje gruppen All. Carnelian kunne ikke lese hvordan NetBird-kontoen for dette nettverket er innstilt."
+            "value" : "De peers denne brukeren allerede har, forlater kanskje gruppen All. Carnelian kunne ikke lese innstillingen for nettverket som avgjør dette."
           }
         },
         "nl" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "De peers die deze gebruiker al heeft, verlaten mogelijk de groep All. Carnelian kon niet lezen hoe het NetBird-account is ingesteld."
+            "value" : "De peers die deze gebruiker al heeft, verlaten mogelijk de groep All. Carnelian kon de instelling van het netwerk die dit bepaalt niet lezen."
           }
         },
         "pl" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Peery, które ten użytkownik już ma, mogą opuścić grupę All. Carnelian nie mógł odczytać ustawień konta NetBird."
+            "value" : "Peery, które ten użytkownik już ma, mogą opuścić grupę All. Carnelian nie mógł odczytać ustawienia sieci, które o tym decyduje."
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Os peers que este usuário já tem talvez deixem o grupo All. O Carnelian não conseguiu ler como a conta do NetBird desta rede está configurada."
+            "value" : "Os peers que este usuário já tem talvez deixem o grupo All. O Carnelian não conseguiu ler a configuração da rede que decide isso."
           }
         },
         "pt-PT" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Talvez os peers que este utilizador já tem saiam do grupo All. O Carnelian não conseguiu ler como a conta NetBird desta rede está definida."
+            "value" : "Talvez os peers que este utilizador já tem saiam do grupo All. O Carnelian não conseguiu ler a definição da rede que decide isto."
           }
         },
         "ro" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Este posibil ca peer-ii existenți ai acestui utilizator să iasă din grupul All. Carnelian nu a putut citi cum este configurat contul NetBird al acestei rețele."
+            "value" : "Este posibil ca peer-ii existenți ai acestui utilizator să iasă din grupul All. Carnelian nu a putut citi setarea rețelei care decide acest lucru."
           }
         },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Peers, которые уже есть у этого пользователя, возможно, покинут группу All. Carnelian не смог прочитать, как настроена учётная запись NetBird этой сети."
+            "value" : "Peers, которые уже есть у этого пользователя, возможно, покинут группу All. Carnelian не смог прочитать настройку сети, от которой это зависит."
           }
         },
         "sk" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Peery, ktoré tento používateľ už má, možno opustia skupinu All. Carnelian nedokázal prečítať, ako je nastavený účet tejto siete."
+            "value" : "Peery, ktoré tento používateľ už má, možno opustia skupinu All. Carnelian nedokázal prečítať nastavenie siete, ktoré o tom rozhoduje."
           }
         },
         "sv" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "De peers som användaren redan har lämnar kanske gruppen All. Carnelian kunde inte läsa hur NetBird-kontot är inställt."
+            "value" : "De peers som användaren redan har lämnar kanske gruppen All. Carnelian kunde inte läsa den inställning för nätverket som avgör detta."
           }
         },
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Bu kullanıcının mevcut peer'leri All grubundan ayrılabilir. Carnelian bu ağın NetBird hesabının nasıl ayarlandığını okuyamadı."
+            "value" : "Bu kullanıcının mevcut peer'leri All grubundan ayrılabilir. Carnelian bunu belirleyen ağ ayarını okuyamadı."
           }
         },
         "uk" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Peers, які вже має цей користувач, можливо, покинуть групу All. Carnelian не зміг прочитати, як налаштовано обліковий запис NetBird цієї мережі."
+            "value" : "Peers, які вже має цей користувач, можливо, покинуть групу All. Carnelian не зміг прочитати налаштування мережі, від якого це залежить."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "此用户已有的 Peer 可能会退出群组 All。Carnelian 未能读取 NetBird 账户的设置。"
+            "value" : "此用户已有的 Peer 可能会退出群组 All。Carnelian 未能读取此网络中决定这一点的设置。"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "這位使用者現有的 Peer 可能會離開群組 All。Carnelian 未能讀取 NetBird 帳號的設定。"
+            "value" : "這位使用者現有的 Peer 可能會離開群組 All。Carnelian 未能讀取這個網路中決定這一點的設定。"
           }
         }
       }
     },
-    "The peers this user already has may leave these groups too. Carnelian could not read how the account is set." : {
+    "The peers this user already has may leave these groups too. Carnelian could not read the network setting that decides this." : {
       "comment" : "In the question before a user is saved, after the auto-assigned groups that are removed. 'May' is a possibility: a setting of the NetBird account decides.",
       "localizations" : {
         "cs" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Peery, které tento uživatel už má, možná opustí i tyto skupiny. Carnelian nedokázal přečíst, jak je nastavený účet této sítě."
+            "value" : "Peery, které tento uživatel už má, možná opustí i tyto skupiny. Carnelian nedokázal přečíst nastavení sítě, které o tom rozhoduje."
           }
         },
         "da" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "De peers, denne bruger allerede har, forlader måske også disse grupper. Carnelian kunne ikke læse, hvordan NetBird-kontoen for dette netværk er indstillet."
+            "value" : "De peers, denne bruger allerede har, forlader måske også disse grupper. Carnelian kunne ikke læse den indstilling for netværket, der afgør det."
           }
         },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Die Peers, die dieser Benutzer schon hat, verlassen vielleicht auch diese Gruppen. Carnelian konnte nicht lesen, wie der Account eingestellt ist."
+            "value" : "Die Peers, die dieser Benutzer schon hat, verlassen vielleicht auch diese Gruppen. Carnelian konnte die Einstellung des Netzwerks dafür nicht lesen."
           }
         },
         "el" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Τα peers που έχει ήδη αυτός ο χρήστης ίσως φύγουν και από αυτές τις ομάδες. Το Carnelian δεν μπόρεσε να διαβάσει πώς είναι ρυθμισμένος ο λογαριασμός NetBird αυτού του δικτύου."
+            "value" : "Τα peers που έχει ήδη αυτός ο χρήστης ίσως φύγουν και από αυτές τις ομάδες. Το Carnelian δεν μπόρεσε να διαβάσει τη ρύθμιση του δικτύου που το καθορίζει."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Es posible que los peers que este usuario ya tiene también salgan de estos grupos. Carnelian no ha podido leer cómo está configurada la cuenta de NetBird de esta red."
+            "value" : "Es posible que los peers que este usuario ya tiene también salgan de estos grupos. Carnelian no ha podido leer el ajuste de la red que decide esto."
           }
         },
         "fi" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Tämän käyttäjän nykyiset peerit saattavat lähteä myös näistä ryhmistä. Carnelian ei voinut lukea NetBird-tilin asetusta."
+            "value" : "Tämän käyttäjän nykyiset peerit saattavat lähteä myös näistä ryhmistä. Carnelian ei voinut lukea verkon asetusta, joka ratkaisee tämän."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Les peers existants de cet utilisateur quittent peut-être aussi ces groupes. Carnelian n’a pas pu lire les réglages du compte NetBird de ce réseau."
+            "value" : "Les peers existants de cet utilisateur quittent peut-être aussi ces groupes. Carnelian n’a pas pu lire le réglage du réseau qui en décide."
           }
         },
         "hr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Peerovi koje ovaj korisnik već ima možda će napustiti i ove grupe. Carnelian nije mogao pročitati postavke računa NetBird."
+            "value" : "Peerovi koje ovaj korisnik već ima možda će napustiti i ove grupe. Carnelian nije mogao pročitati postavku mreže koja to određuje."
           }
         },
         "hu" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Lehet, hogy a felhasználó meglévő peerjei is kikerülnek ezekből a csoportokból. A Carnelian nem tudta beolvasni, hogyan van beállítva a NetBird-fiók."
+            "value" : "Lehet, hogy a felhasználó meglévő peerjei is kikerülnek ezekből a csoportokból. A Carnelian nem tudta beolvasni a hálózatnak azt a beállítását, amely erről dönt."
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Anche i peer che questo utente ha già potrebbero uscire da questi gruppi. Carnelian non è riuscita a leggere com’è impostato l’account NetBird di questa rete."
+            "value" : "Anche i peer che questo utente ha già potrebbero uscire da questi gruppi. Carnelian non è riuscita a leggere l’impostazione della rete che lo stabilisce."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "このユーザーの既存のPeerも、これらのグループから外れる可能性があります。CarnelianはこのネットワークのNetBirdアカウントの設定を読み取れませんでした。"
+            "value" : "このユーザーの既存のPeerも、これらのグループから外れる可能性があります。Carnelianは、これを決めるネットワークの設定を読み取れませんでした。"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "이 사용자의 기존 Peer도 이 그룹들에서 빠질 수 있습니다. Carnelian이 이 네트워크의 NetBird 계정 설정을 읽지 못했습니다."
+            "value" : "이 사용자의 기존 Peer도 이 그룹들에서 빠질 수 있습니다. Carnelian이 이를 결정하는 네트워크의 설정을 읽지 못했습니다."
           }
         },
         "nb" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "De peers denne brukeren allerede har, forlater kanskje også disse gruppene. Carnelian kunne ikke lese hvordan NetBird-kontoen for dette nettverket er innstilt."
+            "value" : "De peers denne brukeren allerede har, forlater kanskje også disse gruppene. Carnelian kunne ikke lese innstillingen for nettverket som avgjør dette."
           }
         },
         "nl" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "De peers die deze gebruiker al heeft, verlaten mogelijk deze groepen ook. Carnelian kon niet lezen hoe het NetBird-account is ingesteld."
+            "value" : "De peers die deze gebruiker al heeft, verlaten mogelijk deze groepen ook. Carnelian kon de instelling van het netwerk die dit bepaalt niet lezen."
           }
         },
         "pl" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Peery, które ten użytkownik już ma, także mogą opuścić te grupy. Carnelian nie mógł odczytać ustawień konta NetBird."
+            "value" : "Peery, które ten użytkownik już ma, także mogą opuścić te grupy. Carnelian nie mógł odczytać ustawienia sieci, które o tym decyduje."
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Os peers que este usuário já tem talvez também deixem estes grupos. O Carnelian não conseguiu ler como a conta do NetBird desta rede está configurada."
+            "value" : "Os peers que este usuário já tem talvez também deixem estes grupos. O Carnelian não conseguiu ler a configuração da rede que decide isso."
           }
         },
         "pt-PT" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Talvez os peers que este utilizador já tem saiam também destes grupos. O Carnelian não conseguiu ler como a conta NetBird desta rede está definida."
+            "value" : "Talvez os peers que este utilizador já tem saiam também destes grupos. O Carnelian não conseguiu ler a definição da rede que decide isto."
           }
         },
         "ro" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Este posibil ca peer-ii existenți ai acestui utilizator să iasă și ei din aceste grupuri. Carnelian nu a putut citi cum este configurat contul NetBird al acestei rețele."
+            "value" : "Este posibil ca peer-ii existenți ai acestui utilizator să iasă și ei din aceste grupuri. Carnelian nu a putut citi setarea rețelei care decide acest lucru."
           }
         },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Peers, которые уже есть у этого пользователя, возможно, тоже покинут эти группы. Carnelian не смог прочитать, как настроена учётная запись NetBird этой сети."
+            "value" : "Peers, которые уже есть у этого пользователя, возможно, тоже покинут эти группы. Carnelian не смог прочитать настройку сети, от которой это зависит."
           }
         },
         "sk" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Peery, ktoré tento používateľ už má, možno opustia aj tieto skupiny. Carnelian nedokázal prečítať, ako je nastavený účet tejto siete."
+            "value" : "Peery, ktoré tento používateľ už má, možno opustia aj tieto skupiny. Carnelian nedokázal prečítať nastavenie siete, ktoré o tom rozhoduje."
           }
         },
         "sv" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "De peers som användaren redan har lämnar kanske också de här grupperna. Carnelian kunde inte läsa hur NetBird-kontot är inställt."
+            "value" : "De peers som användaren redan har lämnar kanske också de här grupperna. Carnelian kunde inte läsa den inställning för nätverket som avgör detta."
           }
         },
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Bu kullanıcının mevcut peer'leri de bu gruplardan ayrılabilir. Carnelian bu ağın NetBird hesabının nasıl ayarlandığını okuyamadı."
+            "value" : "Bu kullanıcının mevcut peer'leri de bu gruplardan ayrılabilir. Carnelian bunu belirleyen ağ ayarını okuyamadı."
           }
         },
         "uk" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Peers, які вже має цей користувач, можливо, теж покинуть ці групи. Carnelian не зміг прочитати, як налаштовано обліковий запис NetBird цієї мережі."
+            "value" : "Peers, які вже має цей користувач, можливо, теж покинуть ці групи. Carnelian не зміг прочитати налаштування мережі, від якого це залежить."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "此用户已有的 Peer 可能也会退出这些群组。Carnelian 未能读取 NetBird 账户的设置。"
+            "value" : "此用户已有的 Peer 可能也会退出这些群组。Carnelian 未能读取此网络中决定这一点的设置。"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "這位使用者現有的 Peer 可能也會離開這些群組。Carnelian 未能讀取 NetBird 帳號的設定。"
+            "value" : "這位使用者現有的 Peer 可能也會離開這些群組。Carnelian 未能讀取這個網路中決定這一點的設定。"
           }
         }
       }
     },
-    "The peers this user already has may leave this group too. Carnelian could not read how the account is set." : {
+    "The peers this user already has may leave this group too. Carnelian could not read the network setting that decides this." : {
       "comment" : "In the question before a user is saved, after the one auto-assigned group that is removed. 'May' is a possibility: a setting of the NetBird account decides.",
       "localizations" : {
         "cs" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Peery, které tento uživatel už má, možná opustí i tuto skupinu. Carnelian nedokázal přečíst, jak je nastavený účet této sítě."
+            "value" : "Peery, které tento uživatel už má, možná opustí i tuto skupinu. Carnelian nedokázal přečíst nastavení sítě, které o tom rozhoduje."
           }
         },
         "da" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "De peers, denne bruger allerede har, forlader måske også denne gruppe. Carnelian kunne ikke læse, hvordan NetBird-kontoen for dette netværk er indstillet."
+            "value" : "De peers, denne bruger allerede har, forlader måske også denne gruppe. Carnelian kunne ikke læse den indstilling for netværket, der afgør det."
           }
         },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Die Peers, die dieser Benutzer schon hat, verlassen vielleicht auch diese Gruppe. Carnelian konnte nicht lesen, wie der Account eingestellt ist."
+            "value" : "Die Peers, die dieser Benutzer schon hat, verlassen vielleicht auch diese Gruppe. Carnelian konnte die Einstellung des Netzwerks dafür nicht lesen."
           }
         },
         "el" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Τα peers που έχει ήδη αυτός ο χρήστης ίσως φύγουν και από αυτή την ομάδα. Το Carnelian δεν μπόρεσε να διαβάσει πώς είναι ρυθμισμένος ο λογαριασμός NetBird αυτού του δικτύου."
+            "value" : "Τα peers που έχει ήδη αυτός ο χρήστης ίσως φύγουν και από αυτή την ομάδα. Το Carnelian δεν μπόρεσε να διαβάσει τη ρύθμιση του δικτύου που το καθορίζει."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Es posible que los peers que este usuario ya tiene también salgan de este grupo. Carnelian no ha podido leer cómo está configurada la cuenta de NetBird de esta red."
+            "value" : "Es posible que los peers que este usuario ya tiene también salgan de este grupo. Carnelian no ha podido leer el ajuste de la red que decide esto."
           }
         },
         "fi" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Tämän käyttäjän nykyiset peerit saattavat lähteä myös tästä ryhmästä. Carnelian ei voinut lukea NetBird-tilin asetusta."
+            "value" : "Tämän käyttäjän nykyiset peerit saattavat lähteä myös tästä ryhmästä. Carnelian ei voinut lukea verkon asetusta, joka ratkaisee tämän."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Les peers existants de cet utilisateur quittent peut-être aussi ce groupe. Carnelian n’a pas pu lire les réglages du compte NetBird de ce réseau."
+            "value" : "Les peers existants de cet utilisateur quittent peut-être aussi ce groupe. Carnelian n’a pas pu lire le réglage du réseau qui en décide."
           }
         },
         "hr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Peerovi koje ovaj korisnik već ima možda će napustiti i ovu grupu. Carnelian nije mogao pročitati postavke računa NetBird."
+            "value" : "Peerovi koje ovaj korisnik već ima možda će napustiti i ovu grupu. Carnelian nije mogao pročitati postavku mreže koja to određuje."
           }
         },
         "hu" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Lehet, hogy a felhasználó meglévő peerjei is kikerülnek ebből a csoportból. A Carnelian nem tudta beolvasni, hogyan van beállítva a NetBird-fiók."
+            "value" : "Lehet, hogy a felhasználó meglévő peerjei is kikerülnek ebből a csoportból. A Carnelian nem tudta beolvasni a hálózatnak azt a beállítását, amely erről dönt."
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Anche i peer che questo utente ha già potrebbero uscire da questo gruppo. Carnelian non è riuscita a leggere com’è impostato l’account NetBird di questa rete."
+            "value" : "Anche i peer che questo utente ha già potrebbero uscire da questo gruppo. Carnelian non è riuscita a leggere l’impostazione della rete che lo stabilisce."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "このユーザーの既存のPeerも、このグループから外れる可能性があります。CarnelianはこのネットワークのNetBirdアカウントの設定を読み取れませんでした。"
+            "value" : "このユーザーの既存のPeerも、このグループから外れる可能性があります。Carnelianは、これを決めるネットワークの設定を読み取れませんでした。"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "이 사용자의 기존 Peer도 이 그룹에서 빠질 수 있습니다. Carnelian이 이 네트워크의 NetBird 계정 설정을 읽지 못했습니다."
+            "value" : "이 사용자의 기존 Peer도 이 그룹에서 빠질 수 있습니다. Carnelian이 이를 결정하는 네트워크의 설정을 읽지 못했습니다."
           }
         },
         "nb" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "De peers denne brukeren allerede har, forlater kanskje også denne gruppen. Carnelian kunne ikke lese hvordan NetBird-kontoen for dette nettverket er innstilt."
+            "value" : "De peers denne brukeren allerede har, forlater kanskje også denne gruppen. Carnelian kunne ikke lese innstillingen for nettverket som avgjør dette."
           }
         },
         "nl" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "De peers die deze gebruiker al heeft, verlaten mogelijk deze groep ook. Carnelian kon niet lezen hoe het NetBird-account is ingesteld."
+            "value" : "De peers die deze gebruiker al heeft, verlaten mogelijk deze groep ook. Carnelian kon de instelling van het netwerk die dit bepaalt niet lezen."
           }
         },
         "pl" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Peery, które ten użytkownik już ma, także mogą opuścić tę grupę. Carnelian nie mógł odczytać ustawień konta NetBird."
+            "value" : "Peery, które ten użytkownik już ma, także mogą opuścić tę grupę. Carnelian nie mógł odczytać ustawienia sieci, które o tym decyduje."
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Os peers que este usuário já tem talvez também deixem este grupo. O Carnelian não conseguiu ler como a conta do NetBird desta rede está configurada."
+            "value" : "Os peers que este usuário já tem talvez também deixem este grupo. O Carnelian não conseguiu ler a configuração da rede que decide isso."
           }
         },
         "pt-PT" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Talvez os peers que este utilizador já tem saiam também deste grupo. O Carnelian não conseguiu ler como a conta NetBird desta rede está definida."
+            "value" : "Talvez os peers que este utilizador já tem saiam também deste grupo. O Carnelian não conseguiu ler a definição da rede que decide isto."
           }
         },
         "ro" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Este posibil ca peer-ii existenți ai acestui utilizator să iasă și ei din acest grup. Carnelian nu a putut citi cum este configurat contul NetBird al acestei rețele."
+            "value" : "Este posibil ca peer-ii existenți ai acestui utilizator să iasă și ei din acest grup. Carnelian nu a putut citi setarea rețelei care decide acest lucru."
           }
         },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Peers, которые уже есть у этого пользователя, возможно, тоже покинут эту группу. Carnelian не смог прочитать, как настроена учётная запись NetBird этой сети."
+            "value" : "Peers, которые уже есть у этого пользователя, возможно, тоже покинут эту группу. Carnelian не смог прочитать настройку сети, от которой это зависит."
           }
         },
         "sk" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Peery, ktoré tento používateľ už má, možno opustia aj túto skupinu. Carnelian nedokázal prečítať, ako je nastavený účet tejto siete."
+            "value" : "Peery, ktoré tento používateľ už má, možno opustia aj túto skupinu. Carnelian nedokázal prečítať nastavenie siete, ktoré o tom rozhoduje."
           }
         },
         "sv" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "De peers som användaren redan har lämnar kanske också den här gruppen. Carnelian kunde inte läsa hur NetBird-kontot är inställt."
+            "value" : "De peers som användaren redan har lämnar kanske också den här gruppen. Carnelian kunde inte läsa den inställning för nätverket som avgör detta."
           }
         },
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Bu kullanıcının mevcut peer'leri de bu gruptan ayrılabilir. Carnelian bu ağın NetBird hesabının nasıl ayarlandığını okuyamadı."
+            "value" : "Bu kullanıcının mevcut peer'leri de bu gruptan ayrılabilir. Carnelian bunu belirleyen ağ ayarını okuyamadı."
           }
         },
         "uk" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Peers, які вже має цей користувач, можливо, теж покинуть цю групу. Carnelian не зміг прочитати, як налаштовано обліковий запис NetBird цієї мережі."
+            "value" : "Peers, які вже має цей користувач, можливо, теж покинуть цю групу. Carnelian не зміг прочитати налаштування мережі, від якого це залежить."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "此用户已有的 Peer 可能也会退出此群组。Carnelian 未能读取 NetBird 账户的设置。"
+            "value" : "此用户已有的 Peer 可能也会退出此群组。Carnelian 未能读取此网络中决定这一点的设置。"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "這位使用者現有的 Peer 可能也會離開這個群組。Carnelian 未能讀取 NetBird 帳號的設定。"
+            "value" : "這位使用者現有的 Peer 可能也會離開這個群組。Carnelian 未能讀取這個網路中決定這一點的設定。"
           }
         }
       }
@@ -127540,6 +127695,161 @@
         }
       }
     },
+    "The server answered with an error, status %lld. Try again later, or check the server’s logs." : {
+      "comment" : "Error advice. The number is an HTTP status code such as 502.",
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Server odpověděl chybou, stav %lld. Zkuste to později, nebo se podívejte do protokolů serveru."
+          }
+        },
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Serveren svarede med en fejl, status %lld. Prøv igen senere, eller tjek serverens logfiler."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Der Server hat einen Fehler gemeldet, Status %lld. Versuche es später noch einmal, oder sieh in die Logs des Servers."
+          }
+        },
+        "el" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ο διακομιστής απάντησε με σφάλμα, κατάσταση %lld. Δοκιμάστε ξανά αργότερα, ή ελέγξτε τα αρχεία καταγραφής του διακομιστή."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El servidor ha respondido con un error, estado %lld. Inténtalo más tarde o revisa los registros del servidor."
+          }
+        },
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Palvelin vastasi virheellä, tila %lld. Yritä myöhemmin uudelleen tai tarkista palvelimen lokit."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Le serveur a répondu par une erreur, code d’état %lld. Réessayez plus tard, ou consultez les journaux du serveur."
+          }
+        },
+        "hr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Poslužitelj je vratio pogrešku sa statusom %lld. Pokušajte ponovno kasnije ili provjerite zapisnike poslužitelja."
+          }
+        },
+        "hu" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A szerver hibát jelzett, állapotkód: %lld. Próbáld újra később, vagy nézd meg a szerver naplóit."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Il server ha risposto con un errore, stato %lld. Riprova più tardi, oppure controlla i log del server."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "サーバーがエラーを返しました（ステータス%lld）。後でもう一度試すか、サーバーのログを確認してください。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "서버가 오류를 반환했습니다(상태 %lld). 나중에 다시 시도하거나 서버의 로그를 확인하세요."
+          }
+        },
+        "nb" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Serveren svarte med en feil, status %lld. Prøv igjen senere, eller sjekk loggene på serveren."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "De server gaf foutstatus %lld. Probeer het later opnieuw, of controleer de logbestanden van de server."
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Serwer zwrócił błąd o kodzie %lld. Spróbuj ponownie później albo sprawdź logi serwera."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "O servidor respondeu com um erro, status %lld. Tente novamente mais tarde ou verifique os logs do servidor."
+          }
+        },
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "O servidor respondeu com um erro, estado %lld. Volte a tentar mais tarde ou consulte os registos do servidor."
+          }
+        },
+        "ro" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Serverul a dat eroare cu codul de stare %lld. Încearcă din nou mai târziu sau verifică jurnalele serverului."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Сервер ответил ошибкой, статус %lld. Повторите попытку позже или проверьте журналы сервера."
+          }
+        },
+        "sk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Server odpovedal chybou, stav %lld. Skúste to neskôr alebo si pozrite záznamy servera."
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Servern svarade med felstatus %lld. Försök igen senare, eller kontrollera serverns loggar."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sunucu %lld durum koduyla hata verdi. Daha sonra tekrar deneyin veya sunucunun günlüklerini kontrol edin."
+          }
+        },
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Сервер відповів помилкою, статус %lld. Спробуйте ще раз пізніше або перевірте журнали сервера."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "服务器返回了错误，状态码为 %lld。请稍后重试，或查看服务器日志。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "伺服器傳回錯誤，狀態碼為 %lld。請稍後再試，或查看伺服器記錄。"
+          }
+        }
+      }
+    },
     "The server asks the login service of this network to invite this person. That service decides whether a message goes out." : {
       "comment" : "Below the choice 'Send an invitation' in the form for a new user.",
       "localizations" : {
@@ -129086,161 +129396,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "伺服器沒有確認新使用者。在你嘗試之前，清單中就已有使用這個地址的人。回應較慢的伺服器仍可能建立新使用者，因此如果你再次儲存，Carnelian 會先檢查清單。"
-          }
-        }
-      }
-    },
-    "The server did not confirm it and does not have it so far. A slow server can still make the change, so Carnelian looks at the policy first if you save again." : {
-      "comment" : "Sentences below 'The change is not on the server so far', in the form for a policy. 'It' is the change to the policy.",
-      "localizations" : {
-        "cs" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Server změnu nepotvrdil a zatím ji nemá. Pomalý server ji ještě může provést, a pokud uložíte znovu, Carnelian se proto nejdřív podívá na policy."
-          }
-        },
-        "da" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Serveren bekræftede det ikke og har endnu ikke ændringen. En langsom server kan stadig gennemføre den, så Carnelian ser først på policyen, hvis du gemmer igen."
-          }
-        },
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Der Server hat die Änderung nicht bestätigt, und bisher hat er sie nicht. Ein langsamer Server kann sie noch übernehmen. Wenn du noch einmal speicherst, sieht sich Carnelian deshalb zuerst die Policy an."
-          }
-        },
-        "el" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ο διακομιστής δεν επιβεβαίωσε την αλλαγή και δεν την έχει μέχρι στιγμής. Ένας αργός διακομιστής μπορεί ακόμα να την κάνει, οπότε το Carnelian θα δει πρώτα την policy αν αποθηκεύσετε ξανά."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "El servidor no ha confirmado el cambio y de momento no lo tiene. Un servidor lento aún puede hacerlo, así que Carnelian mirará primero la policy si vuelves a guardar."
-          }
-        },
-        "fi" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Palvelin ei vahvistanut muutosta, eikä sitä vielä ole palvelimella. Hidas palvelin voi vielä tehdä muutoksen, joten Carnelian tarkistaa ensin policyn, jos tallennat uudelleen."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Le serveur n’a pas confirmé la modification et ne l’a pas pour l’instant. Un serveur lent peut encore l’effectuer. Si vous enregistrez de nouveau, Carnelian regarde donc d’abord la policy."
-          }
-        },
-        "hr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Poslužitelj nije potvrdio promjenu i zasad je nema. Spor poslužitelj još je može provesti, pa Carnelian prvo provjerava policy ako ponovno spremite."
-          }
-        },
-        "hu" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "A szerver nem erősítette meg a módosítást, és az még nincs meg rajta. Egy lassú szerver még elvégezheti a módosítást, ezért a Carnelian előbb megnézi a policyt, ha újra mentesz."
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Il server non ha confermato la modifica e finora non ce l’ha. Un server lento può ancora applicarla, quindi Carnelian guarda prima la policy se salvi di nuovo."
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "変更についてサーバーからの確認がなく、変更はまだサーバーにありません。サーバーの処理が遅い場合、これから変更される可能性があります。そのため、もう一度保存すると、Carnelianは最初にPolicyを確認します。"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "서버가 변경을 확인해 주지 않았으며, 변경 사항이 아직 서버에 없습니다. 서버가 느리면 나중에 변경될 수 있으므로, 다시 저장하면 Carnelian이 먼저 Policy를 확인합니다."
-          }
-        },
-        "nb" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Serveren bekreftet det ikke og har foreløpig ikke endringen. En treg server kan fortsatt utføre den, så Carnelian ser på policyen først hvis du lagrer på nytt."
-          }
-        },
-        "nl" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "De server heeft de wijziging niet bevestigd en heeft die nog niet. Een trage server kan de wijziging nog doorvoeren, dus Carnelian bekijkt eerst de policy als je opnieuw opslaat."
-          }
-        },
-        "pl" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Serwer nie potwierdził zmiany i na razie jej nie ma. Wolny serwer może ją jeszcze wprowadzić, więc jeśli zapiszesz ponownie, Carnelian najpierw sprawdzi policy."
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "O servidor não confirmou a alteração e, até agora, não a tem. Um servidor lento ainda pode fazê-la, por isso o Carnelian consulta primeiro a policy se você salvar de novo."
-          }
-        },
-        "pt-PT" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "O servidor não confirmou a alteração e, até agora, não a tem. Um servidor lento ainda a pode fazer, por isso o Carnelian consulta primeiro a policy se voltar a guardar."
-          }
-        },
-        "ro" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Serverul nu a confirmat modificarea și deocamdată nu o are. Un server lent o mai poate face, așa că Carnelian se uită întâi la policy dacă salvezi din nou."
-          }
-        },
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Сервер не подтвердил изменение, и пока его там нет. Медленный сервер ещё может его внести, поэтому, если вы сохраните ещё раз, Carnelian сначала посмотрит на policy."
-          }
-        },
-        "sk" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Server zmenu nepotvrdil a zatiaľ ju nemá. Pomalý server ju ešte môže vykonať, a preto sa Carnelian najprv pozrie na policy, ak uložíte znova."
-          }
-        },
-        "sv" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Servern bekräftade inte ändringen och har den inte än. En långsam server kan fortfarande göra ändringen, så Carnelian tittar på policyn först om du sparar igen."
-          }
-        },
-        "tr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Sunucu değişikliği teyit etmedi ve değişiklik şu ana kadar sunucuda yok. Yavaş bir sunucu değişikliği yine de yapabilir, bu yüzden yeniden kaydederseniz Carnelian önce policy'ye bakar."
-          }
-        },
-        "uk" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Сервер не підтвердив зміну, і поки її там немає. Повільний сервер ще може її внести, тому, якщо ви збережете ще раз, Carnelian спочатку перегляне policy."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "服务器没有确认此更改，目前服务器上也没有此更改。响应较慢的服务器仍可能会执行更改，因此如果你再次保存，Carnelian 会先查看此 Policy。"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "伺服器沒有確認這項變更，目前伺服器上也沒有這項變更。回應較慢的伺服器仍可能進行變更，因此如果你再次儲存，Carnelian 會先查看這個 Policy。"
           }
         }
       }
@@ -131411,6 +131566,161 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "伺服器沒有確認這項操作。在你嘗試之前，使用這個名稱的 Setup Key 就已在清單中。回應較慢的伺服器仍可能建立新的 Setup Key，因此如果你再次儲存，Carnelian 會先檢查清單。"
+          }
+        }
+      }
+    },
+    "The server did not confirm the change and does not have it so far. A slow server can still make the change, so Carnelian looks at the policy first if you save again." : {
+      "comment" : "Sentences below 'The change is not on the server so far', in the form for a policy. 'It' is the change to the policy.",
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Server změnu nepotvrdil a zatím ji nemá. Pomalý server ji ještě může provést, a pokud uložíte znovu, Carnelian se proto nejdřív podívá na policy."
+          }
+        },
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Serveren bekræftede ikke ændringen og har den endnu ikke. En langsom server kan stadig gennemføre den, så Carnelian ser først på policyen, hvis du gemmer igen."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Der Server hat die Änderung nicht bestätigt, und bisher hat er sie nicht. Ein langsamer Server kann sie noch übernehmen. Wenn du noch einmal speicherst, sieht sich Carnelian deshalb zuerst die Policy an."
+          }
+        },
+        "el" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ο διακομιστής δεν επιβεβαίωσε την αλλαγή και δεν την έχει μέχρι στιγμής. Ένας αργός διακομιστής μπορεί ακόμα να την κάνει, οπότε το Carnelian θα δει πρώτα την policy αν αποθηκεύσετε ξανά."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El servidor no ha confirmado el cambio y de momento no lo tiene. Un servidor lento aún puede hacerlo, así que Carnelian mirará primero la policy si vuelves a guardar."
+          }
+        },
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Palvelin ei vahvistanut muutosta, eikä sitä vielä ole palvelimella. Hidas palvelin voi vielä tehdä muutoksen, joten Carnelian tarkistaa ensin policyn, jos tallennat uudelleen."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Le serveur n’a pas confirmé la modification et ne l’a pas pour l’instant. Un serveur lent peut encore l’effectuer. Si vous enregistrez de nouveau, Carnelian regarde donc d’abord la policy."
+          }
+        },
+        "hr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Poslužitelj nije potvrdio promjenu i zasad je nema. Spor poslužitelj još je može provesti, pa Carnelian prvo provjerava policy ako ponovno spremite."
+          }
+        },
+        "hu" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A szerver nem erősítette meg a módosítást, és az még nincs meg rajta. Egy lassú szerver még elvégezheti a módosítást, ezért a Carnelian előbb megnézi a policyt, ha újra mentesz."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Il server non ha confermato la modifica e finora non ce l’ha. Un server lento può ancora applicarla, quindi Carnelian guarda prima la policy se salvi di nuovo."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "変更についてサーバーからの確認がなく、変更はまだサーバーにありません。サーバーの処理が遅い場合、これから変更される可能性があります。そのため、もう一度保存すると、Carnelianは最初にPolicyを確認します。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "서버가 변경을 확인해 주지 않았으며, 변경 사항이 아직 서버에 없습니다. 서버가 느리면 나중에 변경될 수 있으므로, 다시 저장하면 Carnelian이 먼저 Policy를 확인합니다."
+          }
+        },
+        "nb" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Serveren bekreftet ikke endringen og har den foreløpig ikke. En treg server kan fortsatt utføre den, så Carnelian ser på policyen først hvis du lagrer på nytt."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "De server heeft de wijziging niet bevestigd en heeft die nog niet. Een trage server kan de wijziging nog doorvoeren, dus Carnelian bekijkt eerst de policy als je opnieuw opslaat."
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Serwer nie potwierdził zmiany i na razie jej nie ma. Wolny serwer może ją jeszcze wprowadzić, więc jeśli zapiszesz ponownie, Carnelian najpierw sprawdzi policy."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "O servidor não confirmou a alteração e, até agora, não a tem. Um servidor lento ainda pode fazê-la, por isso o Carnelian consulta primeiro a policy se você salvar de novo."
+          }
+        },
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "O servidor não confirmou a alteração e, até agora, não a tem. Um servidor lento ainda a pode fazer, por isso o Carnelian consulta primeiro a policy se voltar a guardar."
+          }
+        },
+        "ro" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Serverul nu a confirmat modificarea și deocamdată nu o are. Un server lent o mai poate face, așa că Carnelian se uită întâi la policy dacă salvezi din nou."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Сервер не подтвердил изменение, и пока его там нет. Медленный сервер ещё может его внести, поэтому, если вы сохраните ещё раз, Carnelian сначала посмотрит на policy."
+          }
+        },
+        "sk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Server zmenu nepotvrdil a zatiaľ ju nemá. Pomalý server ju ešte môže vykonať, a preto sa Carnelian najprv pozrie na policy, ak uložíte znova."
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Servern bekräftade inte ändringen och har den inte än. En långsam server kan fortfarande göra ändringen, så Carnelian tittar på policyn först om du sparar igen."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sunucu değişikliği teyit etmedi ve değişiklik şu ana kadar sunucuda yok. Yavaş bir sunucu değişikliği yine de yapabilir, bu yüzden yeniden kaydederseniz Carnelian önce policy'ye bakar."
+          }
+        },
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Сервер не підтвердив зміну, і поки її там немає. Повільний сервер ще може її внести, тому, якщо ви збережете ще раз, Carnelian спочатку перегляне policy."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "服务器没有确认此更改，目前服务器上也没有此更改。响应较慢的服务器仍可能会执行更改，因此如果你再次保存，Carnelian 会先查看此 Policy。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "伺服器沒有確認這項變更，目前伺服器上也沒有這項變更。回應較慢的伺服器仍可能進行變更，因此如果你再次儲存，Carnelian 會先查看這個 Policy。"
           }
         }
       }
@@ -136371,161 +136681,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "伺服器不再接受這份登入資訊"
-          }
-        }
-      }
-    },
-    "The server failed with status %lld. Try again later, or check the server’s logs." : {
-      "comment" : "Error advice. The number is an HTTP status code such as 502.",
-      "localizations" : {
-        "cs" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Server selhal se stavem %lld. Zkuste to později, nebo se podívejte do protokolů serveru."
-          }
-        },
-        "da" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Serveren fejlede med status %lld. Prøv igen senere, eller tjek serverens logfiler."
-          }
-        },
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Der Server hat einen Fehler gemeldet, Status %lld. Versuche es später noch einmal, oder sieh in die Logs des Servers."
-          }
-        },
-        "el" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ο διακομιστής απέτυχε με κατάσταση %lld. Δοκιμάστε ξανά αργότερα, ή ελέγξτε τα αρχεία καταγραφής του διακομιστή."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "El servidor ha fallado con el estado %lld. Inténtalo más tarde o revisa los registros del servidor."
-          }
-        },
-        "fi" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Palvelin epäonnistui, tila %lld. Yritä myöhemmin uudelleen tai tarkista palvelimen lokit."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Le serveur a échoué avec le code d’état %lld. Réessayez plus tard, ou consultez les journaux du serveur."
-          }
-        },
-        "hr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Poslužitelj je vratio pogrešku sa statusom %lld. Pokušajte ponovno kasnije ili provjerite zapisnike poslužitelja."
-          }
-        },
-        "hu" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "A szerver hibát jelzett, állapotkód: %lld. Próbáld újra később, vagy nézd meg a szerver naplóit."
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Il server ha risposto con un errore, stato %lld. Riprova più tardi, oppure controlla i log del server."
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "サーバーでエラーが発生しました（ステータス%lld）。後でもう一度試すか、サーバーのログを確認してください。"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "서버에서 오류가 발생했습니다(상태 %lld). 나중에 다시 시도하거나 서버의 로그를 확인하세요."
-          }
-        },
-        "nb" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Serveren feilet med status %lld. Prøv igjen senere, eller sjekk loggene på serveren."
-          }
-        },
-        "nl" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "De server gaf foutstatus %lld. Probeer het later opnieuw, of controleer de logbestanden van de server."
-          }
-        },
-        "pl" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Serwer zwrócił błąd o kodzie %lld. Spróbuj ponownie później albo sprawdź logi serwera."
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "O servidor falhou com o status %lld. Tente novamente mais tarde ou verifique os logs do servidor."
-          }
-        },
-        "pt-PT" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "O servidor falhou com o estado %lld. Volte a tentar mais tarde ou consulte os registos do servidor."
-          }
-        },
-        "ro" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Serverul a dat eroare cu codul de stare %lld. Încearcă din nou mai târziu sau verifică jurnalele serverului."
-          }
-        },
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "На сервере произошла ошибка со статусом %lld. Повторите попытку позже или проверьте журналы сервера."
-          }
-        },
-        "sk" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Server zlyhal so stavom %lld. Skúste to neskôr alebo si pozrite záznamy servera."
-          }
-        },
-        "sv" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Servern svarade med felstatus %lld. Försök igen senare, eller kontrollera serverns loggar."
-          }
-        },
-        "tr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Sunucu %lld durum koduyla hata verdi. Daha sonra tekrar deneyin veya sunucunun günlüklerini kontrol edin."
-          }
-        },
-        "uk" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "На сервері сталася помилка зі статусом %lld. Спробуйте ще раз пізніше або перевірте журнали сервера."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "服务器出现故障，状态码为 %lld。请稍后重试，或查看服务器日志。"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "伺服器發生錯誤，狀態碼為 %lld。請稍後再試，或查看伺服器記錄。"
           }
         }
       }
@@ -152495,7 +152650,7 @@
         }
       }
     },
-    "This device has no passcode. Carnelian keeps server logins only on a device that has one. Set a passcode in the Settings app, then try again." : {
+    "This device has no passcode. Carnelian keeps server logins only on a device with a passcode. Set one in the Settings app, then try again." : {
       "comment" : "On the lock screen, when the device has no passcode and therefore cannot unlock the app.",
       "localizations" : {
         "cs" : {
@@ -156698,7 +156853,7 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Diese Seite war zu lange geschlossen. Deshalb ist hier nichts mehr zu sehen."
+            "value" : "Diese Seite war zu lange geschlossen. Deshalb ist das hier endgültig weg."
           }
         },
         "el" : {

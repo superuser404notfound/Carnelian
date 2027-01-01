@@ -132,7 +132,7 @@ extension PasswordModel.Flaw {
         case .rule(.digit): LocalizedStringResource("A digit is missing.", comment: "Below the field for a new password.")
         case .rule(.capital): LocalizedStringResource("A capital letter is missing.", comment: "Below the field for a new password.")
         case .rule(.special): LocalizedStringResource("A special character is missing.", comment: "Below the field for a new password.")
-        case .tooLong: LocalizedStringResource("It is too long. The limit is 72 bytes. A plain letter is one byte, an emoji is four or more.", comment: "Below the field for a new password.")
+        case .tooLong: LocalizedStringResource("It is too long. The limit is 72 bytes. A letter from a to z is one byte, other letters are two or more, an emoji is four or more.", comment: "Below the field for a new password.")
         case .sameAsOld: LocalizedStringResource("It is the same as the old one.", comment: "Below the field for a new password.")
         case .notRepeated: LocalizedStringResource("The two new entries are not the same.", comment: "Below the field that repeats a new password.")
         }

@@ -13,7 +13,7 @@ struct ConnectProblemText {
         switch problem {
         case .noPasscode:
             title = LocalizedStringResource("This device has no passcode", comment: "Error title. The app stores logins only on a device with a passcode.")
-            advice = LocalizedStringResource("Carnelian keeps server logins only on a device that has one. Set a passcode in the Settings app, then come back.", comment: "Error advice below 'This device has no passcode'.")
+            advice = LocalizedStringResource("Carnelian keeps server logins only on a device with a passcode. Set one in the Settings app, then come back.", comment: "Error advice below 'This device has no passcode'.")
         case .address(.empty):
             title = LocalizedStringResource("Enter the address of your server", comment: "Error title. The address field is empty.")
         case .address(.notHTTPS):

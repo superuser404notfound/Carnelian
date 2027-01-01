@@ -405,7 +405,7 @@ enum PolicyText {
         func text(_ text: String?) -> LocalizedStringResource { text.map { all($0.isEmpty ? [] : [$0]) } ?? SetupKey.unknown }
         switch field {
         case "name": return text(policy.name)
-        case "description": return text(policy.description)
+        case "description": return policy.description?.isEmpty == true ? noDescription : text(policy.description)
         case "enabled": return policy.isOn?.title ?? SetupKey.unknown
         case "source_posture_checks": return checks(policy, list).map(all) ?? SetupKey.unknown
         default: break
@@ -446,7 +446,8 @@ enum PolicyText {
         return ids.map { id in known[id].flatMap(\.self).flatMap { $0.isEmpty ? nil : $0 } ?? id }.sorted { $0.isListed(before: $1) ?? false }
     }
 
-    static let none = LocalizedStringResource("None", comment: "Stands in place of a list that is empty: the auto-assigned groups of a user or a setup key, or the posture checks, sources or destinations of a policy. Also for a policy without a description. These can have different genders, so a neutral form is fine.")
+    static let none = LocalizedStringResource("None", comment: "Stands in place of a list that is empty: the auto-assigned groups of a user or a setup key, or the posture checks, sources or destinations of a policy. These can have different genders, so a neutral form is fine.")
+    private static let noDescription = LocalizedStringResource("No description", comment: "In place of the description of a policy that has none. It stands alone, or after 'Description:'.")
 
     // MARK: Limits
 

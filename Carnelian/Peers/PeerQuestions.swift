@@ -34,7 +34,7 @@ enum PeerQuestions {
 
     static func delete(_ peer: Peer, surroundings: PeerSurroundings, ownAddresses: Set<String>, perform: @escaping () async -> Void) -> ChangeWarning {
         let name = peer.displayName.withBreakPoints
-        var sentences = [LocalizedStringResource("\(name) can no longer use this network. To come back, it has to be added again.", comment: "Text of the question before a peer is deleted. The placeholder is its name.")]
+        var sentences = [LocalizedStringResource("\(name) will no longer be able to use this network. To come back, it has to be added again.", comment: "Text of the question before a peer is deleted. The placeholder is its name.")]
         if let groups = surroundings.groups {
             let impact = impact(ofRemoving: peer, groups: groups.items, policies: surroundings.policies?.items ?? [])
             if !impact.groupNames.isEmpty { sentences.append(LocalizedStringResource("It is in \(impact.groupNames.count) groups: \(names(impact.groupNames)).", comment: "In the question before a peer is deleted. The first placeholder is a number, the second the names of the groups.")) }
@@ -93,7 +93,7 @@ enum PeerQuestions {
         // Both only count if the account has them switched on too, and the app does not know that.
         if risks.switchesOnLoginExpiration {
             // From the last login, also while the peer is connected.
-            sentences.append(LocalizedStringResource("Its login can expire now. If the last sign-in is too long ago, the peer may go offline soon and stay offline until someone signs in on it.", comment: "In the question before a peer is saved. 'Login expires' was switched on."))
+            sentences.append(LocalizedStringResource("Its login can then expire. If the last sign-in is too long ago, the peer may go offline soon and stay offline until someone signs in on it.", comment: "In the question before a peer is saved. 'Login expires' was switched on."))
         }
         if risks.switchesOnInactivityExpiration {
             // Only while it is offline, so nobody is cut off.
