@@ -272,9 +272,17 @@ func becomesFree(_ port: UInt16) async -> Bool {
     return true
 }
 
+/// Waits until the connection stands.
+func send(_ text: String, on socket: LoopbackSocket) async {
+    for _ in 0..<200 {
+        if (try? socket.send(Data(text.utf8))) == true { return }
+        try? await Task.sleep(for: .milliseconds(5))
+    }
+}
+
 /// Opens a connection and says nothing.
-func silentConnection(to port: UInt16) async -> NWConnection {
-    let connection = NWConnection(host: "127.0.0.1", port: NWEndpoint.Port(rawValue: port) ?? 1, using: .tcp)
+func silentConnection(to port: UInt16, at host: NWEndpoint.Host = "127.0.0.1") async -> NWConnection {
+    let connection = NWConnection(host: host, port: NWEndpoint.Port(rawValue: port) ?? 1, using: .tcp)
     let (changes, change) = AsyncStream.makeStream(of: Void.self)
     connection.stateUpdateHandler = { state in
         switch state {

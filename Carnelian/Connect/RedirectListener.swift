@@ -19,10 +19,14 @@ final class RedirectListener {
 
     private final class Client {
         let socket: LoopbackSocket
+        let family: LoopbackSocket.Family
         var request = Data()
         var hasSpoken = false
         var isAnswered = false
-        init(_ socket: LoopbackSocket) { self.socket = socket }
+        /// This one brought the redirect.
+        var isBrowser = false
+
+        init(_ socket: LoopbackSocket, _ family: LoopbackSocket.Family) { (self.socket, self.family) = (socket, family) }
     }
 
     /// The tests put failures in here.
@@ -45,6 +49,9 @@ final class RedirectListener {
     /// The oldest first.
     private var clients: [Client] = []
     private var isClosed = false
+    /// Each look at the sockets waits for the one before, so nothing is opened twice.
+    private let looks = AsyncStream.makeStream(of: Void.self, bufferingPolicy: .bufferingNewest(1))
+    private var looking: Task<Void, Never>?
     private var returns: Task<Void, Never>?
     /// Paths of the app's own requests, and those that came in.
     private var checks: Set<String> = []
@@ -75,10 +82,13 @@ final class RedirectListener {
         self.open = open
         port = found.port
         listeners = found.listeners
-        found.listeners.values.forEach(take)
-        returns = Task { [weak self] in
+        for (family, listener) in found.listeners { take(listener, family) }
+        looking = Task { [weak self, looks = looks.stream] in
+            for await _ in looks { await self?.checkSockets() }
+        }
+        returns = Task { [look = looks.continuation] in
             for await _ in NotificationCenter.default.notifications(named: UIApplication.willEnterForegroundNotification).map({ _ in }) {
-                await self?.checkSockets()
+                look.yield()
             }
         }
     }
@@ -88,6 +98,7 @@ final class RedirectListener {
     func close() {
         isClosed = true
         returns?.cancel()
+        looking?.cancel()
         for listener in listeners.values { listener.close() }
         listeners = [:]
         for client in clients { client.socket.close() }
@@ -117,15 +128,16 @@ final class RedirectListener {
         failure.code == EADDRINUSE ? .portsInUse : .portNotOpened(code: failure.code)
     }
 
-    private func take(_ listener: LoopbackSocket) {
+    private func take(_ listener: LoopbackSocket, _ family: LoopbackSocket.Family) {
         listener.onEvent { [weak self, weak listener] in
             guard let self, let listener else { return }
             do throws(LoopbackSocket.Failure) {
-                if let socket = try listener.accept() { accept(socket) }
+                if let socket = try listener.accept() { accept(socket, family) }
             } catch {
-                // It would fail again at once, and for ever.
+                SafeLog.event("login port broken", code: Int(error.code))
+                // It would fail again at once, and for ever. A new one may work.
                 listener.close()
-                lose(error)
+                looks.continuation.yield()
             }
         }
     }
@@ -146,8 +158,10 @@ final class RedirectListener {
     private func checkSockets() async {
         for family in LoopbackSocket.Family.allCases {
             guard !isClosed, redirect == nil, let listener = listeners[family] else { continue }
-            if await works(family) { continue }
+            if listener.isOpen, await works(family) { continue }
             listener.close()
+            // They share the port with the listener, and nobody gets it while one of them is open.
+            for client in clients where client.family == family { remove(client) }
             if let failure = await openAgain(family) { return lose(failure) }
         }
     }
@@ -184,7 +198,7 @@ final class RedirectListener {
             do throws(LoopbackSocket.Failure) {
                 let listener = try open(port, family)
                 listeners[family] = listener
-                take(listener)
+                take(listener, family)
                 return nil
             } catch {
                 failure = error
@@ -196,11 +210,12 @@ final class RedirectListener {
 
     // MARK: Requests
 
-    private func accept(_ socket: LoopbackSocket) {
+    private func accept(_ socket: LoopbackSocket, _ family: LoopbackSocket.Family) {
         guard !isClosed else { return socket.close() }
-        // The browser speaks at once. Whoever only holds a place must not keep it out.
-        if clients.count >= Self.maxClients { remove(clients.first { !$0.hasSpoken } ?? clients[0]) }
-        let client = Client(socket)
+        // The browser speaks at once. Whoever has an answer or only holds a place must not keep it out.
+        if clients.count >= Self.maxClients, let client = clients.first(where: { $0.isAnswered && !$0.isBrowser })
+            ?? clients.first(where: { !$0.hasSpoken }) ?? clients.first(where: { !$0.isBrowser }) { remove(client) }
+        let client = Client(socket, family)
         clients.append(client)
         socket.onEvent { [weak self, weak client] in
             if let client { self?.read(client) }
@@ -276,6 +291,7 @@ final class RedirectListener {
         }
         let text = "HTTP/1.1 \(head)\r\nCache-Control: no-store\r\nContent-Length: 0\r\nConnection: close\r\n\r\n"
         client.isAnswered = true
+        if case .back = reply { client.isBrowser = true }
         client.request = Data()
         guard (try? client.socket.send(Data(text.utf8))) == true else { return remove(client) }
         // Closing drops the connection, so the other side gets a moment to read and to hang up first.
