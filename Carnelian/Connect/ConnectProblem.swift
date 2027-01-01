@@ -80,7 +80,7 @@ struct ConnectProblemText {
         case .token(.tooLate(let name)):
             title = LocalizedStringResource("That took too long", comment: "Error title. A confirmed change took too long, so the app sent nothing more of it.")
             advice = LocalizedStringResource(paragraphs: [
-                LocalizedStringResource("The server created a token named “\(name)”, but the time was over before Carnelian could use it. Delete it before you try again.", comment: "Error advice below 'That took too long', after a browser login. The placeholder is the name of an access token."),
+                LocalizedStringResource("The server created a token named “\(name)”, but 45 seconds were over before Carnelian could use it. Delete it before you try again.", comment: "Error advice below 'That took too long', after a browser login. The placeholder is the name of an access token. 'It' is this access token. Carnelian stops 45 seconds after the login."),
                 place.text,
             ])
         case .token(.leftBehind(let name)):

@@ -40,7 +40,7 @@ struct UserView: View {
 
     static let unnamedGroups = LocalizedStringResource("Carnelian does not find every group in the list and shows an ID for it.", comment: "Note below the auto-assigned groups of a user or a setup key, and in the form for a user below those that the server does not accept.")
     static let unreadGroups = LocalizedStringResource("Carnelian could not read the groups, so it shows IDs in place of their names.", comment: "Note below the auto-assigned groups of a user or a setup key.")
-    static let hiddenGroups = LocalizedStringResource("Your NetBird user may not see the groups, so Carnelian shows IDs in place of their names.", comment: "Note below the auto-assigned groups of a user or a setup key, if the role of the user of the app gives no access to groups.")
+    static let hiddenGroups = LocalizedStringResource("Your NetBird user is not allowed to see the groups, so Carnelian shows IDs in place of their names.", comment: "Note below the auto-assigned groups of a user or a setup key, if the role of the user of the app gives no access to groups. 'Their' are the groups.")
 
     static let isNotFound = LocalizedStringResource("Carnelian does not find this user", comment: "In place of a user's page, when the server sent entries that the app could not read.")
     static let isGone = LocalizedStringResource("This user is gone", comment: "In place of a user's page. They are not on the server any more.")

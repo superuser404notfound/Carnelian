@@ -674,7 +674,7 @@ struct TokensModelTests {
         let model = try await scene.loaded(), session = try scene.session
         let first = try #require(model.visible?.first)
         let question = try #require(model.warning(for: first, session))
-        #expect(text(question.consequence) == "Whatever signs in with it stops working at once.")
+        #expect(text(question.consequence) == "Everything that uses this access token stops working at once.")
         #expect(scene.peers.writes.isEmpty)
         await question.perform()
         // The list still has it, that answer is older than the deletion for all we know.

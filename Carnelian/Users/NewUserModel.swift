@@ -67,7 +67,7 @@ final class InviteStore {
         case .empty?: LocalizedStringResource("Enter the address of the NetBird dashboard.", comment: "Below the empty field for the address of the dashboard.")
         case .notHTTPS?: LocalizedStringResource("Only an address with https is possible. The link has a secret in it.", comment: "Below the field for the address of the dashboard, if it starts with http://.")
         case .invalid?:
-            enough.map { LocalizedStringResource("Only the part up to the host and port is wanted, so \($0.origin.withBreakPoints) is enough.", comment: "Below the field for the address of the dashboard, if somebody typed the address of one of its pages. The placeholder is the beginning of what they typed.") }
+            enough.map { LocalizedStringResource("Enter only the beginning of the address: \($0.origin.withBreakPoints)", comment: "Below the field for the address of the dashboard, if somebody typed the address of one of its pages. The placeholder is the beginning of what they typed, for example https://netbird.example.com.") }
                 ?? LocalizedStringResource("This is not an address.", comment: "Below the field for the address of the dashboard.")
         case nil: nil
         }

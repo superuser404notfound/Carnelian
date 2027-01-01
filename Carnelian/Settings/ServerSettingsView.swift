@@ -81,7 +81,7 @@ struct ServerSettingsView: View {
     private var readOnly: some View {
         SettingsSection(
             title: LocalizedStringResource("Changes", comment: "Heading above the read-only switch of a server."),
-            note: LocalizedStringResource("Carnelian then changes nothing in this network, it only shows it. This counts for this device. Signing in, signing out and removing the server can still create or delete the app’s own access token.", comment: "Note below the switch for read-only mode.")
+            note: LocalizedStringResource("When this is on, Carnelian changes nothing in this network and only shows it. This applies to this device. Signing in, signing out and removing the server can still create or delete the app’s own access token.", comment: "Note below the switch 'Read-only mode'. The first 'this' is the switch, 'it' is the network. 'This device' is the iPhone or iPad, other devices have a switch of their own.")
         ) {
             Card {
                 Toggle(isOn: $model.isReadOnly) {
@@ -226,7 +226,7 @@ struct ServerProblemView: View {
         case .signOut(.tokenNotDeleted(.deadlinePassed)):
             (
                 LocalizedStringResource("The token was not deleted", comment: "Error title. The server did not delete an access token. The reason follows."),
-                LocalizedStringResource("The time was over before Carnelian could ask the server, so nothing was sent. You are still signed in. Try again, or sign out and keep the token.", comment: "Error advice when deleting an access token took too long, for example because the app was in the background.")
+                LocalizedStringResource("Carnelian could not ask the server within 45 seconds, so nothing was sent. You are still signed in. Try again, or sign out and keep the token.", comment: "Error advice when deleting an access token took too long, for example because the app was in the background. Below the title 'The token was not deleted'.")
             )
         case .signOut(.tokenNotDeleted):
             (
@@ -248,7 +248,7 @@ struct ServerProblemView: View {
         case .tokenNotDeleted(.unreachable):
             LocalizedStringResource("The server is not reachable, so Carnelian could not delete its access token.", comment: "Reason why a server was not removed.")
         case .tokenNotDeleted(.deadlinePassed):
-            LocalizedStringResource("The time was over before Carnelian could ask the server to delete its access token, so nothing was sent.", comment: "Reason why a server was not removed. It took too long, for example because the app was in the background.")
+            LocalizedStringResource("Carnelian could not ask the server within 45 seconds to delete its access token, so nothing was sent.", comment: "Reason why a server was not removed from the list. It took too long, for example because the app was in the background. 'Its' is Carnelian: the access token that the app made for itself.")
         case .tokenNotDeleted:
             LocalizedStringResource("The server did not delete the access token that Carnelian made for itself.", comment: "Reason why a server was not removed.")
         }

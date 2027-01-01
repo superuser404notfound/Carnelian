@@ -95,7 +95,7 @@ struct MenuView: View {
         }
     }
 
-    static let nothingToShow = LocalizedStringResource("Your NetBird user may not see anything that Carnelian can show.", comment: "In place of the menu rows, when the user's role gives no access.")
+    static let nothingToShow = LocalizedStringResource("Your NetBird user is not allowed to see anything that Carnelian can show.", comment: "In place of the menu rows, when the user's role gives no access.")
 
     private var selectedPeer: Peer.ID? {
         if case .peer(let id)? = place.selection { id } else { nil }

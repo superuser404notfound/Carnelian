@@ -43,7 +43,7 @@ struct AppSettingsView: View {
     private var lock: some View {
         SettingsSection(
             title: LocalizedStringResource("Lock the app", comment: "Heading above the choices for how long the app may be in the background before it locks."),
-            note: LocalizedStringResource("Counts from the moment you leave the app. While it is locked, your logins are not in memory.", comment: "Note below the choices for the lock.")
+            note: LocalizedStringResource("The time is measured from the moment you leave the app. While the app is locked, your logins are not in memory.", comment: "Note below the choices for the lock, such as 'After 1 minute'. Locking is meant like the passcode lock of an iPhone.")
         ) {
             Card {
                 ForEach(LockDelay.allCases, id: \.self) { delay in

@@ -562,7 +562,7 @@ struct PolicyModelTests {
 
     @Test func whatWasNotSentSaysWhy() async throws {
         for (status, body, words) in [
-            (403, "{}", "Your NetBird user may not do this. Ask an admin of your network."), (200, "{}", "Carnelian could not check the policy, so it changed nothing. Try again."),
+            (403, "{}", "Your NetBird user is not allowed to do this. Ask an Admin of your network."), (200, "{}", "Carnelian could not check the policy, so it changed nothing. Try again."),
             (404, "{}", "The server did not find the policy, although it is still in the list. Try again."),
         ] {
             let scene = try await PolicyScene(off)

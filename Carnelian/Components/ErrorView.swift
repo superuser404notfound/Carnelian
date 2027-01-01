@@ -36,7 +36,7 @@ struct ErrorText {
             symbol = "lock.slash"
         case .forbidden:
             title = LocalizedStringResource("Not permitted", comment: "Error title. The user's role does not allow this.")
-            advice = LocalizedStringResource("Your NetBird user may not do this. Ask an admin of your network.", comment: "Error advice for a missing permission.")
+            advice = LocalizedStringResource("Your NetBird user is not allowed to do this. Ask an Admin of your network.", comment: "Error advice for a missing permission. 'Admin' is a role, write it like the label of the role.")
             symbol = "hand.raised"
         case .notFound:
             title = LocalizedStringResource("Not found", comment: "Error title. The entry does not exist on the server.")
@@ -69,7 +69,7 @@ struct ErrorText {
             retryTitle = LocalizedStringResource("Reload", comment: "Button under an error. Loads the current data again, never repeats a change.")
         case .deadlinePassed:
             title = LocalizedStringResource("That took too long", comment: "Error title. A confirmed change took too long, so the app sent nothing more of it.")
-            advice = LocalizedStringResource("Carnelian sends a change only within 45 seconds after you confirm it. The time was over, so it sent nothing more.", comment: "Error advice after a change took too long, for example because the app was in the background.")
+            advice = LocalizedStringResource("Carnelian sends a change only within 45 seconds after you confirm it. The 45 seconds were over, so Carnelian sent nothing more.", comment: "Error advice below 'That took too long', for example because the app was in the background.")
             symbol = "clock"
         }
     }

@@ -278,7 +278,7 @@ struct SignOutTests {
     /// The server was never asked, so it must not sound as if it had refused.
     @Test func aLateSignOutSaysThatNothingWasSent() {
         let words = ServerProblemView.text(.signOut(.tokenNotDeleted(.deadlinePassed)))
-        #expect(text(words.advice).contains("The time was over"))
+        #expect(text(words.advice).contains("within 45 seconds"))
         #expect(text(words.advice).contains("nothing was sent"))
         #expect(!text(words.advice).contains("The server did not"))
     }

@@ -154,7 +154,7 @@ enum UserQuestions {
         let name = user.displayName.withBreakPoints
         var sentences: [LocalizedStringResource] = []
         if risks.makesOwner {
-            sentences.append(LocalizedStringResource("\(name) becomes the owner of this network, and you become an admin. Only the new owner can give the role back to you.", comment: "In the question before a user is saved. The user of the app gives the role Owner to them. The placeholder is their name."))
+            sentences.append(LocalizedStringResource("\(name) becomes the Owner of this network, and you become an Admin. Only the new Owner can give the role back to you.", comment: "In the question before a user is saved. The user of the app gives the role Owner to somebody else. The placeholder is the name of that user. 'Owner' and 'Admin' are roles, write them like the labels of the roles."))
         }
         if let roles = risks.lowersRole {
             let (old, new) = (String(localized: UserRole.title(roles.old ?? "")), String(localized: UserRole.title(roles.new)))

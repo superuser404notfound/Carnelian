@@ -43,7 +43,7 @@ struct UserEditTests {
         let (form, _) = try await scene.form()
         #expect(form.roles.first == "owner")
         form.role = "owner"
-        #expect(text(try #require(form.warning()).consequence) == "Kim becomes the owner of this network, and you become an admin. Only the new owner can give the role back to you.")
+        #expect(text(try #require(form.warning()).consequence) == "Kim becomes the Owner of this network, and you become an Admin. Only the new Owner can give the role back to you.")
         #expect(scene.writes.isEmpty)
     }
 

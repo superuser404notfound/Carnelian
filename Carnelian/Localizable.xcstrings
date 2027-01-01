@@ -57,8 +57,8 @@
         }
       }
     },
-    "%@ becomes the owner of this network, and you become an admin. Only the new owner can give the role back to you." : {
-      "comment" : "In the question before a user is saved. The user of the app gives the role Owner to them. The placeholder is their name."
+    "%@ becomes the Owner of this network, and you become an Admin. Only the new Owner can give the role back to you." : {
+      "comment" : "In the question before a user is saved. The user of the app gives the role Owner to somebody else. The placeholder is the name of that user. 'Owner' and 'Admin' are roles, write them like the labels of the roles."
     },
     "%@ can no longer use this network." : {
       "comment" : "In the question before a user is blocked or deleted. The placeholder is their name."
@@ -793,6 +793,12 @@
     "Carnelian contacts this server only after you continue." : {
       "comment" : "Below the address of a server that is in the list but has no login here."
     },
+    "Carnelian could not ask the server within 45 seconds to delete its access token, so nothing was sent." : {
+      "comment" : "Reason why a server was not removed from the list. It took too long, for example because the app was in the background. 'Its' is Carnelian: the access token that the app made for itself."
+    },
+    "Carnelian could not ask the server within 45 seconds, so nothing was sent. You are still signed in. Try again, or sign out and keep the token." : {
+      "comment" : "Error advice when deleting an access token took too long, for example because the app was in the background. Below the title 'The token was not deleted'."
+    },
     "Carnelian could not check all open invites, and they do not stop the server. If one has this group, whoever accepts it later gets a deleted group, and Carnelian cannot change or block this user then." : {
       "comment" : "In the question before a group is deleted, after the sentence that the server refuses if something uses the group. 'They' are the invites, 'this user' is whoever accepts one."
     },
@@ -1123,17 +1129,14 @@
     "Carnelian now accepts only the new certificate." : {
       "comment" : "Result after the user confirmed a replaced certificate."
     },
-    "Carnelian sends a change only within 45 seconds after you confirm it. The time was over, so it sent nothing more." : {
-      "comment" : "Error advice after a change took too long, for example because the app was in the background."
+    "Carnelian sends a change only within 45 seconds after you confirm it. The 45 seconds were over, so Carnelian sent nothing more." : {
+      "comment" : "Error advice below 'That took too long', for example because the app was in the background."
     },
     "Carnelian shows this only once. It is gone when you close this page or when the app locks." : {
       "comment" : "Notice below an invite link, a password, an access token or a setup key."
     },
     "Carnelian signs in with a token you pasted and does not know which one of these it is. If it is this one, you have to sign in again afterwards." : {
       "comment" : "Warning in the question before an access token is deleted."
-    },
-    "Carnelian then changes nothing in this network, it only shows it. This counts for this device. Signing in, signing out and removing the server can still create or delete the app’s own access token." : {
-      "comment" : "Note below the switch for read-only mode."
     },
     "Carnelian then sends your login to every server at this address that this device trusts. If you did not replace the certificate yourself, someone may be trying to read the connection." : {
       "comment" : "Text of the question before a confirmed certificate is replaced by one that iOS trusts by itself."
@@ -1245,9 +1248,6 @@
     },
     "Copy the token right away, the dashboard shows it only once. Then paste it here." : {
       "comment" : "Step 4 of creating an access token."
-    },
-    "Counts from the moment you leave the app. While it is locked, your logins are not in memory." : {
-      "comment" : "Note below the choices for the lock."
     },
     "Create an access token" : {
       "comment" : "Title of the help about access tokens."
@@ -1386,6 +1386,9 @@
     "Enter at least one name, or choose any user." : {
       "comment" : "Below the empty field for the SSH users of a source group."
     },
+    "Enter only the beginning of the address: %@" : {
+      "comment" : "Below the field for the address of the dashboard, if somebody typed the address of one of its pages. The placeholder is the beginning of what they typed, for example https://netbird.example.com."
+    },
     "Enter the address of the NetBird dashboard." : {
       "comment" : "Below the empty field for the address of the dashboard."
     },
@@ -1406,6 +1409,9 @@
     },
     "Every role" : {
       "comment" : "Choice in the filter that shows the users with any role."
+    },
+    "Everything that uses this access token stops working at once." : {
+      "comment" : "Text of the question before an access token is deleted. A program or a device can use the token."
     },
     "Exit node" : {
       "comment" : "Kind of a side of a policy. NetBird term. Do not translate."
@@ -1478,7 +1484,7 @@
     "How do you want to sign in?" : {
       "comment" : "Title of the step with the ways to sign in."
     },
-    "How they get in" : {
+    "How this person signs in" : {
       "comment" : "Heading in the form for a new user, above the choice between an invite link and a password."
     },
     "I replaced the certificate" : {
@@ -2058,9 +2064,6 @@
     },
     "Only some of your changes were saved" : {
       "comment" : "Title of a notice after a change to a user, a group or a policy."
-    },
-    "Only the part up to the host and port is wanted, so %@ is enough." : {
-      "comment" : "Below the field for the address of the dashboard, if somebody typed the address of one of its pages. The placeholder is the beginning of what they typed."
     },
     "Only this was saved: %@" : {
       "comment" : "Title of a notice after a change to a peer. The placeholder is one or more new values, like an IP address or 'SSH access: Off'."
@@ -2946,8 +2949,8 @@
     "The server changes no setup key that has the auto-assigned group All or one that is gone. If that is the reason, somebody who may delete setup keys has to delete it instead. It stops working then too." : {
       "comment" : "Below 'The setup key was not revoked', if the user of the app may not delete setup keys. 'All' is the name of a NetBird group, do not translate it."
     },
-    "The server created a token named “%@”, but the time was over before Carnelian could use it. Delete it before you try again." : {
-      "comment" : "Error advice below 'That took too long', after a browser login. The placeholder is the name of an access token."
+    "The server created a token named “%@”, but 45 seconds were over before Carnelian could use it. Delete it before you try again." : {
+      "comment" : "Error advice below 'That took too long', after a browser login. The placeholder is the name of an access token. 'It' is this access token. Carnelian stops 45 seconds after the login."
     },
     "The server did not accept this login. It may have expired or been revoked. Check it in the NetBird dashboard." : {
       "comment" : "Error advice for a refused access token. The app keeps the login, so do not say it was removed."
@@ -3219,11 +3222,8 @@
     "The SSH users for %@ went with the group." : {
       "comment" : "In the form for a policy, after a source group was taken away. The placeholder is one or more names of groups."
     },
-    "The time was over before Carnelian could ask the server to delete its access token, so nothing was sent." : {
-      "comment" : "Reason why a server was not removed. It took too long, for example because the app was in the background."
-    },
-    "The time was over before Carnelian could ask the server, so nothing was sent. You are still signed in. Try again, or sign out and keep the token." : {
-      "comment" : "Error advice when deleting an access token took too long, for example because the app was in the background."
+    "The time is measured from the moment you leave the app. While the app is locked, your logins are not in memory." : {
+      "comment" : "Note below the choices for the lock, such as 'After 1 minute'. Locking is meant like the passcode lock of an iPhone."
     },
     "The token is gone" : {
       "comment" : "Title of a notice. The server did not confirm that it deleted an access token, or did not find it."
@@ -3717,8 +3717,8 @@
     "Warning" : {
       "comment" : "VoiceOver label of the warning symbol in a confirmation."
     },
-    "Whatever signs in with it stops working at once." : {
-      "comment" : "Text of the question before an access token is deleted."
+    "When this is on, Carnelian changes nothing in this network and only shows it. This applies to this device. Signing in, signing out and removing the server can still create or delete the app’s own access token." : {
+      "comment" : "Note below the switch 'Read-only mode'. The first 'this' is the switch, 'it' is the network. 'This device' is the iPhone or iPad, other devices have a switch of their own."
     },
     "Which token is this?" : {
       "comment" : "Title of the step that asks which access token was pasted."
@@ -3818,14 +3818,14 @@
     "Your login is saved. Only the entry in the list is missing. Try again, you do not have to sign in once more." : {
       "comment" : "Error advice below 'The server is not in your list yet'."
     },
-    "Your NetBird user may not do this. Ask an admin of your network." : {
-      "comment" : "Error advice for a missing permission."
+    "Your NetBird user is not allowed to do this. Ask an Admin of your network." : {
+      "comment" : "Error advice for a missing permission. 'Admin' is a role, write it like the label of the role."
     },
-    "Your NetBird user may not see anything that Carnelian can show." : {
+    "Your NetBird user is not allowed to see anything that Carnelian can show." : {
       "comment" : "In place of the menu rows, when the user's role gives no access."
     },
-    "Your NetBird user may not see the groups, so Carnelian shows IDs in place of their names." : {
-      "comment" : "Note below the auto-assigned groups of a user or a setup key, if the role of the user of the app gives no access to groups."
+    "Your NetBird user is not allowed to see the groups, so Carnelian shows IDs in place of their names." : {
+      "comment" : "Note below the auto-assigned groups of a user or a setup key, if the role of the user of the app gives no access to groups. 'Their' are the groups."
     },
     "Your other devices get the name and the address of each server through iCloud Keychain. Logins never leave this device." : {
       "comment" : "Note below the switch that syncs the list of servers."

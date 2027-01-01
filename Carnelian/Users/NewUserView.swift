@@ -99,7 +99,7 @@ struct NewUserView: View {
     // MARK: The way in
 
     @ViewBuilder private var ways: some View {
-        SettingsSection(title: LocalizedStringResource("How they get in", comment: "Heading in the form for a new user, above the choice between an invite link and a password.")) {
+        SettingsSection(title: LocalizedStringResource("How this person signs in", comment: "Heading in the form for a new user, above the choice between an invite link and a password.")) {
             Card {
                 ForEach(model.ways, id: \.self) { way in
                     if way != model.ways.first { RowSeparator() }

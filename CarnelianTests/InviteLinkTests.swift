@@ -57,7 +57,7 @@ struct InviteLinkTests {
         let input = DashboardInput(Dashboard(server: home, addresses: DashboardAddresses(keychain: FakeKeychain())))
         input.text = typed
         #expect(input.address == nil)
-        #expect(input.hint.map { text($0) } == "Only the part up to the host and port is wanted, so \(enough) is enough.")
+        #expect(input.hint.map { text($0) } == "Enter only the beginning of the address: \(enough)")
     }
 
     @Test(arguments: ["dash example", "https://user:word@dash.example.com/peers", "https:///peers", "https://dash example/peers"]) func whatIsNoAddressSaysSo(_ typed: String) {

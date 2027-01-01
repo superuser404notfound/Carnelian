@@ -375,7 +375,7 @@ enum TokenQuestions {
     static func delete(_ token: AccessToken, mayBeInUse: Bool, lastUsed: AccessToken?, perform: @escaping () async -> Void) -> ChangeWarning {
         ChangeWarning(
             title: LocalizedStringResource("Delete the token “\(token.displayName.withBreakPoints)”?", comment: "Title of a question. The placeholder is the name of an access token."),
-            consequence: LocalizedStringResource("Whatever signs in with it stops working at once.", comment: "Text of the question before an access token is deleted."),
+            consequence: LocalizedStringResource("Everything that uses this access token stops working at once.", comment: "Text of the question before an access token is deleted. A program or a device can use the token."),
             selfLockout: mayBeInUse ? lockout(token, lastUsed) : nil,
             actionTitle: deleteTitle, perform: perform
         )
