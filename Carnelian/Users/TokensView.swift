@@ -169,7 +169,7 @@ private struct NewTokenView: View {
     @State private var warning: ChangeWarning?
 
     static let title = ShownSecret.Kind.accessTokenTitle
-    private static let nameTitle = LocalizedStringResource("Name", comment: "Label of the field with the name of a server, a peer, a group, a policy or a setup key.")
+    private static let nameTitle = LocalizedStringResource("Name", comment: "Label of the field with the name of a server, a peer, a group, a policy, a setup key, a service user or an access token. The name of a person has a text of its own.")
     private static let daysTitle = LocalizedStringResource("Days until the token expires", comment: "Label of a number field.")
 
     var body: some View {

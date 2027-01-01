@@ -10,7 +10,7 @@ struct GroupEditView: View {
     @State private var warning: ChangeWarning?
 
     private static let conflictTitle = LocalizedStringResource("Someone else renamed this group", comment: "Title of a notice. Two people changed the name of the same group.")
-    private static let nameTitle = LocalizedStringResource("Name", comment: "Label of the field with the name of a server, a peer, a group, a policy or a setup key.")
+    private static let nameTitle = LocalizedStringResource("Name", comment: "Label of the field with the name of a server, a peer, a group, a policy, a setup key, a service user or an access token. The name of a person has a text of its own.")
 
     var body: some View {
         FormShell(

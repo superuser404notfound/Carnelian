@@ -9,7 +9,7 @@ struct NewSetupKeyView: View {
     let finish: (SetupKey.ID) -> Void
     @Environment(\.dismiss) private var dismiss
 
-    private static let nameTitle = LocalizedStringResource("Name", comment: "Label of the field with the name of a server, a peer, a group, a policy or a setup key.")
+    private static let nameTitle = LocalizedStringResource("Name", comment: "Label of the field with the name of a server, a peer, a group, a policy, a setup key, a service user or an access token. The name of a person has a text of its own.")
     private static let limitTitle = LocalizedStringResource("Usage limit", comment: "Label of the field for how often a new setup key can be used.")
     private static let daysTitle = LocalizedStringResource("Days until the setup key expires", comment: "Label of a number field.")
 

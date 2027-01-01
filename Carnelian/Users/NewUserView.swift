@@ -16,7 +16,11 @@ struct NewUserView: View {
             : LocalizedStringResource("New user", comment: "Title of the form for a new user, and the button that opens it. 'User' is an ordinary word here, translate it.")
     }
 
-    private static let nameTitle = LocalizedStringResource("Name", comment: "Label of the field with the name of a server, a peer, a group, a policy or a setup key.")
+    static func nameTitle(isServiceUser: Bool) -> LocalizedStringResource {
+        isServiceUser
+            ? LocalizedStringResource("Name", comment: "Label of the field with the name of a server, a peer, a group, a policy, a setup key, a service user or an access token. The name of a person has a text of its own.")
+            : LocalizedStringResource("Name of a person", defaultValue: "Name", comment: "Label of the field with the name of a person, in the form for a new user. Use the word for a person’s name, if your language has another one for things.")
+    }
     private static let emailTitle = LocalizedStringResource("Email address", comment: "Label of the field for the email address of a new user.")
 
     var body: some View {
@@ -72,8 +76,9 @@ struct NewUserView: View {
     }
 
     @ViewBuilder private var fields: some View {
-        Field(Self.nameTitle) {
-            TextField(text: $model.name) { Text(plain: Self.nameTitle) }
+        let nameTitle = Self.nameTitle(isServiceUser: model.isServiceUser)
+        Field(nameTitle) {
+            TextField(text: $model.name) { Text(plain: nameTitle) }
                 .autocorrectionDisabled()
                 .textInputAutocapitalization(model.isServiceUser ? .never : .words)
                 .submitLabel(.done)

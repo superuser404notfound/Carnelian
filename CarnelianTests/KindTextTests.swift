@@ -25,6 +25,15 @@ struct KindTextTests {
         check([("access token", TokensModel.mayBeLost("x")), ("setup key", SetupKeyStore.mayBeLost("x"))])
     }
 
+    /// Eight languages have another word for the name of a person than for the name of a thing. A service user is no person.
+    @Test func aPersonHasANameOfTheirOwn() throws {
+        #expect(NewUserView.nameTitle(isServiceUser: true).key == "Name")
+        #expect(NewUserView.nameTitle(isServiceUser: false).key == "Name of a person")
+        #expect(text(NewUserView.nameTitle(isServiceUser: false)) == "Name")
+        let czech = try #require(Bundle.main.path(forResource: "cs", ofType: "lproj").flatMap(Bundle.init(path:)))
+        #expect(["Name", "Name of a person"].map { czech.localizedString(forKey: $0, value: nil, table: nil) } == ["Název", "Jméno"])
+    }
+
     @Test func everyQuestionNamesTheKind() throws {
         let peer = try peer(peerText(name: "x"))
         let group = try #require(NetBirdGroup(raw: json(groupText("x", ["p1"]))))

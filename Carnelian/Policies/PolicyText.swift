@@ -377,7 +377,7 @@ enum PolicyText {
 
     // MARK: One field
 
-    static let nameTitle = LocalizedStringResource("Name", comment: "Label of the field with the name of a server, a peer, a group, a policy or a setup key.")
+    static let nameTitle = LocalizedStringResource("Name", comment: "Label of the field with the name of a server, a peer, a group, a policy, a setup key, a service user or an access token. The name of a person has a text of its own.")
     static let descriptionTitle = LocalizedStringResource("Description", comment: "Label of the field with the description of a policy.")
 
     /// `field` is the server's name for it, as in a `FieldConflict`.
