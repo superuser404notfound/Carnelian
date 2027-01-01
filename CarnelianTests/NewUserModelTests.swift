@@ -448,6 +448,23 @@ struct NewUserModelTests {
         ]])
     }
 
+    /// One for the address was there before, so it is not the new one.
+    @Test(arguments: [Made.invite, .password]) func closingWithAnOlderOneLeavesTheNotice(_ made: Made) async throws {
+        let scene = try await scene()
+        let (form, sheets) = try await form(scene)
+        if made == .password { form.way = .password }
+        // It came after the form had opened, and before it was sent.
+        scene.server.answer(made.list, 200, made == .invite ? "[\(inviteText("i-old"))]" : "[\(meText),\(newUserText(password: nil))]")
+        scene.server.fail(made.line, URLError(.networkConnectionLost))
+        await form.save()
+        sheets.sheet = nil
+        #expect(form.saved == .taken)
+        #expect(reports(sheets, scene) == [[
+            made.mayExist, made.about,
+            "The server did not confirm it, and the list has no new one so far. A slow server can still create it, so load the lists of users and invites again before you try once more.",
+        ]])
+    }
+
     /// One is in the list of invites, the other in the list of users. Each list ends its own notice.
     @Test func anInviteAndAUserLeaveTwoNotices() async throws {
         let scene = try await scene()
@@ -474,7 +491,10 @@ struct NewUserModelTests {
         scene.server.answer("GET /api/users/invites", 500)
         await form.save()
         sheets.sheet = nil
-        #expect(form.saved == .unknown && reports(sheets, scene).first?.last?.contains("could not find out") == true)
+        #expect(form.saved == .unknown && reports(sheets, scene) == [[
+            Made.invite.mayExist, Made.invite.about,
+            "The server did not confirm it, and Carnelian could not find out whether it worked. Load the lists of users and invites again before you try once more.",
+        ]])
     }
 
     /// The two are in different lists, and the notice is about the one that is open.
@@ -577,7 +597,7 @@ struct NewUserModelTests {
         await form.save()
         #expect(form.ending == nil)
         #expect(text(form.noticeTitle) == "Somebody has this email address already")
-        #expect(form.noticeSentences.map(text) == ["The server did not confirm a new user. Somebody with this address was in the list before you tried."])
+        #expect(form.noticeSentences.map(text) == ["The server did not confirm a new user. Somebody with this address was in the list before you tried. A slow server can still create it, so Carnelian checks the list first if you save again."])
         // Another address is a new attempt.
         form.email = "lee@new.example"
         scene.server.fail(createUser, URLError(.networkConnectionLost))
@@ -708,7 +728,7 @@ struct NewUserModelTests {
         #expect(form.ending == nil)
         #expect(form.saved == .taken)
         #expect(text(form.noticeTitle) == "There is an invite for this address already")
-        #expect(form.noticeSentences.map(text) == ["The server did not confirm a new invite. One for this address was in the list before you tried."])
+        #expect(form.noticeSentences.map(text) == ["The server did not confirm a new invite. One for this address was in the list before you tried. A slow server can still create it, so Carnelian checks the list first if you save again."])
         #expect(scene.writes == [createInvite])
         // Another address is a new attempt.
         form.email = "lee@new.example"

@@ -106,21 +106,16 @@ struct StatusFilterBar<Status: Hashable & Sendable, More: View>: View {
 
 /// The search above a list.
 struct SearchField: View {
-    let prompt: LocalizedStringResource
     @Binding var text: String
 
-    init(_ prompt: LocalizedStringResource, text: Binding<String>) {
-        self.prompt = prompt
-        _text = text
-    }
+    private static let prompt = LocalizedStringResource("Search", comment: "In the search field above a list.")
 
     var body: some View {
         HStack(spacing: 10) {
             Image(systemName: "magnifyingglass")
                 .foregroundStyle(Theme.secondaryInk)
                 .accessibilityHidden(true)
-            // With a prompt of its own a field tells VoiceOver only that, so the prompt says what the field is for.
-            TextField(text: $text, prompt: Text(plain: prompt).foregroundStyle(Theme.secondaryInk)) { Text(plain: prompt) }
+            TextField(text: $text, prompt: Text(plain: Self.prompt).foregroundStyle(Theme.secondaryInk)) { Text(plain: Self.prompt) }
                 .autocorrectionDisabled()
                 .textInputAutocapitalization(.never)
                 .submitLabel(.search)

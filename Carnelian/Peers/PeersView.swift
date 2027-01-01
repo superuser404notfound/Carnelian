@@ -8,9 +8,6 @@ struct PeersView: View {
     /// On the iPhone the list already exists behind the menu, and stays behind an open peer.
     var isCovered = false
     let open: (Peer.ID) -> Void
-    @Environment(\.dynamicTypeSize) private var typeSize
-    /// Like the list on an upright iPad. Every iPhone is wider.
-    @State private var isNarrow = false
 
     static let notLoaded = LocalizedStringResource("Peers not loaded", comment: "Title of a notice in the menu. The reason follows. 'Peers' is a NetBird term.")
 
@@ -25,7 +22,6 @@ struct PeersView: View {
             }
         }
         .frame(maxWidth: .infinity)
-        .onGeometryChange(for: Bool.self) { $0.size.width < 360 } action: { isNarrow = $0 }
         .navigationTitle(Text(plain: Area.peers.title))
         .navigationBarTitleDisplayMode(.inline)
         .solidTopBar()
@@ -34,13 +30,7 @@ struct PeersView: View {
     private func page(_ model: PeerListModel) -> some View {
         let visible = model.visible
         return Page {
-            // The long one would shrink to fit, or end in "...".
-            SearchField(
-                typeSize.isAccessibilitySize || isNarrow
-                    ? LocalizedStringResource("Search", comment: "In the search field above a list, when there is little room.")
-                    : LocalizedStringResource("Search name, address or DNS", comment: "In the search field above the list of peers."),
-                text: $filter.text
-            )
+            SearchField(text: $filter.text)
             PeerFilterBar(model: model, filter: $filter, isCovered: isCovered)
             if let problem = peers.problem { NotLoaded(Self.notLoaded, problem: problem) }
             if let note = model.list.skippedNote {

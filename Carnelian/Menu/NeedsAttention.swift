@@ -9,7 +9,18 @@ struct AttentionItem: Identifiable, Equatable {
     let name: String
 }
 
+/// The users who wait for approval, as the menu shows them.
+enum WaitingUsers: Equatable {
+    case each([AttentionItem]), folded(Int)
+}
+
 enum NeedsAttention {
+    /// From three on they are one row, or they would push the areas of the menu out of sight.
+    static func waitingRows(_ users: [User]) -> WaitingUsers {
+        let waiting = waiting(users)
+        return waiting.count < 3 ? .each(waiting) : .folded(waiting.count)
+    }
+
     /// Users who wait for approval, in the order of the list.
     static func waiting(_ users: [User]) -> [AttentionItem] {
         users.filter { $0.isPending == true }

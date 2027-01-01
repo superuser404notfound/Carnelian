@@ -122,7 +122,7 @@ struct GroupEditView: View {
             }
             SettingsSection(title: Area.peers.title) {
                 VStack(spacing: 12) {
-                    SearchField(LocalizedStringResource("Search name or address", comment: "In the search field above the peers in the form for a group or a policy."), text: $search)
+                    SearchField(text: $search)
                     if visible.isEmpty {
                         Text("No peer matches", comment: "In place of the list of peers, when the search or the filter finds none.")
                             .font(.headline)

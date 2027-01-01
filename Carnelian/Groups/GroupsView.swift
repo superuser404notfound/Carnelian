@@ -61,7 +61,7 @@ struct GroupsView: View {
     private func page(_ list: ModelList<NetBirdGroup>) -> some View {
         let visible = GroupListModel(list: list, text: text).visible
         return Page {
-            SearchField(LocalizedStringResource("Search by name", comment: "In the search field above a list."), text: $text)
+            SearchField(text: $text)
             if let report = new.report {
                 ReportNotice(title: report.title, sentences: report.sentences)
             }

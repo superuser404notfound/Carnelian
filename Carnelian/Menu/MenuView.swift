@@ -253,7 +253,7 @@ private struct MenuList: View {
 
     private var sections: [AreaSection] { visibleAreas(for: session.user.permissions) }
     private var expired: [AttentionItem] { NeedsAttention.expired(peers.list?.items ?? []) }
-    private var waiting: [AttentionItem] { NeedsAttention.waiting(users.list?.items ?? []) }
+    private var waiting: WaitingUsers { NeedsAttention.waitingRows(users.list?.items ?? []) }
     private var expiring: [AttentionItem] { NeedsAttention.expiring(setupKeys.list?.items ?? []) }
 
     var body: some View {
@@ -262,7 +262,7 @@ private struct MenuList: View {
                 header
                 // Without them nobody knows what needs attention, so an absent block would say too much.
                 notLoaded
-                if !waiting.isEmpty || !expired.isEmpty || !expiring.isEmpty { attentionBlock }
+                if !isNobodyWaiting || !expired.isEmpty || !expiring.isEmpty { attentionBlock }
                 ForEach(sections) { section in
                     if let title = section.title {
                         SettingsSection(title: title) { rows(section.areas) }
@@ -339,15 +339,31 @@ private struct MenuList: View {
     private var attentionBlock: some View {
         SettingsSection(title: LocalizedStringResource("Needs attention", comment: "Heading in the menu above things that wait for a decision.")) {
             Card {
-                attentionRows(waiting, symbol: "hourglass", subtitle: UserFilter.Status.pending.title, openAll: { openWaiting(nil) })
-                if !waiting.isEmpty, !expired.isEmpty { RowSeparator() }
+                waitingRows
+                if !isNobodyWaiting, !expired.isEmpty { RowSeparator() }
                 attentionRows(expired, symbol: "exclamationmark.triangle", subtitle: PeerFilter.Status.loginExpired.title, openAll: { openExpired(nil) })
-                if !expiring.isEmpty, !waiting.isEmpty || !expired.isEmpty { RowSeparator() }
+                if !expiring.isEmpty, !isNobodyWaiting || !expired.isEmpty { RowSeparator() }
                 attentionRows(
                     expiring, symbol: "key", subtitle: LocalizedStringResource("Expires within three days", comment: "Below the name of a setup key in the menu, under 'Needs attention'."),
                     openAll: { openExpiring(nil) }
                 )
             }
+        }
+    }
+
+    private var isNobodyWaiting: Bool { waiting == .each([]) }
+
+    @ViewBuilder private var waitingRows: some View {
+        switch waiting {
+        case .each(let items): attentionRows(items, symbol: "hourglass", subtitle: UserFilter.Status.pending.title, openAll: { openWaiting(nil) })
+        case .folded(let count):
+            Button { openWaiting(nil) } label: {
+                NavigationRow(
+                    symbol: "hourglass", title: Text("Users waiting for approval", comment: "Row in the menu, under 'Needs attention', in place of three or more users. Their number comes next to it."),
+                    detail: Text(verbatim: count.formatted())
+                )
+            }
+            .buttonStyle(.plain)
         }
     }
 

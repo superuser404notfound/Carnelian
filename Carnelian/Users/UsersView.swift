@@ -12,9 +12,6 @@ struct UsersView: View {
     let open: (User.ID) -> Void
     @State private var sheets: UserSheets
     @State private var position = ScrollPosition()
-    @Environment(\.dynamicTypeSize) private var typeSize
-    /// Like the list on an upright iPad. Every iPhone is wider.
-    @State private var isNarrow = false
 
     static let notLoaded = LocalizedStringResource("Users not loaded", comment: "Title of a notice. The reason follows. 'Users' is a NetBird term.")
 
@@ -43,7 +40,6 @@ struct UsersView: View {
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .onGeometryChange(for: Bool.self) { $0.size.width < 360 } action: { isNarrow = $0 }
         .navigationTitle(Text(plain: Area.users.title))
         .navigationBarTitleDisplayMode(.inline)
         .solidTopBar()
@@ -83,13 +79,7 @@ struct UsersView: View {
         let visible = model.visible
         return Page {
             KindSwitch(model: model, filter: $filter)
-            // The long one would shrink to fit, or end in "...".
-            SearchField(
-                typeSize.isAccessibilitySize || isNarrow
-                    ? LocalizedStringResource("Search", comment: "In the search field above a list, when there is little room.")
-                    : LocalizedStringResource("Search name or email", comment: "In the search field above the list of users."),
-                text: $filter.text
-            )
+            SearchField(text: $filter.text)
             StatusFilterBar(
                 all: LocalizedStringResource("All", comment: "Filter that shows every entry of a list. Not the NetBird group of the same name."),
                 statuses: UserFilter.Status.allCases, chosen: $filter.status, isCovered: isCovered, title: \.title, count: model.count

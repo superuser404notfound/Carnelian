@@ -150,10 +150,10 @@ struct PolicyEditView: View {
             switch side.kind {
             case .groups:
                 list(model.hasGroupList, model.groupsNote, LocalizedStringResource("Carnelian could not read the groups. You only see those that this policy has.", comment: "In the form for a policy, above its groups."))
-                PolicyChoiceList(choices: model.groupChoices(end), search: LocalizedStringResource("Search groups", comment: "In the search field above the groups in the form for a policy."), isChosen: { side.groupIDs.contains($0) }) { model.toggle(group: $0, end) }
+                PolicyChoiceList(choices: model.groupChoices(end), isChosen: { side.groupIDs.contains($0) }) { model.toggle(group: $0, end) }
             case .peer:
                 list(model.hasPeerList, model.peersNote, LocalizedStringResource("Carnelian could not read the peers. You only see the one that this policy has.", comment: "In the form for a policy, above the peer that is chosen."))
-                PolicyChoiceList(choices: model.peerChoices(end), search: LocalizedStringResource("Search name or address", comment: "In the search field above the peers in the form for a group or a policy."), isChosen: { side.peerID == $0 }) { model.choose(peer: $0, end) }
+                PolicyChoiceList(choices: model.peerChoices(end), isChosen: { side.peerID == $0 }) { model.choose(peer: $0, end) }
             case .other: EmptyView()
             }
             if model.hasChanges, model.problems.contains(isSource ? .noSource : .noDestination) {
@@ -188,7 +188,7 @@ struct PolicyEditView: View {
         SettingsSection(title: PolicyText.checksTitle) {
             list(model.canChooseChecks, model.checksNote, LocalizedStringResource("Carnelian could not read the posture checks, so you cannot choose any here. Those that the policy has stay.", comment: "In the form for a policy. 'Posture checks' is a NetBird term."))
             if model.canChooseChecks {
-                PolicyChoiceList(choices: model.checkChoices, search: LocalizedStringResource("Search posture checks", comment: "In the search field above the posture checks in the form for a policy. 'Posture checks' is a NetBird term."), isChosen: model.checkIDs.contains) { id in
+                PolicyChoiceList(choices: model.checkChoices, isChosen: model.checkIDs.contains) { id in
                     if model.checkIDs.contains(id) { model.checkIDs.remove(id) } else { model.checkIDs.insert(id) }
                 }
             }
@@ -210,7 +210,6 @@ struct PolicyEditView: View {
 /// Entries to choose from, with a search if there are many.
 private struct PolicyChoiceList: View {
     let choices: [PolicyEditModel.Choice]
-    let search: LocalizedStringResource
     let isChosen: (String) -> Bool
     let choose: (String) -> Void
     @State private var text = ""
@@ -219,7 +218,7 @@ private struct PolicyChoiceList: View {
         let words = text.split(whereSeparator: \.isWhitespace)
         let visible = choices.filter { choice in words.allSatisfy { word in [choice.name, choice.detail ?? ""].contains { $0.localizedStandardContains(word) } } }
         VStack(spacing: 12) {
-            if choices.count > 10 || !text.isEmpty { SearchField(search, text: $text) }
+            if choices.count > 10 || !text.isEmpty { SearchField(text: $text) }
             Card {
                 if visible.isEmpty {
                     RowLabel { Text(plain: choices.isEmpty ? PolicyText.none : LocalizedStringResource("Nothing matches", comment: "In place of a list to choose from, when the search finds none.")) }

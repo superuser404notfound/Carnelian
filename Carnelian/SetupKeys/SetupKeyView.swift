@@ -111,7 +111,7 @@ struct SetupKeyView: View {
             (LocalizedStringResource("Type", comment: "Label on the page of a setup key. The value is One-off or Reusable."), key.typeText),
             (LocalizedStringResource("Uses", comment: "Label on the page of a setup key. The value is for example '3 of 10'."), key.usesText),
             (LocalizedStringResource("Last used", comment: "Label of the time a setup key was last used."), key.lastUseText),
-            (LocalizedStringResource("Expiry", comment: "Label on the page of a setup key. The value is for example 'Expires on January 5' or 'Never expires'."), key.expiryText()),
+            (LocalizedStringResource("Expiry", comment: "Label on the page of a setup key. The value is a date or 'Never'."), key.expiryDateText),
             (Self.ephemeralTitle, onOff(key.isEphemeral)),
             (Self.labelsTitle, onOff(key.allowsExtraDNSLabels)),
             (LocalizedStringResource("Last changed", comment: "Label of the time a setup key was last changed."), key.updatedAt.map { .finished($0.formatted(date: .abbreviated, time: .shortened)) } ?? SetupKey.unknown),

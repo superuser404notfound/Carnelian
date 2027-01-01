@@ -1417,7 +1417,7 @@
       "comment" : "Below the name of a setup key in the menu, under 'Needs attention'."
     },
     "Expiry" : {
-      "comment" : "Label on the page of a setup key. The value is for example 'Expires on January 5' or 'Never expires'."
+      "comment" : "Label on the page of a setup key. The value is a date or 'Never'."
     },
     "Expiry unknown" : {
       "comment" : "On a setup key, if the server does not tell until when it works."
@@ -1822,6 +1822,9 @@
     },
     "Networking" : {
       "comment" : "Heading in the menu, as in the NetBird dashboard. Do not translate."
+    },
+    "Never" : {
+      "comment" : "On the page of a setup key, next to 'Expiry'."
     },
     "Never expires" : {
       "comment" : "On a setup key, and the switch in the form for a new one."
@@ -2300,28 +2303,7 @@
       "comment" : "Title of a note after unlocking the app. It is not known whether a group or a policy was saved."
     },
     "Search" : {
-      "comment" : "In the search field above a list, when there is little room."
-    },
-    "Search by name" : {
       "comment" : "In the search field above a list."
-    },
-    "Search by name or group" : {
-      "comment" : "In the search field above the list of policies."
-    },
-    "Search groups" : {
-      "comment" : "In the search field above the groups in the form for a policy."
-    },
-    "Search name or address" : {
-      "comment" : "In the search field above the peers in the form for a group or a policy."
-    },
-    "Search name or email" : {
-      "comment" : "In the search field above the list of users."
-    },
-    "Search name, address or DNS" : {
-      "comment" : "In the search field above the list of peers."
-    },
-    "Search posture checks" : {
-      "comment" : "In the search field above the posture checks in the form for a policy. 'Posture checks' is a NetBird term."
     },
     "Send an invitation" : {
       "comment" : "Choice in the form for a new user, if the network has another login service than the one of NetBird."
@@ -2904,10 +2886,10 @@
     "The server did not confirm %@, and Carnelian could not find out whether it is there. Pull down to load the list again." : {
       "comment" : "Notice above the list of groups. The placeholder is the name of a new group."
     },
-    "The server did not confirm a new invite. One for this address was in the list before you tried." : {
+    "The server did not confirm a new invite. One for this address was in the list before you tried. A slow server can still create it, so Carnelian checks the list first if you save again." : {
       "comment" : "Notice in the form for a new user, below 'There is an invite for this address already'."
     },
-    "The server did not confirm a new user. Somebody with this address was in the list before you tried." : {
+    "The server did not confirm a new user. Somebody with this address was in the list before you tried. A slow server can still create it, so Carnelian checks the list first if you save again." : {
       "comment" : "Notice in the form for a new user, below 'Somebody has this email address already'."
     },
     "The server did not confirm it and does not have it so far. A slow server can still make the change, so Carnelian looks at the policy first if you save again." : {
@@ -3641,6 +3623,9 @@
     },
     "Users not loaded" : {
       "comment" : "Title of a notice. The reason follows. 'Users' is a NetBird term."
+    },
+    "Users waiting for approval" : {
+      "comment" : "Row in the menu, under 'Needs attention', in place of three or more users. Their number comes next to it."
     },
     "Uses" : {
       "comment" : "Label on the page of a setup key. The value is for example '3 of 10'."

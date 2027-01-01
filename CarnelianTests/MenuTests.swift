@@ -69,6 +69,20 @@ struct NeedsAttentionTests {
         #expect(items.map(\.target) == [.user("c"), .user("a")])
     }
 
+    /// More of them would push the areas out of sight.
+    @Test(arguments: [(0, false), (1, false), (2, false), (3, true), (40, true)]) func threeWaitingUsersBecomeOneRow(_ count: Int, _ isFolded: Bool) throws {
+        let entries = (0..<count).map { userText("u\($0)", name: "User \($0)", isPending: true) } + [userText("in", name: "Ann")]
+        let users = try ModelList<User>(raw: json("[\(entries.joined(separator: ","))]")).items
+        #expect(NeedsAttention.waitingRows(users) == (isFolded ? .folded(count) : .each(NeedsAttention.waiting(users))))
+    }
+
+    /// The one row leads to all of them, and nobody is open next to the list.
+    @Test func theFoldedRowOpensAllWhoWait() {
+        var place = MenuPlace(area: .peers)
+        place.openWaiting(nil)
+        #expect(place.area == .users && place.selection == nil && place.userFilter.status == .pending && place.userFilter.kind == .people && place.column == .content)
+    }
+
     @Test func soonExpiringKeysNeedAttention() throws {
         let now = Date(timeIntervalSince1970: 1_800_000_000)
         func key(_ id: String, _ days: Double, state: String = "valid", isRevoked: Bool = false) -> String {

@@ -149,6 +149,12 @@ extension SetupKey {
             : LocalizedStringResource("Expires on \(text)", comment: "On an invite, an access token or a setup key. The placeholder is a date.")
     }
 
+    /// Next to a label that says "Expiry" already.
+    var expiryDateText: LocalizedStringResource {
+        if neverExpires == true { return LocalizedStringResource("Never", comment: "On the page of a setup key, next to 'Expiry'.") }
+        return expiresAt.map { .finished($0.formatted(date: .long, time: .shortened)) } ?? Self.unknown
+    }
+
     var lastUseText: LocalizedStringResource {
         if let lastUsed { return .finished(lastUsed.formatted(date: .abbreviated, time: .shortened)) }
         return usedTimes == 0 ? LocalizedStringResource("Never used", comment: "On an access token or a setup key.") : Self.unknown

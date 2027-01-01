@@ -100,6 +100,15 @@ struct SetupKeyListTests {
         #expect(text(try setupKey(keyText(expires: "2020-01-05T08:19:42Z")).expiryText()).hasPrefix("Expired on "))
     }
 
+    /// Its row is called "Expiry" already.
+    @Test func thePageHasOnlyTheDateOfTheExpiry() throws {
+        let key = try setupKey(), old = try setupKey(keyText(expires: "2020-01-05T08:19:42Z"))
+        #expect(text(key.expiryDateText) == (try #require(key.expiresAt)).formatted(date: .long, time: .shortened))
+        #expect(text(old.expiryDateText) == (try #require(old.expiresAt)).formatted(date: .long, time: .shortened))
+        #expect(text(try setupKey(keyText(expires: "0001-01-01T00:00:00Z")).expiryDateText) == "Never")
+        #expect(text(try setupKey(#"{"id":"k"}"#).expiryDateText) == "Unknown")
+    }
+
     @Test func theTypeHasTheNameOfTheDashboard() throws {
         #expect(text(try setupKey().typeText) == "Reusable")
         #expect(text(try setupKey(keyText(type: "one-off")).typeText) == "One-off")

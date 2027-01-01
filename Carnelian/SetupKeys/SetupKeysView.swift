@@ -75,7 +75,7 @@ struct SetupKeysView: View {
     private func page(_ model: SetupKeyListModel) -> some View {
         let visible = model.visible
         return Page {
-            SearchField(LocalizedStringResource("Search by name", comment: "In the search field above a list."), text: $filter.text)
+            SearchField(text: $filter.text)
             StatusFilterBar(
                 all: LocalizedStringResource("All", comment: "Filter that shows every entry of a list. Not the NetBird group of the same name."),
                 statuses: SetupKeyFilter.Status.allCases, chosen: $filter.status, isCovered: isCovered, title: \.title, count: model.count
