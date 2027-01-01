@@ -489,7 +489,7 @@
       "comment" : "Below the field for a new password."
     },
     "A change was interrupted" : {
-      "comment" : "Title of a note after unlocking the app. A change to a peer did not go through to its end."
+      "comment" : "Title of a note after unlocking the app. A change to a peer did not go through to its end, or it is not known whether a change to a user worked."
     },
     "A copy stays on this device and leaves the clipboard after a minute." : {
       "comment" : "Below the button 'Copy' on the page with an invite link, a password, an access token or a setup key."
@@ -586,9 +586,6 @@
     },
     "Allows" : {
       "comment" : "What a policy does with traffic. A protocol can follow after a colon."
-    },
-    "An action was interrupted" : {
-      "comment" : "Title of a note after unlocking the app. It is not known whether a change to a user or a repeated invitation went through."
     },
     "An older Carnelian token may still exist on the server." : {
       "comment" : "Notice after signing in again, also in the settings of the server. The app could not delete the access token it used before."
@@ -715,6 +712,9 @@
     "Carnelian closed the page before you could see the result. The group is no longer on the server." : {
       "comment" : "Note after unlocking the app. 'Group' is a NetBird term."
     },
+    "Carnelian closed the page before you could see the result. The invitation may have been sent again or not." : {
+      "comment" : "Sentences in a note after unlocking the app, below 'Sending the invitation was interrupted'."
+    },
     "Carnelian closed the page before you could see the result. The invite is no longer on the server." : {
       "comment" : "Note after unlocking the app."
     },
@@ -748,6 +748,9 @@
     "Carnelian closed the page before you could see the result. The peer is no longer on the server." : {
       "comment" : "Note after unlocking the app."
     },
+    "Carnelian closed the page before you could see the result. The server says that it sent the invitation again." : {
+      "comment" : "Sentences in a note after unlocking the app, below 'Invitation sent again'. It is not known whether the message arrives."
+    },
     "Carnelian closed the page before you could see the result. The setup key is no longer on the server." : {
       "comment" : "Note after unlocking the app."
     },
@@ -769,11 +772,11 @@
     "Carnelian closed the page before you could see the result. Your change to a peer was saved completely." : {
       "comment" : "Note after unlocking the app."
     },
-    "Carnelian closed the page before you could see the result. Your change to a user, or the invitation you sent again, may have gone through or not. Look for that user in the list and check the role, the groups and the status." : {
-      "comment" : "Note after unlocking the app. One text for both. 'User' is a NetBird term."
+    "Carnelian closed the page before you could see the result. Your change to a user may have worked or not. Look for that user in the list and check the role, the groups and the status." : {
+      "comment" : "Sentences in a note after unlocking the app, below 'A change was interrupted'. 'User' is a NetBird term."
     },
-    "Carnelian closed the page before you could see the result. Your change to a user, or the invitation you sent again, went through." : {
-      "comment" : "Note after unlocking the app. One text for both. 'User' is a NetBird term."
+    "Carnelian closed the page before you could see the result. Your change to a user worked." : {
+      "comment" : "Sentences in a note after unlocking the app, below 'The change to the user worked'. 'User' is a NetBird term."
     },
     "Carnelian closed the page before you could see the result. Your new or changed group is on the server." : {
       "comment" : "Note after unlocking the app. 'Group' is a NetBird term."
@@ -1569,7 +1572,7 @@
       "comment" : "Title of the help for a certificate that iOS does not accept."
     },
     "Invitation sent again" : {
-      "comment" : "Title of a notice on the page of an invited user."
+      "comment" : "Title of a notice on the page of an invited user, also of a note after unlocking the app."
     },
     "Invite link" : {
       "comment" : "A link with which somebody sets their password and becomes a user. Title of the page that shows it once, and the choice in the form for a new user."
@@ -2326,6 +2329,9 @@
     "Send this link to %@. They choose their password there and then are a user of this network." : {
       "comment" : "Above a new invite link. The placeholder is an email address."
     },
+    "Sending the invitation was interrupted" : {
+      "comment" : "Title of a note after unlocking the app. It is not known whether an invitation was sent again."
+    },
     "Serial number" : {
       "comment" : "Label of the serial number of a device."
     },
@@ -2617,6 +2623,9 @@
     },
     "The change may not have been saved completely." : {
       "comment" : "Title of a notice after a change to a peer, a user, a group, a setup key or a policy."
+    },
+    "The change to the user worked" : {
+      "comment" : "Title of a note after unlocking the app. A change to a user worked while the app was locked, for example a new role, blocking or approving."
     },
     "The change was saved" : {
       "comment" : "Title of a note after a change to a peer or a user worked."
@@ -3569,9 +3578,6 @@
     },
     "This user is gone" : {
       "comment" : "In place of a user's page. They are not on the server any more."
-    },
-    "This worked" : {
-      "comment" : "Title of a note after unlocking the app. A change to a user or a repeated invitation went through while the app was locked."
     },
     "To delete it, sign out in the settings of this server." : {
       "comment" : "On the access token the app signs in with. It cannot be deleted here."

@@ -396,7 +396,7 @@ struct UserSaveReport: Equatable {
         case .saved: LocalizedStringResource("The change was saved", comment: "Title of a note after a change to a peer or a user worked.")
         case .inPart: Self.savedInPart
         case .unknown, .maybeInvited, .nothing: ErrorText(.outcomeUnknown).title
-        case .invited: LocalizedStringResource("Invitation sent again", comment: "Title of a notice on the page of an invited user.")
+        case .invited: LocalizedStringResource("Invitation sent again", comment: "Title of a notice on the page of an invited user, also of a note after unlocking the app.")
         }
     }
 

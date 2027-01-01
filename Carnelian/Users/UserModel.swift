@@ -296,7 +296,7 @@ struct UserFailure: Equatable {
     }
 
     private func send(_ action: UserAction, for user: User) async {
-        await changes.run(action.isDeletion ? .userDeletion : .user, isShown: { [reads] in !reads.isOver }) { deadline in
+        await changes.run(action.isDeletion ? .userDeletion : action == .resend ? .invitation : .user, isShown: { [reads] in !reads.isOver }) { deadline in
             await send(action, for: user, with: users.repository.limited(by: deadline))
         }
     }

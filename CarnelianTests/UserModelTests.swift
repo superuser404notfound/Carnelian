@@ -633,7 +633,7 @@ struct UserPageTests {
 
     enum Way: CaseIterable { case saved, blocked, approved, resent, rejected, deleted }
 
-    /// One text for everything that changes a user, so it has to be true for each of them.
+    /// One text for everything that changes a user, so it has to be true for each of them. An invitation changes nobody and has its own.
     @Test(arguments: Way.allCases, [true, false]) func noteAfterALock(_ way: Way, _ isDone: Bool) async throws {
         let scene = try await UserScene()
         let status = way == .resent ? "invited" : "active"
@@ -671,11 +671,16 @@ struct UserPageTests {
         gate.open()
         await change.value
         let note = try #require(scene.peers.app.changes.note)
-        #expect(note == ConfirmedChanges.Note(change: way == .rejected || way == .deleted ? .userDeletion : .user, isDone: isDone))
+        #expect(note == ConfirmedChanges.Note(change: way == .rejected || way == .deleted ? .userDeletion : way == .resent ? .invitation : .user, isDone: isDone))
         let view = ChangeNoteView(note: note)
+        if note.change == .invitation {
+            #expect(text(view.title) == (isDone ? "Invitation sent again" : "Sending the invitation was interrupted"))
+            #expect(text(view.text).hasSuffix(isDone ? "The server says that it sent the invitation again." : "The invitation may have been sent again or not."))
+            return
+        }
         guard note.change == .user else { return }
-        #expect(text(view.title) == (isDone ? "This worked" : "An action was interrupted"))
-        #expect(text(view.text).contains("Your change to a user, or the invitation you sent again,"))
+        #expect(text(view.title) == (isDone ? "The change to the user worked" : "A change was interrupted"))
+        #expect(text(view.text).contains(isDone ? "Your change to a user worked." : "Your change to a user may have worked or not."))
         #expect(!text(view.text).contains("saved"))
     }
 

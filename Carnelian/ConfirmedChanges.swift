@@ -25,6 +25,8 @@ struct SystemBackgroundTime: BackgroundTime {
 
     enum Change: CaseIterable {
         case peer, peerDeletion, user, userDeletion, group, groupDeletion, inviteDeletion
+        /// Sent again. Changes nothing on the user.
+        case invitation
         /// A new user without anything secret.
         case newUser
         /// A new invite link or user with a password. Only the page that is gone could show the secret.

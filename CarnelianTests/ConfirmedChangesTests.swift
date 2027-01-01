@@ -60,7 +60,7 @@ struct ConfirmedChangesTests {
         let notes = ConfirmedChanges.Change.allCases.flatMap { change in
             [true, false].map { ChangeNoteView(note: ConfirmedChanges.Note(change: change, isDone: $0)) }
         }
-        #expect(notes.count == 42)
+        #expect(notes.count == 44)
         #expect(notes.allSatisfy { !text($0.title).isEmpty && !text($0.text).isEmpty })
         #expect(Set(notes.map { text($0.text) }).count == notes.count)
         for change in ConfirmedChanges.Change.allCases {
@@ -72,6 +72,8 @@ struct ConfirmedChangesTests {
     /// Swapped ones would still all be different.
     @Test func aNoteIsAboutItsOwnChange() {
         for (change, done, open) in [
+            (.user, "Your change to a user worked", "Your change to a user may have worked or not"),
+            (.invitation, "sent the invitation again", "The invitation may have been sent again or not"),
             (.setupKey, "groups of your setup key were saved", "groups of your setup key may be saved or not"),
             (.setupKeyRevocation, "The setup key is revoked", "The setup key may still work"),
             (.setupKeyDeletion, "The setup key is no longer on the server", "whether the setup key is still there"),
