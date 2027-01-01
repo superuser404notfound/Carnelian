@@ -84,10 +84,14 @@ struct BrowserLoginTests {
     @Test func everyLoginHasItsOwnSecrets() async throws {
         let scene = try offering()
         _ = try await login(scene).signIn(address: scene.address)
+        // Dispatch hands the sockets back in the next turns of the main thread.
+        try await Task.sleep(for: .milliseconds(200))
         _ = try await login(scene).signIn(address: scene.address)
         let (first, second) = (scene.sheet.opened[0], scene.sheet.opened[1])
         #expect(first.query("state") != second.query("state"))
         #expect(first.query("code_challenge") != second.query("code_challenge"))
+        // The system keeps some closed connections for 30 seconds. They must not keep the port from the next login.
+        #expect(second.redirectPort == scene.ports[0])
     }
 
     @Test func wrongStateIsRefused() async throws {
@@ -223,6 +227,110 @@ struct BrowserLoginTests {
         other.cancel()
     }
 
+    /// The system would hand out the single address as well if the login allowed it.
+    @Test(arguments: [Holder.allIPv4, .allIPv6, .both]) func aPortHeldOnAllAddressesIsTaken(_ holder: Holder) async throws {
+        let scene = try offering()
+        let others = try scene.ports.map { try hold($0, on: holder) }
+        defer { others.forEach { close($0) } }
+        #expect(await failure(scene) == .portsInUse)
+        #expect(scene.sheet.opened.isEmpty)
+    }
+
+    // MARK: Ports that do not open
+
+    private func words(_ error: BrowserLoginError) -> String {
+        let problem = ConnectProblemText(.browser(error), place: .browser(.you, isElsewhere: false))
+        return [problem.title, problem.advice].compactMap { $0 }.map { text($0) }.joined(separator: " ")
+    }
+
+    /// Only root gets the ports below 1024, so this is a real error of the system.
+    @Test func anotherErrorDoesNotBlameAnotherApp() async throws {
+        let scene = try offering()
+        var browser = login(scene)
+        browser.ports = [1, 2]
+        await #expect(throws: BrowserLoginError.portNotOpened(code: EACCES)) { try await browser.signIn(address: scene.address) }
+        #expect(scene.sheet.opened.isEmpty)
+
+        let words = words(.portNotOpened(code: EACCES))
+        #expect(words.contains("error 13"))
+        #expect(!words.contains("nother app"))
+        #expect(self.words(.portsInUse).contains("Another app uses the ports"))
+    }
+
+    @Test func oneTakenPortDoesNotExplainTheOther() async throws {
+        let scene = try offering()
+        let other = try await occupy(scene.ports[0])
+        defer { other.cancel() }
+        for ports in [[scene.ports[0], 1], [1, scene.ports[0]]] {
+            var browser = login(scene)
+            browser.ports = ports
+            await #expect(throws: BrowserLoginError.portNotOpened(code: EACCES)) { try await browser.signIn(address: scene.address) }
+        }
+        var browser = login(scene)
+        browser.ports = [1, scene.ports[1]]
+        _ = try await browser.signIn(address: scene.address)
+        #expect(scene.sheet.opened.map(\.redirectPort) == [scene.ports[1]])
+    }
+
+    @Test func aDeviceWithoutIPv6CanSignIn() async throws {
+        let scene = try offering()
+        let result = await returning(scene, open: { port, family throws(LoopbackSocket.Failure) in
+            if family == .v6 { throw LoopbackSocket.Failure(code: EADDRNOTAVAIL) }
+            return try .listening(on: port, family)
+        }) { listener, sheet, url async throws(LoginSheetError) in
+            #expect(listener.sockets.count == 1)
+            return try await sheet.follow(url)
+        }
+        #expect(result == nil)
+    }
+
+    @Test func aDeviceWithoutIPv4Cannot() async throws {
+        let scene = try offering()
+        let result = await returning(scene, open: { port, family throws(LoopbackSocket.Failure) in
+            if family == .v4 { throw LoopbackSocket.Failure(code: EADDRNOTAVAIL) }
+            return try .listening(on: port, family)
+        }) { _, sheet, url async throws(LoginSheetError) in try await sheet.follow(url) }
+        #expect(result == .portNotOpened(code: EADDRNOTAVAIL))
+        #expect(await becomesFree(scene.ports[0]))
+    }
+
+    @Test func aListenerThatNobodyKeepsFreesThePort() async throws {
+        let ports = testPorts()
+        var listener: RedirectListener? = try RedirectListener(ports: ports, state: "state", scheme: "scheme")
+        #expect(listener?.port == ports[0])
+        #expect(await !isFree(ports[0]))
+        listener = nil
+        #expect(await becomesFree(ports[0]))
+    }
+
+    /// The system gives the number of a closed socket to the next one.
+    @Test func closingTwiceLeavesTheNextSocketAlone() async throws {
+        let ports = testPorts()
+        let first = try LoopbackSocket.listening(on: ports[0], .v4)
+        first.close()
+        let second = try LoopbackSocket.listening(on: ports[1], .v4)
+        first.close()
+        #expect(try first.accept() == nil)
+        #expect(throws: LoopbackSocket.Failure(code: EADDRINUSE)) { try LoopbackSocket.listening(on: ports[1], .v4) }
+        second.close()
+    }
+
+    /// Writing to a closed connection would end the whole app.
+    @Test func whoeverHangsUpAtOnceDoesNoHarm() async throws {
+        let scene = try offering()
+        scene.sheet.act = { sheet, url async throws(LoginSheetError) in
+            for _ in 0..<30 {
+                let client = try? LoopbackSocket.connecting(to: url.redirectPort, .v4)
+                for _ in 0..<50 where (try? client?.send(Data("GET /none HTTP/1.1\r\n\r\n".utf8))) != true {
+                    try? await Task.sleep(for: .milliseconds(1))
+                }
+                client?.close()
+            }
+            return try await sheet.follow(url)
+        }
+        #expect(await failure(scene) == nil)
+    }
+
     @Test func silentConnectionsDoNotBlockTheRedirect() async throws {
         let scene = try offering()
         var silent: [NWConnection] = []
@@ -236,15 +344,18 @@ struct BrowserLoginTests {
 
     // MARK: Return to the app
 
-    /// A login whose sheet can reach the listener. Cancelling the sockets is what iOS does to a suspended app.
+    /// A login whose sheet can reach the listener. Closing the sockets stands for what iOS does to a suspended app.
     private func returning(
-        _ scene: ConnectScene, _ act: @escaping (RedirectListener, FakeSheet, URL) async throws(LoginSheetError) -> URL
+        _ scene: ConnectScene, open: @escaping RedirectListener.Opener = { port, family throws(LoopbackSocket.Failure) in
+            try .listening(on: port, family)
+        }, _ act: @escaping (RedirectListener, FakeSheet, URL) async throws(LoginSheetError) -> URL
     ) async -> BrowserLoginError? {
         var browser = login(scene)
         var listener: RedirectListener?
-        browser.listen = {
-            listener = await RedirectListener(ports: $0, state: $1, scheme: BrowserLogin.callbackScheme)
-            return listener
+        browser.listen = { @MainActor ports, state throws(BrowserLoginError) in
+            let new = try RedirectListener(ports: ports, state: state, scheme: BrowserLogin.callbackScheme, open: open)
+            listener = new
+            return new
         }
         scene.sheet.act = { sheet, url async throws(LoginSheetError) in
             guard let listener else { throw .failed }
@@ -276,7 +387,7 @@ struct BrowserLoginTests {
     @Test func aLostPortIsOpenedAgain() async throws {
         let scene = try offering()
         let result = await returning(scene) { listener, sheet, url async throws(LoginSheetError) in
-            for socket in listener.sockets { socket.cancel() }
+            for socket in listener.sockets { socket.close() }
             comeBack()
             var callback: URL?
             for _ in 0..<40 where callback == nil {
@@ -295,7 +406,7 @@ struct BrowserLoginTests {
         var other: NWListener?
         let start = ContinuousClock.now
         let result = await returning(scene) { listener, _, url async throws(LoginSheetError) in
-            for socket in listener.sockets { socket.cancel() }
+            for socket in listener.sockets { socket.close() }
             other = try? await occupy(url.redirectPort)
             #expect(other != nil)
             comeBack()
@@ -306,6 +417,21 @@ struct BrowserLoginTests {
         #expect(start.duration(to: .now) < .seconds(10))
         #expect(!scene.server.lines.contains("POST /oauth2/token"))
         other?.cancel()
+    }
+
+    @Test func aPortThatDoesNotOpenAgainIsNotCalledTaken() async throws {
+        let scene = try offering()
+        var isBroken = false
+        let result = await returning(scene, open: { port, family throws(LoopbackSocket.Failure) in
+            if isBroken { throw LoopbackSocket.Failure(code: EMFILE) }
+            return try .listening(on: port, family)
+        }) { listener, _, _ async throws(LoginSheetError) in
+            isBroken = true
+            for socket in listener.sockets { socket.close() }
+            comeBack()
+            return try await FakeSheet.waitForDismissal()
+        }
+        #expect(result == .portNotOpened(code: EMFILE))
     }
 
     @Test func theWaitHasAnEnd() async throws {

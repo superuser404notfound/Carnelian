@@ -10,6 +10,8 @@ enum BrowserLoginError: Error, Equatable {
     case lockedTooLong
     /// Other apps use both ports the server knows.
     case portsInUse
+    /// The device did not open a port for another reason. The code is the system's number for it.
+    case portNotOpened(code: Int32)
     /// There is no login page, or it is not on the server the user entered.
     case notOffered
     /// The login page or the server said no, in its own words.
@@ -34,8 +36,8 @@ struct BrowserLogin {
     var timeout = Duration.seconds(300)
     /// The login is not used before this returns, and thrown away if the answer is false.
     var untilUnlocked: () async -> Bool = { true }
-    var listen: (_ ports: [UInt16], _ state: String) async -> RedirectListener? = {
-        await RedirectListener(ports: $0, state: $1, scheme: Self.callbackScheme)
+    var listen: (_ ports: [UInt16], _ state: String) async throws(BrowserLoginError) -> RedirectListener = { @MainActor ports, state throws(BrowserLoginError) in
+        try RedirectListener(ports: ports, state: state, scheme: Self.callbackScheme)
     }
 
     private struct Endpoints {
@@ -62,7 +64,7 @@ struct BrowserLogin {
         guard let endpoints else { throw .notOffered }
 
         let (state, verifier) = (Self.randomText(), Self.randomText())
-        guard let listener = await listen(ports, state) else { throw .portsInUse }
+        let listener = try await listen(ports, state)
         defer { listener.close() }
         let redirectURI = "http://localhost:\(listener.port)/"
         guard let page = Self.loginPage(endpoints.authorization, state: state, verifier: verifier, redirectURI: redirectURI) else { throw .notOffered }
@@ -108,9 +110,9 @@ struct BrowserLogin {
             login.cancel()
         }
         clock.cancel()
+        if case .failure = result, let loss = listener.loss { throw loss }
         switch result {
         case .success(let url): return url
-        case .failure where listener.isLost: throw .portsInUse
         case .failure(.failed): throw .failed
         case .failure(.dismissed): throw await clock.value ? .timedOut : .cancelled
         }

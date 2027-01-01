@@ -53,8 +53,11 @@ struct ConnectProblemText {
                 title = LocalizedStringResource("The app was locked for too long", comment: "Error title. The app was locked while a browser login was not finished yet.")
                 advice = LocalizedStringResource("Carnelian keeps an unfinished login for five minutes at most while it is locked. This one was thrown away, so sign in again.", comment: "Error advice after the app dropped an unfinished browser login.")
             case .portsInUse:
-                title = LocalizedStringResource("The browser cannot return to the app", comment: "Error title. Both network ports the login needs are in use on this device.")
+                title = LocalizedStringResource("The browser cannot return to the app", comment: "Error title. The browser returns to the app through a network port on this device, and the app did not get one.")
                 advice = LocalizedStringResource("Another app uses the ports 53000 and 54000 on this device. Close other apps and try again, or use an access token.", comment: "Error advice when both ports are in use.")
+            case .portNotOpened(let code):
+                title = LocalizedStringResource("The browser cannot return to the app", comment: "Error title. The browser returns to the app through a network port on this device, and the app did not get one.")
+                advice = LocalizedStringResource("Carnelian could not open the port that the browser needs for the way back. This device reports error \(Int(code)). Try again, or use an access token.", comment: "Error advice below 'The browser cannot return to the app'. After the login the browser sends its answer to a network port of the app on this device. The number is an error number of iOS, such as 1 or 24, and helps to find the cause.")
             case .notOffered:
                 title = LocalizedStringResource("No login page", comment: "Error title. The server has no login page the app can use.")
                 advice = LocalizedStringResource("This server offers no login page at this address. Use an access token.", comment: "Error advice when the server has no login page the app can use.")

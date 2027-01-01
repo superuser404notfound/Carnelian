@@ -33182,6 +33182,161 @@
         }
       }
     },
+    "Carnelian could not open the port that the browser needs for the way back. This device reports error %lld. Try again, or use an access token." : {
+      "comment" : "Error advice below 'The browser cannot return to the app'. After the login the browser sends its answer to a network port of the app on this device. The number is an error number of iOS, such as 1 or 24, and helps to find the cause.",
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Carnelian nedokázal otevřít port, přes který se prohlížeč vrací do aplikace. Toto zařízení hlásí chybu %lld. Zkuste to znovu, nebo použijte přístupový token."
+          }
+        },
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Carnelian kunne ikke åbne den port, som browseren skal bruge for at vende tilbage. Denne enhed melder fejl %lld. Prøv igen, eller brug et adgangstoken."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Carnelian konnte den Port nicht öffnen, über den der Browser zur App zurückkommt. Dieses Gerät meldet Fehler %lld. Versuche es noch einmal, oder nimm ein Zugriffstoken."
+          }
+        },
+        "el" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Το Carnelian δεν μπόρεσε να ανοίξει τη θύρα που χρειάζεται το πρόγραμμα περιήγησης για να επιστρέψει. Αυτή η συσκευή αναφέρει σφάλμα %lld. Δοκιμάστε ξανά, ή χρησιμοποιήστε ένα token πρόσβασης."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Carnelian no ha podido abrir el puerto que el navegador necesita para volver. Este dispositivo indica el error %lld. Inténtalo de nuevo o usa un token de acceso."
+          }
+        },
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Carnelian ei voinut avata porttia, jonka kautta selain palaa appiin. Tämä laite ilmoittaa virheen %lld. Yritä uudelleen tai käytä pääsytunnistetta."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Carnelian n’a pas pu ouvrir le port dont le navigateur a besoin pour revenir. Cet appareil signale l’erreur %lld. Réessayez, ou utilisez un jeton d’accès."
+          }
+        },
+        "hr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Carnelian nije mogao otvoriti port koji pregledniku treba za povratak. Ovaj uređaj javlja pogrešku %lld. Pokušajte ponovno ili upotrijebite pristupni token."
+          }
+        },
+        "hu" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A Carnelian nem tudta megnyitni azt a portot, amelyen át a böngésző visszatér az appba. Az eszköz által jelzett hiba: %lld. Próbáld újra, vagy használj hozzáférési tokent."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Carnelian non è riuscita ad aprire la porta di cui il browser ha bisogno per tornare. Questo dispositivo segnala l’errore %lld. Riprova, oppure usa un token di accesso."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ブラウザがアプリに戻るために必要なポートを、Carnelianは開けませんでした。このデバイスはエラー%lldを報告しています。もう一度試すか、アクセストークンを使用してください。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Carnelian이 브라우저가 앱으로 돌아오는 데 필요한 포트를 열지 못했습니다. 이 기기가 보고한 오류 번호는 %lld입니다. 다시 시도하거나 액세스 토큰을 사용하세요."
+          }
+        },
+        "nb" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Carnelian kunne ikke åpne porten som nettleseren trenger for å gå tilbake. Denne enheten melder feil %lld. Prøv igjen, eller bruk et tilgangstoken."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Carnelian kon de poort niet openen die de browser nodig heeft om terug te keren. Dit apparaat meldt fout %lld. Probeer het opnieuw, of gebruik een toegangstoken."
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Carnelian nie mógł otworzyć portu, przez który przeglądarka wraca do aplikacji. To urządzenie zgłasza błąd %lld. Spróbuj ponownie albo użyj tokena dostępu."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "O Carnelian não conseguiu abrir a porta de que o navegador precisa para voltar. Este dispositivo informa o erro %lld. Tente novamente ou use um token de acesso."
+          }
+        },
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "O Carnelian não conseguiu abrir a porta de que o navegador precisa para voltar. Este dispositivo comunica o erro %lld. Volte a tentar ou use um token de acesso."
+          }
+        },
+        "ro" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Carnelian nu a putut deschide portul de care browserul are nevoie pentru a reveni. Acest dispozitiv raportează eroarea %lld. Încearcă din nou sau folosește un token de acces."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Carnelian не смог открыть порт, через который браузер возвращается в приложение. Устройство сообщает об ошибке %lld. Повторите попытку или используйте токен доступа."
+          }
+        },
+        "sk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Carnelian nedokázal otvoriť port, cez ktorý sa prehliadač vracia do aplikácie. Toto zariadenie hlási chybu %lld. Skúste to znova alebo použite prístupový token."
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Carnelian kunde inte öppna porten som webbläsaren behöver för att återvända. Den här enheten rapporterar fel %lld. Försök igen, eller använd en åtkomsttoken."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Carnelian, tarayıcının geri dönmek için ihtiyaç duyduğu portu açamadı. Bu cihaz %lld numaralı hatayı bildiriyor. Tekrar deneyin veya bir erişim jetonu kullanın."
+          }
+        },
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Carnelian не зміг відкрити порт, через який браузер повертається до програми. Цей пристрій повідомляє про помилку %lld. Спробуйте ще раз або скористайтеся токеном доступу."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Carnelian 无法打开浏览器返回 App 所需的端口。此设备报告错误 %lld。请重试，或使用访问令牌。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Carnelian 未能開啟瀏覽器返回 App 所需的連接埠。這部裝置回報錯誤 %lld。請再試一次，或使用存取權杖。"
+          }
+        }
+      }
+    },
     "Carnelian could not read all groups completely, so it does not change the groups of this peer. Close this page and try again, or use the NetBird dashboard." : {
       "comment" : "In place of the groups in the form for a peer.",
       "localizations" : {
@@ -114224,7 +114379,7 @@
       }
     },
     "The browser cannot return to the app" : {
-      "comment" : "Error title. Both network ports the login needs are in use on this device.",
+      "comment" : "Error title. The browser returns to the app through a network port on this device, and the app did not get one.",
       "localizations" : {
         "cs" : {
           "stringUnit" : {

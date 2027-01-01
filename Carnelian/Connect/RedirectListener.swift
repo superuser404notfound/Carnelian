@@ -1,5 +1,4 @@
 import Foundation
-import Network
 import UIKit
 
 /// Waits on this device for the browser to come back from the login page.
@@ -18,18 +17,16 @@ final class RedirectListener {
         case error(String)
     }
 
-    private enum Attempt {
-        case open(NWListener)
-        case taken
-        /// This device does not have the address.
-        case missing
+    private final class Client {
+        let socket: LoopbackSocket
+        var request = Data()
+        var hasSpoken = false
+        var isAnswered = false
+        init(_ socket: LoopbackSocket) { self.socket = socket }
     }
 
-    private final class Client {
-        let connection: NWConnection
-        var hasSpoken = false
-        init(_ connection: NWConnection) { self.connection = connection }
-    }
+    /// The tests put failures in here.
+    typealias Opener = (_ port: UInt16, _ family: LoopbackSocket.Family) throws(LoopbackSocket.Failure) -> LoopbackSocket
 
     private static let maxRequestSize = 8192
     private static let maxClients = 8
@@ -38,12 +35,13 @@ final class RedirectListener {
     /// Where the browser goes at the end, which closes the sheet.
     let callback: URL
     private(set) var redirect: Redirect?
-    /// The port went to somebody else while the app was away.
-    private(set) var isLost = false
+    /// Why the port is gone: somebody else took it while the app was away, or the device did not open it again.
+    private(set) var loss: BrowserLoginError?
     var onLoss: () -> Void = {}
 
     private let state: String
-    private var listeners: [IPAddressFamily: NWListener]
+    private let open: Opener
+    private var listeners: [LoopbackSocket.Family: LoopbackSocket]
     /// The oldest first.
     private var clients: [Client] = []
     private var isClosed = false
@@ -52,18 +50,29 @@ final class RedirectListener {
     private var checks: Set<String> = []
     private var passed: Set<String> = []
 
-    var sockets: [NWListener] { IPAddressFamily.allCases.compactMap { listeners[$0] } }
+    var sockets: [LoopbackSocket] { LoopbackSocket.Family.allCases.compactMap { listeners[$0] } }
 
-    /// Takes the first free port. Nil if there is none.
-    init?(ports: [UInt16], state: String, scheme: String) async {
-        self.state = state
-        guard let callback = URL(string: "\(scheme):/signed-in?id=\(BrowserLogin.randomText())") else { return nil }
-        self.callback = callback
-        var found: (port: UInt16, listeners: [IPAddressFamily: NWListener])?
+    /// Takes the first port that it gets.
+    init(
+        ports: [UInt16], state: String, scheme: String,
+        open: @escaping Opener = { port, family throws(LoopbackSocket.Failure) in try .listening(on: port, family) }
+    ) throws(BrowserLoginError) {
+        guard let callback = URL(string: "\(scheme):/signed-in?id=\(BrowserLogin.randomText())") else { throw .failed }
+        var problem = BrowserLoginError.portsInUse
+        var found: (port: UInt16, listeners: [LoopbackSocket.Family: LoopbackSocket])?
         for port in ports where found == nil {
-            if let listeners = await Self.listen(on: port) { found = (port, listeners) }
+            do throws(LoopbackSocket.Failure) {
+                found = (port, try Self.listen(on: port, open))
+            } catch {
+                SafeLog.event("login port not opened", code: Int(error.code))
+                // "Another app has both" would be wrong as soon as one port fails for another reason.
+                if problem == .portsInUse { problem = Self.problem(error) }
+            }
         }
-        guard let found else { return nil }
+        guard let found else { throw problem }
+        self.state = state
+        self.callback = callback
+        self.open = open
         port = found.port
         listeners = found.listeners
         found.listeners.values.forEach(take)
@@ -79,85 +88,55 @@ final class RedirectListener {
     func close() {
         isClosed = true
         returns?.cancel()
-        for listener in listeners.values { listener.cancel() }
+        for listener in listeners.values { listener.close() }
         listeners = [:]
-        for client in clients { client.connection.cancel() }
+        for client in clients { client.socket.close() }
         clients = []
     }
 
     // MARK: The port
 
-    /// `localhost` can mean both, and whoever has the other one would get the code.
-    private enum IPAddressFamily: CaseIterable {
-        case v4, v6
-
-        var loopback: NWEndpoint.Host {
-            switch self {
-            case .v4: .ipv4(.loopback)
-            case .v6: .ipv6(.loopback)
-            }
-        }
-    }
-
-    /// Nil if somebody has the port on one of the addresses.
-    private static func listen(on port: UInt16) async -> [IPAddressFamily: NWListener]? {
-        var open: [IPAddressFamily: NWListener] = [:]
-        for family in IPAddressFamily.allCases {
-            switch await listen(on: port, family) {
-            case .open(let listener): open[family] = listener
-            case .missing where family == .v6: break
-            case .taken, .missing:
-                open.values.forEach { $0.cancel() }
-                return nil
-            }
-        }
-        return open
-    }
-
-    /// Bound to a loopback address, so nobody in the network can reach it.
-    private static func listen(on port: UInt16, _ family: IPAddressFamily) async -> Attempt {
-        guard let port = NWEndpoint.Port(rawValue: port) else { return .taken }
-        let parameters = NWParameters.tcp
-        parameters.requiredLocalEndpoint = .hostPort(host: family.loopback, port: port)
-        let listener: NWListener
-        do {
-            listener = try NWListener(using: parameters)
+    /// On both loopback addresses. `localhost` can mean either, and whoever has the other one would get the code.
+    private static func listen(
+        on port: UInt16, _ open: Opener
+    ) throws(LoopbackSocket.Failure) -> [LoopbackSocket.Family: LoopbackSocket] {
+        var listeners = [LoopbackSocket.Family.v4: try open(port, .v4)]
+        do throws(LoopbackSocket.Failure) {
+            listeners[.v6] = try open(port, .v6)
+        } catch where [EADDRNOTAVAIL, EAFNOSUPPORT, EPROTONOSUPPORT].contains(error.code) {
+            // This device has no ::1, so nobody else can have it either.
+            SafeLog.event("login port without IPv6", code: Int(error.code))
         } catch {
-            return failure(error)
+            listeners[.v4]?.close()
+            throw error
         }
-        let (answers, answer) = AsyncStream.makeStream(of: (any Error)?.self)
-        listener.stateUpdateHandler = { state in
-            switch state {
-            case .ready: answer.yield(nil)
-            case .failed(let error), .waiting(let error): answer.yield(error)
-            case .cancelled: answer.yield(CancellationError())
-            default: break
-            }
-        }
-        // Without one, the listener fails. Nobody knows the port yet.
-        listener.newConnectionHandler = { $0.cancel() }
-        listener.start(queue: .main)
-        for await problem in answers {
-            guard let problem else { return .open(listener) }
-            listener.cancel()
-            return failure(problem)
-        }
-        listener.cancel()
-        return .taken
+        return listeners
     }
 
-    private static func failure(_ error: any Error) -> Attempt {
-        guard case .posix(let code)? = error as? NWError else { return .taken }
-        return [.EADDRNOTAVAIL, .EAFNOSUPPORT, .EPROTONOSUPPORT].contains(code) ? .missing : .taken
+    private static func problem(_ failure: LoopbackSocket.Failure) -> BrowserLoginError {
+        failure.code == EADDRINUSE ? .portsInUse : .portNotOpened(code: failure.code)
     }
 
-    private func take(_ listener: NWListener) {
-        listener.newConnectionHandler = { [weak self] connection in
-            MainActor.assumeIsolated {
-                guard let self else { return connection.cancel() }
-                self.accept(connection)
+    private func take(_ listener: LoopbackSocket) {
+        listener.onEvent { [weak self, weak listener] in
+            guard let self, let listener else { return }
+            do throws(LoopbackSocket.Failure) {
+                if let socket = try listener.accept() { accept(socket) }
+            } catch {
+                // It would fail again at once, and for ever.
+                listener.close()
+                lose(error)
             }
         }
+    }
+
+    /// Without its port the redirect goes nowhere, or to somebody else. So nobody may type a password for it.
+    private func lose(_ failure: LoopbackSocket.Failure) {
+        guard !isClosed, redirect == nil else { return }
+        SafeLog.event("login port lost", code: Int(failure.code))
+        close()
+        loss = Self.problem(failure)
+        onLoss()
     }
 
     // MARK: Return to the app
@@ -165,117 +144,99 @@ final class RedirectListener {
     /// iOS may take the sockets away while the app is suspended, for example during a trip to a password app. The
     /// login page knows this port already, so it has to be the same one.
     private func checkSockets() async {
-        for family in IPAddressFamily.allCases {
+        for family in LoopbackSocket.Family.allCases {
             guard !isClosed, redirect == nil, let listener = listeners[family] else { continue }
             if await works(family) { continue }
-            listener.cancel()
-            guard await open(family) else {
-                // Somebody else would get the redirect, so nobody may type a password for it.
-                if !isClosed, redirect == nil {
-                    close()
-                    isLost = true
-                    onLoss()
-                }
-                return
-            }
+            listener.close()
+            if let failure = await openAgain(family) { return lose(failure) }
         }
     }
 
-    /// A socket that iOS took away does not always say so, and a connection alone could have reached another app. So
-    /// the app sends itself a request and sees whether it arrives.
-    private func works(_ family: IPAddressFamily) async -> Bool {
+    /// A socket that iOS took away does not say so, and a connection alone could have reached another app. So the app
+    /// sends itself a request and sees whether it arrives.
+    private func works(_ family: LoopbackSocket.Family) async -> Bool {
         let path = "/\(BrowserLogin.randomText())"
         checks.insert(path)
         defer {
             checks.remove(path)
             passed.remove(path)
         }
-        guard let port = NWEndpoint.Port(rawValue: port) else { return false }
-        let connection = NWConnection(host: family.loopback, port: port, using: .tcp)
-        connection.start(queue: .main)
-        connection.send(content: Data("GET \(path) HTTP/1.1\r\n\r\n".utf8), completion: .idempotent)
-        defer { connection.cancel() }
-        for _ in 0..<50 where !passed.contains(path) {
-            if isClosed || Self.hasFailed(connection) { return false }
-            try? await Task.sleep(for: .milliseconds(20))
+        do throws(LoopbackSocket.Failure) {
+            let socket = try LoopbackSocket.connecting(to: port, family)
+            defer { socket.close() }
+            var isSent = false
+            for _ in 0..<50 where !passed.contains(path) {
+                if isClosed { return false }
+                if !isSent { isSent = try socket.send(Data("GET \(path) HTTP/1.1\r\n\r\n".utf8)) }
+                try? await Task.sleep(for: .milliseconds(20))
+            }
+        } catch {
+            return false
         }
         return passed.contains(path)
     }
 
-    private static func hasFailed(_ connection: NWConnection) -> Bool {
-        switch connection.state {
-        case .waiting, .failed, .cancelled: true
-        default: false
-        }
-    }
-
     /// For up to two seconds, because the system lets go of the old socket only after a moment. Counted in tries: the
-    /// clock goes on while the app is suspended again.
-    private func open(_ family: IPAddressFamily) async -> Bool {
-        for _ in 0..<40 {
-            if case .open(let listener) = await Self.listen(on: port, family) {
-                if isClosed {
-                    listener.cancel()
-                } else {
-                    listeners[family] = listener
-                    take(listener)
-                }
-                return true
+    /// clock goes on while the app is suspended again. Returns what stopped the last one.
+    private func openAgain(_ family: LoopbackSocket.Family) async -> LoopbackSocket.Failure? {
+        var failure: LoopbackSocket.Failure?
+        for _ in 0..<40 where !isClosed {
+            do throws(LoopbackSocket.Failure) {
+                let listener = try open(port, family)
+                listeners[family] = listener
+                take(listener)
+                return nil
+            } catch {
+                failure = error
             }
-            if isClosed { return true }
             try? await Task.sleep(for: .milliseconds(50))
         }
-        return false
+        return failure
     }
 
     // MARK: Requests
 
-    private func accept(_ connection: NWConnection) {
-        guard !isClosed else { return connection.cancel() }
+    private func accept(_ socket: LoopbackSocket) {
+        guard !isClosed else { return socket.close() }
         // The browser speaks at once. Whoever only holds a place must not keep it out.
         if clients.count >= Self.maxClients { remove(clients.first { !$0.hasSpoken } ?? clients[0]) }
-        let client = Client(connection)
+        let client = Client(socket)
         clients.append(client)
-        connection.stateUpdateHandler = { [weak self, weak client] state in
-            MainActor.assumeIsolated {
-                switch state {
-                case .failed, .cancelled: self?.clients.removeAll { $0 === client }
-                default: break
-                }
-            }
+        socket.onEvent { [weak self, weak client] in
+            if let client { self?.read(client) }
         }
-        connection.start(queue: .main)
-        read(client, Data())
+        remove(client, after: .seconds(10))
+    }
+
+    private func remove(_ client: Client) {
+        client.socket.close()
+        clients.removeAll { $0 === client }
+    }
+
+    private func remove(_ client: Client, after time: Duration) {
         Task { [weak self, weak client] in
-            try? await Task.sleep(for: .seconds(10))
+            try? await Task.sleep(for: time)
             if let client { self?.remove(client) }
         }
     }
 
-    private func remove(_ client: Client) {
-        guard clients.contains(where: { $0 === client }) else { return }
-        clients.removeAll { $0 === client }
-        client.connection.cancel()
-    }
-
-    private func read(_ client: Client, _ before: Data) {
-        let connection = client.connection
-        let room = Self.maxRequestSize + 1 - before.count
-        connection.receive(minimumIncompleteLength: 1, maximumLength: room) { [weak self] data, _, isComplete, error in
-            MainActor.assumeIsolated {
-                guard let self else { return connection.cancel() }
-                let request = before + (data ?? Data())
-                if !request.isEmpty { client.hasSpoken = true }
-                if request.count > Self.maxRequestSize {
-                    self.send(.error("431 Request Header Fields Too Large"), on: connection)
-                } else if request.firstRange(of: Data("\r\n\r\n".utf8)) != nil {
-                    self.send(self.reply(to: String(decoding: request, as: UTF8.self)), on: connection)
-                } else if isComplete || error != nil {
-                    connection.cancel()
-                } else {
-                    self.read(client, request)
-                }
-            }
+    private func read(_ client: Client) {
+        let data: Data
+        do throws(LoopbackSocket.Failure) {
+            guard let new = try client.socket.receive(atMost: Self.maxRequestSize + 1 - client.request.count) else { return }
+            data = new
+        } catch {
+            return remove(client)
+        }
+        guard !data.isEmpty else { return remove(client) }
+        // What comes after the answer does not count.
+        guard !client.isAnswered else { return }
+        client.hasSpoken = true
+        client.request += data
+        if client.request.count > Self.maxRequestSize {
+            send(.error("431 Request Header Fields Too Large"), to: client)
+        } else if client.request.firstRange(of: Data("\r\n\r\n".utf8)) != nil {
+            send(reply(to: String(decoding: client.request, as: UTF8.self)), to: client)
         }
     }
 
@@ -308,14 +269,16 @@ final class RedirectListener {
         return .back
     }
 
-    private func send(_ reply: Reply, on connection: NWConnection) {
+    private func send(_ reply: Reply, to client: Client) {
         let head = switch reply {
         case .back: "302 Found\r\nLocation: \(callback.absoluteString)"
         case .error(let status): status
         }
         let text = "HTTP/1.1 \(head)\r\nCache-Control: no-store\r\nContent-Length: 0\r\nConnection: close\r\n\r\n"
-        connection.send(content: Data(text.utf8), contentContext: .finalMessage, isComplete: true, completion: .contentProcessed { _ in
-            connection.cancel()
-        })
+        client.isAnswered = true
+        client.request = Data()
+        guard (try? client.socket.send(Data(text.utf8))) == true else { return remove(client) }
+        // Closing drops the connection, so the other side gets a moment to read and to hang up first.
+        remove(client, after: .seconds(1))
     }
 }

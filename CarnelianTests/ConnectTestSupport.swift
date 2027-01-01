@@ -224,6 +224,40 @@ private func listen(on port: UInt16, at host: NWEndpoint.Host) async throws -> N
     return listener
 }
 
+enum Holder {
+    case allIPv4, allIPv6, both
+}
+
+/// Another app that listens on all addresses, as generous as the system lets it be. Returns its socket.
+func hold(_ port: UInt16, on holder: Holder) throws -> Int32 {
+    func check(_ result: Int32) throws -> Int32 {
+        guard result >= 0 else { throw POSIXError(POSIXErrorCode(rawValue: errno) ?? .EINVAL) }
+        return result
+    }
+    let descriptor = try check(socket(holder == .allIPv4 ? AF_INET : AF_INET6, SOCK_STREAM, 0))
+    var (yes, isOnlyIPv6): (Int32, Int32) = (1, holder == .both ? 0 : 1)
+    let size = socklen_t(MemoryLayout<Int32>.size)
+    for option in [SO_REUSEADDR, SO_REUSEPORT] { _ = try check(setsockopt(descriptor, SOL_SOCKET, option, &yes, size)) }
+    if holder == .allIPv4 {
+        var address = sockaddr_in()
+        address.sin_family = sa_family_t(AF_INET)
+        address.sin_port = port.bigEndian
+        _ = try check(withUnsafePointer(to: &address) { pointer in
+            pointer.withMemoryRebound(to: sockaddr.self, capacity: 1) { bind(descriptor, $0, socklen_t(MemoryLayout<sockaddr_in>.size)) }
+        })
+    } else {
+        _ = try check(setsockopt(descriptor, IPPROTO_IPV6, IPV6_V6ONLY, &isOnlyIPv6, size))
+        var address = sockaddr_in6()
+        address.sin6_family = sa_family_t(AF_INET6)
+        address.sin6_port = port.bigEndian
+        _ = try check(withUnsafePointer(to: &address) { pointer in
+            pointer.withMemoryRebound(to: sockaddr.self, capacity: 1) { bind(descriptor, $0, socklen_t(MemoryLayout<sockaddr_in6>.size)) }
+        })
+    }
+    _ = try check(listen(descriptor, 8))
+    return descriptor
+}
+
 func isFree(_ port: UInt16) async -> Bool {
     guard let listener = try? await listen(on: port, at: .ipv4(.loopback)) else { return false }
     listener.cancel()
