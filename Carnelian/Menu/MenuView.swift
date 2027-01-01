@@ -249,8 +249,6 @@ private struct MenuList: View {
     let openWaiting: (User.ID?) -> Void
     let openExpiring: (SetupKey.ID?) -> Void
 
-    private static let attentionLimit = 3
-
     private var sections: [AreaSection] { visibleAreas(for: session.user.permissions) }
     private var expired: [AttentionItem] { NeedsAttention.expired(peers.list?.items ?? []) }
     private var waiting: WaitingUsers { NeedsAttention.waitingRows(users.list?.items ?? [], isOld: users.problem != nil) }
@@ -341,10 +339,10 @@ private struct MenuList: View {
             Card {
                 waitingRows
                 if !isNobodyWaiting, !expired.isEmpty { RowSeparator() }
-                attentionRows(expired, symbol: "exclamationmark.triangle", subtitle: PeerFilter.Status.loginExpired.title, openAll: { openExpired(nil) })
+                attentionRows(expired, isOld: peers.problem != nil, symbol: "exclamationmark.triangle", subtitle: PeerFilter.Status.loginExpired.title, openAll: { openExpired(nil) })
                 if !expiring.isEmpty, !isNobodyWaiting || !expired.isEmpty { RowSeparator() }
                 attentionRows(
-                    expiring, symbol: "key", subtitle: LocalizedStringResource("Expires within three days", comment: "Below the name of a setup key in the menu, under 'Needs attention'."),
+                    expiring, isOld: setupKeys.problem != nil, symbol: "key", subtitle: LocalizedStringResource("Expires within three days", comment: "Below the name of a setup key in the menu, under 'Needs attention'."),
                     openAll: { openExpiring(nil) }
                 )
             }
@@ -355,7 +353,7 @@ private struct MenuList: View {
 
     @ViewBuilder private var waitingRows: some View {
         switch waiting {
-        case .each(let items): attentionRows(items, symbol: "hourglass", subtitle: UserFilter.Status.pending.title, openAll: { openWaiting(nil) })
+        case .each(let items): attentionRows(items, isOld: users.problem != nil, symbol: "hourglass", subtitle: UserFilter.Status.pending.title, openAll: { openWaiting(nil) })
         case .folded(let count):
             Button { openWaiting(nil) } label: {
                 NavigationRow(
@@ -368,17 +366,21 @@ private struct MenuList: View {
     }
 
     /// Each kind is shortened by itself, because its last row leads to its own list.
-    @ViewBuilder private func attentionRows(_ items: [AttentionItem], symbol: String, subtitle: LocalizedStringResource, openAll: @escaping () -> Void) -> some View {
-        ForEach(items.prefix(Self.attentionLimit)) { item in
+    @ViewBuilder private func attentionRows(_ items: [AttentionItem], isOld: Bool, symbol: String, subtitle: LocalizedStringResource, openAll: @escaping () -> Void) -> some View {
+        ForEach(items.prefix(NeedsAttention.limit)) { item in
             if item != items.first { RowSeparator() }
             Button { open(item) } label: {
                 NavigationRow(symbol: symbol, title: Text(name: item.name), subtitle: Text(plain: subtitle))
             }
             .buttonStyle(.plain)
         }
-        if items.count > Self.attentionLimit {
+        if case .more(let count) = NeedsAttention.rest(of: items, isOld: isOld) {
             RowSeparator()
-            ActionRow(LocalizedStringResource("\(items.count - Self.attentionLimit) more", comment: "Last row of a shortened list. The placeholder is the number of entries that are left out, for example '12 more'. English needs no plural forms here. Add them if your language does."), action: openAll)
+            ActionRow(
+                count.map { LocalizedStringResource("\($0) more", comment: "Last row of a shortened list. The placeholder is the number of entries that are left out, for example '12 more'. English needs no plural forms here. Add them if your language does.") }
+                    ?? LocalizedStringResource("More", comment: "Last row of a shortened list, in place of '12 more' when the app does not know how many entries are left out. It opens the whole list."),
+                action: openAll
+            )
         }
     }
 

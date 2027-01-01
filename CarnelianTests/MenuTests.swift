@@ -83,6 +83,13 @@ struct NeedsAttentionTests {
         #expect(NeedsAttention.waitingRows(Array(users.prefix(2)), isOld: true) == .each(NeedsAttention.waiting(Array(users.prefix(2)))))
     }
 
+    /// The same for peers and setup keys.
+    @Test(arguments: [(3, false, AttentionRest.none), (3, true, .none), (5, false, .more(2)), (5, true, .more(nil))])
+    func anOldListIsShortenedWithoutANumber(_ count: Int, _ isOld: Bool, _ rest: AttentionRest) {
+        let items = (0..<count).map { AttentionItem(target: .peer("p\($0)"), name: "Peer \($0)") }
+        #expect(NeedsAttention.rest(of: items, isOld: isOld) == rest)
+    }
+
     /// The one row leads to all of them. Only somebody who is in that list stays open next to it.
     @Test(arguments: [("ann", false), ("zoe", true), ("gone", false)]) func theFoldedRowOpensAllWhoWait(_ old: String, _ stays: Bool) throws {
         let users = try ModelList<User>(raw: json("[\(userText("ann")),\(userText("zoe", isPending: true))]"))

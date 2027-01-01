@@ -16,7 +16,21 @@ enum WaitingUsers: Equatable {
     case folded(Int?)
 }
 
+/// What the last row of a shortened kind says.
+enum AttentionRest: Equatable {
+    case none
+    /// How many are left out. Nil if the number is old and could be wrong.
+    case more(Int?)
+}
+
 enum NeedsAttention {
+    /// How many of one kind have a row of their own.
+    static let limit = 3
+
+    static func rest(of items: [AttentionItem], isOld: Bool) -> AttentionRest {
+        items.count > limit ? .more(isOld ? nil : items.count - limit) : .none
+    }
+
     /// From three on they are one row, or they would push the areas of the menu out of sight.
     static func waitingRows(_ users: [User], isOld: Bool) -> WaitingUsers {
         let waiting = waiting(users)
