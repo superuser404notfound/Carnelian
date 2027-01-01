@@ -396,7 +396,7 @@ private struct MenuList: View {
             ForEach(areas, id: \.self) { area in
                 if area != areas.first { RowSeparator() }
                 Button { open(area) } label: {
-                    NavigationRow(symbol: area.symbol, title: Text(plain: area.title), detail: count(area), isSelected: area == selected)
+                    NavigationRow(symbol: area.symbol, title: Text(plain: area.title), detail: count(area), detailCanWrap: area == .peers, isSelected: area == selected)
                 }
                 .buttonStyle(.plain)
                 .accessibilityAddTraits(area == selected ? .isSelected : [])

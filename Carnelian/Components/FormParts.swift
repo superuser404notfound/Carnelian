@@ -138,6 +138,8 @@ struct NavigationRow: View {
     let title: Text
     var subtitle: Text?
     var detail: Text?
+    /// For a text of several words. A number has to stay on one line, or "12" reads as a 1 and a 2.
+    var detailCanWrap = false
     var isSelected = false
     @Environment(\.dynamicTypeSize) private var typeSize
 
@@ -163,6 +165,8 @@ struct NavigationRow: View {
                     .layoutPriority(1)
                     detail?
                         .foregroundStyle(Theme.secondaryInk)
+                        .lineLimit(detailCanWrap ? nil : 1)
+                        .fixedSize(horizontal: !detailCanWrap, vertical: false)
                         .frame(maxWidth: .infinity, alignment: typeSize.isAccessibilitySize ? .leading : .trailing)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
