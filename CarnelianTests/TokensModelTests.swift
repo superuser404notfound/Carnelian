@@ -537,6 +537,32 @@ struct TokensModelTests {
         #expect(model.lostTokens.map(\.id) == ["t-late"])
     }
 
+    /// A list can have the new token before its own answer comes, and until then it would look like the lost one.
+    @Test(arguments: [true, false], [true, false]) func aRequestThatIsOutIsNotTakenForTheLostOne(_ works: Bool, _ hasArrived: Bool) async throws {
+        let scene = try await TokenScene()
+        let (model, session) = try await lost(scene)
+        scene.server.answer(create, works ? 200 : 422, works ? created : #"{"message":"no"}"#)
+        let gate = Gate()
+        gate.close()
+        scene.server.hold(create, at: gate)
+        let creation = Task { await model.create(session) }
+        await gate.waitForArrival()
+        let tokens = (works ? ["t-new"] : []) + (hasArrived ? ["t-late"] : [])
+        scene.server.answer("GET /api/users/runner/tokens", 200, "[\(tokens.map { tokenText($0, name: "deploy") }.joined(separator: ","))]")
+        await model.refresh()
+        #expect(model.lostIDs.isEmpty && model.finding == nil)
+        gate.open()
+        await creation.value
+        #expect((model.secret != nil) == works)
+        #expect(model.lostTokens.map(\.id) == (hasArrived ? ["t-late"] : []))
+        #expect(model.finding == (hasArrived ? nil : .notThere))
+        guard !hasArrived else { return }
+        // The first one can still come.
+        scene.server.answer("GET /api/users/runner/tokens", 200, "[\((tokens + ["t-late"]).map { tokenText($0, name: "deploy") }.joined(separator: ","))]")
+        await model.refresh()
+        #expect(model.lostTokens.map(\.id) == ["t-late"])
+    }
+
     /// Two answers lost: what comes first is one of them, and the other can still come.
     @Test func twoLostTokensAreBothNamed() async throws {
         let scene = try await TokenScene()

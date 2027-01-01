@@ -56,6 +56,8 @@ import Observation
     /// The attempts whose token has not turned up, the latest last. They stay for later lists: a slow server can still make
     /// the token after a list without it.
     private var lost: [Lost] = []
+    /// The request is out, and no answer has come yet. A list can have the new token before, and it would look like a lost one.
+    @ObservationIgnored private var nameOut: String?
     /// What did arrive is not lost, whatever its name.
     @ObservationIgnored private var arrivedIDs: Set<AccessToken.ID> = []
     /// Until the next list loads, a refused login most likely comes from the deletion.
@@ -195,8 +197,11 @@ import Observation
         finding = nil
         let name = trimmedName, owner = isMe ? nil : user?.displayName
         await changes.run(.newToken, isShown: { [reads] in !reads.isOver }) { deadline in
+            nameOut = name
             do throws(APIError) {
-                switch try await repository.limited(by: deadline).createToken(for: userID, name: name, days: days) {
+                let outcome = try await repository.limited(by: deadline).createToken(for: userID, name: name, days: days)
+                nameOut = nil
+                switch outcome {
                 case .created(let (token, text)):
                     let shown = ShownSecret(text, kind: .accessToken(user: owner, expiresAt: token.expiresAt))
                     // Empties it right away if the app is locked by now.
@@ -204,6 +209,10 @@ import Observation
                     secret = shown
                     arrivedIDs.insert(token.id)
                     records.add(token)
+                    // A list that came meanwhile can have one from before, too.
+                    let known = lostIDs
+                    settle()
+                    if lostIDs != known { noticeCount += 1 }
                     return true
                 case .outcomeUnknown:
                     lost.append(Lost(name: name, idsBefore: Set(list.items.map(\.id)), skippedBefore: list.skipped))
@@ -211,6 +220,7 @@ import Observation
                     await load()
                 }
             } catch {
+                nameOut = nil
                 problem = error
                 // The clear no is only about this one. One before can be there by now.
                 if !lost.isEmpty, await !load() { finding = .unknown }
@@ -263,6 +273,10 @@ import Observation
         guard let list, !lost.isEmpty else { return }
         var open: [Lost] = []
         for (index, attempt) in lost.enumerated() {
+            guard attempt.name != nameOut else {
+                open.append(attempt)
+                continue
+            }
             // A name can come twice, so one from before does not count.
             let known = attempt.idsBefore.union(lostIDs).union(arrivedIDs)
             let new = list.items.filter { $0.name == attempt.name && !known.contains($0.id) }.map(\.id)
@@ -275,6 +289,8 @@ import Observation
             lostIDs.formUnion(isLastOfName ? new[...] : new.prefix(1))
         }
         lost = open
+        // The answer brings the next look at those.
+        guard !open.contains(where: { $0.name == nameOut }) else { return }
         // An entry that cannot be read may be one of them, also if it is new since the last list.
         finding = open.isEmpty ? nil : open.contains { list.skipped > $0.skippedBefore } ? .unknown : .notThere
     }
