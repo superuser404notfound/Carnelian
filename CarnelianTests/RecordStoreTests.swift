@@ -233,6 +233,45 @@ struct RecordStoreTests {
         #expect(store.list?.items.map(\.id) == ["b"] && store.version == 1 && !store.isLoading)
     }
 
+    /// The load was asked for first and fails last. Its caller gets what it asked for: a list from after the call.
+    @Test func aFailureThatIsOlderThanTheListSaysNothing() async throws {
+        let (model, server) = try await app()
+        let session = try session(of: model), store = records(session), gate = Gate()
+        gate.close()
+        server.answer("GET /api/peers", 500)
+        server.hold("GET /api/peers", at: gate)
+        let late = Task { await store.load() }
+        await gate.waitForArrival()
+        server.hold("GET /api/peers", at: Gate())
+        server.answer("GET /api/peers", 200, one)
+        #expect(try await fetch(store, session) == ["a", "b"])
+        gate.open()
+        #expect(await late.value)
+        #expect(store.problem == nil && store.list?.items.count == 2 && store.version == 1 && !store.isLoading)
+        // A later one that fails does count.
+        server.answer("GET /api/peers", 500)
+        #expect(await !store.load())
+        #expect(store.problem == .serverFailure(status: 500))
+    }
+
+    /// A form can have sent something after its list, and then only the latest load knows what came of it.
+    @Test func anOvertakenLoadDoesNotTakeAFetchedListForTheAnswer() async throws {
+        let (model, server) = try await app()
+        let session = try session(of: model), store = records(session), gate = Gate()
+        gate.close()
+        server.answer("GET /api/peers", 200, one)
+        server.hold("GET /api/peers", at: gate)
+        let late = Task { await store.load() }
+        await gate.waitForArrival()
+        server.hold("GET /api/peers", at: Gate())
+        _ = try await fetch(store, session)
+        server.answer("GET /api/peers", 500)
+        #expect(await !store.load())
+        gate.open()
+        #expect(await !late.value)
+        #expect(store.problem == .serverFailure(status: 500))
+    }
+
     @Test func aFetchedListDoesNotBringADeletedEntryBack() async throws {
         let (model, server) = try await app()
         let session = try session(of: model), store = records(session), gate = Gate()

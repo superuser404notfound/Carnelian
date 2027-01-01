@@ -21,7 +21,7 @@ import Observation
     @ObservationIgnored private var latestLoad = 0
     /// The attempt that `list` came from.
     @ObservationIgnored private var listAttempt = 0
-    /// Whether the latest load brought a list.
+    /// Whether a list came that was asked for with the latest load or after it.
     @ObservationIgnored private var hasLoaded = false
     /// Loads that a later one overtook. They wait for its result.
     @ObservationIgnored private var overtaken: [CheckedContinuation<Bool, Never>] = []
@@ -41,7 +41,9 @@ import Observation
     }
 
     /// Always asks the server again, if the user may see the area. If two loads overlap, the later one counts, and none
-    /// goes on after the session. True if the server answered with a list since the call.
+    /// goes on after the session. True if there is a list now that was asked for with the latest load or after it, also if a form
+    /// fetched it and the load itself failed. Never for a list from before the latest load: a form can have sent something in
+    /// between, and such a list does not know what came of it.
     @discardableResult func load() async -> Bool {
         guard isAllowed else { return false }
         attempt += 1
@@ -64,6 +66,8 @@ import Observation
             take(new, from: mine)
             problem = nil
             hasLoaded = true
+        // The list is newer than this failure, so there is nothing wrong with it.
+        case .failure where listAttempt > mine: hasLoaded = true
         case .failure(let error): problem = error
         case nil: break
         }
