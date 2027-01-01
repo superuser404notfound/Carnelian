@@ -613,6 +613,25 @@ struct NewUserModelTests {
         #expect(reports(sheets, scene).isEmpty)
     }
 
+    /// Somebody else deleted the one that had turned up. An entry that cannot be read could still be it.
+    @Test(arguments: Made.allCases, [true, false]) func oneThatIsGoneAgainIsNotSaidInTheForm(_ made: Made, _ isReadable: Bool) async throws {
+        let scene = try await scene()
+        let (form, sheets) = try await lostForm(scene, made)
+        kimArrives(scene, made)
+        await load(made, sheets, scene)
+        #expect(form.saved == .found)
+        scene.server.answer(made.list, 200, isReadable ? made.isInvite ? "[]" : "[\(meText)]" : "[5]")
+        await load(made, sheets, scene)
+        #expect(form.saved == (isReadable ? .nothing : .found) && form.hasNotice == !isReadable)
+        guard isReadable else { return }
+        // It is settled, so the next try is a new one.
+        enterLee(form)
+        scene.server.answer(made.line, 200, made.lee)
+        await form.save()
+        #expect(scene.writes.count == 2 && form.outcome(in: scene.session) == nil)
+        secret(form)?.close()
+    }
+
     /// A list loads behind the form. What it has is said in the form, and the next try finds it.
     @Test(arguments: Made.allCases) func anArrivalBehindTheFormIsSaidThere(_ made: Made) async throws {
         let scene = try await scene()

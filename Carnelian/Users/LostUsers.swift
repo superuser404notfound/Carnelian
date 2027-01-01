@@ -53,6 +53,8 @@ import Observation
     fileprivate func settle<Model: RawModel>(
         _ list: ModelList<Model>, isInvite: Bool, knownIDs: inout Set<String>, out: Attempt?, isIt: (Model, Attempt) -> Bool, ending: (Model, Attempt) -> NewUserModel.Ending
     ) where Model.ID == String {
+        // Somebody else deleted it meanwhile.
+        found.removeAll { $0.attempt.isInvite == isInvite && list.has($0.id) == false }
         var left: [Attempt] = []
         for var attempt in open.reversed() {
             guard attempt.isInvite == isInvite else {
