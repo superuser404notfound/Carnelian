@@ -4148,7 +4148,7 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Läuft am %@ ab"
+            "value" : "Läuft ab am %@"
           }
         }
       }
@@ -4385,7 +4385,7 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Wenn er verloren geht, lösche den Setup-Key und erstelle einen neuen."
+            "value" : "Wenn der Setup-Key verloren geht, lösche ihn und erstelle einen neuen."
           }
         }
       }
@@ -4396,7 +4396,7 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Wenn es verloren geht, lösche das Token in der Liste und erstelle ein neues."
+            "value" : "Wenn das Token verloren geht, lösche es in der Liste und erstelle ein neues."
           }
         }
       }
@@ -4407,7 +4407,7 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Wenn es verloren geht, lösche den Benutzer und lege ihn dann neu an."
+            "value" : "Wenn das Passwort verloren geht, lösche den Benutzer und lege ihn dann neu an."
           }
         }
       }
@@ -4418,7 +4418,7 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Wenn es verloren geht, muss der Benutzer gelöscht werden, von jemandem, der das darf. Danach kannst du ihn neu anlegen."
+            "value" : "Wenn das Passwort verloren geht, muss der Benutzer gelöscht werden, von jemandem, der das darf. Danach kannst du ihn neu anlegen."
           }
         }
       }
@@ -4429,7 +4429,7 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Wenn es verloren geht, brauchst du ein neues. Das verlorene kannst nur du löschen. Dafür muss der Nur-Lesen-Modus aus sein, und deine Rolle muss es erlauben."
+            "value" : "Wenn das Token verloren geht, brauchst du ein neues. Das verlorene kannst nur du löschen. Dafür muss der Nur-Lesen-Modus aus sein, und deine Rolle muss es erlauben."
           }
         }
       }
@@ -4440,7 +4440,7 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Wenn es verloren geht, brauchst du ein neues. Das verlorene sollte jemand löschen, der Zugriffstokens löschen darf."
+            "value" : "Wenn das Token verloren geht, brauchst du ein neues. Das verlorene sollte jemand löschen, der Zugriffstokens löschen darf."
           }
         }
       }
@@ -4451,7 +4451,7 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Wenn er verloren geht, brauchst du einen neuen. Den verlorenen sollte jemand löschen, der Setup-Keys löschen darf."
+            "value" : "Wenn der Setup-Key verloren geht, brauchst du einen neuen. Den verlorenen sollte jemand löschen, der Setup-Keys löschen darf."
           }
         }
       }
@@ -8637,13 +8637,13 @@
               "one" : {
                 "stringUnit" : {
                   "state" : "translated",
-                  "value" : "Der Link funktioniert %lld Tag lang"
+                  "value" : "Link gilt %lld Tag"
                 }
               },
               "other" : {
                 "stringUnit" : {
                   "state" : "translated",
-                  "value" : "Der Link funktioniert %lld Tage lang"
+                  "value" : "Link gilt %lld Tage"
                 }
               }
             }
@@ -11109,7 +11109,7 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Das ist endgültig. Niemand kann mit diesem Key mehr ein Gerät hinzufügen, und er lässt sich nicht wieder einschalten."
+            "value" : "Das ist endgültig. Mit diesem Key kann dann niemand mehr ein Gerät hinzufügen, und er lässt sich nicht wieder einschalten."
           }
         }
       }
